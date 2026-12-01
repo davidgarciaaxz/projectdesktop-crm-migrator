@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExecutionTaskBoard v2.0.1 - Simulador con Datos Reales</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #0078d4;
+        }
+
+        .version-badge {
+            background: #0078d4;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .auth-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .auth-section h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: #0078d4;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #106ebe;
+        }
+
+        .btn-secondary {
+            background: #e7e5e4;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #d0ccc8;
+        }
+
+        .status-info {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-loading {
+            background: #ffd663;
+            color: #333;
+        }
+
+        .status-success {
+            background: #107c10;
+            color: white;
+        }
+
+        .status-error {
+            background: #d13438;
+            color: white;
+        }
+
+        .controls {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 8px;
+        }
+
+        .view-btn {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .view-btn.active {
+            background: #0078d4;
+            color: white;
+            border-color: #0078d4;
+        }
+
+        .kpi-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .kpi-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .kpi-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 16px;
+            color: white;
+        }
+
+        .kpi-open { background: #e7e5e4; color: #333; }
+        .kpi-hold { background: #ffd663; color: #333; }
+        .kpi-inprog { background: #107c10; color: white; }
+        .kpi-testing { background: #0078d4; color: white; }
+        .kpi-closed { background: #50e6ff; color: #333; }
+
+        .kpi-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .kpi-value {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .board-container {
+            display: flex;
+            gap: 15px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+
+        .column {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            min-width: 350px;
+            flex-shrink: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .column-header {
+            padding: 12px;
+            border-bottom: 2px solid #0078d4;
+            background: #f9f9f9;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .column-count {
+            background: #0078d4;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .column-cards {
+            padding: 10px;
+            flex: 1;
+            overflow-y: auto;
+            max-height: 600px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .card:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            transform: translateY(-2px);
+        }
+
+        .card-title {
+            font-weight: bold;
+            color: #0078d4;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+
+        .card-description {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .card-meta {
+            font-size: 11px;
+            color: #999;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .card-meta span {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .empty-column {
+            padding: 20px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
+
+        .list-view {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .list-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .list-table th {
+            background: #f9f9f9;
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+            border-bottom: 2px solid #0078d4;
+            font-size: 13px;
+            color: #333;
+        }
+
+        .list-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 12px;
+        }
+
+        .list-table tr:hover {
+            background: #f9f9f9;
+        }
+
+        .diagnostics {
+            background: white;
+            border-radius: 8px;
+            margin-top: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 16px;
+        }
+
+        .diagnostics h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .log-entry {
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-family: "Courier New", monospace;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .log-success {
+            background: #e6f4ea;
+            color: #0d652d;
+        }
+
+        .log-error {
+            background: #fce8e6;
+            color: #b3261e;
+        }
+
+        .log-warning {
+            background: #fef7e0;
+            color: #7d6e04;
+        }
+
+        .log-info {
+            background: #e8f0fe;
+            color: #1967d2;
+        }
+
+        .icon {
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .error-box {
+            background: #fce8e6;
+            border: 1px solid #f1dce6;
+            border-radius: 4px;
+            padding: 12px;
+            color: #b3261e;
+            margin-top: 12px;
+            font-size: 12px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #0078d4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>ExecutionTaskBoard</h1>
+                <small>Simulador con datos REALES de Dataverse</small>
+            </div>
+            <div class="version-badge">v2.0.1</div>
+        </div>
+
+        <!-- Auth Section -->
+        <div class="auth-section">
+            <h2>🔑 Conectar a Dataverse</h2>
+            
+            <div class="form-group">
+                <label>URL de Dataverse</label>
+                <input type="text" id="dataverseUrl" placeholder="ej: https://yourtenant.crm.dynamics.com" value="">
+                <small style="color: #999; font-size: 11px; margin-top: 4px; display: block;">
+                    Ejemplo: https://miempresa.crm.dynamics.com
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label>Project GUID (Team Project)</label>
+                <input type="text" id="projectGuid" placeholder="ej: d4e4ac2c-a964-4667-bdfe-a206157ca8a0" value="d4e4ac2c-a964-4667-bdfe-a206157ca8a0">
+            </div>
+
+            <div class="button-group">
+                <button class="btn-primary" onclick="connectDataverse()">
+                    <span id="connectSpinner" class="hidden"><span class="loading-spinner"></span></span>
+                    <span id="connectText">🔗 Conectar y Cargar Datos</span>
+                </button>
+                <button class="btn-secondary" onclick="clearConnection()">Limpiar</button>
+            </div>
+
+            <div class="status-info">
+                <div id="connectionStatus"></div>
+            </div>
+
+            <div id="errorBox" class="error-box hidden"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <span>Vista:</span>
+            <div class="view-toggle">
+                <button class="view-btn active" onclick="setView('kanban')">📊 Kanban</button>
+                <button class="view-btn" onclick="setView('list')">📋 Lista</button>
+            </div>
+            <span id="taskCount" style="margin-left: auto; color: #666; font-size: 13px;"></span>
+        </div>
+
+        <!-- KPI Header -->
+        <div class="kpi-container" id="kpiContainer" style="display: none;">
+            <!-- Populated by JavaScript -->
+        </div>
+
+        <!-- Kanban View -->
+        <div id="kanbanView" class="board-container" style="display: flex;"></div>
+
+        <!-- List View -->
+        <div id="listView" class="hidden">
+            <table class="list-table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Team Project</th>
+                        <th>Work Item</th>
+                        <th>Recurso</th>
+                        <th>Estado</th>
+                        <th>Fecha Objetivo</th>
+                    </tr>
+                </thead>
+                <tbody id="listTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Diagnostics -->
+        <div class="diagnostics">
+            <h3>📋 Diagnósticos</h3>
+            <div id="diagnosticsLog"></div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let tasks = [];
+        let currentView = 'kanban';
+        let isConnected = false;
+        const VERSION = '2.0.1';
+
+        // Log system
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('diagnosticsLog');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const icons = {
+                success: '✓',
+                error: '✗',
+                warning: '⚠',
+                info: 'ℹ'
+            };
+            entry.innerHTML = `<span class="icon">${icons[type]}</span><span>${new Date().toLocaleTimeString()} - ${message}</span>`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('diagnosticsLog').innerHTML = '';
+        }
+
+        // Connection functions
+        async function connectDataverse() {
+            clearLog();
+            log('Iniciando conexión a Dataverse...', 'info');
+            
+            const dataverseUrl = document.getElementById('dataverseUrl').value.trim();
+            const projectGuid = document.getElementById('projectGuid').value.trim();
+            const errorBox = document.getElementById('errorBox');
+            const connectSpinner = document.getElementById('connectSpinner');
+            const connectText = document.getElementById('connectText');
+
+            if (!dataverseUrl) {
+                log('URL de Dataverse vacía', 'error');
+                errorBox.textContent = 'Por favor ingresa la URL de Dataverse';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            if (!projectGuid) {
+                log('Project GUID vacío', 'error');
+                errorBox.textContent = 'Por favor ingresa el Project GUID';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            errorBox.classList.add('hidden');
+            connectSpinner.classList.remove('hidden');
+            connectText.textContent = 'Conectando...';
+
+            try {
+                // Validate URL format
+                const url = new URL(dataverseUrl.endsWith('/') ? dataverseUrl : dataverseUrl + '/');
+                const baseUrl = url.toString();
+                
+                log(`URL Dataverse: ${baseUrl}`, 'info');
+                log(`Project GUID: ${projectGuid}`, 'info');
+
+                // Test connection - fetch Team Project
+                log('Buscando Team Project...', 'info');
+                const tpResponse = await fetch(
+                    `${baseUrl}api/data/v9.2/axz_teamprojects(${projectGuid})?$select=axz_teamprojectid,axz_name`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'OData-MaxVersion': '4.0',
+                            'OData-Version': '4.0',
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json; charset=utf-8'
+                        }
+                    }
+                );
+
+                if (!tpResponse.ok) {
+                    throw new Error(`HTTP ${tpResponse.status}: ${tpResponse.statusText}`);
+                }
+
+                const tpData = await tpResponse.json();
+                log(`✓ Team Project encontrado: ${tpData.axz_name}`, 'success');
+
+                // Fetch execution tasks for this project
+                log('Cargando tareas de ejecución...', 'info');
+                const fetchXml = `<fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+                    <entity name="axz_executiontask">
+                        <attribute name="axz_executiontaskid"/>
+                        <attribute name="axz_name"/>
+                        <attribute name="axz_description"/>
+                        <attribute name="axz_target_date"/>
+                        <attribute name="axz_teamprojectid"/>
+                        <attribute name="axz_areapathid"/>
+                        <attribute name="axz_workitemid"/>
+                        <attribute name="axz_stateitemid"/>
+                        <attribute name="axz_resourceid"/>
+                        <attribute name="createdby"/>
+                        <order attribute="axz_name" descending="false"/>
+                        <filter type="and">
+                            <condition attribute="statecode" operator="eq" value="0"/>
+                            <condition attribute="axz_teamprojectid" operator="eq" value="${projectGuid}"/>
+                        </filter>
+                    </entity>
+                </fetch>`;
+
+                const encodedFetchXml = encodeURIComponent(fetchXml);
+                const tasksResponse = await fetch(
+                    `${baseUrl}api/data/v9.2/axz_executiontasks?fetchXml=${encodedFetchXml}`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'OData-MaxVersion': '4.0',
+                            'OData-Version': '4.0',
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json; charset=utf-8'
+                        }
+                    }
+                );
+
+                if (!tasksResponse.ok) {
+                    throw new Error(`HTTP ${tasksResponse.status}: ${tasksResponse.statusText}`);
+                }
+
+                const tasksData = await tasksResponse.json();
+                tasks = tasksData.value || [];
+                log(`✓ ${tasks.length} tareas cargadas`, 'success');
+
+                if (tasks.length === 0) {
+                    log('⚠ No hay tareas para este Team Project', 'warning');
+                }
+
+                // Enrich tasks with related data
+                await enrichTasks(baseUrl);
+
+                // Update UI
+                isConnected = true;
+                updateConnectionStatus();
+                renderUI();
+
+                log('✓ Conexión establecida correctamente', 'success');
+
+            } catch (error) {
+                log(`✗ Error: ${error.message}`, 'error');
+                errorBox.textContent = `Error de conexión: ${error.message}`;
+                errorBox.classList.remove('hidden');
+                isConnected = false;
+            } finally {
+                connectSpinner.classList.add('hidden');
+                connectText.textContent = '🔗 Conectar y Cargar Datos';
+            }
+        }
+
+        async function enrichTasks(baseUrl) {
+            log('Enriqueciendo datos de tareas...', 'info');
+            
+            for (let task of tasks) {
+                try {
+                    // Fetch state item info for statusValue calculation
+                    if (task.axz_stateitemid) {
+                        const stateGuid = task.axz_stateitemid.replace(/[{}]/g, '');
+                        const stateResponse = await fetch(
+                            `${baseUrl}api/data/v9.2/axz_stateitemsitems(${stateGuid})?$select=axz_stateitemid,axz_name`,
+                            {
+                                method: 'GET',
+                                headers: {
+                                    'OData-MaxVersion': '4.0',
+                                    'OData-Version': '4.0',
+                                    'Accept': 'application/json'
+                                }
+                            }
+                        );
+                        
+                        if (stateResponse.ok) {
+                            const stateData = await stateResponse.json();
+                            task.stateItemName = stateData.axz_name;
+                            // Calculate statusValue using GUID-based method (v2.0.1 fix)
+                            task.statusValue = parseInt(stateGuid.substring(0, 8), 16) || 1;
+                        }
+                    }
+
+                    // Format dates
+                    if (task.axz_target_date) {
+                        task.formattedDate = new Date(task.axz_target_date).toLocaleDateString('es-ES');
+                    }
+
+                } catch (error) {
+                    log(`⚠ Error enriqueciendo tarea ${task.axz_name}`, 'warning');
+                }
+            }
+
+            log(`✓ ${tasks.length} tareas enriquecidas`, 'success');
+        }
+
+        function updateConnectionStatus() {
+            const statusDiv = document.getElementById('connectionStatus');
+            if (isConnected) {
+                statusDiv.innerHTML = `<span class="status-badge status-success">✓ Conectado</span>`;
+            } else {
+                statusDiv.innerHTML = `<span class="status-badge status-error">✗ No conectado</span>`;
+            }
+        }
+
+        function clearConnection() {
+            tasks = [];
+            isConnected = false;
+            currentView = 'kanban';
+            document.getElementById('dataverseUrl').value = '';
+            document.getElementById('projectGuid').value = 'd4e4ac2c-a964-4667-bdfe-a206157ca8a0';
+            clearLog();
+            updateConnectionStatus();
+            renderUI();
+        }
+
+        // UI functions
+        function setView(view) {
+            currentView = view;
+            
+            // Update button states
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            renderUI();
+        }
+
+        function renderUI() {
+            if (!isConnected || tasks.length === 0) {
+                document.getElementById('kanbanView').innerHTML = tasks.length === 0 && isConnected 
+                    ? '<div style="grid-column: 1/-1; padding: 40px; text-align: center; color: #999;">No hay tareas para mostrar</div>'
+                    : '<div style="grid-column: 1/-1; padding: 40px; text-align: center; color: #999;">Conecta a Dataverse para cargar tareas</div>';
+                document.getElementById('listView').classList.add('hidden');
+                document.getElementById('kpiContainer').style.display = 'none';
+                document.getElementById('taskCount').textContent = '';
+                return;
+            }
+
+            document.getElementById('taskCount').textContent = `${tasks.length} tareas cargadas`;
+
+            if (currentView === 'kanban') {
+                renderKanban();
+                document.getElementById('listView').classList.add('hidden');
+            } else {
+                renderList();
+                document.getElementById('kanbanView').innerHTML = '';
+            }
+
+            renderKPI();
+        }
+
+        function renderKanban() {
+            const kanbanView = document.getElementById('kanbanView');
+            kanbanView.innerHTML = '';
+
+            // Group tasks by state
+            const grouped = {};
+            tasks.forEach(task => {
+                const state = task.stateItemName || 'Unknown';
+                if (!grouped[state]) {
+                    grouped[state] = [];
+                }
+                grouped[state].push(task);
+            });
+
+            // Create columns
+            Object.keys(grouped).sort().forEach(state => {
+                const column = document.createElement('div');
+                column.className = 'column';
+                
+                const header = document.createElement('div');
+                header.className = 'column-header';
+                header.innerHTML = `
+                    <span>${state}</span>
+                    <span class="column-count">${grouped[state].length}</span>
+                `;
+                
+                const cardsContainer = document.createElement('div');
+                cardsContainer.className = 'column-cards';
+                
+                grouped[state].forEach(task => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <div class="card-title">${task.axz_name || 'Sin nombre'}</div>
+                        <div class="card-description">${task.axz_description ? task.axz_description.substring(0, 60) + '...' : 'Sin descripción'}</div>
+                        <div class="card-meta">
+                            ${task.formattedDate ? `<span>📅 ${task.formattedDate}</span>` : ''}
+                            ${task.stateItemName ? `<span>🔹 ${task.stateItemName}</span>` : ''}
+                        </div>
+                    `;
+                    cardsContainer.appendChild(card);
+                });
+                
+                column.appendChild(header);
+                column.appendChild(cardsContainer);
+                kanbanView.appendChild(column);
+            });
+        }
+
+        function renderList() {
+            const tbody = document.getElementById('listTableBody');
+            tbody.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${task.axz_name || 'Sin nombre'}</td>
+                    <td>${task.axz_teamprojectid ? '✓ Project' : '—'}</td>
+                    <td>${task.axz_workitemid ? '✓ WorkItem' : '—'}</td>
+                    <td>${task.axz_resourceid ? '✓ Resource' : '—'}</td>
+                    <td>${task.stateItemName || 'Unknown'}</td>
+                    <td>${task.formattedDate || '—'}</td>
+                `;
+            });
+            
+            document.getElementById('listView').classList.remove('hidden');
+        }
+
+        function renderKPI() {
+            const kpiContainer = document.getElementById('kpiContainer');
+            
+            const grouped = {};
+            tasks.forEach(task => {
+                const state = task.stateItemName || 'Unknown';
+                grouped[state] = (grouped[state] || 0) + 1;
+            });
+
+            let html = `<div class="kpi-item">
+                <div class="kpi-badge kpi-open">${tasks.length}</div>
+                <div class="kpi-text">
+                    <div class="kpi-label">Total</div>
+                    <div class="kpi-value">Tareas</div>
+                </div>
+            </div>`;
+
+            Object.keys(grouped).sort().forEach(state => {
+                const classes = {
+                    'Open': 'kpi-open',
+                    'In Progress': 'kpi-inprog',
+                    'Testing': 'kpi-testing',
+                    'Closed': 'kpi-closed',
+                    'On Hold': 'kpi-hold'
+                };
+                const cssClass = classes[state] || 'kpi-open';
+                html += `<div class="kpi-item">
+                    <div class="kpi-badge ${cssClass}">${grouped[state]}</div>
+                    <div class="kpi-text">
+                        <div class="kpi-label">${state}</div>
+                        <div class="kpi-value">${grouped[state]}</div>
+                    </div>
+                </div>`;
+            });
+
+            kpiContainer.innerHTML = html;
+            kpiContainer.style.display = 'flex';
+        }
+
+        // Initialize
+        log(`ExecutionTaskBoard Simulator v${VERSION} iniciado`, 'info');
+        log('Esperando conexión a Dataverse...', 'info');
+        updateConnectionStatus();
+
+        // Try to auto-connect if URL and GUID are provided
+        document.addEventListener('DOMContentLoaded', () => {
+            // Placeholder for future auto-connect logic
+        });
+    </script>
+</body>
+</html>

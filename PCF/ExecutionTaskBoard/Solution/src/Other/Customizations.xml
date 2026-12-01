@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImportExportXml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Entities />
+  <Roles />
+  <Workflows />
+  <FieldSecurityProfiles />
+  <Templates />
+  <EntityMaps />
+  <EntityRelationships />
+  <OrganizationSettings />
+  <optionsets />
+  <CustomControls />
+  <SolutionPluginAssemblies />
+  <EntityDataProviders />
+  <SavedQueries>
+    <SavedQuery>
+      <savedqueryid>{00000000-0000-0000-0000-000000000001}</savedqueryid>
+      <name>Execution Task All</name>
+      <description>All execution tasks</description>
+      <isprivate>false</isprivate>
+      <isdefault>false</isdefault>
+      <returnedtypecode>axz_executiontask</returnedtypecode>
+      <fetchxml><![CDATA[<fetch version="1.0" output-format="xml-platform" mapping="logical">
+  <entity name="axz_executiontask">
+    <attribute name="axz_executiontaskid" />
+    <attribute name="axz_name" />
+    <attribute name="axz_description" />
+    <attribute name="axz_target_date" />
+    <attribute name="statecode" />
+    <attribute name="axz_bookableresourceid" />
+    <attribute name="axz_originalestimate" />
+    <attribute name="axz_completed_work" />
+    <attribute name="axz_remaining_work" />
+    <attribute name="axz_stateitemid" />
+    <attribute name="axz_teamprojectid" />
+    <attribute name="axz_areapathid" />
+    <attribute name="axz_workitemid" />
+    <attribute name="axz_createworkitemdevops" />
+    <attribute name="axz_devopsid" />
+    <attribute name="axz_devopsurl" />
+    <order attribute="axz_name" descending="false" />
+  </entity>
+</fetch>]]></fetchxml>
+      <layoutxml><![CDATA[<grid name="resultset" object="10001" version="2.0">
+  <row name="result" id="axz_executiontaskid">
+    <cell name="axz_name" width="300" />
+    <cell name="axz_stateitemid" width="100" />
+    <cell name="axz_target_date" width="100" />
+    <cell name="axz_bookableresourceid" width="100" />
+    <cell name="axz_originalestimate" width="100" />
+    <cell name="axz_completed_work" width="100" />
+    <cell name="axz_remaining_work" width="100" />
+  </row>
+</grid>]]></layoutxml>
+    </SavedQuery>
+  </SavedQueries>
+  <Languages>
+    <Language>1033</Language>
+    <Language>3082</Language>
+  </Languages>
+</ImportExportXml>

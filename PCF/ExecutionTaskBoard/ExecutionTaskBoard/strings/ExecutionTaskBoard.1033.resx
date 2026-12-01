@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Control_Display" xml:space="preserve">
+    <value>Execution Task Board</value>
+  </data>
+  <data name="Control_Description" xml:space="preserve">
+    <value>Execution task board with Kanban and list views, inline task creation and editing, effort tracking and deadline alerts.</value>
+  </data>
+  <data name="Tasks_Dataset" xml:space="preserve">
+    <value>Execution Tasks</value>
+  </data>
+  <data name="New_Task" xml:space="preserve">
+    <value>New Task</value>
+  </data>
+  <data name="Total_Tasks" xml:space="preserve">
+    <value>Total Tasks</value>
+  </data>
+  <data name="Overdue_Tasks" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="Due_Soon_Tasks" xml:space="preserve">
+    <value>Due in ≤ 7 days</value>
+  </data>
+  <data name="All_Resources" xml:space="preserve">
+    <value>All Resources</value>
+  </data>
+  <data name="Search_Placeholder" xml:space="preserve">
+    <value>Search task...</value>
+  </data>
+  <data name="Clear_Filters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="Effort" xml:space="preserve">
+    <value>Effort</value>
+  </data>
+  <data name="Original" xml:space="preserve">
+    <value>Orig</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Comp</value>
+  </data>
+  <data name="Remaining" xml:space="preserve">
+    <value>Rem</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
+  </data>
+  <data name="No_Tasks" xml:space="preserve">
+    <value>No tasks</value>
+  </data>
+  <data name="Target_Date" xml:space="preserve">
+    <value>Target Date</value>
+  </data>
+  <data name="Unnamed_Task" xml:space="preserve">
+    <value>Unnamed Task</value>
+  </data>
+  <data name="Alert_Overdue_Tooltip" xml:space="preserve">
+    <value>Task is overdue and still active</value>
+  </data>
+  <data name="Alert_Soon_Tooltip" xml:space="preserve">
+    <value>Task is due within 7 days and still active</value>
+  </data>
+  <data name="Filter_By_Status" xml:space="preserve">
+    <value>Filter by this status</value>
+  </data>
+  <data name="Move_To" xml:space="preserve">
+    <value>Move to</value>
+  </data>
+  <data name="Task_Moved" xml:space="preserve">
+    <value>Task moved to {0}</value>
+  </data>
+  <data name="Update_Failed" xml:space="preserve">
+    <value>Could not update the task status: {0}</value>
+  </data>
+  <data name="Open_Failed" xml:space="preserve">
+    <value>Could not open the task: {0}</value>
+  </data>
+  <data name="Loading_Tasks" xml:space="preserve">
+    <value>Loading tasks…</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="No_Records" xml:space="preserve">
+    <value>No execution tasks to display</value>
+  </data>
+  <data name="Hours_Unit" xml:space="preserve">
+    <value>h</value>
+  </data>
+  <data name="Days_Unit" xml:space="preserve">
+    <value>d</value>
+  </data>
+  <data name="View_Kanban" xml:space="preserve">
+    <value>Kanban</value>
+  </data>
+  <data name="View_List" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="Export_Excel" xml:space="preserve">
+    <value>Export to Excel</value>
+  </data>
+  <data name="Export_Failed" xml:space="preserve">
+    <value>Could not export to Excel: {0}</value>
+  </data>
+  <data name="Col_Task" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="Col_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Col_Resource" xml:space="preserve">
+    <value>Resource</value>
+  </data>
+  <data name="Col_Alert" xml:space="preserve">
+    <value>Alert</value>
+  </data>
+  <data name="Alert_None" xml:space="preserve">
+    <value>No alert</value>
+  </data>
+  <data name="Alert_Overdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="Alert_Soon" xml:space="preserve">
+    <value>Due in ≤ 7 days</value>
+  </data>
+  <data name="Original_Estimate" xml:space="preserve">
+    <value>Original estimate (h)</value>
+  </data>
+  <data name="Completed_Work" xml:space="preserve">
+    <value>Completed work (h)</value>
+  </data>
+  <data name="Remaining_Work" xml:space="preserve">
+    <value>Remaining work (h)</value>
+  </data>
+  <data name="Update_Work_Failed" xml:space="preserve">
+    <value>Could not update completed work: {0}</value>
+  </data>
+  <data name="Task_Details_Load_Failed" xml:space="preserve">
+    <value>Could not load task details. Check your connection and permissions and refresh the view.</value>
+  </data>
+  <data name="Edit_Task" xml:space="preserve"><value>Edit task</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Task_Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Save_Create_Another" xml:space="preserve"><value>Save and create another</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Editor_Loading" xml:space="preserve"><value>Preparing task editor...</value></data>
+  <data name="Editor_Load_Failed" xml:space="preserve"><value>Could not load the task editor. Check your connection and permissions, then retry.</value></data>
+  <data name="Resource_Search" xml:space="preserve"><value>Search and select a resource...</value></data>
+  <data name="Resource_Searching" xml:space="preserve"><value>Searching resources...</value></data>
+  <data name="Resource_Search_Failed" xml:space="preserve"><value>Could not search resources. Retry the search.</value></data>
+  <data name="Resource_No_Results" xml:space="preserve"><value>No matching active resources</value></data>
+  <data name="Select_Status" xml:space="preserve"><value>Select a status</value></data>
+  <data name="Task_Required_Fields" xml:space="preserve"><value>Enter a name, description and valid date, select a resource from the results and choose a status.</value></data>
+  <data name="Task_Save_Failed" xml:space="preserve"><value>Could not save the task. Your entries have been kept. Check your connection and permissions, then retry.</value></data>
+  <data name="Task_Saving" xml:space="preserve"><value>Saving task...</value></data>
+  <data name="Task_Saved" xml:space="preserve"><value>Task saved. The list will refresh using the current view and filters.</value></data>
+  <data name="Quick_Edit_Hint" xml:space="preserve"><value>Tab: next field. Ctrl+Enter: save. Escape: cancel. Create another keeps the date, resource and status.</value></data>
+  <data name="Task_Project_Required" xml:space="preserve"><value>Open the board from a saved project to create a task. The current project could not be identified. Your entries have been kept.</value></data>
+</root>

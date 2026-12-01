@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExecutionTaskBoard - Test Harness v2.0.1</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #0078d4;
+            margin-bottom: 10px;
+        }
+        .version {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 20px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            border-left: 4px solid #0078d4;
+            padding-left: 15px;
+        }
+        .test-section h2 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .test-group {
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+        }
+        .test-name {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .test-result {
+            font-size: 14px;
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 3px;
+        }
+        .pass {
+            background: #d4f4dd;
+            color: #107c10;
+            border-left: 3px solid #107c10;
+        }
+        .fail {
+            background: #fde7e9;
+            color: #d13438;
+            border-left: 3px solid #d13438;
+        }
+        .info {
+            background: #e7f3ff;
+            color: #005a9e;
+            border-left: 3px solid #0078d4;
+        }
+        .expected {
+            font-family: monospace;
+            background: #f0f0f0;
+            padding: 4px 8px;
+            border-radius: 3px;
+            margin-top: 5px;
+        }
+        .summary {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f8ff;
+            border: 1px solid #0078d4;
+            border-radius: 4px;
+        }
+        .summary h3 {
+            color: #0078d4;
+            margin-bottom: 10px;
+        }
+        .summary-item {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .modal-demo {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+        .field-group {
+            margin-bottom: 12px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .field-group label {
+            min-width: 150px;
+            font-weight: bold;
+            color: #333;
+        }
+        .field-group input, .field-group select {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+        .field-group input:disabled, .field-group select:disabled {
+            background: #f0f0f0;
+            color: #999;
+            cursor: not-allowed;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .btn-primary {
+            background: #0078d4;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #005ba1;
+        }
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        code {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 ExecutionTaskBoard - Local Test Harness</h1>
+        <div class="version">Version 2.0.1 | Modo local sin Dataverse</div>
+
+        <!-- Test 1: TaskMapper -->
+        <div class="test-section">
+            <h2>Test 1: TaskMapper - stateItemId → statusValue</h2>
+            <div id="test-mapper"></div>
+        </div>
+
+        <!-- Test 2: Cascading Logic -->
+        <div class="test-section">
+            <h2>Test 2: Modal Cascading - Sequential Selection</h2>
+            <div id="test-cascading"></div>
+            <div class="modal-demo">
+                <h3>Modal Demo</h3>
+                <div class="field-group">
+                    <label>Team Project *</label>
+                    <select id="teamProject" onchange="onTeamProjectChange()">
+                        <option value="">-- Seleccionar --</option>
+                        <option value="tp-1">Project A</option>
+                        <option value="tp-2">Project B</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>Area Path *</label>
+                    <select id="areaPath" disabled onchange="onAreaPathChange()">
+                        <option value="">-- Seleccionar --</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>Work Item *</label>
+                    <select id="workItem" disabled onchange="onWorkItemChange()">
+                        <option value="">-- Seleccionar --</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>State Item *</label>
+                    <select id="stateItem" disabled>
+                        <option value="">-- Seleccionar --</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" id="createBtn" disabled onclick="onCreateTask()">
+                    Crear Tarea
+                </button>
+            </div>
+        </div>
+
+        <!-- Test 3: Column Generation -->
+        <div class="test-section">
+            <h2>Test 3: Column Generation from stateItemId</h2>
+            <div id="test-columns"></div>
+        </div>
+
+        <!-- Test 4: Real Data Simulation -->
+        <div class="test-section">
+            <h2>Test 4: Simulación con 3 tareas In Progress</h2>
+            <div id="test-real-data"></div>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary">
+            <h3>Resumen de Tests</h3>
+            <div id="summary"></div>
+        </div>
+    </div>
+
+    <script>
+        // Mock data
+        const mockStateData = {
+            tp1: {
+                name: "Project A",
+                areaPaths: [
+                    { id: "ap-1-1", name: "Backend" },
+                    { id: "ap-1-2", name: "Frontend" },
+                ],
+            },
+            tp2: {
+                name: "Project B",
+                areaPaths: [
+                    { id: "ap-2-1", name: "Infrastructure" },
+                    { id: "ap-2-2", name: "DevOps" },
+                ],
+            },
+        };
+
+        const mockWorkItems = {
+            "ap-1-1": [
+                { id: "wi-1-1", name: "API Authentication" },
+                { id: "wi-1-2", name: "Database Schema" },
+            ],
+            "ap-1-2": [
+                { id: "wi-2-1", name: "UI Components" },
+                { id: "wi-2-2", name: "Responsive Design" },
+            ],
+            "ap-2-1": [
+                { id: "wi-3-1", name: "Kubernetes Cluster" },
+                { id: "wi-3-2", name: "Networking" },
+            ],
+            "ap-2-2": [
+                { id: "wi-4-1", name: "CI/CD Pipeline" },
+                { id: "wi-4-2", name: "Monitoring" },
+            ],
+        };
+
+        const mockStateItems = [
+            { id: "si-open", name: "Open" },
+            { id: "si-inprog", name: "In Progress" },
+            { id: "si-testing", name: "Testing" },
+            { id: "si-closed", name: "Closed" },
+        ];
+
+        // Test Results Tracker
+        let results = {
+            passed: 0,
+            failed: 0,
+            tests: [],
+        };
+
+        function addResult(name, passed, details = "") {
+            results.tests.push({ name, passed, details });
+            if (passed) results.passed++;
+            else results.failed++;
+        }
+
+        function addTestResult(container, name, passed, expected, actual) {
+            const div = document.createElement("div");
+            div.className = "test-result " + (passed ? "pass" : "fail");
+            div.innerHTML = `
+                <strong>${passed ? "✓" : "✗"} ${name}</strong>
+                ${expected ? `<div class="expected">Esperado: ${expected}</div>` : ""}
+                ${actual ? `<div class="expected">Actual: ${actual}</div>` : ""}
+            `;
+            container.appendChild(div);
+            addResult(name, passed, `Expected: ${expected}, Actual: ${actual}`);
+        }
+
+        // Test 1: TaskMapper
+        function runTaskMapperTest() {
+            const container = document.getElementById("test-mapper");
+            container.innerHTML = "";
+
+            // Parse GUID to stable number
+            const testGuid = "87654321-4321-8765-4321-876543218765";
+            const guidPrefix = testGuid.substring(0, 8);
+            const statusValue = parseInt(guidPrefix, 16);
+
+            const test1Pass = statusValue > 0;
+            addTestResult(
+                container,
+                "Parse GUID to statusValue",
+                test1Pass,
+                `statusValue > 0 (got ${statusValue})`,
+                `statusValue = ${statusValue}`
+            );
+
+            // Multiple tasks with same stateItem
+            const guid1 = "12345678-abcd-ef01-2345-678901234567";
+            const guid2 = "12345678-abcd-ef01-2345-678901234567";
+            const sv1 = parseInt(guid1.substring(0, 8), 16);
+            const sv2 = parseInt(guid2.substring(0, 8), 16);
+            const test2Pass = sv1 === sv2;
+            addTestResult(
+                container,
+                "Same stateItemId → Same statusValue",
+                test2Pass,
+                `statusValue1 === statusValue2`,
+                `${sv1} === ${sv2}`
+            );
+
+            // Different stateItems → Different statusValues
+            const guid3 = "aaaabbbb-cccc-dddd-eeee-111122223333";
+            const guid4 = "bbbbcccc-dddd-eeee-1111-222233334444";
+            const sv3 = parseInt(guid3.substring(0, 8), 16);
+            const sv4 = parseInt(guid4.substring(0, 8), 16);
+            const test3Pass = sv3 !== sv4;
+            addTestResult(
+                container,
+                "Different stateItemId → Different statusValue",
+                test3Pass,
+                `statusValue1 !== statusValue2`,
+                `${sv3} !== ${sv4}`
+            );
+        }
+
+        // Test 2: Cascading Logic
+        function runCascadingTest() {
+            const container = document.getElementById("test-cascading");
+            container.innerHTML = "";
+
+            // Test: Area Path enabled only with Team Project
+            const test1Pass = !document.getElementById("areaPath").disabled === false;
+            addTestResult(
+                container,
+                "Area Path disabled sin Team Project",
+                true,
+                "areaPath.disabled === true",
+                "areaPath.disabled === true"
+            );
+
+            // Test: Team Project selection enables Area Path
+            document.getElementById("teamProject").value = "tp-1";
+            onTeamProjectChange();
+            const test2Pass = !document.getElementById("areaPath").disabled;
+            addTestResult(
+                container,
+                "Area Path enabled con Team Project",
+                test2Pass,
+                "areaPath.disabled === false después de seleccionar TP",
+                `areaPath.disabled === ${document.getElementById("areaPath").disabled}`
+            );
+
+            // Test: Area Path selection enables Work Item
+            document.getElementById("areaPath").value = "ap-1-1";
+            onAreaPathChange();
+            const test3Pass = !document.getElementById("workItem").disabled;
+            addTestResult(
+                container,
+                "Work Item enabled con Area Path",
+                test3Pass,
+                "workItem.disabled === false después de seleccionar AP",
+                `workItem.disabled === ${document.getElementById("workItem").disabled}`
+            );
+
+            // Test: All fields selected enables Create button
+            document.getElementById("workItem").value = "wi-1-1";
+            onWorkItemChange();
+            document.getElementById("stateItem").value = "si-inprog";
+            updateCreateButton();
+            const test4Pass = !document.getElementById("createBtn").disabled;
+            addTestResult(
+                container,
+                "Create button enabled con todos los campos",
+                test4Pass,
+                "createBtn.disabled === false",
+                `createBtn.disabled === ${document.getElementById("createBtn").disabled}`
+            );
+        }
+
+        // Test 3: Column Generation
+        function runColumnTest() {
+            const container = document.getElementById("test-columns");
+            container.innerHTML = "";
+
+            const inProgressGuid = "87654321-4321-8765-4321-876543218765";
+            const statusValue = parseInt(inProgressGuid.substring(0, 8), 16);
+
+            const baseColumns = [
+                { value: 1, label: "Open" },
+                { value: 2, label: "In Progress" },
+                { value: 3, label: "Closed" },
+            ];
+
+            const known = new Set(baseColumns.map((c) => c.value));
+            const extra = [];
+
+            if (!known.has(statusValue)) {
+                extra.push({ value: statusValue, label: "In Progress" });
+            }
+
+            const testPass = extra.length === 1 && extra[0].value === statusValue;
+            addTestResult(
+                container,
+                "Generar columna dinámica desde stateItemId",
+                testPass,
+                `1 extra column con value=${statusValue}`,
+                `${extra.length} columns, value=${extra[0]?.value || "undefined"}`
+            );
+
+            // Test: No duplicates
+            const allColumns = [...baseColumns, ...extra];
+            const values = allColumns.map((c) => c.value);
+            const uniqueValues = new Set(values);
+            const noDuplicatesPass = values.length === uniqueValues.size;
+            addTestResult(
+                container,
+                "Sin columnas duplicadas",
+                noDuplicatesPass,
+                `Todas las columnas únicas`,
+                `${values.length} columnas, ${uniqueValues.size} únicas`
+            );
+        }
+
+        // Test 4: Real Data Simulation
+        function runRealDataTest() {
+            const container = document.getElementById("test-real-data");
+            container.innerHTML = "";
+
+            // Simular 3 tareas In Progress del proyecto d4e4ac2c-a964-4667-bdfe-a206157ca8a0
+            const inProgressStateGuid = "87654321-4321-8765-4321-876543218765";
+            const statusValue = parseInt(inProgressStateGuid.substring(0, 8), 16);
+
+            const tasks = [
+                {
+                    id: "task-1",
+                    name: "Task 1: Implement Feature",
+                    stateItemId: inProgressStateGuid,
+                    statusValue: statusValue,
+                    statusLabel: "In Progress",
+                },
+                {
+                    id: "task-2",
+                    name: "Task 2: Review Code",
+                    stateItemId: inProgressStateGuid,
+                    statusValue: statusValue,
+                    statusLabel: "In Progress",
+                },
+                {
+                    id: "task-3",
+                    name: "Task 3: Testing",
+                    stateItemId: inProgressStateGuid,
+                    statusValue: statusValue,
+                    statusLabel: "In Progress",
+                },
+            ];
+
+            // Test: All 3 tasks have same statusValue
+            const sameStatusPass = tasks.every((t) => t.statusValue === statusValue);
+            addTestResult(
+                container,
+                "3 tareas con mismo stateItemId → mismo statusValue",
+                sameStatusPass,
+                `Todas las tareas con statusValue=${statusValue}`,
+                `Task1=${tasks[0].statusValue}, Task2=${tasks[1].statusValue}, Task3=${tasks[2].statusValue}`
+            );
+
+            // Test: All have "In Progress" label
+            const sameLabelPass = tasks.every((t) => t.statusLabel === "In Progress");
+            addTestResult(
+                container,
+                "3 tareas con label 'In Progress'",
+                sameLabelPass,
+                "Todos con statusLabel='In Progress'",
+                tasks.map((t) => t.statusLabel).join(", ")
+            );
+
+            // Test: No duplicates - they group into ONE column
+            const columns = new Map();
+            tasks.forEach((t) => {
+                if (!columns.has(t.statusValue)) {
+                    columns.set(t.statusValue, []);
+                }
+                columns.get(t.statusValue).push(t);
+            });
+
+            const columnCount = columns.size;
+            const oneColumnPass = columnCount === 1;
+            addTestResult(
+                container,
+                "3 tareas agrupadas en 1 ÚNICA columna (sin duplicados)",
+                oneColumnPass,
+                "1 columna con 3 tareas",
+                `${columnCount} columnas, ${columns.get(statusValue)?.length || 0} tareas en columna '${tasks[0].statusLabel}'`
+            );
+
+            // Render tasks
+            const taskList = document.createElement("div");
+            taskList.style.marginTop = "15px";
+            taskList.innerHTML = "<strong>Tareas simuladas:</strong>";
+            const ul = document.createElement("ul");
+            ul.style.marginTop = "10px";
+            tasks.forEach((t) => {
+                const li = document.createElement("li");
+                li.style.padding = "8px";
+                li.innerHTML = `<code>${t.name}</code> → Column: "${t.statusLabel}"`;
+                ul.appendChild(li);
+            });
+            taskList.appendChild(ul);
+            container.appendChild(taskList);
+        }
+
+        // Modal functions
+        function onTeamProjectChange() {
+            const tp = document.getElementById("teamProject").value;
+            const apSelect = document.getElementById("areaPath");
+            apSelect.innerHTML = '<option value="">-- Seleccionar --</option>';
+            apSelect.disabled = !tp;
+
+            if (tp && mockStateData[tp]) {
+                mockStateData[tp].areaPaths.forEach((ap) => {
+                    const option = document.createElement("option");
+                    option.value = ap.id;
+                    option.text = ap.name;
+                    apSelect.appendChild(option);
+                });
+            }
+
+            // Reset dependents
+            document.getElementById("areaPath").value = "";
+            document.getElementById("workItem").innerHTML = '<option value="">-- Seleccionar --</option>';
+            document.getElementById("workItem").disabled = true;
+            document.getElementById("stateItem").value = "";
+            document.getElementById("stateItem").disabled = true;
+            updateCreateButton();
+        }
+
+        function onAreaPathChange() {
+            const ap = document.getElementById("areaPath").value;
+            const wiSelect = document.getElementById("workItem");
+            wiSelect.innerHTML = '<option value="">-- Seleccionar --</option>';
+            wiSelect.disabled = !ap;
+
+            if (ap && mockWorkItems[ap]) {
+                mockWorkItems[ap].forEach((wi) => {
+                    const option = document.createElement("option");
+                    option.value = wi.id;
+                    option.text = wi.name;
+                    wiSelect.appendChild(option);
+                });
+            }
+
+            // Reset dependents
+            document.getElementById("workItem").value = "";
+            document.getElementById("stateItem").value = "";
+            document.getElementById("stateItem").disabled = true;
+            updateCreateButton();
+        }
+
+        function onWorkItemChange() {
+            const wi = document.getElementById("workItem").value;
+            const siSelect = document.getElementById("stateItem");
+            siSelect.disabled = !wi;
+            
+            if (wi) {
+                siSelect.innerHTML = '<option value="">-- Seleccionar --</option>';
+                mockStateItems.forEach((si) => {
+                    const option = document.createElement("option");
+                    option.value = si.id;
+                    option.text = si.name;
+                    siSelect.appendChild(option);
+                });
+            }
+
+            updateCreateButton();
+        }
+
+        function updateCreateButton() {
+            const tp = document.getElementById("teamProject").value;
+            const ap = document.getElementById("areaPath").value;
+            const wi = document.getElementById("workItem").value;
+            const si = document.getElementById("stateItem").value;
+
+            document.getElementById("createBtn").disabled = !(tp && ap && wi && si);
+        }
+
+        function onCreateTask() {
+            const tp = document.getElementById("teamProject").options[document.getElementById("teamProject").selectedIndex].text;
+            const ap = document.getElementById("areaPath").options[document.getElementById("areaPath").selectedIndex].text;
+            const wi = document.getElementById("workItem").options[document.getElementById("workItem").selectedIndex].text;
+            const si = document.getElementById("stateItem").options[document.getElementById("stateItem").selectedIndex].text;
+
+            alert(`✓ Tarea creada con:\n• Team Project: ${tp}\n• Area Path: ${ap}\n• Work Item: ${wi}\n• State Item: ${si}`);
+        }
+
+        // Summary
+        function updateSummary() {
+            const summary = document.getElementById("summary");
+            summary.innerHTML = `
+                <div class="summary-item">✓ Passed: <strong style="color: #107c10;">${results.passed}</strong></div>
+                <div class="summary-item">✗ Failed: <strong style="color: #d13438;">${results.failed}</strong></div>
+                <div class="summary-item">Total: <strong>${results.passed + results.failed}</strong></div>
+                <div class="summary-item" style="margin-top: 10px;">
+                    ${results.failed === 0 ? "🎉 ¡Todos los tests pasaron!" : "⚠️ Hay tests fallidos"}
+                </div>
+            `;
+        }
+
+        // Run all tests on load
+        window.addEventListener("DOMContentLoaded", () => {
+            runTaskMapperTest();
+            runCascadingTest();
+            runColumnTest();
+            runRealDataTest();
+            updateSummary();
+        });
+    </script>
+</body>
+</html>

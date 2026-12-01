@@ -20,6 +20,14 @@ appsettings.*.local.json
 *.pem
 *.key
 .env
+.vscode/settings.json
+.claude/mcp_settings.json
+.token_cache.bin
+.dataverse/
+*.snk
+__pycache__/
+*.pyc
+solutions/*.zip
 
 # --- Estado de importacion generado en ejecuciones ---
 import-state*.json

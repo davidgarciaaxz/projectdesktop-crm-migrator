@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Axazure.ProjectOps.MultipleBaseLines</RootNamespace>
+    <AssemblyName>Axazure.ProjectOps.MultipleBaseLines.Domain</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\ProjectOpsMultipleBaseLines\baseline.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+</Project>

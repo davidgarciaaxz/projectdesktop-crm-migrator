@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Control_Display" xml:space="preserve"><value>Matriz de riesgos del proyecto</value></data>
+  <data name="Control_Description" xml:space="preserve"><value>Matriz de probabilidad e impacto de los riesgos del proyecto con indicadores de gravedad y registro de riesgos.</value></data>
+  <data name="RiskDataSet_Display_Key" xml:space="preserve"><value>Riesgos del proyecto</value></data>
+  <data name="Dashboard_Title" xml:space="preserve"><value>Matriz de riesgos del proyecto</value></data>
+  <data name="Dashboard_Subtitle" xml:space="preserve"><value>Evaluación de probabilidad e impacto</value></data>
+  <data name="Loading_Risks" xml:space="preserve"><value>Cargando riesgos del proyecto</value></data>
+  <data name="Load_Error" xml:space="preserve"><value>No se pudieron cargar los riesgos del proyecto. Actualiza la página o contacta con tu administrador.</value></data>
+  <data name="No_Risks" xml:space="preserve"><value>No hay riesgos del proyecto disponibles.</value></data>
+  <data name="Classification_Totals" xml:space="preserve"><value>Totales de clasificación de riesgos</value></data>
+  <data name="Classified_Risks" xml:space="preserve"><value>riesgos clasificados</value></data>
+  <data name="Unclassified_Risks" xml:space="preserve"><value>riesgos sin clasificar</value></data>
+  <data name="Severity_Summary" xml:space="preserve"><value>Resumen de gravedad de los riesgos</value></data>
+  <data name="Kpi_Critical" xml:space="preserve"><value>Riesgos críticos</value></data>
+  <data name="Kpi_High" xml:space="preserve"><value>Riesgos altos</value></data>
+  <data name="Kpi_Medium" xml:space="preserve"><value>Riesgos medios</value></data>
+  <data name="Kpi_Low" xml:space="preserve"><value>Riesgos bajos</value></data>
+  <data name="Severity_Critical" xml:space="preserve"><value>Crítico</value></data>
+  <data name="Severity_High" xml:space="preserve"><value>Alto</value></data>
+  <data name="Severity_Medium" xml:space="preserve"><value>Medio</value></data>
+  <data name="Severity_Low" xml:space="preserve"><value>Bajo</value></data>
+  <data name="Severity_Unclassified" xml:space="preserve"><value>Sin clasificar</value></data>
+  <data name="Partial_Load_Error" xml:space="preserve"><value>No se pudieron cargar algunos riesgos del proyecto. Actualiza la página o contacta con tu administrador.</value></data>
+  <data name="Matrix_Title" xml:space="preserve"><value>Matriz de riesgos</value></data>
+  <data name="Matrix_Subtitle" xml:space="preserve"><value>Exposición por probabilidad e impacto</value></data>
+  <data name="No_Classified_Risks" xml:space="preserve"><value>Los riesgos necesitan una probabilidad y un impacto válidos para aparecer en la matriz.</value></data>
+  <data name="Matrix_Scroll_Label" xml:space="preserve"><value>Matriz de riesgos; desplázate horizontalmente para ver todos los niveles de impacto</value></data>
+  <data name="Matrix_Cells_Label" xml:space="preserve"><value>Celdas de riesgo por probabilidad e impacto</value></data>
+  <data name="Impact" xml:space="preserve"><value>Impacto</value></data>
+  <data name="Probability" xml:space="preserve"><value>Probabilidad</value></data>
+  <data name="Probability_Band" xml:space="preserve"><value>Nivel de probabilidad</value></data>
+  <data name="Probability_Short" xml:space="preserve"><value>P</value></data>
+  <data name="Impact_Short" xml:space="preserve"><value>I</value></data>
+  <data name="Band_1" xml:space="preserve"><value>Muy bajo</value></data>
+  <data name="Band_2" xml:space="preserve"><value>Bajo</value></data>
+  <data name="Band_3" xml:space="preserve"><value>Medio</value></data>
+  <data name="Band_4" xml:space="preserve"><value>Alto</value></data>
+  <data name="Band_5" xml:space="preserve"><value>Muy alto</value></data>
+  <data name="Risk_Singular" xml:space="preserve"><value>riesgo</value></data>
+  <data name="Risk_Plural" xml:space="preserve"><value>riesgos</value></data>
+  <data name="Show_More_Label" xml:space="preserve"><value>Mostrar {0} riesgos más con probabilidad {1} e impacto {2}</value></data>
+  <data name="Show_Less_Label" xml:space="preserve"><value>Mostrar menos riesgos con probabilidad {0} e impacto {1}</value></data>
+  <data name="More" xml:space="preserve"><value>más</value></data>
+  <data name="Show_Less" xml:space="preserve"><value>Mostrar menos</value></data>
+  <data name="Score" xml:space="preserve"><value>Puntuación</value></data>
+  <data name="Register_Title" xml:space="preserve"><value>Registro de riesgos</value></data>
+  <data name="Register_Label" xml:space="preserve"><value>Registro de riesgos del proyecto</value></data>
+  <data name="Selected_Risk" xml:space="preserve"><value>Riesgo seleccionado</value></data>
+  <data name="Project" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="Description" xml:space="preserve"><value>Descripción</value></data>
+  <data name="No_Description" xml:space="preserve"><value>No se ha indicado una descripción.</value></data>
+  <data name="Mitigation_Plan" xml:space="preserve"><value>Plan de mitigación</value></data>
+  <data name="No_Mitigation_Plan" xml:space="preserve"><value>No se ha indicado un plan de mitigación.</value></data>
+  <data name="Contingency_Plan" xml:space="preserve"><value>Plan de contingencia</value></data>
+  <data name="No_Contingency_Plan" xml:space="preserve"><value>No se ha indicado un plan de contingencia.</value></data>
+  <data name="Open_Error" xml:space="preserve"><value>No se pudo abrir este riesgo. Inténtalo de nuevo.</value></data>
+  <data name="Open_Risk" xml:space="preserve"><value>Abrir riesgo</value></data>
+  <data name="Untitled_Risk" xml:space="preserve"><value>Riesgo sin título</value></data>
+  <data name="Missing_Probability" xml:space="preserve"><value>Falta la probabilidad</value></data>
+  <data name="Invalid_Probability" xml:space="preserve"><value>Probabilidad no válida</value></data>
+  <data name="Missing_Impact" xml:space="preserve"><value>Falta el impacto</value></data>
+  <data name="Unrecognised_Impact" xml:space="preserve"><value>Impacto no reconocido</value></data>
+</root>

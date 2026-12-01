@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Control_Display" xml:space="preserve"><value>Project Risk Matrix</value></data>
+  <data name="Control_Description" xml:space="preserve"><value>Project risk probability and impact matrix with severity indicators and a risk register.</value></data>
+  <data name="RiskDataSet_Display_Key" xml:space="preserve"><value>Project risks</value></data>
+  <data name="Dashboard_Title" xml:space="preserve"><value>Project Risk Matrix</value></data>
+  <data name="Dashboard_Subtitle" xml:space="preserve"><value>Probability and impact assessment</value></data>
+  <data name="Loading_Risks" xml:space="preserve"><value>Loading project risks</value></data>
+  <data name="Load_Error" xml:space="preserve"><value>Unable to load project risks. Refresh the page or contact your administrator.</value></data>
+  <data name="No_Risks" xml:space="preserve"><value>No project risks are available.</value></data>
+  <data name="Classification_Totals" xml:space="preserve"><value>Risk classification totals</value></data>
+  <data name="Classified_Risks" xml:space="preserve"><value>classified risks</value></data>
+  <data name="Unclassified_Risks" xml:space="preserve"><value>unclassified risks</value></data>
+  <data name="Severity_Summary" xml:space="preserve"><value>Risk severity summary</value></data>
+  <data name="Kpi_Critical" xml:space="preserve"><value>Critical Risks</value></data>
+  <data name="Kpi_High" xml:space="preserve"><value>High Risks</value></data>
+  <data name="Kpi_Medium" xml:space="preserve"><value>Medium Risks</value></data>
+  <data name="Kpi_Low" xml:space="preserve"><value>Low Risks</value></data>
+  <data name="Severity_Critical" xml:space="preserve"><value>Critical</value></data>
+  <data name="Severity_High" xml:space="preserve"><value>High</value></data>
+  <data name="Severity_Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Severity_Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Severity_Unclassified" xml:space="preserve"><value>Unclassified</value></data>
+  <data name="Partial_Load_Error" xml:space="preserve"><value>Some project risks could not be loaded. Refresh the page or contact your administrator.</value></data>
+  <data name="Matrix_Title" xml:space="preserve"><value>Risk Matrix</value></data>
+  <data name="Matrix_Subtitle" xml:space="preserve"><value>Probability and impact exposure</value></data>
+  <data name="No_Classified_Risks" xml:space="preserve"><value>Risks need valid probability and impact data to appear in the matrix.</value></data>
+  <data name="Matrix_Scroll_Label" xml:space="preserve"><value>Risk matrix; scroll horizontally to view all impact bands</value></data>
+  <data name="Matrix_Cells_Label" xml:space="preserve"><value>Probability by impact risk cells</value></data>
+  <data name="Impact" xml:space="preserve"><value>Impact</value></data>
+  <data name="Probability" xml:space="preserve"><value>Probability</value></data>
+  <data name="Probability_Band" xml:space="preserve"><value>Probability band</value></data>
+  <data name="Probability_Short" xml:space="preserve"><value>P</value></data>
+  <data name="Impact_Short" xml:space="preserve"><value>I</value></data>
+  <data name="Band_1" xml:space="preserve"><value>Very Low</value></data>
+  <data name="Band_2" xml:space="preserve"><value>Low</value></data>
+  <data name="Band_3" xml:space="preserve"><value>Medium</value></data>
+  <data name="Band_4" xml:space="preserve"><value>High</value></data>
+  <data name="Band_5" xml:space="preserve"><value>Very High</value></data>
+  <data name="Risk_Singular" xml:space="preserve"><value>risk</value></data>
+  <data name="Risk_Plural" xml:space="preserve"><value>risks</value></data>
+  <data name="Show_More_Label" xml:space="preserve"><value>Show {0} more risks in probability {1}, impact {2}</value></data>
+  <data name="Show_Less_Label" xml:space="preserve"><value>Show fewer risks in probability {0}, impact {1}</value></data>
+  <data name="More" xml:space="preserve"><value>more</value></data>
+  <data name="Show_Less" xml:space="preserve"><value>Show less</value></data>
+  <data name="Score" xml:space="preserve"><value>Score</value></data>
+  <data name="Register_Title" xml:space="preserve"><value>Risk Register</value></data>
+  <data name="Register_Label" xml:space="preserve"><value>Project risk register</value></data>
+  <data name="Selected_Risk" xml:space="preserve"><value>Selected risk</value></data>
+  <data name="Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Description" xml:space="preserve"><value>Description</value></data>
+  <data name="No_Description" xml:space="preserve"><value>No description provided.</value></data>
+  <data name="Mitigation_Plan" xml:space="preserve"><value>Mitigation plan</value></data>
+  <data name="No_Mitigation_Plan" xml:space="preserve"><value>No mitigation plan provided.</value></data>
+  <data name="Contingency_Plan" xml:space="preserve"><value>Contingency plan</value></data>
+  <data name="No_Contingency_Plan" xml:space="preserve"><value>No contingency plan provided.</value></data>
+  <data name="Open_Error" xml:space="preserve"><value>Unable to open this risk. Please try again.</value></data>
+  <data name="Open_Risk" xml:space="preserve"><value>Open Risk</value></data>
+  <data name="Untitled_Risk" xml:space="preserve"><value>Untitled risk</value></data>
+  <data name="Missing_Probability" xml:space="preserve"><value>Missing probability</value></data>
+  <data name="Invalid_Probability" xml:space="preserve"><value>Invalid probability</value></data>
+  <data name="Missing_Impact" xml:space="preserve"><value>Missing impact</value></data>
+  <data name="Unrecognised_Impact" xml:space="preserve"><value>Unrecognised impact</value></data>
+</root>

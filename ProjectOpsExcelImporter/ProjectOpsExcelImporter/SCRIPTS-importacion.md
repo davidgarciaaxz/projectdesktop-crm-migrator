@@ -69,7 +69,7 @@ $dll = "$proj\src\ProjectOpsExcelImporter\bin\Debug\net8.0\ProjectOpsExcelImport
 
 # El proyecto se localiza en Dataverse por axz_mppguid, así que el state solo sirve para la ejecución en curso: se empieza limpio.
 Remove-Item $state -ErrorAction SilentlyContinue
-
+  
 dotnet $dll import --json $json --schema "$proj\project-dump.schema.json" --config "$proj\appsettings.json" `
   --state $state --tasks true --dependencies true --progress true --workweeks false --trace true 2>&1 |
   ForEach-Object { "[{0:HH:mm:ss}] {1}" -f (Get-Date), $_ } | Tee-Object -FilePath $log

@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"MCP Projecto CORE Axazure": {
+			"url": "https://projectoperationscore.crm4.dynamics.com/api/mcp",
+			"type": "http"
+		}
+	}
+}

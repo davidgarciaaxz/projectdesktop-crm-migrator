@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axz" constructor="ExecutionTaskBoard" version="1.4.2" display-name-key="Control_Display" description-key="Control_Description" control-type="virtual">
+  <control namespace="Axz" constructor="ExecutionTaskBoard" version="1.4.4" display-name-key="Control_Display" description-key="Control_Description" control-type="virtual">
     <external-service-usage enabled="false">
     </external-service-usage>
     <data-set name="tasksDataset" display-name-key="Tasks_Dataset" cds-data-set-options="displayCommandBar:true;displayViewSelector:true;displayQuickFind:true">

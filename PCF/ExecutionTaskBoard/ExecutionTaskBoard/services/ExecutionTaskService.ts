@@ -212,7 +212,6 @@ export class ExecutionTaskService {
                 result.set(id, {
                     name: (row[FIELDS.name] as string | null) ?? "",
                     description: (row[FIELDS.description] as string | null) ?? "",
-                    statusValue: NaN,
                     bookableResourceId: normalizeId(row[`_${FIELDS.bookableResource}_value`] as string | null) || undefined,
                     bookableResourceName: row[`_${FIELDS.bookableResource}_value@OData.Community.Display.V1.FormattedValue`] as string | undefined,
                     targetDate: toTaskDate((row[FIELDS.targetDate] as string | null) ?? null, metadata.dateBehavior),

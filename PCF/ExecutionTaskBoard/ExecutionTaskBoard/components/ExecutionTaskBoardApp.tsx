@@ -174,11 +174,17 @@ export const ExecutionTaskBoardApp: React.FC<ExecutionTaskBoardAppProps> = ({
     const datasetTasks = React.useMemo(
         () => (details.size === 0 ? rawTasks : rawTasks.map((t) => {
             const e = details.get(t.id);
-            return e ? {
-                ...t, ...e,
-                statusLabel: columns.find((column) => column.value === e.statusValue)?.label ?? t.statusLabel,
+            if (!e) return t;
+            // Never overwrite statusValue if detail doesn't provide a valid numeric status
+            const effectiveStatusValue = Number.isFinite(e.statusValue) ? e.statusValue! : t.statusValue;
+            const effectiveStatusLabel = columns.find((column) => column.value === effectiveStatusValue)?.label ?? t.statusLabel;
+            return {
+                ...t,
+                ...e,
+                statusValue: effectiveStatusValue,
+                statusLabel: effectiveStatusLabel,
                 ...computeAlertLevel(e.targetDate, e.isActive, new Date()),
-            } : t;
+            };
         })),
         [rawTasks, details, columns]
     );

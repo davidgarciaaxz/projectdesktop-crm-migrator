@@ -1,6 +1,6 @@
 import { IKanbanColumn } from "../models/KanbanModels";
 
-export const PCF_VERSION = "2.0.5";
+export const PCF_VERSION = "2.0.7";
 export const ENTITY_NAME = "axz_executiontask";
 
 export const FIELDS = {

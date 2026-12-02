@@ -69,7 +69,7 @@ export interface IEffort {
 export interface ITaskDetails extends IEffort {
     name: string;
     description: string;
-    statusValue: number;
+    statusValue?: number;
     bookableResourceId?: string;
     bookableResourceName?: string;
     targetDate: Date | null;

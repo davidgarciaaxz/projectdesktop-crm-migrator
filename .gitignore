@@ -43,3 +43,15 @@ analysis*.json
 import-plan*.json
 resources.json
 resources.template.json
+
+# BEGIN axazure-playbook-context (gestionado — la protección del playbook se restaura sola)
+# Contenido del playbook de Axazure materializado en este proyecto.
+# Es propiedad intelectual de Axazure y no debe subirse a un repositorio de cliente.
+# Cada quien lo regenera con la tool bootstrap_ai_context del servidor MCP.
+.ai-context/
+CLAUDE.md
+# Recomendado por el servidor MCP. Puedes quitar o añadir líneas aquí: se respetan.
+.vscode/mcp.json
+.vscode/settings.json
+.mcp.json
+# END axazure-playbook-context

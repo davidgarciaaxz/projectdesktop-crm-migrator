@@ -1,7 +1,7 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-  Importa a Project Operations todos los ficheros *_project-dump.json de una carpeta, varios a la vez.
+  Importa a Project Operations todos los ficheros *.json generados por MPPReader de una carpeta, varios a la vez.
 
 .EXAMPLE
   .\import-batch-parallel.ps1                         # 3 a la vez, todos los ficheros
@@ -42,9 +42,9 @@ if (-not $NoBuild) {
 $dll = "$proj\src\ProjectOpsExcelImporter\bin\Debug\net8.0\ProjectOpsExcelImporter.dll"
 if (-not (Test-Path $dll)) { throw "No existe $dll; lanza el script sin -NoBuild." }
 
-$files = Get-ChildItem $JsonDir -Filter "*_project-dump.json" | Sort-Object { [int](($_.Name -split '_')[0]) }
-if ($Only.Count) { $files = $files | Where-Object { ($_.Name -split '_')[0] -in $Only } }
-if (-not $files) { throw "No hay ficheros *_project-dump.json que importar en $JsonDir (filtro: $($Only -join ','))." }
+$files = Get-ChildItem $JsonDir -Filter "*.json" | Where-Object { $_.Name -match '^\d+' } | Sort-Object { [int]($_.Name -replace '^(\d+).*', '$1') }
+if ($Only.Count) { $files = $files | Where-Object { [int]($_.Name -replace '^(\d+).*', '$1') -in $Only } }
+if (-not $files) { throw "No hay ficheros *.json que importar en $JsonDir (filtro: $($Only -join ','))." }
 $files = $files | Sort-Object Length -Descending
 
 "{0} fichero(s), {1} a la vez. Logs: {2}" -f @($files).Count, $Parallel, $logDir

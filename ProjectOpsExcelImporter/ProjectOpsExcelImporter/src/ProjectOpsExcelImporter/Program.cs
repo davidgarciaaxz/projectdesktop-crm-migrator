@@ -167,6 +167,106 @@ public static class Program
                     endDate: saveEnd, workingPeriods: savePeriods, workHourType: saveWorkHourType).ConfigureAwait(false);
                 return saveResult.StatusCode is null or (>= 200 and < 300) ? 0 : 1;
             }
+            if (command == "calendar-template-create-test")
+            {
+                // EXPERIMENTAL y aislado: crea una msdyn_workhourtemplate con calendario de dos reglas semanales.
+                // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
+                var createSettings = AppSettings.Load(Required(options, "config"));
+                createSettings.ValidateForImport();
+                var templateName = Required(options, "name");
+                var startDateText = options.TryGetValue("start-date", out var startText) ? startText : "2020-01-01";
+                if (!DateTime.TryParseExact(startDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var startDate))
+                    throw new ArgumentException("--start-date debe tener el formato yyyy-MM-dd.");
+                var compareFile = options.TryGetValue("compare", out var compareText) ? compareText : null;
+                var executeTemplate = options.TryGetValue("execute", out var execText) && execText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var traceTemplate = options.TryGetValue("trace", out var traceTxt) && traceTxt.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var createClient = new DataverseClient(createSettings);
+                var tester = new CalendarTemplateCreateTest(createClient, Console.Out);
+                return await tester.RunAsync(templateName, startDate, compareFile, executeTemplate, traceTemplate, cts.Token).ConfigureAwait(false);
+            }
+            if (command == "create-calendar-template")
+            {
+                // Crear plantilla de horario desde JSON de proyecto MPP basado en fingerprint.
+                // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
+                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "max-tasks", "task-ids" };
+                var conflictingOption = importOnlyOptions.FirstOrDefault(opt => options.ContainsKey(opt));
+                if (conflictingOption != null)
+                {
+                    Console.Error.WriteLine($"❌ Error: create-calendar-template no acepta --{conflictingOption}. Las opciones de tareas/dependencias/etc. son solo para 'import'.");
+                    return ImportExitCodes.Configuration;  // exit 2
+                }
+
+                var jsonPath = Required(options, "json");
+                var configPathCreate = Required(options, "config");
+                var schemaOption = options.TryGetValue("schema", out var schemaTxt) ? schemaTxt : null;
+                var executeCreate = options.TryGetValue("execute", out var execTextCreate) && execTextCreate.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var traceCreate = options.TryGetValue("trace", out var traceTextCreate) && traceTextCreate.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var allowBreaks = options.TryGetValue("allow-breaks", out var breakText) && breakText.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+                // Validar fichero JSON
+                if (!File.Exists(jsonPath))
+                {
+                    Console.Error.WriteLine($"ERROR: fichero no encontrado: {jsonPath}");
+                    return ImportExitCodes.Configuration;  // exit 2
+                }
+
+                // Validar schema (igual que import)
+                var schemaPath = CalendarImportCommand.ResolveSchemaPath(jsonPath, schemaOption);
+                if (!File.Exists(schemaPath))
+                {
+                    Console.Error.WriteLine($"ERROR: schema no encontrado: {schemaPath}");
+                    return ImportExitCodes.Configuration;  // exit 2
+                }
+                var schemaExit = SchemaValidator.Run(jsonPath, schemaPath);
+                if (schemaExit != SchemaValidator.ExitOk)
+                    return schemaExit;
+
+                try
+                {
+                    var createSettings = AppSettings.Load(configPathCreate);
+                    createSettings.ValidateForImport();
+
+                    // Cargar proyecto con MppProjectReader (igual que import)
+                    var mppProject = MppProjectReader.ReadFile(jsonPath);
+
+                    // Obtener calendario por defecto (igual que import usa MppCalendarResolver)
+                    var mppCalendar = MppCalendarResolver.Resolve(mppProject);
+
+                    // Calcular fingerprint (igual que import usa CalendarFingerprinter)
+                    var normalized = CalendarFingerprinter.Normalize(mppCalendar);
+                    var fingerprint = normalized.Fingerprint;
+
+                    using var client = new DataverseClient(createSettings);
+                    var creator = new CalendarTemplateCreator(client, Console.Out);
+                    var result = await creator.RunAsync(
+                        mppProject,
+                        createSettings.CalendarImport,
+                        mppCalendar.Name,
+                        105,  // timeZoneCode: Madrid
+                        new DateTime(2020, 1, 1),  // fecha de inicio de reglas
+                        allowBreaks,
+                        executeCreate,
+                        traceCreate,
+                        cts.Token).ConfigureAwait(false);
+                    return result;
+                }
+                catch (FileNotFoundException ex)
+                {
+                    Console.Error.WriteLine($"ERROR: {ex.Message}");
+                    return ImportExitCodes.Configuration;  // exit 2
+                }
+                catch (CalendarImportException ex)
+                {
+                    Console.Error.WriteLine($"ERROR [{ex.Stage}]: {ex.Message}");
+                    return ex.ExitCode;
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+                {
+                    Console.Error.WriteLine($"ERROR: JSON inválido: {ex.Message}");
+                    return ImportExitCodes.Configuration;  // exit 2
+                }
+            }
             if (command == "import")
             {
                 // Fases de calendario (schema -> calendario MPP -> plantilla -> proyecto -> WorkWeeks -> excepciones).
@@ -383,6 +483,8 @@ public static class Program
     calendar-metadata --config appsettings.json [--out calendar-metadata.json]   (solo lectura; documenta metadatos de calendarios)
     calendar-dump --config appsettings.json --template-id <guid> [--out calendar-dump.json]   (solo lectura; vuelca una msdyn_workhourtemplate)
     calendar-save-test --config appsettings.json --calendar-id <guid> --date yyyy-MM-dd [--timezone 95] [--execute]   (EXPERIMENTAL: un día no laborable vía msdyn_SaveCalendar; sin --execute es dry-run)
+    calendar-template-create-test --config appsettings.json --name "TEST - <descripción>" [--start-date yyyy-MM-dd] [--execute true] [--trace true] [--compare <ref.json>]   (EXPERIMENTAL: crea msdyn_workhourtemplate + calendar con 2 reglas semanales; sin --execute true es dry-run)
+    create-calendar-template --json fichero.json --config appsettings.json [--execute true] [--trace true] [--allow-breaks true]   (crea msdyn_workhourtemplate desde fingerprint del calendario MPP; sin --execute true es dry-run; requiere --json y --config)
     assignment-work-test --json fichero.json --config appsettings.json --task-ids 532,533 [--execute true]   (EXPERIMENTAL: esfuerzo de las asignaciones de esas tareas vía msdyn_PssUpdateV2; sin --execute true es dry-run)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--resources true]   (tras las tareas y dependencias: recursos Work usados como genéricos del proyecto, equipo y asignaciones; solo proyecto, tarea y recurso)

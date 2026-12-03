@@ -28,7 +28,29 @@ dotnet restore .\MppReaderTest.sln
 dotnet build .\MppReaderTest.sln
 ```
 
+## Generar ejecutable (.exe) independiente
+
+Para generar un fichero `.exe` que se pueda ejecutar sin .NET SDK instalado:
+
+```powershell
+dotnet publish .\MppReaderTest\MppReaderTest.csproj -c Release -r win-x64 --self-contained false
+```
+
+El .exe se generará en `MppReaderTest\bin\Release\net8.0\win-x64\publish\MppReaderTest.exe`.
+
+Para un ejecutable completamente independiente (que incluya .NET Runtime):
+
+```powershell
+dotnet publish .\MppReaderTest\MppReaderTest.csproj -c Release -r win-x64 --self-contained true
+```
+
+Una vez compilado, el `.exe` se puede copiar a una carpeta compartida (ej: `C:\OESIA\Tools\MppReader\`) y ejecutar desde cualquier ubicación sin necesidad de .NET SDK.
+
 ## Ejecutar
+
+Existen tres formas de ejecutar MPPReader:
+
+### Opción 1: Con `dotnet run` (requiere .NET SDK)
 
 Desde `MPPReader`, se puede ejecutar directamente el proyecto:
 
@@ -44,57 +66,99 @@ dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- `
   "C:\Temp\Resultado MPP"
 ```
 
-Las comillas son necesarias cuando las rutas contienen espacios. Si no se indica carpeta de salida, se usa `output` dentro de la carpeta de ejecución actual.
+### Opción 2: Ejecutable .exe (sin SDK requerido)
+
+Después de compilar con `dotnet publish`, el .exe se puede ejecutar desde PowerShell:
+
+```powershell
+& "C:\OESIA\Tools\MppReader\MppReaderTest.exe" "C:\Temp\Proyecto.mpp"
+```
+
+Con carpeta de salida:
+
+```powershell
+& "C:\OESIA\Tools\MppReader\MppReaderTest.exe" "C:\Temp\Proyecto.mpp" "C:\Temp\Resultado MPP"
+```
+
+Con opciones:
+
+```powershell
+& "C:\OESIA\Tools\MppReader\MppReaderTest.exe" `
+  "C:\Temp\Proyecto.mpp" `
+  "C:\Temp\Resultado MPP" `
+  --txt --all
+```
+
+**Nota:** Las comillas alrededor de la ruta del .exe son necesarias si contiene espacios. Las comillas son necesarias en las rutas cuando éstas contienen espacios.
+
+### Opción 3: Script PowerShell (recomendado)
+
+Crear un script `run-mppreader.ps1` en la carpeta `MPPReader` (ver sección [Script PowerShell opcional](#script-powershell-opcional)) permite ejecutar de forma más limpia:
+
+```powershell
+.\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp" -OutputDirectory "C:\Temp\Resultado" -All
+```
+
+
 
 ### Parámetros y opciones
 
 | Parámetro u opción | Obligatorio | Descripción |
 |---|---:|---|
 | `"<ruta .mpp>"` | Sí | Ruta del fichero Microsoft Project que se va a leer. Debe tener extensión `.mpp`. |
-| `"<carpeta de salida>"` | No | Carpeta donde se escribirán los informes. |
+| `"<carpeta de salida>"` | No | Carpeta donde se escribirán los informes. Por defecto: `.\output` |
+| `--txt` | No | Genera también el informe de texto: `<nombre>.txt`. |
+| `--csv` | No | Genera también el CSV de campos personalizados: `<nombre>.custom-fields.csv`. |
+| `--all` | No | Genera los tres ficheros: `.txt`, `.json`, `.custom-fields.csv` (y `.dynamic-fields.csv` si no es `--no-dynamic`). |
 | `--no-dynamic` | No | Desactiva el volcado diagnóstico de todos los campos dinámicos. |
-| `--dynamic-json` | No | Incluye los valores del volcado dinámico dentro de `project-dump.json`. Puede generar un JSON muy grande. |
+| `--dynamic-json` | No | Incluye los valores del volcado dinámico dentro del JSON. Puede generar un JSON muy grande. |
+
+**Por defecto, solo se genera el JSON** (con el nombre del fichero `.mpp`). El informe de texto y el CSV de campos personalizados son opcionales: usa `--txt` y `--csv`, o `--all` para los tres.
 
 El volcado dinámico está activado por defecto. Sin `--dynamic-json`, sus valores se escriben en `dynamic-fields.csv`, mientras que el JSON contiene estadísticas del volcado.
 
+**Nombre de salida**: derivado automáticamente del nombre del fichero `.mpp` (ej: `Proyecto Ejemplo.mpp` → `Proyecto Ejemplo.json`).
+
 ### Ejemplos
 
-Ejecución normal, con carpeta de salida predeterminada:
+**Con `dotnet run`:**
 
 ```powershell
 dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- "C:\Temp\Proyecto.mpp"
+# Genera: Proyecto.json
 ```
-
-Indicar una carpeta de salida:
-
-```powershell
-dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- `
-  "C:\Temp\Proyecto.mpp" `
-  "C:\Temp\Informes"
-```
-
-Desactivar el volcado dinámico:
 
 ```powershell
 dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- `
   "C:\Temp\Proyecto.mpp" `
   "C:\Temp\Informes" `
-  --no-dynamic
+  --txt
+# Genera: Proyecto.txt y Proyecto.json
 ```
 
-Incluir también los valores dinámicos en el JSON:
+**Con .exe (sin SDK):**
 
 ```powershell
-dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- `
+& "C:\OESIA\Tools\MppReader\MppReaderTest.exe" "C:\Temp\Proyecto.mpp"
+# Genera: Proyecto.json
+```
+
+```powershell
+& "C:\OESIA\Tools\MppReader\MppReaderTest.exe" `
   "C:\Temp\Proyecto.mpp" `
   "C:\Temp\Informes" `
-  --dynamic-json
+  --all
+# Genera: Proyecto.txt, Proyecto.json, Proyecto.custom-fields.csv
 ```
 
-Consultar la ayuda:
+**Con script:**
 
 ```powershell
-dotnet run --project .\MppReaderTest\MppReaderTest.csproj -- --help
+.\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp"
+# Genera: Proyecto.json
+
+.\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp" -All
+# Genera los tres ficheros
 ```
 
 ## Script PowerShell opcional
@@ -108,6 +172,12 @@ param(
 
     [string]$OutputDirectory,
 
+    [switch]$Txt,
+
+    [switch]$Csv,
+
+    [switch]$All,
+
     [switch]$NoDynamic,
 
     [switch]$DynamicJson
@@ -118,6 +188,18 @@ $arguments = @('--project', $project, '--', $MppPath)
 
 if ($OutputDirectory) {
     $arguments += $OutputDirectory
+}
+
+if ($Txt) {
+    $arguments += '--txt'
+}
+
+if ($Csv) {
+    $arguments += '--csv'
+}
+
+if ($All) {
+    $arguments += '--all'
 }
 
 if ($NoDynamic) {
@@ -136,24 +218,26 @@ Ejemplos de uso desde PowerShell, ejecutando desde la carpeta `MPPReader`:
 
 ```powershell
 .\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp"
+# Solo JSON
 
-.\run-mppreader.ps1 `
-  -MppPath "C:\Temp\Proyecto.mpp" `
-  -OutputDirectory "C:\Temp\Informes" `
-  -NoDynamic
+.\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp" -OutputDirectory "C:\Temp\Informes" -All
+# Los tres ficheros
 
-.\run-mppreader.ps1 `
-  -MppPath "C:\Temp\Proyecto.mpp" `
-  -OutputDirectory "C:\Temp\Informes" `
-  -DynamicJson
+.\run-mppreader.ps1 -MppPath "C:\Temp\Proyecto.mpp" -All -NoDynamic
+# CSV y TXT sin volcado dinámico
 ```
 
 ## Ficheros generados
 
-- `project-dump.txt`: informe de texto, también mostrado en consola.
-- `project-dump.json`: informe estructurado con información del proyecto y resultados de inspección.
-- `custom-fields.csv`: valores de campos personalizados.
-- `dynamic-fields.csv`: valores del volcado dinámico; solo se genera si no se usa `--no-dynamic`.
+**Por defecto:** `<nombre>.json`
+
+**Con opciones:**
+- `<nombre>.txt` — informe de texto (con `--txt` o `--all`)
+- `<nombre>.json` — informe estructurado siempre
+- `<nombre>.custom-fields.csv` — valores de campos personalizados (con `--csv` o `--all`)
+- `<nombre>.dynamic-fields.csv` — valores del volcado dinámico (con `--csv` o `--all`, si no es `--no-dynamic`)
+
+Donde `<nombre>` es el nombre del fichero `.mpp` sin extensión (ej: `Proyecto Ejemplo.mpp` → `Proyecto Ejemplo.json`).
 
 ## Códigos de salida
 

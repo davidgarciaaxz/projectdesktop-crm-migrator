@@ -94,12 +94,12 @@ dotnet $dll import --json $json --schema "$proj\project-dump.schema.json" --conf
 
 ## 5. Importar varios ficheros a la vez
 
-[import-batch-parallel.ps1](import-batch-parallel.ps1) importa todos los `*_project-dump.json` de una carpeta con `--tasks --dependencies --progress`, varios a la vez. Requiere **PowerShell 7**.
+[import-batch-parallel.ps1](import-batch-parallel.ps1) importa todos los `*.json` generados por MPPReader de una carpeta con `--tasks --dependencies --progress`, varios a la vez. Requiere **PowerShell 7**.
 
 ```powershell
 .\import-batch-parallel.ps1                     # 3 a la vez, todos los ficheros
 .\import-batch-parallel.ps1 -Parallel 2         # 2 a la vez
-.\import-batch-parallel.ps1 -Only 3,4,6         # solo esos ficheros (por su número)
+.\import-batch-parallel.ps1 -Only 3,4,6         # solo esos ficheros (por su número: 1_xxx.json, 4_yyy.json)
 .\import-batch-parallel.ps1 -NoBuild            # sin compilar
 .\import-batch-parallel.ps1 -KeepState          # no borrar el state de cada fichero
 ```
@@ -109,3 +109,47 @@ dotnet $dll import --json $json --schema "$proj\project-dump.schema.json" --conf
 - Por defecto borra el state de cada fichero antes de importarlo: el proyecto se localiza por `axz_mppguid` y un state de un proyecto borrado detendría la importación (exit 5).
 - Para estimar el tiempo de una carga completa usa **"Duración real del lote"**; la suma de tiempos por fichero no es la duración del lote.
 - Una alternativa sin PowerShell 7: lanzar el mismo script en varias terminales con `-Only` distinto (la primera compila; las demás con `-NoBuild`), sin repetir un fichero en dos terminales.
+
+## 6. Crear plantillas de horarios (antes de la importación de proyectos)
+
+Fase 1: usar `create-calendar-template` para generar la plantilla de trabajo semanal a partir del project-dump.json.
+
+```powershell
+$proj = "C:\AXPROYECTOS\OESIA_ProjectMigrator\projectdesktop-crm-migrator\ProjectOpsExcelImporter\ProjectOpsExcelImporter"
+dotnet run --project "$proj\src\ProjectOpsExcelImporter" -- create-calendar-template `
+  --json "C:\AXPROYECTOS\OESIA_ProjectEjemplos\JSON\1_MiProyecto.json" `
+  --config "$proj\appsettings.json" `
+  --trace true
+```
+
+**Dry-run por defecto:** muestra el proyecto, el fingerprint, la plantilla propuesta y si ya existe, sin crear nada. Añade `--execute true` para crear la plantilla en Dataverse.
+
+```powershell
+# Crear la plantilla
+dotnet run --project "$proj\src\ProjectOpsExcelImporter" -- create-calendar-template `
+  --json "C:\AXPROYECTOS\OESIA_ProjectEjemplos\JSON\1_MiProyecto.json" `
+  --config "$proj\appsettings.json" `
+  --execute true --trace true
+```
+
+**Opciones:**
+- `--json <fichero>`: fichero `project-dump.json` generado por MPPReader (obligatorio).
+- `--config <appsettings.json>`: fichero de configuración (obligatorio).
+- `--execute true`: crea la plantilla en Dataverse. Sin esta opción es un dry-run.
+- `--trace true`: traza cada llamada HTTP.
+- `--allow-breaks true`: si el calendario tiene pausas de comida (varias franjas de trabajo), autoriza su creación (fase experimental).
+
+**Workflow recomendado:**
+1. Generar el project-dump.json con MPPReader: `dotnet run -- "C:\AXPROYECTOS\OESIA_ProjectEjemplos\Proyecto.mpp" --all`
+2. Crear la plantilla: `create-calendar-template --json … --config … --execute true`
+3. Importar el proyecto: `import --json … --schema … --config …`
+
+**Idempotencia:** si la plantilla ya existe (mismo horario semanal), `--execute true` no la crea de nuevo; solo registra el mapping en `calendar-templates.json`.
+
+**Exit codes:**
+- 0: plantilla creada o ya existe
+- 1: argumentos inválidos
+- 2: fichero no encontrado o JSON inválido
+- 3: error de conexión a Dataverse
+- 4: validación de reglas fallida (plantilla existente con otro horario, o calendario con pausas sin `--allow-breaks`)
+

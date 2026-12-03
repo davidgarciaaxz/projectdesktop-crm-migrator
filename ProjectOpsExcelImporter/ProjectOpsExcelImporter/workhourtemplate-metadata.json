@@ -1,0 +1,159 @@
+Identidad autenticada:
+  Username: j.llorens@axazureOWA.onmicrosoft.com
+  HomeAccountId: fe8bd6a9-a149-4271-b93c-4147d04bd8c1.0928edbc-6c95-443b-ac07-bc039c56e6b6
+  TenantId: 0928edbc-6c95-443b-ac07-bc039c56e6b6
+  ExpiresOn: 2026-12-03T14:59:23.5847116+00:00
+  aud: https://projectoperationscore.crm4.dynamics.com
+  tid: 0928edbc-6c95-443b-ac07-bc039c56e6b6
+  oid: fe8bd6a9-a149-4271-b93c-4147d04bd8c1
+  preferred_username: (no presente)
+  upn: j.llorens@axazureOWA.onmicrosoft.com
+  scp: mcp.tools user_impersonation
+{
+  "@odata.context": "https://projectoperationscore.crm4.dynamics.com/api/data/v9.2/$metadata#EntityDefinitions(\u0027msdyn_workhourtemplate\u0027)/Attributes(LogicalName,AttributeType,RequiredLevel,IsValidForCreate)",
+  "value": [
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.IntegerAttributeMetadata",
+      "MetadataId": "d07eceaf-11c2-4ef0-9a8d-9786003ecab0",
+      "AttributeType": "Integer",
+      "IsValidForCreate": true,
+      "LogicalName": "importsequencenumber",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.LookupAttributeMetadata",
+      "MetadataId": "31ec4db3-f158-4a83-9cfe-bb601659ff66",
+      "AttributeType": "Lookup",
+      "IsValidForCreate": true,
+      "LogicalName": "msdyn_bookableresourceid",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "MetadataId": "47507ccd-945c-41ef-adf4-21254876aa0c",
+      "AttributeType": "String",
+      "IsValidForCreate": true,
+      "LogicalName": "msdyn_calendarid",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "MetadataId": "a2953b8e-01e3-4953-ab07-dde28c4fe760",
+      "AttributeType": "String",
+      "IsValidForCreate": true,
+      "LogicalName": "msdyn_description",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "MetadataId": "d53a9266-bbb5-4d53-9c5a-f97517aab3a9",
+      "AttributeType": "String",
+      "IsValidForCreate": true,
+      "LogicalName": "msdyn_name",
+      "RequiredLevel": {
+        "Value": "ApplicationRequired",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "MetadataId": "7c084901-a1e0-4dad-8724-300c16e15a89",
+      "AttributeType": "Uniqueidentifier",
+      "IsValidForCreate": true,
+      "LogicalName": "msdyn_workhourtemplateid",
+      "RequiredLevel": {
+        "Value": "SystemRequired",
+        "CanBeChanged": false,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.DateTimeAttributeMetadata",
+      "MetadataId": "bac0ca6f-93d1-40fd-b332-d8ab66d107ee",
+      "AttributeType": "DateTime",
+      "IsValidForCreate": true,
+      "LogicalName": "overriddencreatedon",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.LookupAttributeMetadata",
+      "MetadataId": "7e72926c-3991-47d3-894a-c320adf2864b",
+      "AttributeType": "Owner",
+      "IsValidForCreate": true,
+      "LogicalName": "ownerid",
+      "RequiredLevel": {
+        "Value": "SystemRequired",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.EntityNameAttributeMetadata",
+      "MetadataId": "258f1007-d941-46fc-bccb-097cf42566e9",
+      "AttributeType": "EntityName",
+      "IsValidForCreate": true,
+      "LogicalName": "owneridtype",
+      "RequiredLevel": {
+        "Value": "SystemRequired",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "MetadataId": "5917a068-2580-4879-9bb5-8ed8c90c1cfe",
+      "AttributeType": "Status",
+      "IsValidForCreate": true,
+      "LogicalName": "statuscode",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.IntegerAttributeMetadata",
+      "MetadataId": "c266c361-7a8c-484b-9df1-1ff62cf67d7a",
+      "AttributeType": "Integer",
+      "IsValidForCreate": true,
+      "LogicalName": "timezoneruleversionnumber",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    },
+    {
+      "@odata.type": "#Microsoft.Dynamics.CRM.IntegerAttributeMetadata",
+      "MetadataId": "0ef356ae-7111-4fde-be67-eaa70620d0b1",
+      "AttributeType": "Integer",
+      "IsValidForCreate": true,
+      "LogicalName": "utcconversiontimezonecode",
+      "RequiredLevel": {
+        "Value": "None",
+        "CanBeChanged": true,
+        "ManagedPropertyLogicalName": "canmodifyrequirementlevelsettings"
+      }
+    }
+  ]
+}

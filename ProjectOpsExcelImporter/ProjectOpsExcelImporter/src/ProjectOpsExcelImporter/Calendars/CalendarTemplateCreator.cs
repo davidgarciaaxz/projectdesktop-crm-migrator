@@ -432,26 +432,30 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
             var lastPeriod = refDay.Periods[refDay.Periods.Count - 1];
 
             // Regla de trabajo: inicio de primera franja → fin de última franja
-            rules.Add(new RuleDto
+            var workRule = new RuleDto
             {
                 StartTime = FormatTime(rulesStartDate, firstPeriod.StartMinute),
                 EndTime = FormatTime(rulesStartDate, lastPeriod.EndMinute),
                 Effort = 1,
                 WorkHourType = 0
-            });
+            };
+            workRule.CalculateOffsetAndDuration();
+            rules.Add(workRule);
 
             // Pausas: huecos entre franjas
             for (int i = 0; i < refDay.Periods.Count - 1; i++)
             {
                 var current = refDay.Periods[i];
                 var next = refDay.Periods[i + 1];
-                rules.Add(new RuleDto
+                var breakRule = new RuleDto
                 {
                     StartTime = FormatTime(rulesStartDate, current.EndMinute),
                     EndTime = FormatTime(rulesStartDate, next.StartMinute),
                     Effort = 0,
                     WorkHourType = 1
-                });
+                };
+                breakRule.CalculateOffsetAndDuration();
+                rules.Add(breakRule);
             }
 
             // Crear entrada RulesAndRecurrences con BYDAY de todos los días del grupo

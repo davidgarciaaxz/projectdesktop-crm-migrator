@@ -438,9 +438,38 @@ public sealed class RuleDto
     [JsonPropertyName("EndTime")]
     public required string EndTime { get; set; }
 
+    [JsonPropertyName("Offset")]
+    public int Offset { get; private set; }
+
+    [JsonPropertyName("Duration")]
+    public int Duration { get; private set; }
+
     [JsonPropertyName("Effort")]
     public int Effort { get; set; }
 
     [JsonPropertyName("WorkHourType")]
     public int WorkHourType { get; set; }
+
+    [JsonIgnore]
+    public string? Timecode { get; set; }
+
+    [JsonIgnore]
+    public string? Subcode { get; set; }
+
+    public void CalculateOffsetAndDuration()
+    {
+        // Parsear StartTime y EndTime en formato ISO 8601: "2020-01-01T09:00:00Z"
+        if (!DateTime.TryParse(StartTime, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var start))
+            throw new InvalidOperationException($"No se pudo parsear StartTime: {StartTime}");
+        
+        if (!DateTime.TryParse(EndTime, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var end))
+            throw new InvalidOperationException($"No se pudo parsear EndTime: {EndTime}");
+
+        // Offset = minutos desde medianoche de la hora LOCAL (sin conversión de zona horaria)
+        // La hora está en UTC con 'Z', pero representamos los minutos como si fuese hora local
+        Offset = start.Hour * 60 + start.Minute;
+        Duration = (int)(end - start).TotalMinutes;
+    }
 }

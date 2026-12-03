@@ -268,5 +268,59 @@ public class CalendarTemplateCreatorTests
         var match = System.Text.RegularExpressions.Regex.Match(pattern, @"BYDAY=([^;]+)");
         return match.Success ? match.Groups[1].Value : string.Empty;
     }
+
+    [Fact]
+    public void RuleDto_CalculateOffsetAndDuration_CorrectlyComputesFromTimes()
+    {
+        // Arrange: crear reglas con horarios específicos
+        // 09:00-13:00 → Offset=540 (9*60), Duration=240 (4*60)
+        var rule1 = new RuleDto
+        {
+            StartTime = "2020-01-01T09:00:00Z",
+            EndTime = "2020-01-01T13:00:00Z",
+            Effort = 1,
+            WorkHourType = 0
+        };
+
+        var rule2 = new RuleDto
+        {
+            StartTime = "2020-01-01T13:00:00Z",
+            EndTime = "2020-01-01T15:00:00Z",
+            Effort = 0,
+            WorkHourType = 1
+        };
+
+        // Act
+        rule1.CalculateOffsetAndDuration();
+        rule2.CalculateOffsetAndDuration();
+
+        // Assert
+        Assert.Equal(540, rule1.Offset);  // 09:00 → 9*60 minutos
+        Assert.Equal(240, rule1.Duration);  // 13:00 - 09:00 = 4 horas
+        
+        Assert.Equal(780, rule2.Offset);  // 13:00 → 13*60 minutos
+        Assert.Equal(120, rule2.Duration);  // 15:00 - 13:00 = 2 horas
+    }
+
+    [Fact]
+    public void RuleDto_OffsetCalculation_IndependentOfMachineTimeZone()
+    {
+        // Arrange: UTC times are "2020-01-01T08:00:00Z" (480 offset for Madrid)
+        // This test verifies that offset is NOT affected by local machine timezone
+        var rule = new RuleDto
+        {
+            StartTime = "2020-01-01T08:00:00Z",
+            EndTime = "2020-01-01T17:00:00Z",
+            Effort = 1,
+            WorkHourType = 0
+        };
+
+        // Act
+        rule.CalculateOffsetAndDuration();
+
+        // Assert: offset should ALWAYS be 480 (8*60), regardless of machine timezone
+        Assert.Equal(480, rule.Offset);
+        Assert.Equal(540, rule.Duration);  // 17:00 - 08:00 = 9 hours
+    }
 }
 

@@ -144,12 +144,10 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
                 output.WriteLine($"  BYDAY: {rule.RecurrencePattern}");
                 foreach (var r in rule.Rules)
                 {
-                    var startTime = DateTime.Parse(r.StartTime).TimeOfDay;
-                    var endTime = DateTime.Parse(r.EndTime).TimeOfDay;
-                    var durationMinutes = (int)(endTime - startTime).TotalMinutes;
-                    var offsetMinutes = (int)startTime.TotalMinutes;
                     var hourType = r.WorkHourType == 0 ? "trabajo" : "pausa";
-                    output.WriteLine($"    {hourType}: {r.StartTime[11..16]}-{r.EndTime[11..16]} (offset {offsetMinutes} duration {durationMinutes} WorkHourType {r.WorkHourType})");
+                    var hours = r.Offset / 60;
+                    var minutes = r.Offset % 60;
+                    output.WriteLine($"    {hourType}: {hours:00}:{minutes:00}-{(hours + r.Duration / 60):00}:{(minutes + r.Duration % 60):00} (offset {r.Offset} duration {r.Duration} WorkHourType {r.WorkHourType})");
                 }
             }
             

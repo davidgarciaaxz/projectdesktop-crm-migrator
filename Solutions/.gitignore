@@ -1,0 +1,14 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# msbuild output directories
+/bin/**
+!/bin/ProgressBarsIndicators.zip
+
+/obj
+
+# MSBuild Binary and Structured Log
+*.binlog
+
+# Solution Packager temporary files
+/src_unpack
+

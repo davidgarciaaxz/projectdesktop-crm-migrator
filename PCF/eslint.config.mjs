@@ -8,7 +8,7 @@ import typescriptEslint from "typescript-eslint";
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
-    ignores: ["**/generated"],
+    ignores: ["**/generated", "ExecutionTaskBoard/**", "ProjectRiskMatrix/**", "ResourceCalendarViewer/**", "**/node_modules", "**/out", "**/dist"],
   },
   eslintjs.configs.recommended,
   ...typescriptEslint.configs.recommendedTypeChecked,

@@ -11,7 +11,7 @@ public sealed record PlannedDependency(MppDependency Source, Guid DependencyId, 
 
 public sealed record SkippedDependency(MppDependency Source, string Reason);
 
-public sealed record DependencyPlan(IReadOnlyList<PlannedDependency> Dependencies, IReadOnlyList<SkippedDependency> Skipped);
+public sealed record DependencyPlan(IReadOnlyList<PlannedDependency> Dependencies, IReadOnlyList<SkippedDependency> Skipped, IReadOnlyList<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc, string Reason)> Substituted);
 
 public static class DependencyImportPlanner
 {
@@ -52,11 +52,91 @@ public static class DependencyImportPlanner
         return rounded;
     }
 
+    /// <summary>
+    /// Si la tarea es resumen, retorna sus subtareas finales (las que no tienen sucesora dentro del resumen).
+    /// Si hay varias sin sucesora, retorna solo la última.
+    /// Si no es resumen, retorna una lista con la tarea misma.
+    /// </summary>
+    private static List<PlannedTask> GetFinalSubtasks(PlannedTask task, Dictionary<int, PlannedTask> byUid, List<MppDependency> allDeps, TaskPlan taskPlan)
+    {
+        if (!task.Source.IsSummary)
+            return [task];
+
+        var directChildren = taskPlan.Tasks.Where(t => t.Source.ParentUniqueId == task.Source.UniqueId).ToList();
+        if (directChildren.Count == 0)
+            return [task];
+        
+        // Encontrar tareas sin sucesora dentro del resumen
+        var finalTasks = new List<PlannedTask>();
+        
+        foreach (var child in directChildren)
+        {
+            var hasSuccessorWithinSummary = allDeps.Any(d => d.PredecessorUniqueId == child.Source.UniqueId && 
+                IsWithinSummary(d.SuccessorUniqueId, task.Source.UniqueId, taskPlan));
+            
+            if (!hasSuccessorWithinSummary)
+            {
+                // Es una subtarea final: agrégala, o si es resumen también, recursivamente sus finales
+                finalTasks.AddRange(GetFinalSubtasks(child, byUid, allDeps, taskPlan));
+            }
+        }
+        
+        // Retornar solo la última de las tareas finales, o solo la última si todas son finales
+        return finalTasks.Count > 0 ? [finalTasks.Last()] : [directChildren.Last()];
+    }
+
+    /// <summary>
+    /// Si la tarea es resumen, retorna sus subtareas iniciales (las que no tienen predecesora dentro del resumen).
+    /// Si hay varias sin predecesora, retorna solo la primera.
+    /// Si no es resumen, retorna una lista con la tarea misma.
+    /// </summary>
+    private static List<PlannedTask> GetInitialSubtasks(PlannedTask task, Dictionary<int, PlannedTask> byUid, List<MppDependency> allDeps, TaskPlan taskPlan)
+    {
+        if (!task.Source.IsSummary)
+            return [task];
+
+        var directChildren = taskPlan.Tasks.Where(t => t.Source.ParentUniqueId == task.Source.UniqueId).ToList();
+        if (directChildren.Count == 0)
+            return [task];
+        
+        // Encontrar tareas sin predecesora dentro del resumen
+        var initialTasks = new List<PlannedTask>();
+        
+        foreach (var child in directChildren)
+        {
+            var hasPredecessorWithinSummary = allDeps.Any(d => d.SuccessorUniqueId == child.Source.UniqueId && 
+                IsWithinSummary(d.PredecessorUniqueId, task.Source.UniqueId, taskPlan));
+            
+            if (!hasPredecessorWithinSummary)
+            {
+                // Es una subtarea inicial: agrégala, o si es resumen también, recursivamente sus iniciales
+                initialTasks.AddRange(GetInitialSubtasks(child, byUid, allDeps, taskPlan));
+            }
+        }
+        
+        // Retornar solo la primera de las tareas iniciales, o solo la primera si todas son iniciales
+        return initialTasks.Count > 0 ? [initialTasks.First()] : [directChildren.First()];
+    }
+
+    /// <summary>Verifica si una tarea está dentro de una tarea resumen (es descendiente directa o indirecta).</summary>
+    private static bool IsWithinSummary(int taskUniqueId, int summaryUniqueId, TaskPlan taskPlan)
+    {
+        var current = taskPlan.Tasks.FirstOrDefault(t => t.Source.UniqueId == taskUniqueId);
+        while (current != null && current.Source.ParentUniqueId > 0)
+        {
+            if (current.Source.ParentUniqueId == summaryUniqueId)
+                return true;
+            current = taskPlan.Tasks.FirstOrDefault(t => t.Source.UniqueId == current.Source.ParentUniqueId);
+        }
+        return false;
+    }
+
     public static DependencyPlan Build(MppProject project, TaskPlan taskPlan, TaskDurationRules rules, CalendarImportSettings settings, Guid projectId)
     {
         var byUid = taskPlan.Tasks.ToDictionary(t => t.Source.UniqueId);
         var planned = new List<PlannedDependency>();
         var skipped = new List<SkippedDependency>();
+        var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc, string Reason)>();
         var seen = new HashSet<Guid>();
 
         foreach (var d in project.Dependencies.OrderBy(x => x.RelationUniqueId))
@@ -66,24 +146,43 @@ public static class DependencyImportPlanner
                 skipped.Add(new SkippedDependency(d, "una de las tareas no está seleccionada o no es importable"));
                 continue;
             }
-            if (!settings.IncludeSummaryDependencies && (predecessor.Source.IsSummary || successor.Source.IsSummary))
-            {
-                skipped.Add(new SkippedDependency(d, "enlaza con una tarea resumen"));
-                continue;
-            }
+
+            // Sustituir tareas resumen por sus subtareas
+            var finalPredecessors = GetFinalSubtasks(predecessor, byUid, project.Dependencies, taskPlan);
+            var initialSuccessors = GetInitialSubtasks(successor, byUid, project.Dependencies, taskPlan);
+
             var key = LinkTypeKey(d.RelationType);
-            if (!settings.DependencyLinkTypeValues.TryGetValue(key, out var value)) throw Fail($"Falta DependencyLinkTypeValues.{key} en la configuración.");
+            if (!settings.DependencyLinkTypeValues.TryGetValue(key, out var value)) 
+                throw Fail($"Falta DependencyLinkTypeValues.{key} en la configuración.");
             var lag = LagSeconds(d, rules);
-            var id = DependencyId(projectId, d.PredecessorUniqueId, d.SuccessorUniqueId, key, lag);
-            if (!seen.Add(id))
+
+            foreach (var pred in finalPredecessors)
             {
-                skipped.Add(new SkippedDependency(d, "relación duplicada (misma predecesora, sucesora, tipo y retardo)"));
-                continue;
+                foreach (var succ in initialSuccessors)
+                {
+                    var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, lag);
+                    if (!seen.Add(id))
+                    {
+                        skipped.Add(new SkippedDependency(d, $"relación duplicada ({pred.Source.UniqueId} → {succ.Source.UniqueId})"));
+                        continue;
+                    }
+
+                    // Registrar sustitución si es necesario
+                    if (pred.Source.UniqueId != d.PredecessorUniqueId || succ.Source.UniqueId != d.SuccessorUniqueId)
+                    {
+                        substituted.Add((d, d.PredecessorUniqueId, d.SuccessorUniqueId, pred.Source.UniqueId, succ.Source.UniqueId,
+                            $"{predecessor.Source.Name} → {pred.Source.Name}; {successor.Source.Name} → {succ.Source.Name}"));
+                    }
+
+                    planned.Add(new PlannedDependency(d, id, pred, succ, key, value, lag));
+                }
             }
-            planned.Add(new PlannedDependency(d, id, predecessor, successor, key, value, lag));
         }
-        if (settings.DependencyMaxCount is { } max) planned = planned.Take(max).ToList();
-        return new DependencyPlan(planned, skipped);
+
+        if (settings.DependencyMaxCount is { } max) 
+            planned = planned.Take(max).ToList();
+
+        return new DependencyPlan(planned, skipped, substituted);
     }
 
     private static CalendarImportException Fail(string message) => new(ImportExitCodes.Dependencies, Stage, message);
@@ -148,6 +247,21 @@ public sealed class ProjectDependencyImporter
         var taskPlan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
         var plan = DependencyImportPlanner.Build(project, taskPlan, _settings.DurationRules, _settings, projectId);
         var skipped = plan.Skipped.ToList();
+        
+        // Registrar sustituciones (dependencias con tareas resumen que fueron reemplazadas)
+        if (plan.Substituted.Count > 0)
+        {
+            _out.WriteLine("[Dependency substitutions]");
+            foreach (var (original, oldPred, oldSucc, newPred, newSucc, reason) in plan.Substituted)
+            {
+                var oldPredName = project.Tasks.FirstOrDefault(t => t.UniqueId == oldPred)?.Name ?? $"({oldPred})";
+                var oldSuccName = project.Tasks.FirstOrDefault(t => t.UniqueId == oldSucc)?.Name ?? $"({oldSucc})";
+                var newPredName = project.Tasks.FirstOrDefault(t => t.UniqueId == newPred)?.Name ?? $"({newPred})";
+                var newSuccName = project.Tasks.FirstOrDefault(t => t.UniqueId == newSucc)?.Name ?? $"({newSucc})";
+                _out.WriteLine($"  {oldPredName} ({oldPred}) → {oldSuccName} ({oldSucc})  ⇒  {newPredName} ({newPred}) → {newSuccName} ({newSucc})");
+            }
+            _out.WriteLine();
+        }
 
         // Las dos tareas de cada dependencia tienen que existir ya en Dataverse.
         var before = (await _tasks.ReadTasksAsync(projectId, ct).ConfigureAwait(false)).ToDictionary(t => t.Id);

@@ -142,7 +142,10 @@ public sealed class ProjectImportOrchestrator
                 throw new CalendarImportException(ImportExitCodes.Functional, stage, $"{MppProjectReader.PropTitle} está vacío; no se puede nombrar el proyecto.");
             var mppCalendar = MppCalendarResolver.Resolve(project);
             var weekly = MppCalendarNormalizer.NormalizeBase(mppCalendar);
-            var workWeeks = _settings.ApplyWorkWeeks ? MppCalendarNormalizer.NormalizeWorkWeeks(mppCalendar, warnings) : [];
+            var normalized = _settings.ApplyWorkWeeks ? MppCalendarNormalizer.NormalizeWorkWeeks(mppCalendar, warnings) : [];
+            var projectStartDate = project.StartDate.HasValue ? DateOnly.FromDateTime(project.StartDate.Value) : (DateOnly?)null;
+            var filterResult = WorkWeekFilterService.Filter(normalized, projectStartDate, warnings);
+            var workWeeks = filterResult.Filtered;
             var exceptions = _settings.ApplyCalendarExceptions ? MppExceptionNormalizer.Normalize(project, mppCalendar, _settings, warnings) : [];
             exceptionCount = exceptions.Count;
 
@@ -159,6 +162,15 @@ public sealed class ProjectImportOrchestrator
             Line("UniqueId", mppCalendar.UniqueId.ToString());
             Line("Pattern", weekly.DisplayPattern);
             Line("Fingerprint", weekly.Fingerprint[..16] + "...");
+            if (_settings.ApplyWorkWeeks && filterResult.TotalCount > 0)
+            {
+                _out.WriteLine();
+                _out.WriteLine("WorkWeeks (filtered by project start date)");
+                Line("Total", filterResult.TotalCount.ToString());
+                if (filterResult.DiscardedCount > 0) Line("Discarded", filterResult.DiscardedCount.ToString());
+                if (filterResult.TrimmedCount > 0) Line("Trimmed", filterResult.TrimmedCount.ToString());
+                Line("Applied", filterResult.Filtered.Count.ToString());
+            }
             ImportStateService.MarkStage(state, ImportStages.CalendarResolution);
             Save();
 
@@ -169,7 +181,7 @@ public sealed class ProjectImportOrchestrator
 
             // [3/8] Calendar Template
             stage = ImportStages.CalendarTemplateProvisioning;
-            var template = await ResolveTemplateAsync(state, weekly, cancellationToken).ConfigureAwait(false);
+            var template = await ResolveTemplateAsync(state, weekly, mppCalendar, project.Title!, request, cancellationToken).ConfigureAwait(false);
             cal.CalendarTemplateId = template.Id;
             cal.CalendarTemplateName = template.Name;
             ImportStateService.MarkStage(state, stage);
@@ -214,7 +226,12 @@ public sealed class ProjectImportOrchestrator
                 }
                 else
                 {
-                    var created = await _projects.CreateProjectAsync(project.Title!, project.StartDate, template, mppGuid, Path.GetFileName(request.JsonPath), cancellationToken).ConfigureAwait(false);
+                    const int timeZoneCode = 105;  // Madrid
+                    var startDateUtc = project.StartDate is { } start 
+                        ? TimeZoneHelper.ConvertMppToUtc(start, timeZoneCode)
+                        : (DateTime?)null;
+                    
+                    var created = await _projects.CreateProjectAsync(project.Title!, startDateUtc, template, mppGuid, Path.GetFileName(request.JsonPath), cancellationToken).ConfigureAwait(false);
                     proj.ProjectId = created.ProjectId;
                     proj.ProjectName = created.ProjectName;
                     proj.DefaultBucketId = created.DefaultBucketId;
@@ -222,6 +239,11 @@ public sealed class ProjectImportOrchestrator
                     state.ProjectId = created.ProjectId;                       // compatibilidad con el flujo de tareas existente
                     if (created.DefaultBucketId is { } b) state.BucketId = b;
                     projectResult = "CREATED";
+                    
+                    if (project.StartDate is { } projectStartMpp)
+                    {
+                        _out.WriteLine($"  Start date        : {TimeZoneHelper.FormatMppWithUtcFull(projectStartMpp, timeZoneCode)}");
+                    }
                 }
             }
             ImportStateService.MarkStage(state, stage);
@@ -289,8 +311,19 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[6/8] WorkWeeks");
             if (_settings.ApplyWorkWeeks)
             {
-                try { await new ProjectWorkWeekImporter(_calendars).ApplyAsync(info.CalendarId, workWeeks, cal, workWeekCounters, Save, cancellationToken).ConfigureAwait(false); }
-                finally { PrintCounters(workWeekCounters); }
+                Line("Total", filterResult.TotalCount.ToString());
+                if (filterResult.DiscardedCount > 0) Line("Discarded (before project start)", filterResult.DiscardedCount.ToString());
+                if (filterResult.TrimmedCount > 0) Line("Trimmed (start date adjusted)", filterResult.TrimmedCount.ToString());
+                Line("Filtered", filterResult.Filtered.Count.ToString());
+                if (filterResult.Filtered.Count > 0)
+                {
+                    try { await new ProjectWorkWeekImporter(_calendars).ApplyAsync(info.CalendarId, workWeeks, cal, workWeekCounters, Save, cancellationToken).ConfigureAwait(false); }
+                    finally { PrintCounters(workWeekCounters); }
+                }
+                else
+                {
+                    Line("Result", "No WorkWeeks to apply");
+                }
                 ImportStateService.MarkStage(state, stage);
                 Save();
             }
@@ -410,7 +443,8 @@ public sealed class ProjectImportOrchestrator
     }
 
     /// <summary>Siempre se resuelve por configuración (solo lectura). Si el proyecto ya se creó con otra plantilla, se detiene.</summary>
-    private async Task<CalendarTemplateResolution> ResolveTemplateAsync(ImportState state, NormalizedCalendar weekly, CancellationToken ct)
+    private async Task<CalendarTemplateResolution> ResolveTemplateAsync(ImportState state, NormalizedCalendar weekly, 
+        MppCalendar mppCalendar, string projectTitle, CalendarImportRequest request, CancellationToken ct)
     {
         var cal = state.Calendar!;
         var resolved = await new CalendarTemplateResolver(_templates, _settings).ResolveAsync(weekly, ct).ConfigureAwait(false);

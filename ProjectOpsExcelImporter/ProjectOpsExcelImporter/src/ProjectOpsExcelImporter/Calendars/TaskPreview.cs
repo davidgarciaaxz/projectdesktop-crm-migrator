@@ -43,8 +43,15 @@ public static class TaskPreview
 
         var dependencyPlan = DependencyImportPlanner.Build(project, plan, settings.DurationRules, settings, project.ProjectGuid ?? Guid.Empty);
         output.WriteLine();
-        output.WriteLine($"Dependencias en el JSON: {project.Dependencies.Count}; entre las tareas seleccionadas se aplicarían {dependencyPlan.Dependencies.Count}; omitidas {dependencyPlan.Skipped.Count}" +
-                         (settings.IncludeSummaryDependencies ? string.Empty : " (las que enlazan con tareas resumen se omiten salvo --summary-dependencies true)"));
+        var substitutedCount = dependencyPlan.Substituted.Count;
+        output.WriteLine($"Dependencias en el JSON: {project.Dependencies.Count}; entre las tareas seleccionadas se aplicarían {dependencyPlan.Dependencies.Count}; " +
+                         $"sustituidas (tareas resumen): {substitutedCount}; omitidas {dependencyPlan.Skipped.Count}");
+        if (substitutedCount > 0)
+        {
+            foreach (var (_, oldPred, oldSucc, newPred, newSucc, reason) in dependencyPlan.Substituted.Take(5))
+                output.WriteLine($"  sustituida: {oldPred} → {oldSucc} ⇒ {newPred} → {newSucc} ({reason})");
+            if (substitutedCount > 5) output.WriteLine($"  ... y {substitutedCount - 5} más sustituidas");
+        }
         foreach (var group in dependencyPlan.Skipped.GroupBy(s => s.Reason))
             output.WriteLine($"  omitidas {group.Count(),5}: {group.Key}");
         var sample = dependencyPlan.Dependencies.FirstOrDefault(d => d.LagSeconds != 0) ?? dependencyPlan.Dependencies.FirstOrDefault();

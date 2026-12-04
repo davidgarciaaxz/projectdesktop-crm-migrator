@@ -1,0 +1,136 @@
+[Task]
+      MPP UniqueID          : 5
+      Name                  : FACTURACION
+      MPP Start / Finish    : 2026-11-16 19:00 / 2026-11-27 11:30
+      PO before             : 2026-11-16 19:00Z / 2026-11-27 11:30Z
+      PO after              : 2026-11-16 19:00Z / 2026-12-16 14:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 7
+      Name                  : Cobro PDR
+      MPP Start / Finish    : 2026-11-27 11:30 / 2026-11-27 11:30
+      PO before             : 2026-11-27 11:30Z / 2026-11-27 11:30Z
+      PO after              : 2026-12-16 14:00Z / 2026-12-16 14:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 9
+      Name                  : Cobro CDR
+      MPP Start / Finish    : 2026-11-27 11:30 / 2026-11-27 11:30
+      PO before             : 2026-11-27 11:30Z / 2026-11-27 11:30Z
+      PO after              : 2026-12-16 14:00Z / 2026-12-16 14:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 11
+      Name                  : Cobro Aceptacion
+      MPP Start / Finish    : 2026-11-27 11:30 / 2026-11-27 11:30
+      PO before             : 2026-11-27 11:30Z / 2026-11-27 11:30Z
+      PO after              : 2026-12-16 14:00Z / 2026-12-16 14:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 12
+      Name                  : GESTION
+      MPP Start / Finish    : 2026-10-05 09:00 / 2027-06-24 13:00
+      PO before             : 2026-12-03 07:00Z / 2027-09-08 13:30Z
+      PO after              : 2026-12-03 07:00Z / 2027-09-09 12:30Z
+      Result vs MPP         : DIFFERENCE
+----
+[Task]
+      MPP UniqueID          : 214
+      Name                  : Viajes de Gestión
+      MPP Start / Finish    : 2027-06-23 12:00 / 2027-06-24 13:00
+      PO before             : 2027-06-23 12:00Z / 2027-06-24 11:00Z
+      PO after              : 2027-09-08 13:30Z / 2027-09-09 12:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 215
+      Name                  : Viajes entre sedes
+      MPP Start / Finish    : 2027-06-23 12:00 / 2027-06-24 13:00
+      PO before             : 2027-06-23 12:00Z / 2027-06-24 11:00Z
+      PO after              : 2027-09-08 13:30Z / 2027-09-09 12:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 216
+      Name                  : Viajes a Navantia
+      MPP Start / Finish    : 2027-06-23 12:00 / 2027-06-24 13:00
+      PO before             : 2027-06-23 12:00Z / 2027-06-24 11:00Z
+      PO after              : 2027-09-08 13:30Z / 2027-09-09 12:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 14
+      Name                  : DESARROLLO
+      MPP Start / Finish    : 2026-10-05 09:00 / 2027-02-02 08:30
+      PO before             : 2026-12-03 07:00Z / 2027-02-02 08:30Z
+      PO after              : 2026-12-03 07:00Z / 2027-02-18 07:30Z
+      Result vs MPP         : DIFFERENCE
+----
+[Task]
+      MPP UniqueID          : 110
+      Name                  : Validación
+      MPP Start / Finish    : 2027-01-21 09:30 / 2027-02-02 08:30
+      PO before             : 2027-01-21 09:30Z / 2027-02-02 08:30Z
+      PO after              : 2027-02-08 12:00Z / 2027-02-18 07:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 297
+      Name                  : Preparación FAT
+      MPP Start / Finish    : 2027-01-21 09:30 / 2027-01-25 11:00
+      PO before             : 2027-01-21 09:30Z / 2027-01-25 11:00Z
+      PO after              : 2027-02-08 12:00Z / 2027-02-10 10:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 111
+      Name                  : Realizar las pruebas de validacion con el cliente (FAT)
+      MPP Start / Finish    : 2027-01-25 11:00 / 2027-02-01 09:30
+      PO before             : 2027-01-25 11:00Z / 2027-02-01 09:30Z
+      PO after              : 2027-02-10 10:00Z / 2027-02-17 08:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 113
+      Name                  : DDP
+      MPP Start / Finish    : 2027-02-01 09:30 / 2027-02-02 08:30
+      PO before             : 2027-02-01 09:30Z / 2027-02-02 08:30Z
+      PO after              : 2027-02-17 08:30Z / 2027-02-18 07:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 411
+      Name                  : OPCIONES
+      MPP Start / Finish    : 2027-02-01 09:30 / 2027-04-19 13:00
+      PO before             : 2027-02-01 09:30Z / 2027-04-19 13:00Z
+      PO after              : 2027-02-17 08:30Z / 2027-04-19 13:00Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 425
+      Name                  : Apoyo Proceso Encriptación Tipo 1
+      MPP Start / Finish    : 2027-02-01 09:30 / 2027-02-26 09:00
+      PO before             : 2027-02-01 09:30Z / 2027-02-26 09:00Z
+      PO after              : 2027-02-17 08:30Z / 2027-03-16 11:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 426
+      Name                  : Mano de Obra apoyo Navantia
+      MPP Start / Finish    : 2027-02-01 09:30 / 2027-02-26 09:00
+      PO before             : 2027-02-01 09:30Z / 2027-02-26 09:00Z
+      PO after              : 2027-02-17 08:30Z / 2027-03-16 11:30Z
+      Result vs MPP         : DIFFERENCE (it matched before)
+----
+[Task]
+      MPP UniqueID          : 518
+      Name                  : Viajes
+      MPP Start / Finish    : 2029-01-04 16:30 / 2029-01-15 15:30
+      PO before             : 2029-01-05 07:00Z / 2029-01-15 15:02Z
+      PO after              : 2029-01-05 07:30Z / 2029-01-15 15:32Z
+      Result vs MPP         : DIFFERENCE
+----

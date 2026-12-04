@@ -1,0 +1,192 @@
+      Failed      : 0
+
+[Tasks] Basic task structure (name, hierarchy, start, duration; no dependencies, resources, assignments, costs or progress)
+      Selected            : 61 (20 summary, 41 leaf, of which 9 milestones; 0 added as ancestors)
+      [18:52:13.087] HTTP GET   msdyn_projectbuckets?$select=msdyn_projectbucketid&$filter=_msdyn_project_value eq c9ff8c2d-42ef-f111-84e9-7ced8d47b14e&$top=1 -> 200 (75 ms)
+      [18:52:13.155] HTTP GET   msdyn_projecttasks?$select=msdyn_projecttaskid&$filter=_msdyn_project_value eq c9ff8c2d-42ef-f111-84e9-7ced8d47b14e&$top=5000 -> 200 (66 ms)
+      Existing            : 0 already in Dataverse (not recreated)
+----
+      MPP UniqueID        : 1
+      Name                : HITOS CONTRACTUALES
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2026-11-16 19:00
+      MPP Finish          : 2026-11-17 16:00   (comparison only; not sent)
+      MPP Duration        : 1 Days
+----
+      MPP UniqueID        : 5
+      Name                : FACTURACION
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2026-11-16 19:00
+      MPP Finish          : 2026-11-27 11:30   (comparison only; not sent)
+      MPP Duration        : 9 Days
+----
+      MPP UniqueID        : 12
+      Name                : GESTION
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2026-10-05 09:00
+      MPP Finish          : 2027-06-24 13:00   (comparison only; not sent)
+      MPP Duration        : 180 Days
+----
+      MPP UniqueID        : 214
+      Name                : Viajes de Gestión
+      Parent              : 12 (GESTION)
+      Kind                : summary
+      MPP Start           : 2027-06-23 12:00
+      MPP Finish          : 2027-06-24 13:00   (comparison only; not sent)
+      MPP Duration        : 1 Days
+----
+      MPP UniqueID        : 14
+      Name                : DESARROLLO
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2026-10-05 09:00
+      MPP Finish          : 2027-02-02 08:30   (comparison only; not sent)
+      MPP Duration        : 80 Days
+----
+      MPP UniqueID        : 108
+      Name                : Instalación
+      Parent              : 14 (DESARROLLO)
+      Kind                : summary
+      MPP Start           : 2026-10-05 09:00
+      MPP Finish          : 2026-11-03 11:00   (comparison only; not sent)
+      MPP Duration        : 21 Days
+----
+      MPP UniqueID        : 110
+      Name                : Validación
+      Parent              : 14 (DESARROLLO)
+      Kind                : summary
+      MPP Start           : 2027-01-21 09:30
+      MPP Finish          : 2027-02-02 08:30   (comparison only; not sent)
+      MPP Duration        : 8 Days
+----
+      MPP UniqueID        : 411
+      Name                : OPCIONES
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2027-02-01 09:30
+      MPP Finish          : 2027-04-19 13:00   (comparison only; not sent)
+      MPP Duration        : 55 Days
+----
+      MPP UniqueID        : 425
+      Name                : Apoyo Proceso Encriptación Tipo 1
+      Parent              : 411 (OPCIONES)
+      Kind                : summary
+      MPP Start           : 2027-02-01 09:30
+      MPP Finish          : 2027-02-26 09:00   (comparison only; not sent)
+      MPP Duration        : 20 Days
+----
+      MPP UniqueID        : 418
+      Name                : Apoyo JITC
+      Parent              : 411 (OPCIONES)
+      Kind                : summary
+      MPP Start           : 2027-03-30 08:30
+      MPP Finish          : 2027-04-19 13:00   (comparison only; not sent)
+      MPP Duration        : 15 Days
+----
+      MPP UniqueID        : 491
+      Name                : APOYO TECNICO EN NAVANTIA
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2027-09-06 10:00
+      MPP Finish          : 2029-01-15 15:30   (comparison only; not sent)
+      MPP Duration        : 312.875 Days
+----
+      MPP UniqueID        : 493
+      Name                : StW Buque 6
+      Parent              : 491 (APOYO TECNICO EN NAVANTIA)
+      Kind                : summary
+      MPP Start           : 2027-09-06 10:00
+      MPP Finish          : 2027-09-16 10:00   (comparison only; not sent)
+      MPP Duration        : 7 Days
+----
+      MPP UniqueID        : 510
+      Name                : StW Buque 7
+      Parent              : 491 (APOYO TECNICO EN NAVANTIA)
+      Kind                : summary
+      MPP Start           : 2028-01-12 11:30
+      MPP Finish          : 2028-01-28 13:30   (comparison only; not sent)
+      MPP Duration        : 12.875 Days
+----
+      MPP UniqueID        : 516
+      Name                : StW Buque 8
+      Parent              : 491 (APOYO TECNICO EN NAVANTIA)
+      Kind                : summary
+      MPP Start           : 2028-12-20 10:00
+      MPP Finish          : 2029-01-15 15:30   (comparison only; not sent)
+      MPP Duration        : 12.875 Days
+----
+      MPP UniqueID        : 492
+      Name                : APOYO TECNICO EN KSA
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2030-10-02 09:00
+      MPP Finish          : 2031-02-10 13:00   (comparison only; not sent)
+      MPP Duration        : 88 Days
+----
+      MPP UniqueID        : 494
+      Name                : SAT Buque 6
+      Parent              : 492 (APOYO TECNICO EN KSA)
+      Kind                : summary
+      MPP Start           : 2030-10-02 09:00
+      MPP Finish          : 2030-10-11 13:30   (comparison only; not sent)
+      MPP Duration        : 8 Days
+----
+      MPP UniqueID        : 523
+      Name                : SAT Buque 7
+      Parent              : 492 (APOYO TECNICO EN KSA)
+      Kind                : summary
+      MPP Start           : 2031-01-29 14:00
+      MPP Finish          : 2031-02-10 13:00   (comparison only; not sent)
+      MPP Duration        : 8 Days
+----
+      MPP UniqueID        : 191
+      Name                : ROYALTIES Y OTROS GASTOS
+      Parent              : -
+      Kind                : summary
+      MPP Start           : 2026-09-28 09:00
+      MPP Finish          : 2028-12-12 11:30   (comparison only; not sent)
+      MPP Duration        : 510.3125 Days
+----
+      MPP UniqueID        : 198
+      Name                : Royalties LINPROs
+      Parent              : 191 (ROYALTIES Y OTROS GASTOS)
+      Kind                : summary
+      MPP Start           : 2027-07-26 11:00
+      MPP Finish          : 2028-12-12 11:30   (comparison only; not sent)
+      MPP Duration        : 306.875 Days
+----
+      MPP UniqueID        : 531
+      Name                : Ajustes PMO
+      Parent              : 191 (ROYALTIES Y OTROS GASTOS)
+      Kind                : summary
+      MPP Start           : 2026-09-28 09:00
+      MPP Finish          : 2026-09-28 09:00   (comparison only; not sent)
+      MPP Duration        : 0 Days
+----
+      PO Duration         : 1.0 days
+      Result              : DIFFERENCE (start date, finish date)
+
+[Tasks summary]
+      Tasks               : 61
+      MATCH / DIFFERENCE  : 38 / 23
+      Crossing exceptions : 6 tasks (MATCH 0, DIFFERENCE 6)
+----
+[Dependencies] Task dependencies (type and lag; no resources, assignments, costs or progress)
+      [18:53:20.113] HTTP GET   msdyn_projecttasks?$select=msdyn_projecttaskid,msdyn_subject,msdyn_scheduledstart,msdyn_scheduledend,msdyn_duration,msdyn_effort,msdyn_progress,msdyn_… -> 200 (65 ms)
+      Selected              : 19 dependencies to apply; 10 skipped (of 29 in the JSON)
+      Skipped               : 10: enlaza con una tarea resumen
+      [18:53:20.195] HTTP GET   msdyn_projecttaskdependencies?$select=msdyn_projecttaskdependencyid&$filter=_msdyn_project_value eq c9ff8c2d-42ef-f111-84e9-7ced8d47b14e&$top=5000 -> 200 (78 ms)
+      Existing              : 0 already in Dataverse (not recreated)
+      [18:53:20.500] HTTP POST  msdyn_CreateOperationSetV1 -> 200 (303 ms)
+----
+      PO after              : 2029-01-05 07:30Z / 2029-01-15 15:32Z
+      Result vs MPP         : DIFFERENCE
+
+[Dependencies summary]
+      Dependencies          : 19 (MATCH 19, DIFFERENCE 0); skipped 10
+      Tasks moved           : 19 of 61 changed their dates after the dependencies were created
+      Tasks vs MPP          : MATCH before 38 -> after 24 of 61
+----

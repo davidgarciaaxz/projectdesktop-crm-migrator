@@ -1,7 +1,34 @@
+# Build output
 bin/
 obj/
-.vs/
 *.user
+
+# Visual Studio
+.vs/
+.vscode/
+
+# Configuration and secrets
 appsettings.json
-import-state.json
+appsettings.*.json
+
+# Logs and temporary files
 *.log
+logs/
+
+# Import state and temporary files
+import-state*.json
+state-batch/
+*.tmp
+
+# Test artifacts
+test-output.txt
+*-dump*.json
+*-dump*.csv
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node modules (if any frontend code)
+node_modules/
+package-lock.json

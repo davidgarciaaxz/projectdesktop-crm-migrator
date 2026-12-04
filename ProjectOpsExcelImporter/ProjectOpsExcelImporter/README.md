@@ -36,7 +36,7 @@ cd ..\projectdesktop-crm-migrator\ProjectOpsExcelImporter\ProjectOpsExcelImporte
 | [md/CREATE-CALENDAR-TEMPLATE.md](md/CREATE-CALENDAR-TEMPLATE.md) | Crear plantillas de calendario |
 | [md/FLUJO-IMPORTACION.md](md/FLUJO-IMPORTACION.md) | Diagrama visual del proceso |
 | [md/README.md](md/README.md) | Especificaciones técnicas |
-| [md/SCRIPTS-importacion.md](md/SCRIPTS-importacion.md) | Detalles avanzados de scripts |
+| [md/COMANDOS-RAPIDOS.md](md/COMANDOS-RAPIDOS.md) | Referencia de comandos más usados (copy-paste) |
 
 ## 🛠️ Scripts Disponibles
 

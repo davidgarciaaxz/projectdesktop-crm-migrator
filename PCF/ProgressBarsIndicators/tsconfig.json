@@ -1,18 +1,7 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "outDir": "./out",
-    "rootDir": ".",
-    "typeRoots": ["../node_modules/@types", "./node_modules/@types"]
-  },
-  "include": [
-    "./**/*"
-  ],
-  "exclude": [
-    "./out",
-    "./node_modules",
-    "../ExecutionTaskBoard",
-    "../ProjectRiskMatrix",
-    "../ResourceCalendarViewer"
-  ]
+    "extends": "./node_modules/pcf-scripts/tsconfig_base.json",
+    "compilerOptions": {
+        "typeRoots": ["node_modules/@types"]
+    },
+    "exclude": ["**/__tests__/**", "node_modules"]
 }

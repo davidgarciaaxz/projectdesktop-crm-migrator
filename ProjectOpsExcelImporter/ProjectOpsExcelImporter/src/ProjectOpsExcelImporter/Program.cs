@@ -167,6 +167,13 @@ public static class Program
                     endDate: saveEnd, workingPeriods: savePeriods, workHourType: saveWorkHourType).ConfigureAwait(false);
                 return saveResult.StatusCode is null or (>= 200 and < 300) ? 0 : 1;
             }
+            if (command == "workweeks-test")
+            {
+                // Fase 0: comando de diagnóstico y prueba para WorkWeeks.
+                // Calcula los tramos de tiempo (TimeSlices) desde un JSON de proyecto MPP y los aplica
+                // al calendario de un proyecto específico. Sin --execute es dry-run.
+                return await WorkWeeksTestCommand.RunAsync(options, Console.Out, cts.Token).ConfigureAwait(false);
+            }
             if (command == "calendar-template-create-test")
             {
                 // EXPERIMENTAL y aislado: crea una msdyn_workhourtemplate con calendario de dos reglas semanales.

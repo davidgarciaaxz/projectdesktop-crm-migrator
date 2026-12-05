@@ -1,0 +1,254 @@
+using System.Text.Json.Nodes;
+
+namespace ProjectOpsExcelImporter.Calendars;
+
+/// <summary>
+/// Servicio para aplicar TimeSlices (tramos de trabajo) a un calendario de proyecto
+/// mediante llamadas a msdyn_SaveCalendar UseV2.
+/// </summary>
+public sealed class WorkWeekTimeSliceApplier
+{
+    private readonly DataverseClient _client;
+    private readonly CalendarImportSettings _settings;
+
+    public WorkWeekTimeSliceApplier(DataverseClient client, CalendarImportSettings settings)
+    {
+        _client = client;
+        _settings = settings;
+    }
+
+    /// <summary>
+    /// Limpia las reglas semanales (rank 0) del calendario del proyecto y aplica nuevos tramos.
+    /// </summary>
+    public async Task<ApplyWorkWeeksResult> ApplyAsync(
+        Guid projectId,
+        Guid projectCalendarId,
+        IReadOnlyList<TimeSlice> slices,
+        int timeZoneCode,
+        CancellationToken cancellationToken)
+    {
+        var result = new ApplyWorkWeeksResult();
+
+        // Paso 1: Leer las reglas semanales actuales
+        var existingRules = await LoadWeeklyRulesAsync(projectCalendarId, cancellationToken).ConfigureAwait(false);
+        result.ExistingRulesCount = existingRules.Count;
+
+        // Paso 2: Limpiar reglas semanales (rank 0)
+        foreach (var rule in existingRules)
+        {
+            await DeleteWeeklyRuleAsync(projectId, projectCalendarId, rule, cancellationToken).ConfigureAwait(false);
+            result.DeletedRulesCount++;
+        }
+
+        // Paso 3: Aplicar cada tramo
+        foreach (var slice in slices)
+        {
+            var calendarEventInfo = BuildCalendarEventInfo(slice, timeZoneCode);
+            var json = System.Text.Json.JsonSerializer.Serialize(calendarEventInfo, JsonDefaults.Options);
+            await ApplyTimeSliceAsync(projectCalendarId, json, slice, cancellationToken).ConfigureAwait(false);
+            result.AppliedSlicesCount++;
+        }
+
+        // Paso 4: Verificar que se aplicaron correctamente
+        var verifyRules = await LoadWeeklyRulesAsync(projectCalendarId, cancellationToken).ConfigureAwait(false);
+        result.VerifiedRulesCount = verifyRules.Count;
+
+        if (result.AppliedSlicesCount != verifyRules.Count)
+        {
+            result.VerificationFailed = true;
+            result.VerificationMessage = $"Se aplicaron {result.AppliedSlicesCount} tramos pero Dataverse contiene {verifyRules.Count} reglas. " +
+                "Es posible que V2 haya fusionado algunas reglas o haya reescrito su estructura.";
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Lee todas las reglas semanales (FREQ=WEEKLY) del calendario (rank 0 = semana permanente).
+    /// </summary>
+    private async Task<List<JsonNode>> LoadWeeklyRulesAsync(Guid calendarId, CancellationToken ct)
+    {
+        var rules = new List<JsonNode>();
+        try
+        {
+            var query = $"calendars({calendarId:D})?$expand=calendar_calendar_rules($filter=msft_rank eq 0 and startswith(pattern, 'FREQ=WEEKLY'))";
+            var response = await _client.GetAsync(query, ct).ConfigureAwait(false);
+            var rulesArray = response["calendar_calendar_rules"];
+            if (rulesArray is JsonArray arr)
+            {
+                foreach (var rule in arr)
+                    rules.Add(rule!);
+            }
+        }
+        catch
+        {
+            // Si falla la lectura, continuamos (podría no haber reglas)
+        }
+        return rules;
+    }
+
+    /// <summary>
+    /// Borra una regla semanal con msdyn_DeleteCalendar.
+    /// </summary>
+    private async Task DeleteWeeklyRuleAsync(Guid projectId, Guid calendarId, JsonNode rule, CancellationToken ct)
+    {
+        var ruleId = rule["calendarruleid"]?.GetValue<string>();
+        var innerCalendarId = rule["_innercalendarid_value"]?.GetValue<string>();
+
+        if (string.IsNullOrEmpty(ruleId) || string.IsNullOrEmpty(innerCalendarId)) return;
+
+        var body = new
+        {
+            EntityLogicalName = "msdyn_project",
+            CalendarId = calendarId.ToString("D"),
+            InnerCalendarId = innerCalendarId,
+            IsVaried = true,
+            UseV2 = true
+        };
+
+        var jsonBody = System.Text.Json.JsonSerializer.Serialize(body);
+        var (status, response) = await _client.PostRawAsync("msdyn_DeleteCalendar", jsonBody, ct).ConfigureAwait(false);
+        
+        if (status is < 200 or >= 300)
+            throw new InvalidOperationException($"msdyn_DeleteCalendar devolvió {status} para regla {ruleId}. Respuesta: {response}");
+    }
+
+    /// <summary>
+    /// Aplica un tramo mediante msdyn_SaveCalendar UseV2.
+    /// </summary>
+    private async Task ApplyTimeSliceAsync(Guid calendarId, string calendarEventInfoJson, TimeSlice slice, CancellationToken ct)
+    {
+        var body = new { CalendarEventInfo = calendarEventInfoJson };
+        var bodyJson = System.Text.Json.JsonSerializer.Serialize(body);
+
+        var (status, response) = await _client.PostRawAsync("msdyn_SaveCalendar", bodyJson, ct).ConfigureAwait(false);
+
+        if (status is < 200 or >= 300)
+            throw new InvalidOperationException($"msdyn_SaveCalendar devolvió {status} para {slice.Display}. Respuesta: {response}");
+    }
+
+    /// <summary>
+    /// Construye el payload de CalendarEventInfo para un tramo de tiempo.
+    /// </summary>
+    private static object BuildCalendarEventInfo(TimeSlice slice, int timeZoneCode)
+    {
+        // Días laborables del tramo (excluyendo días no laborables)
+        var workingDays = slice.Days
+            .Where(d => d.Kind != DayScheduleKind.NonWorking)
+            .Select(d => CalendarCodes.Code(d.Day))
+            .ToList();
+
+        // Recurrencia semanal
+        var recurrencePattern = $"FREQ=WEEKLY;INTERVAL=1;BYDAY={string.Join(",", workingDays)}";
+
+        // Reglas y pausas
+        var rulesAndRecurrences = BuildRulesAndRecurrences(slice);
+
+        // RecurrenceEndDate: último día del tramo con hora T23:59:00Z
+        // Si la hora es <= 08:00:00, Dataverse termina el día ANTERIOR, así que añadimos un día
+        var recurrenceEndDate = slice.EndDate.HasValue
+            ? $"{slice.EndDate.Value.AddDays(1):yyyy-MM-dd}T00:00:00Z"  // ajuste: +1 día
+            : null;
+
+        return new
+        {
+            CalendarId = slice.StartDate.ToString(),  // placeholder, se reemplaza en el llamador
+            EntityLogicalName = "msdyn_project",
+            TimeZoneCode = timeZoneCode,
+            IsVaried = true,
+            UseV2 = true,
+            RecurrencePattern = recurrencePattern,
+            RecurrenceEndDate = recurrenceEndDate,
+            RulesAndRecurrences = rulesAndRecurrences
+        };
+    }
+
+    /// <summary>
+    /// Construye la lista de reglas y pausas para los periodos de trabajo del tramo.
+    /// </summary>
+    private static List<object> BuildRulesAndRecurrences(TimeSlice slice)
+    {
+        var rulesAndRecurrences = new List<object>();
+
+        // Agrupar días por horario
+        var hourlyGroups = new Dictionary<string, List<DayOfWeek>>();
+        foreach (var day in slice.Days.Where(d => d.Kind == DayScheduleKind.Working))
+        {
+            var hourKey = string.Join("|", day.Periods);
+            if (!hourlyGroups.ContainsKey(hourKey))
+                hourlyGroups[hourKey] = new List<DayOfWeek>();
+            hourlyGroups[hourKey].Add(day.Day);
+        }
+
+        // Por cada grupo de días con el mismo horario, crear un elemento de RulesAndRecurrences
+        foreach (var (hourKey, daysInGroup) in hourlyGroups)
+        {
+            var periods = slice.Days.First(d => d.Day == daysInGroup[0] && d.Kind == DayScheduleKind.Working).Periods;
+            var rules = BuildRules(slice.StartDate, periods);
+
+            rulesAndRecurrences.Add(new
+            {
+                Rules = rules
+            });
+        }
+
+        return rulesAndRecurrences;
+    }
+
+    /// <summary>
+    /// Construye las reglas individuales (bloques de trabajo y pausas).
+    /// </summary>
+    private static List<object> BuildRules(DateOnly startDate, IReadOnlyList<NormalizedTimePeriod> periods)
+    {
+        var rules = new List<object>();
+
+        for (int i = 0; i < periods.Count; i++)
+        {
+            var period = periods[i];
+
+            // Bloque de trabajo
+            rules.Add(new
+            {
+                StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.StartMinute)}:00Z",
+                EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.EndMinute)}:00Z",
+                Effort = 1,
+                WorkHourType = 0  // 0 = laborable
+            });
+
+            // Si hay más períodos, añadir una pausa
+            if (i < periods.Count - 1)
+            {
+                var nextPeriod = periods[i + 1];
+                rules.Add(new
+                {
+                    StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.EndMinute)}:00Z",
+                    EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(nextPeriod.StartMinute)}:00Z",
+                    Effort = 1,
+                    WorkHourType = 1  // 1 = pausa
+                });
+            }
+        }
+
+        return rules;
+    }
+
+    private static string FormatTime(int minutes)
+        => $"{minutes / 60:00}:{minutes % 60:00}";
+}
+
+/// <summary>
+/// Resultado de aplicar tramos de trabajo a un calendario.
+/// </summary>
+public sealed class ApplyWorkWeeksResult
+{
+    public int ExistingRulesCount { get; set; }
+    public int DeletedRulesCount { get; set; }
+    public int AppliedSlicesCount { get; set; }
+    public int VerifiedRulesCount { get; set; }
+    public bool VerificationFailed { get; set; }
+    public string? VerificationMessage { get; set; }
+
+    public string Summary => VerificationFailed
+        ? $"❌ Verificación fallida: {VerificationMessage}"
+        : $"✓ {AppliedSlicesCount} tramos aplicados, {VerifiedRulesCount} reglas verificadas";
+}

@@ -10,7 +10,7 @@
     <Descriptions>
       <Description description="PCF Control for displaying up to 5 progress bars with color-coded thresholds based on numeric data fields. Displays values as percentages with customizable labels and threshold indicators." languagecode="1033" />
     </Descriptions>
-    <Version>1.0.0.0</Version>
+    <Version>1.0.0.3</Version>
     <!-- Solution Package Type: Unmanaged(0)/Managed(1)/Both(2)-->
     <Managed>2</Managed>
     <Publisher>

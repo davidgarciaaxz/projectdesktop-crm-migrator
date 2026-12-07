@@ -180,6 +180,72 @@ public static class OperationSetExperiments
     }
 
     /// <summary>Una única línea de estimación de coste (ajuste) en una tarea, con la clasificación indicada. Sin execute solo muestra el cuerpo.</summary>
+    /// <summary>
+    /// Prueba aislada: fija msdyn_taskcalendarid (y opcionalmente msdyn_ignoreresourcecalendar) de UNA tarea con msdyn_PssUpdateV2
+    /// y lee la tarea antes y después.
+    /// Sin execute solo lee. Si la API rechaza la petición, muestra el error exacto.
+    /// </summary>
+    public static async Task<int> TaskCalendarTestAsync(
+        DataverseClient client, Guid projectId, Guid taskId, string calendarId, bool? ignoreResourceCalendar, bool execute, TextWriter o, CancellationToken ct)
+    {
+        const string Fields = "msdyn_subject,msdyn_taskcalendarid,msdyn_ignoreresourcecalendar,msdyn_scheduledstart,msdyn_scheduledend,"
+            + "msdyn_duration,msdyn_effort";
+        async Task PrintTaskAsync(string title)
+        {
+            var t = await client.GetAsync($"msdyn_projecttasks({taskId:D})?$select={Fields}", ct).ConfigureAwait(false);
+            o.WriteLine($"{title}: {t["msdyn_subject"]}");
+            foreach (var f in Fields.Split(',').Skip(1)) o.WriteLine($"  {f,-30}: {t[f]}");
+        }
+        var entity = new JsonObject
+        {
+            ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projecttask",
+            ["msdyn_projecttaskid"] = taskId.ToString("D"),
+            ["msdyn_taskcalendarid"] = calendarId
+        };
+        if (ignoreResourceCalendar is { } ignore) entity["msdyn_ignoreresourcecalendar"] = ignore;
+        o.WriteLine(entity.ToJsonString(JsonDefaults.Options));
+        await PrintTaskAsync("Antes").ConfigureAwait(false);
+        if (!execute) { o.WriteLine("Dry-run: no se ha escrito nada (use --execute true)."); return 0; }
+        Guid operationSetId = Guid.Empty;
+        try
+        {
+            var set = await client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
+            {
+                ["ProjectId"] = projectId.ToString("D"),
+                ["Description"] = "Prueba: calendario de la tarea"
+            }, ct).ConfigureAwait(false);
+            operationSetId = JsonHelpers.RequiredGuid(set, "OperationSetId", "msdyn_operationsetid");
+            PssOperationSets.Register(operationSetId, "prueba calendario de tarea");
+            await client.PostActionAsync("msdyn_PssUpdateV2", new JsonObject
+            {
+                ["EntityCollection"] = new JsonArray { entity },
+                ["OperationSetId"] = operationSetId.ToString("D")
+            }, ct).ConfigureAwait(false);
+            var executeBody = new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") };
+            await client.PostActionAsync("msdyn_ExecuteOperationSetV1", executeBody, ct).ConfigureAwait(false);
+            await PssOperationSets.WaitForCompletedAsync(client, operationSetId, 180, ct).ConfigureAwait(false);
+            o.WriteLine($"OperationSet {operationSetId:D}: Completed.");
+        }
+        catch (Exception ex)
+        {
+            o.WriteLine($"RECHAZADO O FALLIDO (OperationSet {operationSetId:D}): {ex.Message}");
+            if (operationSetId != Guid.Empty)
+            {
+                var url = $"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value";
+                var set = await client.GetAsync(url, ct).ConfigureAwait(false);
+                o.WriteLine($"  estado: {PssOperationSets.StatusName(set["msdyn_status"]?.GetValue<int>())}; psserrorlog: {set["_msdyn_psserrorlog_value"]}");
+                if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
+                {
+                    var log = await client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
+                    o.WriteLine($"  {log["msdyn_errorcode"]}: {log["msdyn_log"]}");
+                }
+            }
+        }
+        await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+        await PrintTaskAsync("Después").ConfigureAwait(false);
+        return 0;
+    }
+
     public static async Task<int> CreateCostAdjustmentTestAsync(
         CalendarImportSettings settings, DataverseClient client, Guid projectId, Guid taskId, int classification, decimal amount, string description,
         bool execute, TextWriter o, CancellationToken ct)

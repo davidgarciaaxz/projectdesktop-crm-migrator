@@ -244,6 +244,52 @@ public sealed class DataverseClient : IDisposable
         return ((int)response.StatusCode, body);
     }
 
+    /// <summary>
+    /// POST $batch (multipart/mixed) de creaciones (POST a un conjunto de entidades), dentro de un changeset atómico o como peticiones sueltas.
+    /// Devuelve el código HTTP del lote y el cuerpo completo (el estado de cada petición va dentro) sin lanzar excepción. En dry-run, se omite.
+    /// </summary>
+    public async Task<(int StatusCode, string Body)> PostBatchAsync(
+        IReadOnlyList<(string EntitySet, JsonObject Body)> requests, bool changeSet, CancellationToken cancellationToken)
+    {
+        if (_dryRun)
+        {
+            Console.WriteLine($"[DRY-RUN] Se omite POST $batch ({requests.Count} peticiones)");
+            return (200, string.Empty);
+        }
+
+        const string Crlf = "\r\n";
+        var batchId = $"batch_{Guid.NewGuid():N}";
+        var changeSetId = $"changeset_{Guid.NewGuid():N}";
+        var text = new StringBuilder();
+        void Part(int contentId, string entitySet, JsonObject body)
+        {
+            text.Append("Content-Type: application/http").Append(Crlf).Append("Content-Transfer-Encoding: binary").Append(Crlf);
+            if (changeSet) text.Append($"Content-ID: {contentId}").Append(Crlf);
+            text.Append(Crlf).Append($"POST {_http.BaseAddress}{entitySet} HTTP/1.1").Append(Crlf);
+            text.Append("Content-Type: application/json; type=entry").Append(Crlf).Append(Crlf);
+            text.Append(body.ToJsonString(JsonDefaults.Options)).Append(Crlf);
+        }
+        text.Append($"--{batchId}").Append(Crlf);
+        if (changeSet) text.Append($"Content-Type: multipart/mixed; boundary={changeSetId}").Append(Crlf).Append(Crlf);
+        for (var i = 0; i < requests.Count; i++)
+        {
+            if (changeSet) text.Append($"--{changeSetId}").Append(Crlf);
+            else if (i > 0) text.Append($"--{batchId}").Append(Crlf);
+            Part(i + 1, requests[i].EntitySet, requests[i].Body);
+        }
+        if (changeSet) text.Append($"--{changeSetId}--").Append(Crlf);
+        text.Append($"--{batchId}--").Append(Crlf);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "$batch") { Content = new StringContent(text.ToString(), Encoding.UTF8) };
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse($"multipart/mixed; boundary={batchId}");
+        var token = await _tokens.GetTokenAsync(cancellationToken).ConfigureAwait(false);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        LogHttp(request.Method.Method, request.RequestUri, (int)response.StatusCode, watch.ElapsedMilliseconds);
+        return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+    }
+
     /// <summary>PATCH sobre un registro existente (If-Match: * evita que actúe como upsert/creación). En dry-run, se omite.</summary>
     public async Task PatchAsync(string relativeUrl, JsonObject body, CancellationToken cancellationToken)
     {

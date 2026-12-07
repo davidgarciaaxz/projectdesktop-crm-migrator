@@ -203,6 +203,18 @@ public static class Program
                 return await OperationSetExperiments.TaskCalendarTestAsync(
                     tcClient, tcProjectId, tcTaskId, tcTemplate, tcIgnore, tcExecute, Console.Out, cts.Token).ConfigureAwait(false);
             }
+            if (command == "perf-test")
+            {
+                // EXPERIMENTAL y aislado: mide 60 líneas de gasto "PERF-TEST" (secuencial, $batch, $batch paralelos) en un proyecto de prueba.
+                // Sin --execute true solo lee; --cleanup true --execute true borra las líneas PERF-TEST del proyecto.
+                var pfSettings = AppSettings.Load(Required(options, "config"));
+                pfSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var pfProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                var pfExecute = options.TryGetValue("execute", out var pfExecuteText) && pfExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var pfCleanup = options.TryGetValue("cleanup", out var pfCleanupText) && pfCleanupText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var pfClient = new DataverseClient(pfSettings, dryRun: !pfExecute);
+                return await OperationSetExperiments.PerfTestAsync(pfSettings.CalendarImport, pfClient, pfProjectId, pfExecute, pfCleanup, Console.Out, cts.Token).ConfigureAwait(false);
+            }
             if (command == "labor-adjust-remove")
             {
                 // Borra todas las líneas "Ajuste reparto MO MPP" (Expense) del proyecto del fichero --state. Sin --execute true solo informa.
@@ -623,6 +635,7 @@ public static class Program
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
     import ... [--labor-adjust true|false]   (por defecto false: implica --labor-costs; al final, leyendo Project Operations, crea por tarea hoja y mes líneas de estimación de coste Expense "Ajuste reparto MO MPP" = coste de trabajo del MPP - msdyn_plannedcost, repartido por las horas planificadas; idempotente (id determinista por tarea y mes; actualiza el importe o recrea la línea; borra las que ya no aplican); con --dry-run no escribe)
     task-calendar-test --config <fichero> --project-id <guid> --task-id <guid> [--template-id <guid-plantilla>] [--ignore-resource-calendar true|false] [--execute true]   (EXPERIMENTAL: fija la plantilla de horario (msdyn_taskworkhourtemplate) y/o ignorar el calendario del recurso de una tarea con msdyn_PssUpdateV2 y lee la tarea antes y después; sin --execute solo lee)
+    perf-test --config <fichero> --project-id <guid> [--cleanup true] [--execute true]   (EXPERIMENTAL: mide 60 líneas de gasto PERF-TEST en un proyecto de prueba: secuencial, $batch y $batch paralelos; --cleanup las borra; sin --execute solo lee)
     labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
     import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask con la API de planificación; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)

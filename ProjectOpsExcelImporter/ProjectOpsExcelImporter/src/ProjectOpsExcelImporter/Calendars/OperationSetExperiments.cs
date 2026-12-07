@@ -257,6 +257,120 @@ public static class OperationSetExperiments
         return 0;
     }
 
+    /// <summary>
+    /// Medida aislada en UN proyecto de prueba: 20 líneas de gasto "PERF-TEST" en secuencia, 20 en un $batch (changeset) y 20 en 4 $batch paralelos de 5,
+    /// todas en tareas distintas. Con cleanup borra las líneas PERF-TEST y compara los totales de líneas de coste y de venta con los de antes.
+    /// </summary>
+    public static async Task<int> PerfTestAsync(
+        CalendarImportSettings settings, DataverseClient client, Guid projectId, bool execute, bool cleanup, TextWriter o, CancellationToken ct)
+    {
+        const string Description = "PERF-TEST";
+        var inv = CultureInfo.InvariantCulture;
+        string InProject(string extra) => Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D} and {extra}");
+        async Task<int> CountAsync(string extra)
+        {
+            var r = await client.GetAsync($"msdyn_estimatelines?$select=msdyn_estimatelineid&$count=true&$top=1&$filter={InProject(extra)}", ct).ConfigureAwait(false);
+            return r["@odata.count"]?.GetValue<int>() ?? -1;
+        }
+        async Task PrintCountsAsync(string title)
+        {
+            var cost = await CountAsync("msdyn_transactiontypecode eq 192350000").ConfigureAwait(false);
+            var sales = await CountAsync("msdyn_transactiontypecode eq 192350005").ConfigureAwait(false);
+            var perf = await CountAsync($"msdyn_writeinproductdescription eq '{Description}'").ConfigureAwait(false);
+            o.WriteLine($"{title}: líneas de coste {cost}, líneas de venta {sales}, líneas {Description} {perf}");
+        }
+        async Task<List<Guid>> ReadPerfIdsAsync()
+        {
+            var r = await client.GetAsync($"msdyn_estimatelines?$select=msdyn_estimatelineid&$top=5000&$filter={InProject($"msdyn_writeinproductdescription eq '{Description}'")}", ct)
+                .ConfigureAwait(false);
+            return (r["value"] as JsonArray ?? []).Select(n => Guid.Parse(n!["msdyn_estimatelineid"]!.GetValue<string>())).ToList();
+        }
+
+        await PrintCountsAsync("Antes").ConfigureAwait(false);
+        if (cleanup)
+        {
+            var ids = await ReadPerfIdsAsync().ConfigureAwait(false);
+            o.WriteLine($"Líneas {Description} encontradas: {ids.Count}");
+            if (!execute) { o.WriteLine("Dry-run: no se ha borrado nada (use --execute true)."); return 0; }
+            foreach (var id in ids) await client.DeleteAsync($"msdyn_estimatelines({id:D})", ct).ConfigureAwait(false);
+            o.WriteLine($"Borradas {ids.Count} líneas {Description}.");
+            await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+            await PrintCountsAsync("Después").ConfigureAwait(false);
+            return 0;
+        }
+
+        if ((await ReadPerfIdsAsync().ConfigureAwait(false)).Count > 0) { o.WriteLine($"Ya hay líneas {Description}: ejecute antes --cleanup true."); return 2; }
+        var env = await new DataverseMaterialEstimateService(client, settings).ReadEnvironmentAsync(projectId, ct).ConfigureAwait(false);
+        var taskFilter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D} and msdyn_summary eq false and msdyn_plannedexpensecost eq 0");
+        var taskResponse = await client.GetAsync($"msdyn_projecttasks?$select=msdyn_projecttaskid&$top=60&$filter={taskFilter}", ct).ConfigureAwait(false);
+        var taskIds = (taskResponse["value"] as JsonArray ?? []).Select(n => Guid.Parse(n!["msdyn_projecttaskid"]!.GetValue<string>())).ToList();
+        o.WriteLine($"Tareas hoja sin gasto disponibles para la prueba: {taskIds.Count} (se necesitan 60)");
+        if (taskIds.Count < 60) return 2;
+        var utc = TimeZoneHelper.ConvertMppToUtc(new DateTime(2026, 1, 1), 105).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        var api = client.ApiBase;
+        JsonObject Body(string variant, int index) => new()
+        {
+            ["msdyn_estimatelineid"] = DeterministicGuid.Create(ProjectOpsImporter.IdNamespace, $"{projectId:D}:perf-test:{variant}:{index}").ToString("D"),
+            ["msdyn_transactiontypecode"] = 192350000,
+            ["msdyn_transactionclassification"] = 192350001,
+            ["msdyn_isproductoverridden"] = true,
+            ["msdyn_writeinproductdescription"] = Description,
+            ["msdyn_quantity"] = 1,
+            ["msdyn_price"] = 1,
+            ["msdyn_amount"] = 1,
+            ["msdyn_startdatetime"] = utc,
+            ["msdyn_enddatetime"] = utc,
+            ["msdyn_accountingdate"] = utc,
+            ["msdyn_billingtype"] = 192350001,
+            ["msdyn_Task@odata.bind"] = $"{api}msdyn_projecttasks({taskIds[index]:D})",
+            ["msdyn_Project@odata.bind"] = $"{api}msdyn_projects({projectId:D})",
+            ["msdyn_Estimate@odata.bind"] = $"{api}msdyn_estimates({env.EstimateId:D})",
+            ["msdyn_Unit@odata.bind"] = $"{api}uoms({env.UnitId:D})",
+            ["msdyn_UnitSchedule@odata.bind"] = $"{api}uomschedules({env.UnitScheduleId:D})",
+            ["msdyn_ResourceOrganizationalUnitId@odata.bind"] = $"{api}msdyn_organizationalunits({env.OrganizationalUnitId:D})"
+        };
+        List<(string EntitySet, JsonObject Body)> Requests(string variant, int from, int count)
+            => Enumerable.Range(from, count).Select(i => ("msdyn_estimatelines", Body(variant, i))).ToList();
+        string Summarize(int status, string body)
+        {
+            var codes = System.Text.RegularExpressions.Regex.Matches(body, @"HTTP/1\.1 (\d{3})").Select(m => m.Groups[1].Value).ToList();
+            var failed = codes.Count(c => c[0] != '2');
+            var detail = status >= 400 || failed > 0 ? " | " + (body.Length > 500 ? body[..500] : body).Replace("\r", " ").Replace("\n", " ") : string.Empty;
+            return $"HTTP {status}, respuestas {codes.Count}, fallidas {failed}{detail}";
+        }
+
+        o.WriteLine($"Plan: A) 20 en secuencia; B) 20 en un $batch (changeset); C) 20 en 4 $batch paralelos de 5. 1,00 € cada una, descripción {Description}.");
+        if (!execute) { o.WriteLine("Dry-run: no se ha escrito nada (use --execute true)."); return 0; }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var errorsA = 0;
+        string? firstA = null;
+        foreach (var (set, body) in Requests("A", 0, 20))
+        {
+            try { await client.PostActionAsync(set, body, ct).ConfigureAwait(false); }
+            catch (Exception ex) { errorsA++; firstA ??= ex.Message.Length > 300 ? ex.Message[..300] : ex.Message; }
+        }
+        o.WriteLine($"A) secuencial 20 líneas: {watch.Elapsed.TotalSeconds.ToString("0.0", inv)} s ({(watch.Elapsed.TotalSeconds / 20).ToString("0.00", inv)} s/línea), errores {errorsA} {firstA}");
+
+        watch.Restart();
+        var (statusB, bodyB) = await client.PostBatchAsync(Requests("B", 20, 20), true, ct).ConfigureAwait(false);
+        o.WriteLine($"B) 1 $batch (changeset de 20): {watch.Elapsed.TotalSeconds.ToString("0.0", inv)} s ({(watch.Elapsed.TotalSeconds / 20).ToString("0.00", inv)} s/línea); {Summarize(statusB, bodyB)}");
+
+        watch.Restart();
+        var parts = await Task.WhenAll(Enumerable.Range(0, 4).Select(async k =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var (status, body) = await client.PostBatchAsync(Requests("C", 40 + k * 5, 5), true, ct).ConfigureAwait(false);
+            return (Seconds: sw.Elapsed.TotalSeconds, Text: Summarize(status, body));
+        })).ConfigureAwait(false);
+        o.WriteLine($"C) 4 $batch paralelos de 5: {watch.Elapsed.TotalSeconds.ToString("0.0", inv)} s en total ({(watch.Elapsed.TotalSeconds / 20).ToString("0.00", inv)} s/línea)");
+        for (var k = 0; k < parts.Length; k++) o.WriteLine($"     lote {k + 1}: {parts[k].Seconds.ToString("0.0", inv)} s; {parts[k].Text}");
+
+        await PrintCountsAsync("Después de crear").ConfigureAwait(false);
+        o.WriteLine("Para borrar: perf-test --cleanup true --execute true");
+        return 0;
+    }
+
     public static async Task<int> CreateCostAdjustmentTestAsync(
         CalendarImportSettings settings, DataverseClient client, Guid projectId, Guid taskId, int classification, decimal amount, string description,
         bool execute, TextWriter o, CancellationToken ct)

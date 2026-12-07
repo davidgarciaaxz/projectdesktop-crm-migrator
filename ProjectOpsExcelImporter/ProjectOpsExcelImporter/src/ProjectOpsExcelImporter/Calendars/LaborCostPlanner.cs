@@ -13,7 +13,11 @@ public sealed record LaborProfile(string Name, string Hash, IReadOnlyList<LaborR
 
 public sealed record LaborCostPlan(
     IReadOnlyList<LaborProfile> Profiles, IReadOnlyList<int> Years, IReadOnlyList<MppResource> ZeroRateResources, IReadOnlyList<string> Warnings,
-    IReadOnlyDictionary<int, LaborProfile> ProfileByResource);
+    IReadOnlyDictionary<int, LaborProfile> ProfileByResource, IReadOnlyList<MppResource>? NegativeRateResources = null)
+{
+    /// <summary>Recursos Work con alguna tarifa negativa: sin perfil ni líneas de precio; su coste MPP lo absorbe --labor-adjust.</summary>
+    public IReadOnlyList<MppResource> Negative => NegativeRateResources ?? [];
+}
 
 public static class LaborCostPlanner
 {
@@ -32,6 +36,7 @@ public static class LaborCostPlanner
 
         var entriesByResourceTable = project.ResourceRateTables.GroupBy(e => (e.ResourceUniqueId, Table: e.RateTable.ToUpperInvariant())).ToDictionary(g => g.Key, g => g.OrderBy(e => e.EntryIndex).ToList());
         var zero = new List<MppResource>();
+        var negative = new List<MppResource>();
         var seriesByResource = new Dictionary<int, (List<LaborRateStep> Series, MppResource Resource)>();
         foreach (var group in used.GroupBy(a => a.ResourceUniqueId!.Value).OrderBy(g => workResources[g.Key].Id))
         {
@@ -43,6 +48,11 @@ public static class LaborCostPlanner
             if (!entriesByResourceTable.TryGetValue((resource.UniqueId, table), out var entries) || entries.All(e => !e.TableIsPopulated) || entries.All(e => e.StandardRate == 0m))
             {
                 zero.Add(resource);
+                continue;
+            }
+            if (entries.Any(e => e.TableIsPopulated && e.StandardRate < 0m))
+            {
+                negative.Add(resource);
                 continue;
             }
             if (entries.Any(e => e.OvertimeRate != 0m || e.CostPerUse != 0m))
@@ -73,7 +83,7 @@ public static class LaborCostPlanner
             profiles.Add(profile);
             foreach (var v in g) profileByResource[v.Resource.UniqueId] = profile;
         }
-        return new LaborCostPlan(profiles, years, zero, warnings, profileByResource);
+        return new LaborCostPlan(profiles, years, zero, warnings, profileByResource, negative);
     }
 
     /// <summary>Tarifa vigente el 1 de enero del año: la del último tramo cuya fecha efectiva es anterior o igual (el primer tramo, de inicio abierto, vale desde siempre).</summary>
@@ -94,6 +104,7 @@ public static class LaborCostPlanner
         output.WriteLine($"      Years needed          : {(plan.Years.Count == 0 ? "-" : $"{plan.Years[0]}-{plan.Years[^1]} ({plan.Years.Count})")}");
         output.WriteLine($"      Profiles              : {plan.Profiles.Count} (for {plan.ProfileByResource.Count} Work resources)");
         output.WriteLine($"      Without profile (0)   : {plan.ZeroRateResources.Count} Work resources with all rates at 0");
+        output.WriteLine($"      Negative rate         : {plan.Negative.Count} Work resources without profile (cost via adjustment)");
         foreach (var p in plan.Profiles)
         {
             output.WriteLine();
@@ -150,6 +161,7 @@ public static class LaborCostPlanner
         {
             var a = group.First();
             if (a.ResourceUniqueId is not { } uid || !resources.TryGetValue(uid, out var resource)) continue;
+            if (plan.Negative.Any(n => n.UniqueId == uid)) continue;      // coste vía ajuste: no se valida contra un perfil
             var segments = a.Timephased.Where(kv => kv.Key.Contains("Regular", StringComparison.OrdinalIgnoreCase)).SelectMany(kv => kv.Value).Where(s => s.Minutes > 0m).ToList();
             var noTimephased = segments.Count == 0;
             if (noTimephased && a.WorkHours is > 0m && a.Start is { } start && a.Finish is { } finish) segments.Add(new MppTimephasedSegment(start, finish, a.WorkHours.Value * 60m));
@@ -197,6 +209,24 @@ public static class LaborCostPlanner
         output.WriteLine($"      Assignments           : {list.Count} (sum of differences {list.Sum(r => r.Difference).ToString("0.00", CultureInfo.InvariantCulture)})");
         foreach (var r in list)
             output.WriteLine($"         assignment {r.Assignment.UniqueId,-7} {Cut(r.Resource, 30),-30} diff {r.Difference.ToString("0.00", CultureInfo.InvariantCulture),8}: {r.NotReproducible}");
+    }
+
+    /// <summary>Categoría "Tarifa negativa (coste vía ajuste)": recursos Work sin perfil cuyo coste MPP lo corrige --labor-adjust en la tarea.</summary>
+    public static void PrintNegative(LaborCostPlan plan, MppProject project, TextWriter output)
+    {
+        if (plan.Negative.Count == 0) return;
+        var inv = CultureInfo.InvariantCulture;
+        var tasksByUid = project.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First());
+        output.WriteLine();
+        output.WriteLine("[LaborCosts] Negative rate (cost via adjustment): no profile and no price lines; the team member is created without profile (cost 0 in PO)");
+        foreach (var r in plan.Negative)
+        {
+            var own = project.ResourceAssignments.Where(a => a.ResourceUniqueId == r.UniqueId).GroupBy(a => a.OriginalUniqueId ?? a.UniqueId).Select(g => g.First()).ToList();
+            var tasks = own.Where(a => a.TaskUniqueId is not null).Select(a => LaborCostMath.Root(tasksByUid, a.TaskUniqueId!.Value)).Distinct().Count();
+            output.WriteLine($"      Resource {r.UniqueId} '{r.Name}': assignments {own.Count}, tasks {tasks}, hours {own.Sum(a => a.WorkHours ?? 0m).ToString("0.##", inv)}, MPP cost {own.Sum(a => a.Cost ?? 0m).ToString("0.00", inv)}");
+            foreach (var a in own.OrderByDescending(a => Math.Abs(a.Cost ?? 0m)).Take(10))
+                output.WriteLine($"         assignment {a.UniqueId,-7} task {a.TaskUniqueId,-6} {Cut(a.TaskName, 40),-40} hours {(a.WorkHours ?? 0m).ToString("0.##", inv),8}  MPP cost {(a.Cost ?? 0m).ToString("0.00", inv),14}");
+        }
     }
 
     private static string Cut(string? text, int length) => (text ?? string.Empty).Length <= length ? text ?? string.Empty : text![..(length - 3)] + "...";

@@ -487,7 +487,9 @@ public sealed class ProjectResourceImporter
             foreach (var (task, reason) in workSkipped) { effortSkipped++; PrintTaskWorkSkipped(task, reason); }
             if (pendingWork.Count > 0)
             {
-                await _resources.UpdateTaskEffortAsync(projectId, pendingWork.Select(u => (u.Task.TaskId, u.EffortHours)).ToList(), ct).ConfigureAwait(false);
+                // La plataforma admite como máximo 200 peticiones por OperationSet: se envía en lotes de TaskBatchSize.
+                foreach (var batch in pendingWork.Chunk(_settings.TaskBatchSize))
+                    await _resources.UpdateTaskEffortAsync(projectId, batch.Select(u => (u.Task.TaskId, u.EffortHours)).ToList(), ct).ConfigureAwait(false);
                 foreach (var u in pendingWork) { PrintTaskWork(u, current.GetValueOrDefault(u.Task.TaskId)?.Effort, "Updated"); effortUpdated++; }
             }
         }
@@ -515,7 +517,8 @@ public sealed class ProjectResourceImporter
                 }
                 if (progressPending.Count > 0)
                 {
-                    await _resources.UpdateTaskProgressAsync(projectId, progressPending.Select(u => (u.Task.TaskId, u.Percent)).ToList(), ct).ConfigureAwait(false);
+                    foreach (var batch in progressPending.Chunk(_settings.TaskBatchSize))
+                        await _resources.UpdateTaskProgressAsync(projectId, batch.Select(u => (u.Task.TaskId, u.Percent)).ToList(), ct).ConfigureAwait(false);
                     var updated = await ReadStableTasksAsync(projectId, progressPending.Select(u => u.Task).ToList(), ct).ConfigureAwait(false);
                     foreach (var u in progressPending) { PrintTaskProgress(u, assignments, current.GetValueOrDefault(u.Task.TaskId), updated.GetValueOrDefault(u.Task.TaskId), "Updated"); progressUpdated++; }
                 }

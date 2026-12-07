@@ -161,11 +161,16 @@ public sealed class ProjectImportOrchestrator
                 omittedUnmet = omitted;
             }
             var unresolvedBridges = new List<LinkBridgeUnresolved>();
+            int splitCount = 0, bridgedTaskCount = 0, bridgeCount = 0;
             // Puentes por límite de vínculos: antes de partir las tareas largas (usa los UniqueId originales).
             if (_settings.ImportTasks && _settings.ImportDependencies && string.Equals(linksPolicy, ManyLinksPolicy.Bridge, StringComparison.OrdinalIgnoreCase))
             {
+                var originalLinks = project.Dependencies;
+                var originalNames = project.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First().Name);
                 var (bridgedProject, bridged, unresolved) = ManyLinksBridger.Apply(project);
                 project = bridgedProject;
+                bridgedTaskCount = bridged.Count;
+                bridgeCount = bridged.Sum(b => b.Bridges.Count);
                 unresolvedBridges = unresolved;
                 foreach (var b in bridged)
                 {
@@ -173,12 +178,24 @@ public sealed class ProjectImportOrchestrator
                     foreach (var x in b.Bridges)
                         _out.WriteLine($"          bridge {x.UniqueId} \"{x.Name}\": {x.Side}, {(x.Side == "successors" ? "original -> bridge" : "bridge -> original")} {(x.BridgeLink == "FinishStart" ? "FS" : x.BridgeLink == "StartStart" ? "SS" : "FF")} lag 0, {x.MovedLinks} links moved (puente por límite de vínculos de Project Operations)");
                 }
+                foreach (var x in bridged.SelectMany(b => b.Bridges))
+                    foreach (var moved in bridgedProject.Dependencies.Where(d => d.LinkLimitBridge is { } t && t.StartsWith("moved", StringComparison.Ordinal) && t.Contains($"bridge {x.UniqueId} ")))
+                    {
+                        var original = originalLinks.First(d => d.RelationUniqueId == moved.RelationUniqueId);
+                        var added = bridgedProject.Dependencies.First(d => d.LinkLimitBridge is { } t && t.StartsWith("added", StringComparison.Ordinal) && t.Contains($"bridge {x.UniqueId}"));
+                        string N(int uid) => originalNames.TryGetValue(uid, out var n) ? $"{uid} \"{n}\"" : uid.ToString();
+                        string L(MppDependency d) => $"{d.RelationType} lag {d.LagValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {d.LagUnits}";
+                        _out.WriteLine($"          bridge {x.UniqueId}: original link {N(original.PredecessorUniqueId)} -> {N(original.SuccessorUniqueId)} [{L(original)}]");
+                        _out.WriteLine($"             now: {original.PredecessorUniqueId} -> {(moved.SuccessorUniqueId == original.SuccessorUniqueId ? original.SuccessorUniqueId.ToString() : "bridge " + moved.SuccessorUniqueId)} [{L(moved)}]; "
+                            + $"{(added.PredecessorUniqueId == x.UniqueId ? "bridge " + x.UniqueId : added.PredecessorUniqueId.ToString())} -> {(added.SuccessorUniqueId == x.UniqueId ? "bridge " + x.UniqueId : added.SuccessorUniqueId.ToString())} [{L(added)}]");
+                    }
                 foreach (var u in unresolved) Line("Bridge not possible", $"UniqueId {u.UniqueId} \"{u.Name}\": {u.Reason}");
             }
             if (_settings.ImportTasks && string.Equals(splitPolicy, LongLeafTaskPolicy.Split, StringComparison.OrdinalIgnoreCase))
             {
                 var (splitProject, splits) = LongLeafTaskSplitter.Apply(project, _settings.DurationRules);
                 project = splitProject;
+                splitCount = splits.Count;
                 foreach (var s in splits)
                     Line("Split by limit", $"UniqueId {s.UniqueId} \"{s.Name}\": {s.TotalDays.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} days -> summary + {s.Parts} parts of <= {PlatformLimits.MaxLeafTaskDays:0} days");
             }
@@ -187,7 +204,14 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[1/8] Project Operations limits (offline)");
             Line("Long leaf task policy", splitPolicy);
             Line("Many links policy", linksPolicy);
+            var countedTasks = project.Tasks.Where(t => !t.IsNull && !t.IsProjectSummaryTask).ToList();
+            Line("Tasks (after Split and bridges)", $"{countedTasks.Count} (leaf {countedTasks.Count(t => !t.IsSummary)}; limit {PlatformLimits.MaxTasks})");
+            Line("Max outline level", $"{countedTasks.Max(t => t.OutlineLevel)} (limit {PlatformLimits.MaxOutlineLevels})");
+            Line("Leaf tasks > 1250 days", $"{splitCount} split into parts");
+            Line("Tasks with > 20 links", $"{bridgedTaskCount} bridged with {bridgeCount} bridge milestone(s)");
             Line("Unmet link policy", $"{_settings.UnmetLinkPolicy}" + (omittedUnmet.Count > 0 ? $" ({omittedUnmet.Count} links omitted; listed in [Dependencies])" : string.Empty));
+            foreach (var o in omittedUnmet)
+                _out.WriteLine($"          omitted link {o.Link.PredecessorUniqueId} -> {o.Link.SuccessorUniqueId} [{o.Link.RelationType} lag {o.Link.LagValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {o.Link.LagUnits}]: {o.Detail}");
             Line("Result", limitViolations.Count == 0 ? "WITHIN LIMITS" : $"{limitViolations.Count} VIOLATION(S)");
             foreach (var v in limitViolations)
             {
@@ -258,10 +282,12 @@ public sealed class ProjectImportOrchestrator
             {
                 laborPlan = LaborCostPlanner.Build(project);
                 LaborCostPlanner.Print(laborPlan, _out);
+                LaborCostPlanner.PrintNegative(laborPlan, project, _out);
                 var laborRows = LaborCostPlanner.Validate(project, laborPlan, new ProjectWorkingTime(choice));
                 LaborCostPlanner.PrintValidation(laborRows, _out);
                 LaborCostPlanner.PrintNotReproducible(laborRows, _out);
             }
+            if (_settings.ImportMaterials) ProjectMaterialImporter.PrintOfflinePlan(project, _settings, choice, _out);
 
             // Metadatos sin confirmar: se detecta ANTES de crear nada y antes de conectar.
             stage = "MetadataCheck";

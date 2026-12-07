@@ -295,6 +295,25 @@ public sealed class ProjectMaterialImporter
         return new MaterialSummary(plan.Assignments.Count, plan.Assignments.Sum(a => a.Lines.Count), created, reused, different, mppTotal, createdTotal, poTotal, paired);
     }
 
+    /// <summary>Plan de materiales sin Dataverse (líneas y total del MPP); las líneas se crean en la fase [Materials].</summary>
+    public static void PrintOfflinePlan(MppProject project, CalendarImportSettings settings, ChosenProjectCalendar calendar, TextWriter o)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var projectGuid = project.ProjectGuid ?? Guid.Empty;
+        var taskPlan = TaskImportPlanner.Build(project, settings.DurationRules, new TaskSelection(settings.TaskMaxCount, settings.TaskUniqueIds), projectGuid);
+        var plan = MaterialPlanner.Build(project, taskPlan, new ProjectWorkingTime(calendar), projectGuid);
+        o.WriteLine();
+        o.WriteLine("[Materials] Plan (offline, nothing is created)");
+        o.WriteLine($"      Material assignments  : {plan.Assignments.Count}");
+        o.WriteLine($"      Lines planned         : {plan.Assignments.Sum(a => a.Lines.Count)}");
+        o.WriteLine($"      MPP total (cost)      : {plan.Assignments.Sum(a => a.MppCost).ToString("0.00", inv)}");
+        o.WriteLine($"      Lines total           : {plan.Assignments.Sum(a => a.Lines.Sum(l => l.Amount)).ToString("0.00", inv)}");
+        o.WriteLine($"      Negative lines        : {plan.Assignments.Sum(a => a.Lines.Count(l => l.Amount < 0m))} ({plan.Assignments.Sum(a => a.Lines.Where(l => l.Amount < 0m).Sum(l => l.Amount)).ToString("0.00", inv)})");
+        o.WriteLine($"      Without lines         : {plan.Assignments.Count(a => a.Lines.Count == 0)}");
+        o.WriteLine($"      Cost resources        : {plan.CostAssignments.Count} assignments pending (not imported)");
+        foreach (var w in plan.Warnings.Take(10)) o.WriteLine($"      WARNING               : {w}");
+    }
+
     private async Task PrintTaskCostsAsync(Guid projectId, Dictionary<Guid, decimal> createdByTask, CancellationToken ct)
     {
         var costs = await _service.ReadTaskCostsAsync(projectId, ct).ConfigureAwait(false);

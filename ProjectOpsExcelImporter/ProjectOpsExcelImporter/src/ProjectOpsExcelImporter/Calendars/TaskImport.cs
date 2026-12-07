@@ -195,6 +195,8 @@ public interface IProjectTaskService
     /// <summary>Crea las tareas con la Project Scheduling API (OperationSet + PssCreate + ExecuteOperationSet).</summary>
     Task CreateTasksAsync(Guid projectId, IReadOnlyList<JsonObject> entities, CancellationToken cancellationToken);
     Task WaitForTaskAsync(Guid taskId, CancellationToken cancellationToken);
+    /// <summary>Abandona el último OperationSet de creación si sigue abierto o pendiente; devuelve una descripción de lo hecho para la traza.</summary>
+    Task<string> AbandonLastOperationSetAsync(CancellationToken cancellationToken) => Task.FromResult("nothing to abandon");
     Task<IReadOnlyList<TaskSnapshot>> ReadTasksAsync(Guid projectId, CancellationToken cancellationToken);
     /// <summary>Notas actuales (texto plano y HTML) de las tareas del proyecto: id -> valores (null si están vacíos).</summary>
     Task<IReadOnlyDictionary<Guid, TaskNotesValue>> ReadTaskNotesAsync(Guid projectId, CancellationToken cancellationToken);
@@ -328,11 +330,7 @@ public sealed class ProjectTaskImporter
         foreach (var item in TaskBatchPlanner.Split(pending, _settings.TaskBatchSize))
         {
             var batch = item.Tasks.ToArray();
-            await PssOperationSets.SendWithDuplicateRetryAsync<PlannedTask>(batch, async part =>
-            {
-                await _service.CreateTasksAsync(projectId, part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode)).ToList(), ct).ConfigureAwait(false);
-                await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
-            }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
+            await SendBatchWithTaskNotFoundRetryAsync(projectId, bucketId, timeZoneCode, batch, created, ct).ConfigureAwait(false);
             await WaitUntilVisibleAsync(projectId, batch, ct).ConfigureAwait(false);   // nunca se envía el siguiente lote sin ver todas las tareas de este
             foreach (var t in batch) state.CreatedTasks.Add(t.Source.UniqueId);
             created += batch.Length;
@@ -370,6 +368,38 @@ public sealed class ProjectTaskImporter
         {
             NotesSent = notesSent, NotesUpdated = notesUpdated, NotesAlreadyEqual = notesEqual
         };
+    }
+
+    private const int MaxBatchAttempts = 3;
+    private static readonly TimeSpan TaskNotFoundWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Envía un lote de tareas; si falla con E_TASKNOTFOUND abandona su OperationSet, espera 30 s y lo reintenta (3 intentos en total) antes de parar.
+    /// Los ids de tarea son deterministas y el lote fallido no crea nada (y E_DUPLICATE_ID ya se trata al enviar), así que el reintento no duplica.
+    /// </summary>
+    private async Task SendBatchWithTaskNotFoundRetryAsync(
+        Guid projectId, Guid bucketId, int timeZoneCode, PlannedTask[] batch, int alreadyCreated, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await PssOperationSets.SendWithDuplicateRetryAsync<PlannedTask>(batch, async part =>
+                {
+                    var entities = part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode)).ToList();
+                    await _service.CreateTasksAsync(projectId, entities, ct).ConfigureAwait(false);
+                    await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
+                }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex) when (PssOperationSets.IsTaskNotFound(ex) && attempt < MaxBatchAttempts)
+            {
+                var abandoned = await _service.AbandonLastOperationSetAsync(ct).ConfigureAwait(false);
+                var wait = $"waiting {TaskNotFoundWait.TotalSeconds:0} s before retrying the same batch";
+                Line("WARNING", $"E_TASKNOTFOUND after {alreadyCreated} tasks (attempt {attempt}/{MaxBatchAttempts}); OperationSet: {abandoned}; {wait}");
+                await _delay(TaskNotFoundWait, ct).ConfigureAwait(false);
+            }
+        }
     }
 
     private async Task WaitUntilVisibleAsync(Guid projectId, IReadOnlyList<PlannedTask> batch, CancellationToken ct)
@@ -551,6 +581,19 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
     }
 
     // Si el servicio de planificación rechaza el lote, se informa enseguida con su mensaje en lugar de esperar al timeout.
+    public async Task<string> AbandonLastOperationSetAsync(CancellationToken ct)
+    {
+        if (_lastOperationSetId == Guid.Empty) return "nothing to abandon";
+        var set = await _client.GetAsync($"msdyn_operationsets({_lastOperationSetId:D})?$select=msdyn_status", ct).ConfigureAwait(false);
+        var status = PssOperationSets.Observe(_lastOperationSetId, set);
+        var name = PssOperationSets.StatusName(status);
+        if (status is PssOperationSets.Completed or PssOperationSets.Failed or PssOperationSets.Abandoned)
+            return $"{_lastOperationSetId:D} already {name}; not abandoned";
+        var body = new JsonObject { ["OperationSetId"] = _lastOperationSetId.ToString("D") }.ToJsonString(JsonDefaults.Options);
+        var (code, _) = await _client.PostRawAsync("msdyn_AbandonOperationSetV1", body, ct).ConfigureAwait(false);
+        return $"{_lastOperationSetId:D} was {name}; abandon request HTTP {code}";
+    }
+
     // Además de ver el registro, espera a que el OperationSet esté Completed: el lote siguiente puede depender de las tareas de este (hijas de un resumen).
     public async Task WaitForTaskAsync(Guid taskId, CancellationToken ct)
     {

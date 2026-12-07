@@ -159,6 +159,13 @@ internal static class PssOperationSets
         }
     }
 
+    public static bool IsTaskNotFound(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e.Message.Contains("E_TASKNOTFOUND", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     public static bool IsDuplicateId(Exception ex)
     {
         for (var e = ex; e is not null; e = e.InnerException)

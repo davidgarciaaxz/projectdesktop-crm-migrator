@@ -152,6 +152,15 @@ public sealed class ProjectImportOrchestrator
             var project = request.Project;
             var splitPolicy = _settings.LongLeafTaskPolicy;
             var linksPolicy = _settings.ManyLinksPolicy;
+            // Tareas inactivas: no se importan ni sus vínculos ni sus asignaciones (antes de cualquier otro filtro).
+            var (activeProject, inactiveOmitted) = InactiveTaskFilter.Apply(project);
+            project = activeProject;
+            if (inactiveOmitted.Count > 0)
+            {
+                _out.WriteLine();
+                _out.WriteLine("[Inactive tasks] Not imported (offline)");
+                InactiveTaskFilter.Print(inactiveOmitted, _out);
+            }
             var omittedUnmet = new List<OmittedUnmetLink>();
             // Vínculos no cumplidos en el MPP con sucesora completada: antes de Bridge para no crear puentes innecesarios.
             if (_settings.ImportDependencies && string.Equals(_settings.UnmetLinkPolicy, UnmetLinkPolicy.SkipIfSuccessorCompleted, StringComparison.OrdinalIgnoreCase))

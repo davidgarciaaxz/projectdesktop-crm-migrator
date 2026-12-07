@@ -294,6 +294,12 @@ public sealed class ProjectImportOrchestrator
                 LaborCostPlanner.PrintNotReproducible(laborRows, _out);
             }
             if (_settings.ImportMaterials) ProjectMaterialImporter.PrintOfflinePlan(project, _settings, choice, _out);
+            if (_settings.ImportResources)
+            {
+                _out.WriteLine();
+                _out.WriteLine("[Resources] Assignments not imported (offline)");
+                ResourceImportPlanner.PrintNoResourceWithHours(ResourceImportPlanner.NoResourceAssignments(project), _out);
+            }
 
             // Metadatos sin confirmar: se detecta ANTES de crear nada y antes de conectar.
             stage = "MetadataCheck";

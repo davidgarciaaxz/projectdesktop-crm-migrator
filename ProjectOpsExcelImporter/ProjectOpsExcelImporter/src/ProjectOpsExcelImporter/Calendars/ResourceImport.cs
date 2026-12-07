@@ -96,6 +96,35 @@ public static class ResourceImportPlanner
     /// Esfuerzo por tarea: suma del Work (en horas) de las asignaciones planificadas de la tarea. Si alguna asignación de la tarea no tiene Work en horas,
     /// la tarea se omite (no se inventa un valor).
     /// </summary>
+    private const int MaxNoResourceListed = 100;
+
+    /// <summary>Asignaciones a tareas hoja sin recurso (no se importan), con la misma condición que usa Build.</summary>
+    public static List<MppResourceAssignment> NoResourceAssignments(MppProject project)
+    {
+        var resourcesByUid = project.Resources.GroupBy(r => r.UniqueId).ToDictionary(g => g.Key, g => g.First());
+        var leafTasks = project.Tasks.Where(t => !t.IsNull && !t.IsSummary).Select(t => t.UniqueId).ToHashSet();
+        return project.ResourceAssignments.Where(a => a.TaskUniqueId is { } tu && leafTasks.Contains(tu)
+            && (a.ResourceMissing || a.ResourceUniqueId is not { } ru || !resourcesByUid.TryGetValue(ru, out var r) || r.IsNull
+                || (r.UniqueId == 0 && string.IsNullOrWhiteSpace(r.Name)))).ToList();
+    }
+
+    /// <summary>Informe "Asignación sin recurso con horas (no importada)": tarea, horas y coste del MPP; solo las asignaciones con Work > 0.</summary>
+    public static void PrintNoResourceWithHours(IEnumerable<MppResourceAssignment> noResource, TextWriter o)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var list = noResource.Where(a => (a.WorkHours ?? 0m) > 0m).OrderByDescending(a => a.WorkHours).ThenBy(a => a.UniqueId).ToList();
+        var hours = list.Sum(a => a.WorkHours ?? 0m).ToString("0.##", inv);
+        var cost = list.Sum(a => a.Cost ?? 0m).ToString("0.00", inv);
+        o.WriteLine($"      Without resource, with hours (not imported): {list.Count} assignments, {hours} h, MPP cost {cost}");
+        foreach (var a in list.Take(MaxNoResourceListed))
+        {
+            var work = (a.WorkHours ?? 0m).ToString("0.##", inv);
+            var assignmentCost = (a.Cost ?? 0m).ToString("0.00", inv);
+            o.WriteLine($"          assignment {a.UniqueId,-7} task {a.TaskUniqueId,-6} '{a.TaskName}': {work} h, MPP cost {assignmentCost}");
+        }
+        if (list.Count > MaxNoResourceListed) o.WriteLine($"          ... {list.Count - MaxNoResourceListed} more (sorted by hours)");
+    }
+
     /// <summary>msdyn_effort admite 2 decimales como máximo (ScheduleAPI-AV-0012): se redondea siempre antes de enviar.</summary>
     public static decimal RoundEffort(decimal hours) => Math.Round(hours, 2, MidpointRounding.AwayFromZero);
 
@@ -381,8 +410,10 @@ public sealed class ProjectResourceImporter
         foreach (var group in skipped.GroupBy(s => s.Reason)) Line("Skipped", $"{group.Count()}: {group.Key}");
         foreach (var m in plan.SkippedMaterials)
             Line("WARNING", $"Material resource skipped: UniqueID {m.Resource.UniqueId}, GUID {m.Resource.Guid:D}, '{m.Resource.Name}'; assignments affected: {string.Join(", ", m.Assignments.Select(a => a.UniqueId))}");
-        foreach (var s in skipped.Where(s => s.Reason == "asignación sin recurso"))
-            Line("WARNING", $"Assignment {s.Source.UniqueId} (task {s.Source.TaskUniqueId} '{s.Source.TaskName}') has no resource; skipped.");
+        var noResource = skipped.Where(s => s.Reason == "asignación sin recurso").Select(s => s.Source).ToList();
+        ResourceImportPlanner.PrintNoResourceWithHours(noResource, _out);
+        foreach (var a in noResource.Where(a => (a.WorkHours ?? 0m) <= 0m))
+            Line("WARNING", $"Assignment {a.UniqueId} (task {a.TaskUniqueId} '{a.TaskName}') has no resource and no hours; skipped.");
 
         state.Resources ??= [];
         foreach (var r in resources.Select(r => r.Source).Concat(plan.Unresolved.Select(u => u.Source)))

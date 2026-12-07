@@ -181,15 +181,15 @@ public static class OperationSetExperiments
 
     /// <summary>Una única línea de estimación de coste (ajuste) en una tarea, con la clasificación indicada. Sin execute solo muestra el cuerpo.</summary>
     /// <summary>
-    /// Prueba aislada: fija msdyn_taskcalendarid (y opcionalmente msdyn_ignoreresourcecalendar) de UNA tarea con msdyn_PssUpdateV2
-    /// y lee la tarea antes y después.
+    /// Prueba aislada: fija la plantilla de horario de la tarea (lookup msdyn_taskworkhourtemplate) y/o msdyn_ignoreresourcecalendar de UNA tarea
+    /// con msdyn_PssUpdateV2, espera a que Project Operations aplique el calendario (asíncrono) y lee la tarea antes y después.
     /// Sin execute solo lee. Si la API rechaza la petición, muestra el error exacto.
     /// </summary>
     public static async Task<int> TaskCalendarTestAsync(
-        DataverseClient client, Guid projectId, Guid taskId, string calendarId, bool? ignoreResourceCalendar, bool execute, TextWriter o, CancellationToken ct)
+        DataverseClient client, Guid projectId, Guid taskId, Guid? templateId, bool? ignoreResourceCalendar, bool execute, TextWriter o, CancellationToken ct)
     {
-        const string Fields = "msdyn_subject,msdyn_taskcalendarid,msdyn_ignoreresourcecalendar,msdyn_scheduledstart,msdyn_scheduledend,"
-            + "msdyn_duration,msdyn_effort";
+        const string Fields = "msdyn_subject,msdyn_taskcalendarid,_msdyn_taskworkhourtemplate_value,msdyn_ignoreresourcecalendar,"
+            + "msdyn_scheduledstart,msdyn_scheduledend,msdyn_duration,msdyn_effort";
         async Task PrintTaskAsync(string title)
         {
             var t = await client.GetAsync($"msdyn_projecttasks({taskId:D})?$select={Fields}", ct).ConfigureAwait(false);
@@ -199,9 +199,9 @@ public static class OperationSetExperiments
         var entity = new JsonObject
         {
             ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projecttask",
-            ["msdyn_projecttaskid"] = taskId.ToString("D"),
-            ["msdyn_taskcalendarid"] = calendarId
+            ["msdyn_projecttaskid"] = taskId.ToString("D")
         };
+        if (templateId is { } template) entity["msdyn_taskworkhourtemplate@odata.bind"] = $"/msdyn_workhourtemplates({template:D})";
         if (ignoreResourceCalendar is { } ignore) entity["msdyn_ignoreresourcecalendar"] = ignore;
         o.WriteLine(entity.ToJsonString(JsonDefaults.Options));
         await PrintTaskAsync("Antes").ConfigureAwait(false);
@@ -241,7 +241,18 @@ public static class OperationSetExperiments
                 }
             }
         }
-        await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+        // El cambio de calendario es asíncrono: se espera a que Project Operations rellene msdyn_taskcalendarid y a que el fin se estabilice.
+        string? previousEnd = null;
+        for (var poll = 1; poll <= 30; poll++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+            var t = await client.GetAsync($"msdyn_projecttasks({taskId:D})?$select={Fields}", ct).ConfigureAwait(false);
+            var end = t["msdyn_scheduledend"]?.ToString();
+            var calendar = t["msdyn_taskcalendarid"]?.ToString();
+            o.WriteLine($"  espera {poll * 10,3} s: taskcalendarid '{calendar}', fin {end}, duración {t["msdyn_duration"]}");
+            if (!string.IsNullOrEmpty(calendar) && end == previousEnd) break;
+            previousEnd = end;
+        }
         await PrintTaskAsync("Después").ConfigureAwait(false);
         return 0;
     }

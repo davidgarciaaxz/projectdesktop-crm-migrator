@@ -190,14 +190,18 @@ public static class Program
                 tcSettings.ValidateForImport();
                 if (!Guid.TryParse(Required(options, "project-id"), out var tcProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
                 if (!Guid.TryParse(Required(options, "task-id"), out var tcTaskId)) throw new ArgumentException("--task-id no es un GUID válido.");
-                var tcCalendar = Required(options, "calendar-id");
+                Guid? tcTemplate = null;
+                if (options.TryGetValue("template-id", out var tcTemplateText))
+                    tcTemplate = Guid.TryParse(tcTemplateText, out var tcTemplateId)
+                        ? tcTemplateId
+                        : throw new ArgumentException("--template-id no es un GUID válido.");
                 bool? tcIgnore = null;
                 if (options.TryGetValue("ignore-resource-calendar", out var tcIgnoreText))
                     tcIgnore = tcIgnoreText.Equals("true", StringComparison.OrdinalIgnoreCase);
                 var tcExecute = options.TryGetValue("execute", out var tcExecuteText) && tcExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
                 using var tcClient = new DataverseClient(tcSettings);
                 return await OperationSetExperiments.TaskCalendarTestAsync(
-                    tcClient, tcProjectId, tcTaskId, tcCalendar, tcIgnore, tcExecute, Console.Out, cts.Token).ConfigureAwait(false);
+                    tcClient, tcProjectId, tcTaskId, tcTemplate, tcIgnore, tcExecute, Console.Out, cts.Token).ConfigureAwait(false);
             }
             if (command == "labor-adjust-remove")
             {
@@ -618,7 +622,7 @@ public static class Program
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
     import ... [--labor-adjust true|false]   (por defecto false: implica --labor-costs; al final, leyendo Project Operations, crea por tarea hoja y mes líneas de estimación de coste Expense "Ajuste reparto MO MPP" = coste de trabajo del MPP - msdyn_plannedcost, repartido por las horas planificadas; idempotente (id determinista por tarea y mes; actualiza el importe o recrea la línea; borra las que ya no aplican); con --dry-run no escribe)
-    task-calendar-test --config <fichero> --project-id <guid> --task-id <guid> --calendar-id <guid-calendario> [--ignore-resource-calendar true|false] [--execute true]   (EXPERIMENTAL: fija msdyn_taskcalendarid de una tarea con msdyn_PssUpdateV2 y lee la tarea antes y después; sin --execute solo lee)
+    task-calendar-test --config <fichero> --project-id <guid> --task-id <guid> [--template-id <guid-plantilla>] [--ignore-resource-calendar true|false] [--execute true]   (EXPERIMENTAL: fija la plantilla de horario (msdyn_taskworkhourtemplate) y/o ignorar el calendario del recurso de una tarea con msdyn_PssUpdateV2 y lee la tarea antes y después; sin --execute solo lee)
     labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
     import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask con la API de planificación; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)

@@ -303,6 +303,25 @@ public sealed class ProjectImportOrchestrator
                 LaborCostPlanner.PrintNotReproducible(laborRows, _out);
             }
             if (_settings.ImportMaterials) ProjectMaterialImporter.PrintOfflinePlan(project, _settings, choice, _out);
+            // Calendario por tarea (offline): qué tareas hoja necesitan una plantilla distinta de la del proyecto.
+            TaskCalendarPlan? taskCalendarPlan = null;
+            if (_settings.ImportTasks)
+            {
+                var calendarSelection = new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds);
+                var calendarLeaves = TaskImportPlanner.Build(project, _settings.DurationRules, calendarSelection, project.ProjectGuid ?? Guid.Empty).Tasks
+                    .Where(t => !t.Source.IsSummary).Select(t => t.Source).ToList();
+                taskCalendarPlan = TaskCalendarPlanner.Build(project, choice, calendarLeaves, warnings);
+                _out.WriteLine();
+                _out.WriteLine("[Task calendars] Plan (offline)");
+                string TemplateName(TaskCalendarGroup g)
+                {
+                    var fingerprint = g.Weekly.Fingerprint;
+                    var mapping = _settings.CalendarTemplates
+                        .FirstOrDefault(m => string.Equals(m.Fingerprint?.Trim(), fingerprint, StringComparison.OrdinalIgnoreCase));
+                    return mapping is null ? "template MISSING in CalendarImport.CalendarTemplates" : $"template '{mapping.Name}'";
+                }
+                TaskCalendarPlanner.Print(taskCalendarPlan, TemplateName, null, _out);
+            }
             if (_settings.ImportResources)
             {
                 _out.WriteLine();
@@ -328,6 +347,18 @@ public sealed class ProjectImportOrchestrator
             Line("Result", template.Result);
             Line("Id", template.Id.ToString("D"));
             if (template.Warning is not null) Line("Note", template.Warning);
+            // Plantillas de los calendarios de tarea: si falta alguna se para aquí, antes de crear el proyecto.
+            TaskCalendarResolution? taskCalendars = null;
+            if (taskCalendarPlan is { Groups.Count: > 0 })
+            {
+                var templateResolver = new CalendarTemplateResolver(_templates, _settings);
+                taskCalendars = await TaskCalendarPlanner.ResolveTemplatesAsync(taskCalendarPlan, templateResolver, cancellationToken).ConfigureAwait(false);
+                foreach (var (group, groupTemplate) in taskCalendars.Groups)
+                {
+                    var found = $"'{group.CalendarNames}' -> template '{groupTemplate.Name}' ({groupTemplate.Id:D}): {group.Tasks.Count} tasks";
+                    Line("Task calendar", found, 6, 20);
+                }
+            }
             Lap("Calendar template lookup (incl. sign-in)");
 
             // [4/8] Proyecto
@@ -519,7 +550,8 @@ public sealed class ProjectImportOrchestrator
                 _out.WriteLine();
                 _out.WriteLine("[Tasks] Basic task structure (name, hierarchy, start, duration; no dependencies, resources, assignments, costs or progress)");
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
-                await new ProjectTaskImporter(taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, exceptions, state, Save, cancellationToken).ConfigureAwait(false);
+                var taskImporter = new ProjectTaskImporter(taskService, _settings, _out, _delay, taskCalendarPlan, taskCalendars);
+                await taskImporter.RunAsync(proj.ProjectId.Value, project, exceptions, state, Save, cancellationToken).ConfigureAwait(false);
                 Lap("Tasks (create + notes + read-back)");
                 ImportStateService.MarkStage(state, stage);
                 Save();

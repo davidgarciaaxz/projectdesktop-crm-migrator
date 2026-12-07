@@ -148,7 +148,8 @@ public sealed record TaskNotesValue(string? Plain, string? Html);
 /// <summary>Atributos que se envían a la Project Scheduling API para cada tarea (mismos nombres que el importador existente).</summary>
 public static class TaskEntityBuilder
 {
-    public static JsonObject Build(PlannedTask task, Guid projectId, Guid bucketId, int timeZoneCode)
+    public static JsonObject Build(PlannedTask task, Guid projectId, Guid bucketId, int timeZoneCode, Guid? workHourTemplateId = null,
+        string templateEntitySet = "msdyn_workhourtemplates")
     {
         var s = task.Source;
         var entity = new JsonObject
@@ -180,7 +181,23 @@ public static class TaskEntityBuilder
                 entity["msdyn_scheduledstart"] = utcStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
             }
             if (task.DurationDays is { } days) entity["msdyn_duration"] = Math.Round(days, 2, MidpointRounding.AwayFromZero);     // los hitos van con duración 0
+            if (workHourTemplateId is { } template) SetCalendar(entity, template, templateEntitySet);
         }
+        return entity;
+    }
+
+    /// <summary>Calendario de la tarea: plantilla de horario (lookup) e ignorar el calendario del recurso (msdyn_taskcalendarid lo rellena PO).</summary>
+    public static void SetCalendar(JsonObject entity, Guid templateId, string templateEntitySet)
+    {
+        entity["msdyn_taskworkhourtemplate@odata.bind"] = $"/{templateEntitySet}({templateId:D})";
+        entity["msdyn_ignoreresourcecalendar"] = true;
+    }
+
+    /// <summary>Entidad mínima para msdyn_PssUpdateV2 que fija solo el calendario de la tarea.</summary>
+    public static JsonObject CalendarUpdate(Guid taskId, Guid templateId, string templateEntitySet)
+    {
+        var entity = new JsonObject { ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projecttask", ["msdyn_projecttaskid"] = taskId.ToString("D") };
+        SetCalendar(entity, templateId, templateEntitySet);
         return entity;
     }
 }
@@ -198,6 +215,13 @@ public interface IProjectTaskService
     /// <summary>Abandona el último OperationSet de creación si sigue abierto o pendiente; devuelve una descripción de lo hecho para la traza.</summary>
     Task<string> AbandonLastOperationSetAsync(CancellationToken cancellationToken) => Task.FromResult("nothing to abandon");
     Task<IReadOnlyList<TaskSnapshot>> ReadTasksAsync(Guid projectId, CancellationToken cancellationToken);
+    /// <summary>True con --dry-run: no se escribe nada y no hay nada que esperar.</summary>
+    bool IsDryRun => false;
+    /// <summary>Plantilla de horario, msdyn_taskcalendarid e ignorar calendario del recurso de cada tarea del proyecto.</summary>
+    Task<IReadOnlyDictionary<Guid, TaskCalendarValue>> ReadTaskCalendarsAsync(Guid projectId, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<Guid, TaskCalendarValue>>(new Dictionary<Guid, TaskCalendarValue>());
+    /// <summary>Actualiza tareas con msdyn_PssUpdateV2 en un OperationSet y espera a que termine (o a que el servicio informe de un error).</summary>
+    Task UpdateTasksAsync(Guid projectId, IReadOnlyList<JsonObject> entities, string description, CancellationToken cancellationToken) => Task.CompletedTask;
     /// <summary>Notas actuales (texto plano y HTML) de las tareas del proyecto: id -> valores (null si están vacíos).</summary>
     Task<IReadOnlyDictionary<Guid, TaskNotesValue>> ReadTaskNotesAsync(Guid projectId, CancellationToken cancellationToken);
     /// <summary>Actualiza msdyn_descriptionplaintext y msdyn_description de las tareas con msdyn_PssUpdateV2 y espera a que lo reflejen (o a que el servicio informe de un error).</summary>
@@ -298,9 +322,16 @@ public sealed class ProjectTaskImporter
     private readonly CalendarImportSettings _settings;
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly TaskCalendarPlan? _calendarPlan;
+    private readonly TaskCalendarResolution? _calendars;
+    private bool _calendarOnCreate = true;
 
-    public ProjectTaskImporter(IProjectTaskService service, CalendarImportSettings settings, TextWriter output, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    public ProjectTaskImporter(
+        IProjectTaskService service, CalendarImportSettings settings, TextWriter output, Func<TimeSpan, CancellationToken, Task>? delay = null,
+        TaskCalendarPlan? calendarPlan = null, TaskCalendarResolution? calendars = null)
     {
+        _calendarPlan = calendarPlan;
+        _calendars = calendars;
         _service = service;
         _settings = settings;
         _out = output;
@@ -363,6 +394,13 @@ public sealed class ProjectTaskImporter
         }
         Line("Notes", $"sent with creation {notesSent}; updated on existing tasks {notesUpdated}; already equal {notesEqual} (msdyn_descriptionplaintext + msdyn_description as HTML)");
 
+        // Calendario por tarea: antes de leer las fechas y de las fases siguientes (dependencias, esfuerzo, costes y ajuste dependen de fechas y costes).
+        if (_calendars is { TemplateByTaskUid.Count: > 0 } && _calendarPlan is not null)
+        {
+            var applier = new ProjectTaskCalendarApplier(_service, _settings, _out, _delay);
+            await applier.RunAsync(projectId, plan, _calendarPlan, _calendars, pendingIds, _calendarOnCreate, ct).ConfigureAwait(false);
+        }
+
         var (snapshots, complete) = await ReadBackAsync(projectId, plan, ct).ConfigureAwait(false);
         return Compare(plan, snapshots, complete, TaskCrossing.NonWorkingDays(exceptions), created, plan.Tasks.Count - pending.Count) with
         {
@@ -386,7 +424,7 @@ public sealed class ProjectTaskImporter
             {
                 await PssOperationSets.SendWithDuplicateRetryAsync<PlannedTask>(batch, async part =>
                 {
-                    var entities = part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode)).ToList();
+                    var entities = part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode, TemplateFor(t), TemplateEntitySet)).ToList();
                     await _service.CreateTasksAsync(projectId, entities, ct).ConfigureAwait(false);
                     await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
                 }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
@@ -399,7 +437,24 @@ public sealed class ProjectTaskImporter
                 Line("WARNING", $"E_TASKNOTFOUND after {alreadyCreated} tasks (attempt {attempt}/{MaxBatchAttempts}); OperationSet: {abandoned}; {wait}");
                 await _delay(TaskNotFoundWait, ct).ConfigureAwait(false);
             }
+            catch (Exception ex) when (_calendarOnCreate && batch.Any(t => TemplateFor(t) is not null) && !PssOperationSets.IsTaskNotFound(ex))
+            {
+                // El servicio ha rechazado el calendario en la creación: se reintenta el mismo lote sin él y se aplica después con PssUpdateV2.
+                var abandoned = await _service.AbandonLastOperationSetAsync(ct).ConfigureAwait(false);
+                _calendarOnCreate = false;
+                var rejected = $"PssCreateV2 rejected the task calendar fields ({ex.Message.ReplaceLineEndings(" ")}); OperationSet: {abandoned}";
+                Line("WARNING", rejected + "; creating without them and applying them with PssUpdateV2 afterwards");
+                attempt--;
+            }
         }
+    }
+
+    private string TemplateEntitySet => _settings.DataverseMetadata.CalendarTemplateEntitySet ?? "msdyn_workhourtemplates";
+
+    private Guid? TemplateFor(PlannedTask task)
+    {
+        if (!_calendarOnCreate || task.Source.IsSummary || _calendars is null) return null;
+        return _calendars.TemplateByTaskUid.TryGetValue(task.Source.UniqueId, out var id) ? id : null;
     }
 
     private async Task WaitUntilVisibleAsync(Guid projectId, IReadOnlyList<PlannedTask> batch, CancellationToken ct)
@@ -625,6 +680,62 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
                 item["msdyn_effortremaining"] is { } er ? (decimal?)er.GetValue<decimal>() : null));
         }
         return list;
+    }
+
+    public bool IsDryRun => _client.IsDryRun;
+
+    public async Task<IReadOnlyDictionary<Guid, TaskCalendarValue>> ReadTaskCalendarsAsync(Guid projectId, CancellationToken ct)
+    {
+        var filter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D}");
+        const string Select = "msdyn_projecttaskid,msdyn_taskcalendarid,_msdyn_taskworkhourtemplate_value,msdyn_ignoreresourcecalendar";
+        var response = await _client.GetAsync($"msdyn_projecttasks?$select={Select}&$filter={filter}&$top=5000", ct).ConfigureAwait(false);
+        var map = new Dictionary<Guid, TaskCalendarValue>();
+        foreach (var item in response["value"] as JsonArray ?? [])
+            if (Guid.TryParse(item?["msdyn_projecttaskid"]?.GetValue<string>(), out var id))
+                map[id] = new TaskCalendarValue(
+                    Guid.TryParse(item!["_msdyn_taskworkhourtemplate_value"]?.GetValue<string>(), out var template) ? template : null,
+                    item["msdyn_taskcalendarid"]?.ToString(),
+                    item["msdyn_ignoreresourcecalendar"] is JsonValue v && v.TryGetValue<bool>(out var ignore) ? ignore : null);
+        return map;
+    }
+
+    public async Task UpdateTasksAsync(Guid projectId, IReadOnlyList<JsonObject> entities, string description, CancellationToken ct)
+    {
+        if (_client.IsDryRun) return;   // dry-run: no se crea el OperationSet (la respuesta simulada no trae su id)
+        var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
+        {
+            ["ProjectId"] = projectId.ToString("D"),
+            ["Description"] = description
+        }, ct).ConfigureAwait(false);
+        var operationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
+        PssOperationSets.Register(operationSetId, description);
+        var array = new JsonArray();
+        foreach (var entity in entities) array.Add(entity);
+        var update = new JsonObject { ["EntityCollection"] = array, ["OperationSetId"] = operationSetId.ToString("D") };
+        await _client.PostActionAsync("msdyn_PssUpdateV2", update, ct).ConfigureAwait(false);
+        var execute = new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") };
+        await _client.PostActionAsync("msdyn_ExecuteOperationSetV1", execute, ct).ConfigureAwait(false);
+
+        var deadline = DateTime.UtcNow.AddSeconds(_operationTimeoutSeconds);
+        var setUrl = $"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value";
+        while (true)
+        {
+            var set = await _client.GetAsync(setUrl, ct).ConfigureAwait(false);
+            var status = PssOperationSets.Observe(operationSetId, set);
+            if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
+            {
+                var log = await _client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
+                var rejected = $"El servicio de planificación rechazó la actualización (OperationSet {operationSetId:D}): {log["msdyn_errorcode"]}: {log["msdyn_log"]}";
+                throw new InvalidOperationException(rejected);
+            }
+            if (status == PssOperationSets.Completed) return;
+            var name = PssOperationSets.StatusName(status);
+            if (status is PssOperationSets.Failed or PssOperationSets.Abandoned)
+                throw new InvalidOperationException($"El OperationSet {operationSetId:D} terminó en estado {name} sin registro de error.");
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException($"La actualización no terminó en {_operationTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {name}).");
+            await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+        }
     }
 
     public async Task<IReadOnlyDictionary<Guid, TaskNotesValue>> ReadTaskNotesAsync(Guid projectId, CancellationToken ct)

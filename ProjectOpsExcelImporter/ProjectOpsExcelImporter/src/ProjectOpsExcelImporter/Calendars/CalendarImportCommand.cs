@@ -9,7 +9,10 @@ public sealed record CalendarImportServices(
     IProjectCalendarRepository Calendars,
     IProjectTaskService? Tasks = null,
     IProjectDependencyService? Dependencies = null,
-    IProjectResourceService? Resources = null);
+    IProjectResourceService? Resources = null,
+    IPmProgressService? PmProgress = null,
+    IMaterialEstimateService? Materials = null,
+    ILaborCostService? Labor = null);
 
 public sealed record CalendarImportCommandResult(int ExitCode, bool ContinueWithTaskImport);
 
@@ -29,7 +32,7 @@ public static class CalendarImportCommand
     public static async Task<CalendarImportCommandResult> RunAsync(
         string jsonPath, string? schemaOption, CalendarImportSettings settings, string statePath,
         Func<CalendarImportServices> servicesFactory, TextWriter output, TextWriter error,
-        CancellationToken cancellationToken, Func<TimeSpan, CancellationToken, Task>? delay = null)
+        CancellationToken cancellationToken, bool dryRun = false, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         var schemaPath = ResolveSchemaPath(jsonPath, schemaOption);
 
@@ -44,8 +47,8 @@ public static class CalendarImportCommand
             var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(jsonPath)));
             var services = servicesFactory();
             var orchestrator = new ProjectImportOrchestrator(settings, services.Templates, services.Projects, services.Calendars,
-                new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources);
-            await orchestrator.RunAsync(new CalendarImportRequest(jsonPath, schemaPath, statePath, hash, project), cancellationToken).ConfigureAwait(false);
+                new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources, services.PmProgress, services.Materials, services.Labor);
+            await orchestrator.RunAsync(new CalendarImportRequest(jsonPath, schemaPath, statePath, hash, project, dryRun), cancellationToken).ConfigureAwait(false);
             // Con ImportTasks la importación termina tras la fase de tareas: no se continúa con el flujo antiguo.
             return new CalendarImportCommandResult(ImportExitCodes.Ok, !settings.StopAfterCalendar && !settings.ImportTasks && !settings.ImportDependencies && !settings.ImportResources);
         }

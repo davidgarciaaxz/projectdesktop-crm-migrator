@@ -95,6 +95,11 @@ public static class Program
                 else Console.WriteLine(dumpText);
                 return 0;
             }
+            if (command == "profile")
+            {
+                // Offline (sin Dataverse): perfil.csv (una fila por JSON de MppReader) y fingerprints.csv junto a él.
+                return ProjectProfileCommand.Run(Required(options, "input"), Required(options, "out"));
+            }
             if (command == "tasks-preview")
             {
                 // Sin Dataverse: mapeo de tareas, atributos exactos y tareas que atraviesan CalendarExceptions.
@@ -104,6 +109,13 @@ public static class Program
                 var previewProject = MppProjectReader.ReadFile(Required(options, "json"));
                 TaskPreview.Print(previewProject, previewSettings.CalendarImport,
                     new TaskSelection(previewSettings.CalendarImport.TaskMaxCount, previewSettings.CalendarImport.TaskUniqueIds), Console.Out);
+                return 0;
+            }
+            if (command == "logout")
+            {
+                // Borra la caché persistente de tokens (cuentas y fichero) del tenant y cliente de --config.
+                var logoutSettings = AppSettings.Load(Required(options, "config"));
+                await DelegatedTokenProvider.LogoutAsync(logoutSettings, Console.Out).ConfigureAwait(false);
                 return 0;
             }
             if (command == "dataverse-get")
@@ -129,7 +141,33 @@ public static class Program
                     ? await AssignmentWorkTest.RunTaskLevelAsync(workProject, workSettings.CalendarImport, workClient, workExecute, Console.Out, cts.Token,
                         options.TryGetValue("fields", out var workFields) ? workFields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase) : null,
                         options.TryGetValue("progress-factor", out var factorText) ? decimal.Parse(factorText, System.Globalization.CultureInfo.InvariantCulture) : 1m).ConfigureAwait(false)
-                    : await AssignmentWorkTest.RunAsync(workProject, workSettings.CalendarImport, workClient, workExecute, Console.Out, cts.Token).ConfigureAwait(false);
+                    : await AssignmentWorkTest.RunAsync(workProject, workSettings.CalendarImport, workClient, workExecute, Console.Out, cts.Token,
+                        options.TryGetValue("fields", out var assignFields) ? assignFields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase) : null).ConfigureAwait(false);
+            }
+            if (command == "operationset-abandon")
+            {
+                // EXPERIMENTAL y aislado: abandona un OperationSet por id y muestra su estado final.
+                var abandonSettings = AppSettings.Load(Required(options, "config"));
+                abandonSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "operation-set-id"), out var abandonId)) throw new ArgumentException("--operation-set-id no es un GUID válido.");
+                using var abandonClient = new DataverseClient(abandonSettings);
+                return await OperationSetExperiments.AbandonAsync(abandonClient, abandonId, Console.Out, cts.Token).ConfigureAwait(false);
+            }
+            if (command == "assignment-create-test")
+            {
+                // EXPERIMENTAL y aislado: tarea de prueba con dos asignaciones y msdyn_effort en la creación (msdyn_PssCreateV2). Sin --execute true es dry-run.
+                // --delete true borra la tarea de prueba.
+                var createSettings = AppSettings.Load(Required(options, "config"));
+                createSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var createProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                var members = Required(options, "members").Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                var efforts = Required(options, "efforts").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => decimal.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+                if (members.Length != efforts.Count) throw new ArgumentException("--members y --efforts deben tener los mismos elementos.");
+                var createExecute = options.TryGetValue("execute", out var createExecuteText) && createExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                var createDelete = options.TryGetValue("delete", out var createDeleteText) && createDeleteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var createClient = new DataverseClient(createSettings);
+                return await OperationSetExperiments.CreateAssignmentsTestAsync(createSettings.CalendarImport, createClient, createProjectId, members, efforts, createExecute, createDelete, Console.Out, cts.Token).ConfigureAwait(false);
             }
             if (command == "calendar-save-test")
             {
@@ -196,7 +234,7 @@ public static class Program
             {
                 // Crear plantilla de horario desde JSON de proyecto MPP basado en fingerprint.
                 // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
-                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "max-tasks", "task-ids" };
+                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "materials", "material-max-lines", "labor-costs", "max-tasks", "task-ids" };
                 var conflictingOption = importOnlyOptions.FirstOrDefault(opt => options.ContainsKey(opt));
                 if (conflictingOption != null)
                 {
@@ -237,19 +275,11 @@ public static class Program
                     // Cargar proyecto con MppProjectReader (igual que import)
                     var mppProject = MppProjectReader.ReadFile(jsonPath);
 
-                    // Obtener calendario por defecto (igual que import usa MppCalendarResolver)
-                    var mppCalendar = MppCalendarResolver.Resolve(mppProject);
-
-                    // Calcular fingerprint (igual que import usa CalendarFingerprinter)
-                    var normalized = CalendarFingerprinter.Normalize(mppCalendar);
-                    var fingerprint = normalized.Fingerprint;
-
                     using var client = new DataverseClient(createSettings);
                     var creator = new CalendarTemplateCreator(client, Console.Out);
                     var result = await creator.RunAsync(
                         mppProject,
                         createSettings.CalendarImport,
-                        mppCalendar.Name,
                         105,  // timeZoneCode: Madrid
                         new DateTime(2020, 1, 1),  // fecha de inicio de reglas
                         allowBreaks,
@@ -353,6 +383,7 @@ public static class Program
         var jsonPath = Required(options, "json");
         var settings = AppSettings.Load(Required(options, "config"));
         var statePath = options.GetValueOrDefault("state", "import-state.json");
+        var dryRun = options.TryGetValue("dry-run", out var dryRunStr) && dryRunStr.Equals("true", StringComparison.OrdinalIgnoreCase);
         options.TryGetValue("schema", out var schemaPath);
         ApplyTaskOptions(options, settings);
         DataverseClient? client = null;
@@ -362,15 +393,19 @@ public static class Program
             {
                 // Se invoca solo después de validar el schema. Crear el cliente no abre ninguna conexión.
                 settings.ValidateForImport();
-                client = new DataverseClient(settings);
+                client = new DataverseClient(settings, dryRun);
+                PssOperationSets.Configure(client);
                 return new CalendarImportServices(
                     new DataverseCalendarTemplateRepository(client, settings.CalendarImport),
                     new DataverseProjectOperationsProjectService(client, settings.CalendarImport),
                     new DataverseProjectCalendarRepository(client, settings.CalendarImport),
-                    new DataverseProjectTaskService(client, settings.CalendarImport.OperationTimeoutSeconds),
+                    new DataverseProjectTaskService(client, settings.CalendarImport.OperationSetTimeoutSeconds),
                     new DataverseProjectDependencyService(client, settings.CalendarImport),
-                    new DataverseProjectResourceService(client, settings.CalendarImport));
-            }, Console.Out, Console.Error, cancellationToken).ConfigureAwait(false);
+                    new DataverseProjectResourceService(client, settings.CalendarImport),
+                    new DataversePmProgressService(client, settings.CalendarImport),
+                    new DataverseMaterialEstimateService(client, settings.CalendarImport),
+                    new DataverseLaborCostService(client));
+            }, Console.Out, Console.Error, cancellationToken, dryRun).ConfigureAwait(false);
         }
         finally { client?.Dispose(); }
     }
@@ -407,6 +442,34 @@ public static class Program
             calendar.ImportWork = true;
             calendar.ImportResources = true;
         }
+        if (options.TryGetValue("progresspm", out var progressPm))
+        {
+            calendar.ImportPmProgress = progressPm.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : progressPm.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--progresspm debe ser true o false.");
+            if (calendar.ImportPmProgress) calendar.ImportTasks = true;     // las tareas tienen que existir; no activa --progress ni --resources
+        }
+        if (options.TryGetValue("materials", out var materials))
+        {
+            calendar.ImportMaterials = materials.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : materials.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--materials debe ser true o false.");
+            if (calendar.ImportMaterials) calendar.ImportTasks = true;      // las tareas tienen que existir; no activa --resources
+        }
+        if (options.TryGetValue("labor-costs", out var laborCosts))
+        {
+            calendar.ImportLaborCosts = laborCosts.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : laborCosts.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--labor-costs debe ser true o false.");
+            if (calendar.ImportLaborCosts)
+            {
+                calendar.ImportTasks = true;        // las tareas tienen que existir
+                calendar.ImportWork = true;         // el coste sale de horas x precio: miembros con perfil, asignaciones y esfuerzo (implica --resources)
+                calendar.ImportResources = true;
+            }
+        }
+        if (options.TryGetValue("material-max-lines", out var materialMax))
+            calendar.MaterialMaxLines = int.TryParse(materialMax, out var nm) && nm >= 1 ? nm : throw new ArgumentException("--material-max-lines debe ser un entero >= 1.");
         if (options.TryGetValue("summary-dependencies", out var summaryDeps))
             calendar.IncludeSummaryDependencies = summaryDeps.Equals("true", StringComparison.OrdinalIgnoreCase)
                 ? true
@@ -482,18 +545,25 @@ public static class Program
     --json fichero.json     lee el proyecto desde JSON (mismo formato que genera 'plan')
 
     Comandos:
+    logout --config appsettings.json   (borra la caché de tokens: %LOCALAPPDATA%\ProjectOpsExcelImporter\<tenantId>-<clientId>\msal.cache; el siguiente comando pedirá login)
     analyze --json plan.json [--config appsettings.json] [--out analysis.json]
     validate --json fichero.json [--config appsettings.json]
     plan --json fichero.json --out import-plan.json [--config appsettings.json]
     resources-template --json fichero.json --out resources.json [--config appsettings.json]
     whoami --config appsettings.json
     calendar-metadata --config appsettings.json [--out calendar-metadata.json]   (solo lectura; documenta metadatos de calendarios)
+    profile --input <carpeta con JSON de MppReader> --out perfil.csv   (offline; perfil por proyecto y fingerprints.csv junto al CSV)
     calendar-dump --config appsettings.json --template-id <guid> [--out calendar-dump.json]   (solo lectura; vuelca una msdyn_workhourtemplate)
     calendar-save-test --config appsettings.json --calendar-id <guid> --date yyyy-MM-dd [--timezone 95] [--execute]   (EXPERIMENTAL: un día no laborable vía msdyn_SaveCalendar; sin --execute es dry-run)
     calendar-template-create-test --config appsettings.json --name "TEST - <descripción>" [--start-date yyyy-MM-dd] [--execute true] [--trace true] [--compare <ref.json>]   (EXPERIMENTAL: crea msdyn_workhourtemplate + calendar con 2 reglas semanales; sin --execute true es dry-run)
     create-calendar-template --json fichero.json --config appsettings.json [--execute true] [--trace true] [--allow-breaks true]   (crea msdyn_workhourtemplate desde fingerprint del calendario MPP; sin --execute true es dry-run; requiere --json y --config)
     assignment-work-test --json fichero.json --config appsettings.json --task-ids 532,533 [--execute true]   (EXPERIMENTAL: esfuerzo de las asignaciones de esas tareas vía msdyn_PssUpdateV2; sin --execute true es dry-run)
+    operationset-abandon --config appsettings.json --operation-set-id <guid>   (EXPERIMENTAL: abandona un OperationSet y muestra su estado)
+    assignment-create-test --config appsettings.json --project-id <guid> --members "Nombre A;Nombre B" --efforts 56,16 [--execute true] [--delete true]   (EXPERIMENTAL: tarea de prueba con dos asignaciones y msdyn_effort al crearlas; --delete borra la tarea de prueba)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
+    import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
+    import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
+    import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask con la API de planificación; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)
     import ... [--resources true]   (tras las tareas y dependencias: recursos Work usados como genéricos del proyecto, equipo y asignaciones; solo proyecto, tarea y recurso)
     import ... [--dependencies true] [--max-dependencies N] [--summary-dependencies true]   (tras las tareas crea las dependencias entre ellas y termina; las que enlazan con tareas resumen se omiten salvo --summary-dependencies true)
     import ... [--tasks true] [--max-tasks N] [--task-ids 12,45]   (tras las excepciones crea la estructura básica de tareas y termina; --max-tasks/--task-ids activan --tasks)

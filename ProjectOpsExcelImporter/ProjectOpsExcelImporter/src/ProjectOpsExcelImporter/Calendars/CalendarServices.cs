@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace ProjectOpsExcelImporter.Calendars;
 
 /// <summary>Espera el calendario propio del proyecto (generación posiblemente asíncrona) y verifica su patrón.</summary>
@@ -54,6 +56,70 @@ public sealed class ProjectWorkWeekImporter
     private readonly IProjectCalendarRepository _repository;
     public ProjectWorkWeekImporter(IProjectCalendarRepository repository) => _repository = repository;
 
+    /// <summary>
+    /// Aplica WorkWeeks usando la implementación moderna de Fase 1b (orquestación completa con verificación).
+    /// Requiere el contexto completo: horario base, todas las WorkWeeks filtradas, y fechas del proyecto.
+    /// </summary>
+    public async Task ApplyAsync(
+        Guid projectId,
+        Guid projectCalendarId,
+        NormalizedCalendar baseCalendar,
+        DateOnly projectStartDate,
+        DateOnly projectEndDate,
+        IReadOnlyList<NormalizedWorkWeek> workWeeks,
+        int timeZoneCode,
+        CalendarImportState state,
+        StageCounters counters,
+        TextWriter output,
+        bool verbose,
+        Action saveState,
+        CancellationToken cancellationToken)
+    {
+        counters.Found = workWeeks.Count;
+
+        try
+        {
+            var result = await _repository.ApplyWorkWeeksAsync(
+                projectId,
+                projectCalendarId,
+                baseCalendar,
+                projectStartDate,
+                projectEndDate,
+                workWeeks,
+                state.AppliedWorkWeekKeys,  // Pasar keys de WorkWeeks que ya fueron aplicadas
+                timeZoneCode,
+                output,
+                verbose,
+                saveState,
+                cancellationToken).ConfigureAwait(false);
+
+            // Mapear resultado de ApplyWorkWeeksResult a counters
+            counters.Created = result.AppliedSlicesCount;
+            counters.Reused = result.ReusedCount;
+            counters.Failed = result.VerificationFailed ? 1 : 0;
+
+            if (result.VerificationFailed)
+                throw new CalendarImportException(ImportExitCodes.WorkWeeks, "WorkWeeks", $"Verificación fallida: {result.VerificationMessage}");
+
+            // Actualizar state con WorkWeeks aplicadas
+            foreach (var ww in workWeeks)
+                state.AppliedWorkWeekKeys.Add(ww.Key);
+            state.WorkWeeksApplied = state.AppliedWorkWeekKeys.Count;
+            saveState();
+        }
+        catch (CalendarImportException) { throw; }
+        catch (Exception ex)
+        {
+            counters.Failed++;
+            throw new CalendarImportException(ImportExitCodes.WorkWeeks, "WorkWeeks", $"Error aplicando WorkWeeks: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Implementación anterior: aplica cada WorkWeek individualmente (sin orquestación).
+    /// Se mantiene para compatibilidad; se recomienda usar la firma extendida que toma baseCalendar.
+    /// </summary>
+    [Obsolete("Use ApplyAsync with baseCalendar parameter for Fase 1b orquestration")]
     public async Task ApplyAsync(Guid projectCalendarId, IReadOnlyList<NormalizedWorkWeek> workWeeks, CalendarImportState state,
         StageCounters counters, Action saveState, CancellationToken cancellationToken)
     {
@@ -85,7 +151,22 @@ public sealed class ProjectCalendarExceptionImporter
 {
     private const int SaveEvery = 20;
     private readonly IProjectCalendarRepository _repository;
-    public ProjectCalendarExceptionImporter(IProjectCalendarRepository repository) => _repository = repository;
+    private readonly TextWriter? _out;
+    private readonly bool _verbose;
+
+    public ProjectCalendarExceptionImporter(IProjectCalendarRepository repository, TextWriter? output = null, bool verbose = false)
+    {
+        _repository = repository;
+        _out = output;
+        _verbose = verbose;
+    }
+
+    private static string FormatTime(int minutes)
+    {
+        var hours = minutes / 60;
+        var mins = minutes % 60;
+        return $"{hours:00}:{mins:00}";
+    }
 
     public async Task ApplyAsync(Guid projectCalendarId, IReadOnlyList<NormalizedCalendarException> exceptions, CalendarImportState state,
         StageCounters counters, Action saveState, CancellationToken cancellationToken)
@@ -95,22 +176,45 @@ public sealed class ProjectCalendarExceptionImporter
         foreach (var ex in exceptions.OrderBy(e => e.From).ThenBy(e => e.To))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (state.AppliedExceptionKeys.Contains(ex.Key)) { counters.Reused++; continue; }
+            
+            // Construir información de traza
+            var typeStr = ex.Working ? "laborable" : "no laborable";
+            var horarioStr = ex.Periods.Count > 0
+                ? string.Join("; ", ex.Periods.Select(p => $"{FormatTime(p.StartMinute)}-{FormatTime(p.EndMinute)}"))
+                : "(sin horario)";
+            
+            if (state.AppliedExceptionKeys.Contains(ex.Key))
+            {
+                if (_verbose)
+                    _out?.WriteLine($"  {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}, tipo {typeStr}, horario {horarioStr}, resultado Reused (ya en state)");
+                counters.Reused++;
+                continue;
+            }
+            
             ApplyResult result;
             try { result = await _repository.EnsureExceptionAsync(projectCalendarId, ex, cancellationToken).ConfigureAwait(false); }
             catch (Exception e) when (e is not OperationCanceledException and not CalendarImportException)
             {
+                if (_verbose)
+                    _out?.WriteLine($"  {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}, tipo {typeStr}, horario {horarioStr}, resultado Failed (error: {e.Message})");
                 counters.Failed++;
                 saveState();
                 throw new CalendarImportException(ImportExitCodes.CalendarExceptions, "CalendarExceptions", $"Error aplicando excepción {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}: {e.Message}", e);
             }
             if (result.Outcome == ApplyOutcome.Conflict)
             {
+                if (_verbose)
+                    _out?.WriteLine($"  {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}, tipo {typeStr}, horario {horarioStr}, resultado Failed (conflicto: {result.ConflictMessage})");
                 counters.Failed++;
                 saveState();
                 throw new CalendarImportException(ImportExitCodes.CalendarExceptions, "CalendarExceptions",
                     $"Conflicto en excepción {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}: {result.ConflictMessage}");
             }
+            
+            var outcome = result.Outcome == ApplyOutcome.Created ? "Created" : "Reused";
+            if (_verbose)
+                _out?.WriteLine($"  {ex.From:yyyy-MM-dd}..{ex.To:yyyy-MM-dd}, tipo {typeStr}, horario {horarioStr}, resultado {outcome}");
+            
             if (result.Outcome == ApplyOutcome.Created) counters.Created++; else counters.Reused++;
             state.AppliedExceptionKeys.Add(ex.Key);
             state.ExceptionsApplied = state.AppliedExceptionKeys.Count;

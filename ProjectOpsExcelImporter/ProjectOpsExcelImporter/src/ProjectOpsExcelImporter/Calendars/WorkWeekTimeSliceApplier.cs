@@ -155,7 +155,7 @@ public sealed class WorkWeekTimeSliceApplier
             CalendarId = slice.StartDate.ToString(),  // placeholder, se reemplaza en el llamador
             EntityLogicalName = "msdyn_project",
             TimeZoneCode = timeZoneCode,
-            IsVaried = true,
+            IsVaried = rulesAndRecurrences.Count > 1,
             UseV2 = true,
             RecurrencePattern = recurrencePattern,
             RecurrenceEndDate = recurrenceEndDate,
@@ -201,32 +201,26 @@ public sealed class WorkWeekTimeSliceApplier
     private static List<object> BuildRules(DateOnly startDate, IReadOnlyList<NormalizedTimePeriod> periods)
     {
         var rules = new List<object>();
+        var plan = SaveCalendarPayloadBuilder.PlanDay(periods.Select(p => (p.StartMinute, p.EndMinute)).ToList(), []);
 
-        for (int i = 0; i < periods.Count; i++)
+        // Dataverse SUMA la duración de las pausas al bloque de trabajo: la regla de trabajo se envía sin ellas
+        rules.Add(new
         {
-            var period = periods[i];
+            StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(plan.WorkStart)}:00Z",
+            EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(plan.WorkEnd)}:00Z",
+            Effort = 1,
+            WorkHourType = 0  // 0 = laborable
+        });
 
-            // Bloque de trabajo
+        foreach (var (breakStart, breakEnd) in plan.Breaks)
+        {
             rules.Add(new
             {
-                StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.StartMinute)}:00Z",
-                EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.EndMinute)}:00Z",
+                StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(breakStart)}:00Z",
+                EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(breakEnd)}:00Z",
                 Effort = 1,
-                WorkHourType = 0  // 0 = laborable
+                WorkHourType = 1  // 1 = pausa
             });
-
-            // Si hay más períodos, añadir una pausa
-            if (i < periods.Count - 1)
-            {
-                var nextPeriod = periods[i + 1];
-                rules.Add(new
-                {
-                    StartTime = $"{startDate:yyyy-MM-dd}T{FormatTime(period.EndMinute)}:00Z",
-                    EndTime = $"{startDate:yyyy-MM-dd}T{FormatTime(nextPeriod.StartMinute)}:00Z",
-                    Effort = 1,
-                    WorkHourType = 1  // 1 = pausa
-                });
-            }
         }
 
         return rules;
@@ -243,12 +237,18 @@ public sealed class ApplyWorkWeeksResult
 {
     public int ExistingRulesCount { get; set; }
     public int DeletedRulesCount { get; set; }
-    public int AppliedSlicesCount { get; set; }
+    public int AppliedSlicesCount { get; set; }  // Nuevos tramos creados
+    public int ReusedCount { get; set; }  // Tramos que ya existían y fueron reutilizados
     public int VerifiedRulesCount { get; set; }
     public bool VerificationFailed { get; set; }
     public string? VerificationMessage { get; set; }
+    public string? SendError { get; set; }  // Error al enviar a Dataverse
+    public string? ResponseError { get; set; }  // Respuesta de error de Dataverse
 
     public string Summary => VerificationFailed
-        ? $"❌ Verificación fallida: {VerificationMessage}"
-        : $"✓ {AppliedSlicesCount} tramos aplicados, {VerifiedRulesCount} reglas verificadas";
+        ? SendError != null
+            ? $"❌ Error enviando msdyn_SaveCalendar: {SendError}"
+            : $"❌ Verificación fallida: {VerificationMessage}"
+        : $"✓ {AppliedSlicesCount} tramos aplicados, {ReusedCount} reutilizados, {VerifiedRulesCount} reglas verificadas";
 }
+

@@ -22,7 +22,6 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
     public async Task<int> RunAsync(
         MppProject mppProject,
         CalendarImportSettings calendarImportSettings,
-        string? mppCalendarName,
         int? timeZoneCode,
         DateTime? rulesStartDate,
         bool allowBreaks,
@@ -33,19 +32,19 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
         timeZoneCode ??= 105;  // Madrid por defecto
         rulesStartDate ??= new DateTime(2020, 1, 1);
 
-        // Encontrar calendario MPP
-        var calendar = string.IsNullOrEmpty(mppCalendarName)
-            ? mppProject.Calendars.FirstOrDefault(c => c.UniqueId == mppProject.DefaultCalendarUniqueId)
-            : mppProject.Calendars.FirstOrDefault(c => string.Equals(c.Name, mppCalendarName, StringComparison.OrdinalIgnoreCase));
+        // Mismo calendario que elige import (calendarImport.projectCalendarSource; por defecto DominantResourceBase).
+        var warnings = new List<string>();
+        var choice = ProjectCalendarSelector.Choose(mppProject, calendarImportSettings, warnings);
+        var calendar = choice.Chosen;
+        foreach (var w in warnings) output.WriteLine($"[Aviso] {w}");
+        output.WriteLine($"[Info] Origen del calendario: {calendarImportSettings.ProjectCalendarSource}");
+        output.WriteLine($"[Info] Calendario del proyecto en el MPP: {choice.ProjectCalendar.Name} (UniqueId {choice.ProjectCalendar.UniqueId})");
+        output.WriteLine($"[Info] Calendario elegido: {calendar.Name} (UniqueId {calendar.UniqueId})");
+        output.WriteLine($"[Info] % de horas de trabajo: {(choice.HoursPercent is { } pct ? pct.ToString("0.0", CultureInfo.InvariantCulture) : "-")}");
+        output.WriteLine($"[Info] Motivo: {choice.Reason}");
 
-        if (calendar is null)
-            throw new CalendarImportException(ImportExitCodes.Functional, "CalendarCreation", 
-                $"Calendario '{mppCalendarName ?? "default"}' no encontrado en MPP.");
-
-        output.WriteLine($"[Info] Calendario MPP: {calendar.Name}");
-
-        // Calcular fingerprint y normalizar
-        var normalized = CalendarFingerprinter.Normalize(calendar);
+        // Calcular fingerprint y normalizar (igual que import: NormalizeBase)
+        var normalized = MppCalendarNormalizer.NormalizeBase(calendar);
         output.WriteLine($"[Info] Fingerprint: {normalized.Fingerprint}");
         output.WriteLine($"[Info] Horario: {normalized.DisplayPattern}");
 
@@ -139,9 +138,12 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
             
             // Resumen de reglas
             output.WriteLine("\n📋 Resumen de Reglas:");
-            foreach (var rule in calendarEventInfo.RulesAndRecurrences)
+            for (var ruleIndex = 0; ruleIndex < calendarEventInfo.RulesAndRecurrences.Length; ruleIndex++)
             {
+                var rule = calendarEventInfo.RulesAndRecurrences[ruleIndex];
                 output.WriteLine($"  BYDAY: {rule.RecurrencePattern}");
+                if (ruleIndex < calendarEventInfo.ExpectedAfterSave.Count)
+                    output.WriteLine($"    Esperado tras guardar: {calendarEventInfo.ExpectedAfterSave[ruleIndex]}");
                 foreach (var r in rule.Rules)
                 {
                     var hourType = r.WorkHourType == 0 ? "trabajo" : "pausa";
@@ -401,6 +403,7 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
     {
         var rulesAndRecurrences = new List<RuleAndRecurrenceDto>();
         var processedDays = new HashSet<DayOfWeek>();
+        var expectedByPattern = new List<string>();
 
         // Agrupar días por horario idéntico
         foreach (var dow in CalendarCodes.WeekOrder)
@@ -426,14 +429,15 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
 
             // Construir reglas: trabajo (inicio primera franja → fin última franja) + pausas (huecos)
             var rules = new List<RuleDto>();
-            var firstPeriod = refDay.Periods[0];
-            var lastPeriod = refDay.Periods[refDay.Periods.Count - 1];
+            // Dataverse SUMA la duración de las pausas al bloque de trabajo: la regla de trabajo se envía sin ellas
+            var plan = SaveCalendarPayloadBuilder.PlanDay(refDay.Periods.Select(p => (p.StartMinute, p.EndMinute)).ToList(), []);
+            expectedByPattern.Add(SaveCalendarPayloadBuilder.ExpectedAfterSave(plan));
 
-            // Regla de trabajo: inicio de primera franja → fin de última franja
+            // Regla de trabajo: inicio de primera franja → fin de última franja − suma de pausas
             var workRule = new RuleDto
             {
-                StartTime = FormatTime(rulesStartDate, firstPeriod.StartMinute),
-                EndTime = FormatTime(rulesStartDate, lastPeriod.EndMinute),
+                StartTime = FormatTime(rulesStartDate, plan.WorkStart),
+                EndTime = FormatTime(rulesStartDate, plan.WorkEnd),
                 Effort = 1,
                 WorkHourType = 0
             };
@@ -441,14 +445,12 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
             rules.Add(workRule);
 
             // Pausas: huecos entre franjas
-            for (int i = 0; i < refDay.Periods.Count - 1; i++)
+            foreach (var (breakStart, breakEnd) in plan.Breaks)
             {
-                var current = refDay.Periods[i];
-                var next = refDay.Periods[i + 1];
                 var breakRule = new RuleDto
                 {
-                    StartTime = FormatTime(rulesStartDate, current.EndMinute),
-                    EndTime = FormatTime(rulesStartDate, next.StartMinute),
+                    StartTime = FormatTime(rulesStartDate, breakStart),
+                    EndTime = FormatTime(rulesStartDate, breakEnd),
                     Effort = 0,
                     WorkHourType = 1
                 };
@@ -470,10 +472,11 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
             CalendarId = calendarId,
             EntityLogicalName = "msdyn_workhourtemplate",
             TimeZoneCode = timeZoneCode,
-            IsVaried = true,
+            IsVaried = rulesAndRecurrences.Count > 1,
             UseV2 = true,
             RecurrenceEndDate = null,
-            RulesAndRecurrences = rulesAndRecurrences.ToArray()
+            RulesAndRecurrences = rulesAndRecurrences.ToArray(),
+            ExpectedAfterSave = expectedByPattern
         };
     }
 

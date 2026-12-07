@@ -56,6 +56,14 @@ public sealed class CalendarImportSettings
     public bool ApplyCalendarExceptions { get; set; } = true;
     /// <summary>Si es true, tras las excepciones se crean las tareas básicas (nombre, jerarquía, comienzo, duración) y la importación termina ahí.</summary>
     public bool ImportTasks { get; set; }
+    /// <summary>Origen del calendario del proyecto: "ProjectCalendar" (el predeterminado del MPP) o "DominantResourceBase" (predeterminado: calendario efectivo dominante ponderado por horas, como el comando profile).</summary>
+    public string ProjectCalendarSource { get; set; } = Calendars.ProjectCalendarSource.DominantResourceBase;
+    /// <summary>Tarea hoja de más de 1250 días: "Stop" (predeterminado, termina con el listado sin crear nada) o "Split" (se crea como resumen con partes de ≤ 1250 días).</summary>
+    public string LongLeafTaskPolicy { get; set; } = Calendars.LongLeafTaskPolicy.Stop;
+    /// <summary>Tareas con más de 20 vínculos: "Stop" (predeterminado; la prevalidación para) o "Bridge" (hitos puente de 0 días bajo el mismo padre).</summary>
+    public string ManyLinksPolicy { get; set; } = Calendars.ManyLinksPolicy.Stop;
+    /// <summary>Vínculos que no se cumplen por fechas en el MPP: "Keep" (predeterminado) o "SkipIfSuccessorCompleted" (no se crea el vínculo si la sucesora está al 100 %).</summary>
+    public string UnmetLinkPolicy { get; set; } = Calendars.UnmetLinkPolicy.Keep;
     /// <summary>Limita la fase de tareas a las N primeras tareas del fichero (más sus ancestros). Vacío = todas.</summary>
     public int? TaskMaxCount { get; set; }
     /// <summary>Limita la fase de tareas a estos UniqueIds del MPP (más sus ancestros). Tiene prioridad sobre TaskMaxCount.</summary>
@@ -97,6 +105,14 @@ public sealed class CalendarImportSettings
     /// msdyn_allowpercentcompleteupdate = true en el proyecto (valor comprobado; sin él no se ha probado).
     /// </summary>
     public bool ImportProgress { get; set; }
+    /// <summary>--progresspm: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask. Independiente de ImportProgress.</summary>
+    public bool ImportPmProgress { get; set; }
+    /// <summary>--materials: crea las líneas de estimación de coste de las asignaciones de recursos Material (una por mes). Por defecto false.</summary>
+    public bool ImportMaterials { get; set; }
+    /// <summary>--labor-costs: coste de mano de obra con la dimensión de precio axz_mppcostrateid (perfiles de tarifa del MPP). Por defecto false.</summary>
+    public bool ImportLaborCosts { get; set; }
+    /// <summary>--material-max-lines: solo para pruebas; limita las líneas de estimación que se crean en la ejecución.</summary>
+    public int? MaterialMaxLines { get; set; }
     /// <summary>GUID del recurso reservable genérico que ya existe en Project Operations ("Recurso genérico"). Todos los miembros genéricos apuntan a él. Obligatorio con ImportResources.</summary>
     public Guid? GenericBookableResourceId { get; set; }
     /// <summary>Rol (bookableresourcecategory) de los recursos del MPP sin mapping específico. Opcional: sin él, esos recursos se registran como error y no se crean.</summary>
@@ -113,6 +129,8 @@ public sealed class CalendarImportSettings
     public string TeamMemberResourcingUnitBind { get; set; } = "msdyn_organizationalunit";
     /// <summary>Espera máxima a que el servicio de planificación termine un lote (se corta antes si informa de un error).</summary>
     public int OperationTimeoutSeconds { get; set; } = 180;
+    /// <summary>Espera máxima a un OperationSet (Tasks, Dependencies y Resources) y a los OperationSets Pending de una ejecución anterior al reanudar.</summary>
+    public int OperationSetTimeoutSeconds { get; set; } = 900;
     public int TaskBatchSize { get; set; } = 100;
     public int TaskReadbackTimeoutSeconds { get; set; } = 60;
     /// <summary>Unidades de calendario para convertir duraciones; se rellenan desde AppSettings (HoursPerDay, DaysPerWeek, DaysPerMonth), no desde el JSON de configuración.</summary>
@@ -145,9 +163,18 @@ public sealed class CalendarImportSettings
         }
         if (!new[] { ModeExpand, ModeFail, ModeSkipWithWarning }.Contains(RecurringExceptionsMode, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.RecurringExceptionsMode '{RecurringExceptionsMode}' no válido. Valores: {ModeExpand}, {ModeFail}, {ModeSkipWithWarning}.");
+        if (!new[] { Calendars.LongLeafTaskPolicy.Stop, Calendars.LongLeafTaskPolicy.Split }.Contains(LongLeafTaskPolicy, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.LongLeafTaskPolicy '{LongLeafTaskPolicy}' no válido. Valores: Stop, Split.");
+        if (!new[] { Calendars.UnmetLinkPolicy.Keep, Calendars.UnmetLinkPolicy.SkipIfSuccessorCompleted }.Contains(UnmetLinkPolicy, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.UnmetLinkPolicy '{UnmetLinkPolicy}' no válido. Valores: Keep, SkipIfSuccessorCompleted.");
+        if (!new[] { Calendars.ManyLinksPolicy.Stop, Calendars.ManyLinksPolicy.Bridge }.Contains(ManyLinksPolicy, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.ManyLinksPolicy '{ManyLinksPolicy}' no válido. Valores: Stop, Bridge.");
+        if (!new[] { Calendars.ProjectCalendarSource.ProjectCalendar, Calendars.ProjectCalendarSource.DominantResourceBase }.Contains(ProjectCalendarSource, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.ProjectCalendarSource '{ProjectCalendarSource}' no válido. Valores: ProjectCalendar, DominantResourceBase.");
         if (TaskMaxCount is < 1) throw new InvalidOperationException("CalendarImport.TaskMaxCount debe ser >= 1.");
         if (DependencyMaxCount is < 1) throw new InvalidOperationException("CalendarImport.DependencyMaxCount debe ser >= 1.");
         if (OperationTimeoutSeconds < 10) throw new InvalidOperationException("CalendarImport.OperationTimeoutSeconds debe ser >= 10.");
+        if (OperationSetTimeoutSeconds < 10) throw new InvalidOperationException("CalendarImport.OperationSetTimeoutSeconds debe ser >= 10.");
         foreach (var key in new[] { "FinishToFinish", "FinishToStart", "StartToFinish", "StartToStart" })
             if (!DependencyLinkTypeValues.ContainsKey(key)) throw new InvalidOperationException($"CalendarImport.DependencyLinkTypeValues no contiene '{key}'.");
         if (string.IsNullOrWhiteSpace(DependencyLinkTypeAttribute) || string.IsNullOrWhiteSpace(DependencyLagAttribute))

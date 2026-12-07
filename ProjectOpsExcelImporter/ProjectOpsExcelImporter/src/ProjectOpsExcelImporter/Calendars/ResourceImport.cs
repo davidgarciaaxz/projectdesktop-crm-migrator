@@ -12,7 +12,7 @@ namespace ProjectOpsExcelImporter.Calendars;
 /// <summary>Rol resuelto para un recurso del MPP y cómo se resolvió; Error no nulo = no se pudo resolver.</summary>
 public sealed record RoleResolution(Guid? RoleId, string Method, string? Error);
 
-public sealed record PlannedResource(MppResource Source, string Key, Guid ProjectTeamMemberId, int AssignmentCount, Guid RoleId, string RoleMethod);
+public sealed record PlannedResource(MppResource Source, string Key, Guid ProjectTeamMemberId, int AssignmentCount, Guid RoleId, string RoleMethod, Guid? CostRateProfileId = null);
 
 /// <summary>Recurso Work usado cuyo rol no se pudo resolver: no se crea su miembro del equipo ni sus asignaciones.</summary>
 public sealed record UnresolvedResource(MppResource Source, int AssignmentCount, string Error);
@@ -96,6 +96,9 @@ public static class ResourceImportPlanner
     /// Esfuerzo por tarea: suma del Work (en horas) de las asignaciones planificadas de la tarea. Si alguna asignación de la tarea no tiene Work en horas,
     /// la tarea se omite (no se inventa un valor).
     /// </summary>
+    /// <summary>msdyn_effort admite 2 decimales como máximo (ScheduleAPI-AV-0012): se redondea siempre antes de enviar.</summary>
+    public static decimal RoundEffort(decimal hours) => Math.Round(hours, 2, MidpointRounding.AwayFromZero);
+
     public static (List<TaskWorkUpdate> Updates, List<(PlannedTask Task, string Reason)> Skipped) BuildWorkUpdates(IEnumerable<PlannedAssignment> assignments)
     {
         var updates = new List<TaskWorkUpdate>();
@@ -104,7 +107,7 @@ public static class ResourceImportPlanner
         {
             var task = group.First().Task;
             if (group.Any(a => a.Source.WorkHours is null)) { skipped.Add((task, "alguna asignación no tiene Work en horas")); continue; }
-            updates.Add(new TaskWorkUpdate(task, group.Sum(a => a.Source.WorkHours!.Value), group.Count()));
+            updates.Add(new TaskWorkUpdate(task, RoundEffort(group.Sum(a => a.Source.WorkHours!.Value)), group.Count()));
         }
         return (updates, skipped);
     }
@@ -216,7 +219,7 @@ public static class ResourceEntityBuilder
     {
         var generic = settings.GenericBookableResourceId ?? throw new InvalidOperationException("CalendarImport.GenericBookableResourceId no está configurado.");
         var unit = settings.DefaultResourcingUnitId ?? throw new InvalidOperationException("CalendarImport.DefaultResourcingUnitId no está configurado.");
-        return new JsonObject
+        var member = new JsonObject
         {
             ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projectteam",
             ["msdyn_projectteamid"] = r.ProjectTeamMemberId.ToString("D"),
@@ -226,6 +229,9 @@ public static class ResourceEntityBuilder
             [$"{settings.TeamMemberRoleBind}@odata.bind"] = $"/bookableresourcecategories({r.RoleId:D})",
             [$"{settings.TeamMemberResourcingUnitBind}@odata.bind"] = $"/msdyn_organizationalunits({unit:D})"
         };
+        // --labor-costs: el perfil de tarifa va AL CREAR el miembro (el precio se calcula en ese momento).
+        if (r.CostRateProfileId is { } profile && profile != Guid.Empty) member["axz_mppcostrateid@odata.bind"] = $"/axz_mppcostrates({profile:D})";
+        return member;
     }
 
     /// <summary>Actualización de la tarea (msdyn_PssUpdateV2): solo msdyn_effort, en horas.</summary>
@@ -233,7 +239,7 @@ public static class ResourceEntityBuilder
     {
         ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projecttask",
         ["msdyn_projecttaskid"] = taskId.ToString("D"),
-        ["msdyn_effort"] = hours
+        ["msdyn_effort"] = ResourceImportPlanner.RoundEffort(hours)
     };
 
     /// <summary>
@@ -267,7 +273,7 @@ public static class ResourceEntityBuilder
 public sealed record AssignmentSnapshot(Guid Id, Guid? TaskId, Guid? TeamMemberId);
 
 /// <summary>Miembro del equipo existente en Dataverse (para reutilizarlo y para comprobar que coincide con lo planificado).</summary>
-public sealed record TeamMemberSnapshot(Guid Id, string? Name, Guid? BookableResourceId, Guid? RoleId, Guid? ResourcingUnitId);
+public sealed record TeamMemberSnapshot(Guid Id, string? Name, Guid? BookableResourceId, Guid? RoleId, Guid? ResourcingUnitId, Guid? CostRateProfileId = null);
 
 /// <summary>Nombres de los registros configurados (ya validados como existentes y activos).</summary>
 public sealed record ResourceConfigCheck(string GenericResourceName, string ResourcingUnitName, IReadOnlyDictionary<Guid, string> RoleNames);
@@ -315,6 +321,9 @@ public sealed class ProjectResourceImporter
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 
+    /// <summary>--labor-costs: perfil de tarifa (axz_mppcostrate) por UniqueId de recurso Work; se informa al crear el miembro. Null = sin perfiles.</summary>
+    public IReadOnlyDictionary<int, Guid>? CostRateProfiles { get; set; }
+
     public ProjectResourceImporter(IProjectResourceService resources, IProjectTaskService tasks, CalendarImportSettings settings,
         TextWriter output, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
@@ -361,7 +370,8 @@ public sealed class ProjectResourceImporter
             if (before.ContainsKey(a.Task.TaskId)) assignments.Add(a);
             else skipped.Add(new SkippedAssignment(a.Source, "la tarea no existe todavía en Dataverse"));
         }
-        var resources = plan.Resources.Where(r => assignments.Any(a => a.Resource.Source.UniqueId == r.Source.UniqueId)).ToList();
+        var resources = plan.Resources.Where(r => assignments.Any(a => a.Resource.Source.UniqueId == r.Source.UniqueId))
+            .Select(r => CostRateProfiles is not null && CostRateProfiles.TryGetValue(r.Source.UniqueId, out var profile) ? r with { CostRateProfileId = profile } : r).ToList();
 
         // --- FASE 2: recursos Work usados ---
         Line("Work resources used", $"{resources.Count + plan.Unresolved.Count} of {project.Resources.Count(r => r.Type == ResourceImportPlanner.WorkType)} Work resources in the JSON (unused ones are not processed)");
@@ -395,6 +405,8 @@ public sealed class ProjectResourceImporter
                         throw new InvalidOperationException($"el miembro {r.ProjectTeamMemberId:D} ya existe en el proyecto pero apunta al recurso reservable {existing.BookableResourceId?.ToString("D") ?? "(ninguno)"} y no al genérico configurado {generic:D}; no se modifica. Elimina ese miembro del equipo y reanuda.");
                     if (!string.Equals(existing.Name, ResourceEntityBuilder.PositionName(r.Source), StringComparison.Ordinal)) notes.Add($"position name differs ('{existing.Name}')");
                     if (existing.RoleId != r.RoleId) notes.Add("role differs from the planned one");
+                    if (r.CostRateProfileId is { } plannedProfile && existing.CostRateProfileId != plannedProfile)
+                        notes.Add(existing.CostRateProfileId is null ? "existing member WITHOUT cost rate profile (not updated)" : "existing member has a different cost rate profile (not updated)");
                     if (existing.ResourcingUnitId != unit) notes.Add("resourcing unit differs from the planned one");
                     teamIds[r.Source.UniqueId] = (existing.Id, false);
                     PrintTeamMember(r, config, existing.Id, "Reused", notes.Count == 0 ? "existing team member kept" : "existing team member kept; WARNING " + string.Join("; ", notes));
@@ -403,7 +415,7 @@ public sealed class ProjectResourceImporter
                 {
                     await _resources.CreateTeamMemberAsync(projectId, r, ct).ConfigureAwait(false);
                     teamIds[r.Source.UniqueId] = (r.ProjectTeamMemberId, true);
-                    PrintTeamMember(r, config, r.ProjectTeamMemberId, "Created", "generic project team member created");
+                    PrintTeamMember(r, config, r.ProjectTeamMemberId, "Created", r.CostRateProfileId is { } createdProfile ? $"generic project team member created with cost rate profile {createdProfile:D}" : "generic project team member created");
                 }
                 var item = state.Resources[r.Source.UniqueId];
                 item.ProjectId = projectId; item.GenericBookableResourceId = generic; item.ProjectTeamMemberId = teamIds[r.Source.UniqueId].Id;
@@ -426,8 +438,11 @@ public sealed class ProjectResourceImporter
         var created = 0;
         foreach (var batch in pending.Chunk(_settings.TaskBatchSize))
         {
-            await _resources.CreateAssignmentsAsync(projectId, batch.Select(a => ResourceEntityBuilder.Assignment(a, projectId, teamIds[a.Resource.Source.UniqueId].Id)).ToList(), ct).ConfigureAwait(false);
-            await _resources.WaitForAssignmentAsync(batch[^1].AssignmentId, ct).ConfigureAwait(false);
+            await PssOperationSets.SendWithDuplicateRetryAsync<PlannedAssignment>(batch, async part =>
+            {
+                await _resources.CreateAssignmentsAsync(projectId, part.Select(a => ResourceEntityBuilder.Assignment(a, projectId, teamIds[a.Resource.Source.UniqueId].Id)).ToList(), ct).ConfigureAwait(false);
+                await _resources.WaitForAssignmentAsync(part[^1].AssignmentId, ct).ConfigureAwait(false);
+            }, () => _resources.GetExistingAssignmentIdsAsync(projectId, ct), a => a.AssignmentId, message => Line("WARNING", message)).ConfigureAwait(false);
             foreach (var a in batch) state.CreatedAssignments.Add(a.AssignmentId);
             created += batch.Length;
             save();
@@ -466,7 +481,7 @@ public sealed class ProjectResourceImporter
             foreach (var u in updates)
             {
                 var snapshot = current.GetValueOrDefault(u.Task.TaskId);
-                if (snapshot?.Effort is { } e && Math.Abs(e - u.EffortHours) < 0.011m) { effortAlready++; PrintTaskWork(u, snapshot.Effort, "Reused (effort already equal)"); }
+                if (snapshot?.Effort is { } e && Math.Abs(e - ResourceImportPlanner.RoundEffort(u.EffortHours)) <= 0.01m) { effortAlready++; PrintTaskWork(u, snapshot.Effort, "Reused (effort already equal)"); }
                 else pendingWork.Add(u);
             }
             foreach (var (task, reason) in workSkipped) { effortSkipped++; PrintTaskWorkSkipped(task, reason); }
@@ -615,7 +630,19 @@ public sealed class ProjectResourceImporter
     }
 
     private static string Planning(TaskSnapshot? s)
-        => s is null ? "-" : $"Start {Fmt(s.Start)} | Finish {Fmt(s.End)} | Duration {s.DurationDays?.ToString(CultureInfo.InvariantCulture) ?? "-"} d | Effort {s.Effort?.ToString(CultureInfo.InvariantCulture) ?? "-"} h";
+    {
+        const int timeZoneCode = 105;  // Madrid
+        if (s is null) return "-";
+        var startLocal = s.Start is { } start ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(start, timeZoneCode) : null;
+        var endLocal = s.End is { } end ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(end, timeZoneCode) : null;
+        return $"Start {FmtWithLocal(s.Start, startLocal)} | Finish {FmtWithLocal(s.End, endLocal)} | Duration {s.DurationDays?.ToString(CultureInfo.InvariantCulture) ?? "-"} d | Effort {s.Effort?.ToString(CultureInfo.InvariantCulture) ?? "-"} h";
+    }
+
+    private static string FmtWithLocal(DateTime? utc, DateTime? local)
+    {
+        if (utc is null) return "-";
+        return local is { } l ? $"{Fmt(l)} ({Fmt(utc)})" : Fmt(utc);
+    }
 
     /// <summary>
     /// Informe para detectar: varios recursos con el mismo rol, recursos sin mapping (rol predeterminado o error) y recursos con tarifas distintas del MPP
@@ -664,7 +691,7 @@ public sealed class ProjectResourceImporter
         _out.WriteLine("[Task work]");
         Line("MPP UniqueID", u.Task.Source.UniqueId.ToString());
         Line("Name", u.Task.Source.Name);
-        Line("MPP Work (sum)", $"{u.EffortHours.ToString("0.##", CultureInfo.InvariantCulture)} h ({u.AssignmentCount} assignment(s))");
+        Line("MPP Work (sum)", $"{u.EffortHours.ToString("0.##", CultureInfo.InvariantCulture)} h ({u.AssignmentCount} assignment(s)); effort sent (rounded to 2 decimals): {ResourceImportPlanner.RoundEffort(u.EffortHours).ToString("0.00", CultureInfo.InvariantCulture)} h");
         Line("Effort before", effortBefore is { } e ? $"{e.ToString("0.##", CultureInfo.InvariantCulture)} h" : "-");
         Line("Result", result);
     }
@@ -819,13 +846,13 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
     {
         var filter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D}");
         var response = await _client.GetAsync(
-            $"msdyn_projectteams?$select=msdyn_projectteamid,msdyn_name,_msdyn_bookableresourceid_value,_msdyn_resourcecategory_value,_msdyn_organizationalunit_value&$filter={filter}&$top=5000", ct).ConfigureAwait(false);
+            $"msdyn_projectteams?$select=msdyn_projectteamid,msdyn_name,_msdyn_bookableresourceid_value,_msdyn_resourcecategory_value,_msdyn_organizationalunit_value,_axz_mppcostrateid_value&$filter={filter}&$top=5000", ct).ConfigureAwait(false);
         static Guid? G(JsonNode? n, string key) => Guid.TryParse(n?[key]?.GetValue<string>(), out var g) ? g : null;
         var list = new List<TeamMemberSnapshot>();
         foreach (var item in response["value"] as JsonArray ?? [])
             if (G(item, "msdyn_projectteamid") is { } id)
                 list.Add(new TeamMemberSnapshot(id, item?["msdyn_name"]?.GetValue<string>(), G(item, "_msdyn_bookableresourceid_value"),
-                    G(item, "_msdyn_resourcecategory_value"), G(item, "_msdyn_organizationalunit_value")));
+                    G(item, "_msdyn_resourcecategory_value"), G(item, "_msdyn_organizationalunit_value"), G(item, "_axz_mppcostrateid_value")));
         return list;
     }
 
@@ -862,6 +889,7 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
             ["Description"] = $"Importación MPP: crear {entities.Count} asignaciones"
         }, ct).ConfigureAwait(false);
         _lastOperationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
+        PssOperationSets.Register(_lastOperationSetId, $"crear {entities.Count} asignaciones");
         var array = new JsonArray();
         foreach (var entity in entities) array.Add(entity);
         await _client.PostActionAsync("msdyn_PssCreateV2", new JsonObject { ["EntityCollection"] = array, ["OperationSetId"] = _lastOperationSetId.ToString("D") }, ct).ConfigureAwait(false);
@@ -869,7 +897,7 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
     }
 
     public Task WaitForAssignmentAsync(Guid assignmentId, CancellationToken ct)
-        => PssOperationSets.WaitForRecordOrFailureAsync(_client, _lastOperationSetId, "msdyn_resourceassignments", assignmentId, _settings.OperationTimeoutSeconds, ct);
+        => PssOperationSets.WaitForRecordOrFailureAsync(_client, _lastOperationSetId, "msdyn_resourceassignments", assignmentId, _settings.OperationSetTimeoutSeconds, ct);
 
     private static decimal? ToDecimal(JsonNode? node)
         => node is JsonValue v ? (v.TryGetValue<decimal>(out var d) ? d : v.TryGetValue<double>(out var x) ? (decimal)x : null) : null;
@@ -882,12 +910,13 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
             ["Description"] = $"Importación MPP: esfuerzo de {updates.Count} tareas"
         }, ct).ConfigureAwait(false);
         var operationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
+        PssOperationSets.Register(operationSetId, $"esfuerzo de {updates.Count} tareas");
         var array = new JsonArray();
         foreach (var (taskId, hours) in updates) array.Add(ResourceEntityBuilder.TaskEffort(taskId, hours));
         await _client.PostActionAsync("msdyn_PssUpdateV2", new JsonObject { ["EntityCollection"] = array, ["OperationSetId"] = operationSetId.ToString("D") }, ct).ConfigureAwait(false);
         await _client.PostActionAsync("msdyn_ExecuteOperationSetV1", new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") }, ct).ConfigureAwait(false);
 
-        var deadline = DateTime.UtcNow.AddSeconds(_settings.OperationTimeoutSeconds);
+        var deadline = DateTime.UtcNow.AddSeconds(_settings.OperationSetTimeoutSeconds);
         var filter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D}");
         while (true)
         {
@@ -895,15 +924,16 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
             var efforts = new Dictionary<Guid, decimal>();
             foreach (var item in response["value"] as JsonArray ?? [])
                 if (Guid.TryParse(item?["msdyn_projecttaskid"]?.GetValue<string>(), out var id) && ToDecimal(item!["msdyn_effort"]) is { } effort) efforts[id] = effort;
-            if (updates.All(u => efforts.TryGetValue(u.TaskId, out var e) && Math.Abs(e - u.Hours) < 0.011m)) return;
+            if (updates.All(u => efforts.TryGetValue(u.TaskId, out var e) && Math.Abs(e - ResourceImportPlanner.RoundEffort(u.Hours)) <= 0.01m)) return;
             var set = await _client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value", ct).ConfigureAwait(false);
+            var status = PssOperationSets.Observe(operationSetId, set);
             if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
             {
                 var log = await _client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
                 throw new InvalidOperationException($"El servicio de planificación rechazó el esfuerzo (OperationSet {operationSetId:D}): {log["msdyn_errorcode"]}: {log["msdyn_log"]}");
             }
             if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException($"Las tareas no tomaron el esfuerzo enviado en {_settings.OperationTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {set["msdyn_status"]}).");
+                throw new TimeoutException($"Las tareas no tomaron el esfuerzo enviado en {_settings.OperationSetTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {PssOperationSets.StatusName(status)}).");
             await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
         }
     }
@@ -916,12 +946,13 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
             ["Description"] = $"Importación MPP: avance de {updates.Count} tareas"
         }, ct).ConfigureAwait(false);
         var operationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
+        PssOperationSets.Register(operationSetId, $"avance de {updates.Count} tareas");
         var array = new JsonArray();
         foreach (var (taskId, percent) in updates) array.Add(ResourceEntityBuilder.TaskProgress(taskId, percent));
         await _client.PostActionAsync("msdyn_PssUpdateV2", new JsonObject { ["EntityCollection"] = array, ["OperationSetId"] = operationSetId.ToString("D") }, ct).ConfigureAwait(false);
         await _client.PostActionAsync("msdyn_ExecuteOperationSetV1", new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") }, ct).ConfigureAwait(false);
 
-        var deadline = DateTime.UtcNow.AddSeconds(_settings.OperationTimeoutSeconds);
+        var deadline = DateTime.UtcNow.AddSeconds(_settings.OperationSetTimeoutSeconds);
         var filter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D}");
         while (true)
         {
@@ -931,13 +962,14 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
                 if (Guid.TryParse(item?["msdyn_projecttaskid"]?.GetValue<string>(), out var id) && ToDecimal(item!["msdyn_progress"]) is { } progress) stored[id] = progress;
             if (updates.All(u => stored.TryGetValue(u.TaskId, out var p) && Math.Abs(p - u.Percent) < 0.011m)) return;
             var set = await _client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value", ct).ConfigureAwait(false);
+            var status = PssOperationSets.Observe(operationSetId, set);
             if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
             {
                 var log = await _client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
                 throw new InvalidOperationException($"El servicio de planificación rechazó el avance (OperationSet {operationSetId:D}): {log["msdyn_errorcode"]}: {log["msdyn_log"]}");
             }
             if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException($"Las tareas no tomaron el avance enviado en {_settings.OperationTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {set["msdyn_status"]}).");
+                throw new TimeoutException($"Las tareas no tomaron el avance enviado en {_settings.OperationSetTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {PssOperationSets.StatusName(status)}).");
             await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
         }
     }

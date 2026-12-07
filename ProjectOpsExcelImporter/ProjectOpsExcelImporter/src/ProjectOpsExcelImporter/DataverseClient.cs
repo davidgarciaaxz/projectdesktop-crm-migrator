@@ -7,123 +7,176 @@ using System.Text.Json.Nodes;
 
 namespace ProjectOpsExcelImporter;
 
+/// <summary>
+/// Token delegado (usuario) con caché persistente de MSAL: %LOCALAPPDATA%\ProjectOpsExcelImporter\{tenantId}-{clientId}\msal.cache, cifrada con DPAPI
+/// para el usuario de Windows (MsalCacheHelper). Primero silencioso con la cuenta guardada; solo si hace falta, login interactivo.
+/// Una sola instancia por tenant+cliente y proceso: todas las etapas y clientes comparten el mismo token.
+/// </summary>
 public sealed class DelegatedTokenProvider
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DelegatedTokenProvider> Shared = new();
     private readonly AppSettings _settings;
-    private readonly IPublicClientApplication _app;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private IPublicClientApplication? _app;
+    private AuthenticationResult? _current;
+    private bool _announced;
 
-    public DelegatedTokenProvider(AppSettings settings)
+    private DelegatedTokenProvider(AppSettings settings) => _settings = settings;
+
+    public static DelegatedTokenProvider For(AppSettings settings)
+        => Shared.GetOrAdd($"{settings.TenantId}|{settings.ClientId}".ToLowerInvariant(), _ => new DelegatedTokenProvider(settings));
+
+    /// <summary>Carpeta de la caché de este tenant+cliente (fuera del repositorio, en el perfil local del usuario de Windows).</summary>
+    public static string CacheDirectory(AppSettings settings)
+        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProjectOpsExcelImporter", $"{settings.TenantId}-{settings.ClientId}");
+
+    private const string CacheFileName = "msal.cache";
+    private const string LastAccountFileName = "lastaccount.txt";
+
+    private static async Task<(IPublicClientApplication App, bool Persistent)> BuildAppAsync(AppSettings settings)
     {
-        _settings = settings;
-        _app = PublicClientApplicationBuilder.Create(settings.ClientId)
+        var app = PublicClientApplicationBuilder.Create(settings.ClientId)
             .WithAuthority(AzureCloudInstance.AzurePublic, settings.TenantId)
             .WithRedirectUri(settings.RedirectUri)
             .Build();
+        try
+        {
+            var directory = CacheDirectory(settings);
+            Directory.CreateDirectory(directory);
+            var properties = new Microsoft.Identity.Client.Extensions.Msal.StorageCreationPropertiesBuilder(CacheFileName, directory).Build();
+            var helper = await Microsoft.Identity.Client.Extensions.Msal.MsalCacheHelper.CreateAsync(properties).ConfigureAwait(false);
+            helper.RegisterCache(app.UserTokenCache);
+            return (app, true);
+        }
+        catch (Exception ex) when (ex is Microsoft.Identity.Client.Extensions.Msal.MsalCachePersistenceException or IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"AVISO: no se pudo abrir la caché persistente de tokens ({ex.Message}); se usará solo la caché en memoria.");
+            return (app, false);
+        }
+    }
+
+    /// <summary>Borra la caché de tokens (cuentas y fichero) de este tenant+cliente.</summary>
+    public static async Task LogoutAsync(AppSettings settings, TextWriter output)
+    {
+        var (app, _) = await BuildAppAsync(settings).ConfigureAwait(false);
+        var accounts = (await app.GetAccountsAsync().ConfigureAwait(false)).ToList();
+        foreach (var account in accounts) await app.RemoveAsync(account).ConfigureAwait(false);
+        var directory = CacheDirectory(settings);
+        var deleted = false;
+        foreach (var name in new[] { CacheFileName, LastAccountFileName })
+        {
+            var path = Path.Combine(directory, name);
+            if (File.Exists(path)) { File.Delete(path); deleted = deleted || name == CacheFileName; }
+        }
+        output.WriteLine($"Sesión cerrada: {accounts.Count} cuenta(s) eliminada(s) de la caché; fichero de caché {(deleted ? "borrado" : "no existía")} ({Path.Combine(directory, CacheFileName)}).");
     }
 
     private static void PrintTokenDiagnostics(AuthenticationResult result)
-{
-    Console.WriteLine("Identidad autenticada:");
-    Console.WriteLine($"  Username: {result.Account?.Username}");
-    Console.WriteLine($"  HomeAccountId: {result.Account?.HomeAccountId?.Identifier}");
-    Console.WriteLine($"  TenantId: {result.TenantId}");
-    Console.WriteLine($"  ExpiresOn: {result.ExpiresOn:O}");
-
-    var parts = result.AccessToken.Split('.');
-
-    if (parts.Length < 2)
     {
-        Console.WriteLine("  No se pudo interpretar el access token como JWT.");
-        return;
+        Console.WriteLine("Identidad autenticada:");
+        Console.WriteLine($"  Username: {result.Account?.Username}");
+        Console.WriteLine($"  HomeAccountId: {result.Account?.HomeAccountId?.Identifier}");
+        Console.WriteLine($"  TenantId: {result.TenantId}");
+        Console.WriteLine($"  ExpiresOn: {result.ExpiresOn:O}");
+
+        var parts = result.AccessToken.Split('.');
+        if (parts.Length < 2)
+        {
+            Console.WriteLine("  No se pudo interpretar el access token como JWT.");
+            return;
+        }
+
+        var payload = parts[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + ((4 - payload.Length % 4) % 4), '=');
+        var json = Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        foreach (var claim in new[] { "aud", "tid", "oid", "preferred_username", "upn", "scp" }) PrintClaim(root, claim);
     }
-
-    var payload = parts[1]
-        .Replace('-', '+')
-        .Replace('_', '/');
-
-    payload = payload.PadRight(
-        payload.Length + ((4 - payload.Length % 4) % 4),
-        '=');
-
-    var json = Encoding.UTF8.GetString(
-        Convert.FromBase64String(payload));
-
-    using var document = JsonDocument.Parse(json);
-    var root = document.RootElement;
-
-    PrintClaim(root, "aud");
-    PrintClaim(root, "tid");
-    PrintClaim(root, "oid");
-    PrintClaim(root, "preferred_username");
-    PrintClaim(root, "upn");
-    PrintClaim(root, "scp");
-}
 
     private static void PrintClaim(JsonElement root, string claimName)
-    {
-        var value = root.TryGetProperty(claimName, out var claim)
-            ? claim.ToString()
-            : "(no presente)";
-
-        Console.WriteLine($"  {claimName}: {value}");
-    }
+        => Console.WriteLine($"  {claimName}: {(root.TryGetProperty(claimName, out var claim) ? claim.ToString() : "(no presente)")}");
 
     public async Task<string> GetTokenAsync(CancellationToken cancellationToken)
     {
-        var scopes = new[] { $"{_settings.EnvironmentUrl.TrimEnd('/')}/user_impersonation" };
-        var accounts = await _app.GetAccountsAsync().ConfigureAwait(false);
+        if (_current is { } c && c.ExpiresOn > DateTimeOffset.UtcNow.AddMinutes(5)) return c.AccessToken;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var account = accounts.FirstOrDefault();
+            if (_current is { } again && again.ExpiresOn > DateTimeOffset.UtcNow.AddMinutes(5)) return again.AccessToken;
+            var persistent = true;
+            if (_app is null) (_app, persistent) = await BuildAppAsync(_settings).ConfigureAwait(false);
+
+            var scopes = new[] { $"{_settings.EnvironmentUrl.TrimEnd('/')}/user_impersonation" };
+            var directory = CacheDirectory(_settings);
+            var account = await PickAccountAsync(_app, directory).ConfigureAwait(false);
+            AuthenticationResult? result = null;
+            string origin;
             if (account is not null)
-                return (await _app.AcquireTokenSilent(scopes, account).ExecuteAsync(cancellationToken).ConfigureAwait(false)).AccessToken;
-        }
-        catch (MsalUiRequiredException) { }
-
-       // AuthenticationResult result;
-       // if (_settings.AuthMode.Equals("DeviceCode", StringComparison.OrdinalIgnoreCase))
-       // {
-       //     result = await _app.AcquireTokenWithDeviceCode(scopes, code =>
-       //     {
-       //         Console.WriteLine(code.Message);
-        //        return Task.CompletedTask;
-       //     }).ExecuteAsync(cancellationToken).ConfigureAwait(false);
-       // }
-       // else
-       // {
-        //    result = await _app.AcquireTokenInteractive(scopes)
-         //       .WithPrompt(Prompt.SelectAccount)
-          //      .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-        //} 
-
-        AuthenticationResult result;
-
-    if (_settings.AuthMode.Equals(
-        "DeviceCode",
-        StringComparison.OrdinalIgnoreCase))
-    {
-        result = await _app.AcquireTokenWithDeviceCode(
-            scopes,
-            code =>
             {
-                Console.WriteLine(code.Message);
-                return Task.CompletedTask;
-            })
-            .ExecuteAsync(cancellationToken)
-            .ConfigureAwait(false);
+                try
+                {
+                    result = await _app.AcquireTokenSilent(scopes, account).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                    origin = result.AuthenticationResultMetadata.TokenSource == TokenSource.Cache
+                        ? "caché de tokens (sin login)"
+                        : "renovado en silencio con el refresh token de la caché (sin login)";
+                }
+                catch (MsalUiRequiredException ex)
+                {
+                    Console.WriteLine($"La caché no sirve para {account.Username} ({ex.ErrorCode}); hace falta login interactivo.");
+                    origin = string.Empty;
+                }
+            }
+            else origin = string.Empty;
+
+            if (result is null)
+            {
+                if (_settings.AuthMode.Equals("DeviceCode", StringComparison.OrdinalIgnoreCase))
+                    result = await _app.AcquireTokenWithDeviceCode(scopes, code => { Console.WriteLine(code.Message); return Task.CompletedTask; })
+                        .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                else
+                    result = await _app.AcquireTokenInteractive(scopes).WithPrompt(Prompt.SelectAccount).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                origin = "login interactivo";
+                if (result.Account is { } used) await SaveLastAccountAsync(directory, used).ConfigureAwait(false);
+            }
+
+            _current = result;
+            if (!_announced)
+            {
+                _announced = true;
+                Console.WriteLine($"Autenticación: token obtenido de {origin}{(persistent ? string.Empty : " [caché persistente no disponible]")}.");
+                PrintTokenDiagnostics(result);
+            }
+            else Console.WriteLine($"Autenticación: token renovado ({origin}).");
+            return result.AccessToken;
+        }
+        finally { _gate.Release(); }
     }
-    else
+
+    /// <summary>La cuenta de appsettings (UserName) si está en la caché; si no, la última usada; si no, la primera.</summary>
+    private async Task<IAccount?> PickAccountAsync(IPublicClientApplication app, string directory)
     {
-        result = await _app
-            .AcquireTokenInteractive(scopes)
-            .WithPrompt(Prompt.SelectAccount)
-            .ExecuteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var accounts = (await app.GetAccountsAsync().ConfigureAwait(false)).ToList();
+        if (accounts.Count == 0) return null;
+        if (!string.IsNullOrWhiteSpace(_settings.UserName)
+            && accounts.FirstOrDefault(a => string.Equals(a.Username, _settings.UserName, StringComparison.OrdinalIgnoreCase)) is { } configured) return configured;
+        var path = Path.Combine(directory, LastAccountFileName);
+        if (File.Exists(path))
+        {
+            var last = (await File.ReadAllTextAsync(path).ConfigureAwait(false)).Trim();
+            if (accounts.FirstOrDefault(a => a.HomeAccountId.Identifier == last) is { } remembered) return remembered;
+        }
+        return accounts[0];
     }
 
-
-        PrintTokenDiagnostics(result);
-        return result.AccessToken;
+    private static async Task SaveLastAccountAsync(string directory, IAccount account)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            await File.WriteAllTextAsync(Path.Combine(directory, LastAccountFileName), account.HomeAccountId.Identifier).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }
 
@@ -131,11 +184,19 @@ public sealed class DataverseClient : IDisposable
 {
     private readonly DelegatedTokenProvider _tokens;
     private readonly HttpClient _http;
-private readonly AppSettings _settings;  
-    public DataverseClient(AppSettings settings)
+    private readonly AppSettings _settings;
+    private readonly bool _dryRun;
+
+    public bool IsDryRun => _dryRun;
+
+    /// <summary>URL base de la Web API (termina en "/"), para los @odata.id de las asociaciones.</summary>
+    public string ApiBase => _http.BaseAddress!.ToString();
+
+    public DataverseClient(AppSettings settings, bool dryRun = false)
     {
         _settings = settings;
-        _tokens = new DelegatedTokenProvider(settings);
+        _dryRun = dryRun;
+        _tokens = DelegatedTokenProvider.For(settings);
         _http = new HttpClient { BaseAddress = new Uri($"{settings.EnvironmentUrl.TrimEnd('/')}/api/data/{settings.ApiVersion.Trim('/')}/") };
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         _http.DefaultRequestHeaders.TryAddWithoutValidation("OData-Version", "4.0");
@@ -144,6 +205,12 @@ private readonly AppSettings _settings;
 
     public async Task<JsonObject> PostActionAsync(string action, JsonObject body, CancellationToken cancellationToken)
     {
+        if (_dryRun)
+        {
+            Console.WriteLine($"[DRY-RUN] Se omite POST {action}");
+            return new JsonObject();
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, action)
         {
             Content = new StringContent(body.ToJsonString(JsonDefaults.Options), Encoding.UTF8, "application/json")
@@ -154,9 +221,16 @@ private readonly AppSettings _settings;
     /// <summary>
     /// POST con cuerpo ya serializado que devuelve el código HTTP y el cuerpo completo sin lanzar excepción en errores 4xx/5xx
     /// (para diagnóstico de acciones experimentales).
+    /// En dry-run, simula HTTP 200 sin enviar.
     /// </summary>
     public async Task<(int StatusCode, string Body)> PostRawAsync(string action, string jsonBody, CancellationToken cancellationToken)
     {
+        if (_dryRun)
+        {
+            Console.WriteLine($"[DRY-RUN] Se omite POST {action}");
+            return (200, "{}");
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, action)
         {
             Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
@@ -170,9 +244,15 @@ private readonly AppSettings _settings;
         return ((int)response.StatusCode, body);
     }
 
-    /// <summary>PATCH sobre un registro existente (If-Match: * evita que actúe como upsert/creación).</summary>
+    /// <summary>PATCH sobre un registro existente (If-Match: * evita que actúe como upsert/creación). En dry-run, se omite.</summary>
     public async Task PatchAsync(string relativeUrl, JsonObject body, CancellationToken cancellationToken)
     {
+        if (_dryRun)
+        {
+            Console.WriteLine($"[DRY-RUN] Se omite PATCH {relativeUrl}");
+            return;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Patch, relativeUrl)
         {
             Content = new StringContent(body.ToJsonString(JsonDefaults.Options), Encoding.UTF8, "application/json")
@@ -288,6 +368,64 @@ private readonly AppSettings _settings;
 
     /// <summary>Si no es null, cada llamada HTTP a Dataverse escribe una línea (hora, método, destino, estado y duración). Se activa con --trace true.</summary>
     public static TextWriter? Trace { get; set; }
+
+    /// <summary>
+    /// Lee un calendario con sus reglas y expande recursivamente los inner calendars.
+    /// Reutiliza la lógica de CalendarTemplateDumper para obtener el JSON completo necesario para CalendarRuleReader.
+    /// </summary>
+    public async Task<JsonObject> GetCalendarWithInnerCalendarsAsync(Guid calendarId, CancellationToken cancellationToken)
+    {
+        var visited = new HashSet<Guid>();
+        var node = await ReadCalendarRecursiveAsync(calendarId, 0, visited, cancellationToken).ConfigureAwait(false);
+        return new JsonObject { ["Calendar"] = node };
+    }
+
+    private async Task<JsonObject> ReadCalendarRecursiveAsync(Guid calendarId, int depth, HashSet<Guid> visited, CancellationToken cancellationToken)
+    {
+        const int MaxDepth = 4;
+        var node = new JsonObject { ["CalendarId"] = calendarId.ToString("D") };
+        if (!visited.Add(calendarId) || depth > MaxDepth) 
+        { 
+            node["Skipped"] = "ya visitado o profundidad máxima"; 
+            return node; 
+        }
+
+        try
+        {
+            var calendar = await GetAsync($"calendars({calendarId:D})?$expand=calendar_calendar_rules", cancellationToken).ConfigureAwait(false);
+            var ruleArray = calendar["calendar_calendar_rules"] as JsonArray ?? [];
+            calendar.Remove("calendar_calendar_rules");
+            node["Calendar"] = calendar;
+
+            var rulesOut = new JsonArray();
+            foreach (var rule in ruleArray)
+            {
+                // Solo en el nivel raíz (depth=0), filtrar por rank=2 (recurrencias semanales)
+                // En niveles internos (InnerCalendar), incluir todas las reglas sin filtrar
+                if (depth == 0)
+                {
+                    if (rule is JsonObject ruleObj && ruleObj.TryGetPropertyValue("rank", out var rankVal) && rankVal is JsonValue rankJsonVal)
+                    {
+                        if (int.TryParse(rankJsonVal.ToString(), out var rank) && rank != 2)
+                            continue; // Ignorar si no es rank=2
+                    }
+                }
+
+                var copy = rule!.DeepClone().AsObject();
+                var inner = rule["_innercalendarid_value"]?.GetValue<string>();
+                if (Guid.TryParse(inner, out var innerId))
+                    copy["InnerCalendar"] = await ReadCalendarRecursiveAsync(innerId, depth + 1, visited, cancellationToken).ConfigureAwait(false);
+                rulesOut.Add(copy);
+            }
+            node["Rules"] = rulesOut;
+        }
+        catch (Exception ex)
+        {
+            node["CalendarError"] = ex.Message;
+        }
+
+        return node;
+    }
 
     private static void LogHttp(string method, Uri? uri, int status, long milliseconds)
     {

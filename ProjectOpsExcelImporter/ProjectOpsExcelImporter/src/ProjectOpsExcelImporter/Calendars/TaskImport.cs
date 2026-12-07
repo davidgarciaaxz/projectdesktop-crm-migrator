@@ -148,7 +148,7 @@ public sealed record TaskNotesValue(string? Plain, string? Html);
 /// <summary>Atributos que se envían a la Project Scheduling API para cada tarea (mismos nombres que el importador existente).</summary>
 public static class TaskEntityBuilder
 {
-    public static JsonObject Build(PlannedTask task, Guid projectId, Guid bucketId)
+    public static JsonObject Build(PlannedTask task, Guid projectId, Guid bucketId, int timeZoneCode)
     {
         var s = task.Source;
         var entity = new JsonObject
@@ -174,8 +174,12 @@ public static class TaskEntityBuilder
         // Las tareas resumen las calcula Project Operations a partir de sus hijas. Finish no se envía nunca.
         if (!s.IsSummary)
         {
-            if (s.Start is { } start) entity["msdyn_scheduledstart"] = start.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
-            if (task.DurationDays is { } days) entity["msdyn_duration"] = days;     // los hitos van con duración 0
+            if (s.Start is { } start)
+            {
+                var utcStart = TimeZoneHelper.ConvertMppToUtc(start, timeZoneCode);
+                entity["msdyn_scheduledstart"] = utcStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+            }
+            if (task.DurationDays is { } days) entity["msdyn_duration"] = Math.Round(days, 2, MidpointRounding.AwayFromZero);     // los hitos van con duración 0
         }
         return entity;
     }
@@ -240,6 +244,7 @@ public sealed class ProjectTaskImporter
     public async Task<TaskImportSummary> RunAsync(Guid projectId, MppProject project, IReadOnlyList<NormalizedCalendarException> exceptions,
         ImportState state, Action save, CancellationToken ct)
     {
+        const int timeZoneCode = 105;  // Madrid
         var plan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
         var summaryCount = plan.Tasks.Count(t => t.Source.IsSummary);
         var milestones = plan.Tasks.Count(t => !t.Source.IsSummary && t.DurationDays == 0);
@@ -258,8 +263,11 @@ public sealed class ProjectTaskImporter
         var created = 0;
         foreach (var batch in pending.Chunk(_settings.TaskBatchSize))
         {
-            await _service.CreateTasksAsync(projectId, batch.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId)).ToList(), ct).ConfigureAwait(false);
-            await _service.WaitForTaskAsync(batch[^1].TaskId, ct).ConfigureAwait(false);
+            await PssOperationSets.SendWithDuplicateRetryAsync<PlannedTask>(batch, async part =>
+            {
+                await _service.CreateTasksAsync(projectId, part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode)).ToList(), ct).ConfigureAwait(false);
+                await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
+            }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
             foreach (var t in batch) state.CreatedTasks.Add(t.Source.UniqueId);
             created += batch.Length;
             save();
@@ -321,8 +329,11 @@ public sealed class ProjectTaskImporter
 
     private TaskImportSummary Compare(TaskPlan plan, Dictionary<Guid, TaskSnapshot> snapshots, bool complete, HashSet<DateOnly> nonWorking, int created, int existing)
     {
+        const int timeZoneCode = 105;  // Madrid
+        const int toleranceMinutes = 5; // Tolerancia para diferencias de minutos (Project Operations a veces añade 1-2 min)
         var byUid = plan.Tasks.ToDictionary(t => t.Source.UniqueId, t => t.Source);
-        int match = 0, diff = 0, crossMatch = 0, crossDiff = 0;
+        int match = 0, diff = 0, crossMatch = 0, crossDiff = 0, splitDiffs = 0, limitSplitTasks = 0, bridgeTasks = 0;
+        var splitCounts = new Dictionary<string, int> { ["Progress"] = 0, ["ActualGap"] = 0, ["Manual"] = 0 };
         foreach (var task in plan.Tasks)
         {
             var s = task.Source;
@@ -332,12 +343,26 @@ public sealed class ProjectTaskImporter
             if (po is null) reasons.Add("not found in Dataverse");
             else
             {
-                if (s.Start is { } ms && po.Start is { } ps && DateOnly.FromDateTime(ms) != DateOnly.FromDateTime(ps)) reasons.Add("start date");
-                if (s.Finish is { } mf && po.End is { } pe && DateOnly.FromDateTime(mf) != DateOnly.FromDateTime(pe)) reasons.Add("finish date");
+                // Convertir fechas de Dataverse (UTC) a hora local para comparar con MPP
+                var poStartLocal = po.Start is { } poStart ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(poStart, timeZoneCode) : null;
+                var poEndLocal = po.End is { } poEnd ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(poEnd, timeZoneCode) : null;
+                
+                // Comparar fecha y hora al minuto con tolerancia de 5 minutos
+                if (s.Start is { } ms && poStartLocal is { } psl)
+                {
+                    var diff_minutes = Math.Abs((ms - psl).TotalMinutes);
+                    if (diff_minutes > toleranceMinutes) reasons.Add("start date/time");
+                }
+                if (s.Finish is { } mf && poEndLocal is { } pel)
+                {
+                    var diff_minutes = Math.Abs((mf - pel).TotalMinutes);
+                    if (diff_minutes > toleranceMinutes) reasons.Add("finish date/time");
+                }
                 if (po.Start is null || po.End is null) reasons.Add("PO dates not calculated yet");
                 if (!s.IsSummary && task.DurationDays is { } md && po.DurationDays is { } pd && Math.Abs(md - pd) > 0.01m) reasons.Add("duration");
             }
             var isMatch = reasons.Count == 0;
+            if (s.IsSplit) { var key = s.SplitReason ?? "Manual"; splitCounts[key] = splitCounts.GetValueOrDefault(key) + 1; if (!isMatch) splitDiffs++; }
             if (isMatch) match++; else diff++;
             if (crossed.Count > 0) { if (isMatch) crossMatch++; else crossDiff++; }
 
@@ -351,12 +376,23 @@ public sealed class ProjectTaskImporter
             Line("MPP Finish", Fmt(s.Finish) + "   (comparison only; not sent)");
             Line("MPP Duration", s.DurationValue is { } dv ? $"{dv.ToString(CultureInfo.InvariantCulture)} {s.DurationUnits}" + (task.DurationDays is { } d && s.DurationUnits != "Days" ? $"  (= {d.ToString(CultureInfo.InvariantCulture)} days sent)" : string.Empty) : "-");
             Line("Project Operations ID", task.TaskId.ToString("D"));
-            Line("PO Start", Fmt(po?.Start));
-            Line("PO Finish", Fmt(po?.End));
+            Line("PO Start", po?.Start is { } ps ? $"{Fmt(TimeZoneHelper.ConvertUtcToLocal(ps, timeZoneCode))} ({Fmt(ps)})" : "-");
+            Line("PO Finish", po?.End is { } pe ? $"{Fmt(TimeZoneHelper.ConvertUtcToLocal(pe, timeZoneCode))} ({Fmt(pe)})" : "-");
             Line("PO Duration", po?.DurationDays is { } pdur ? $"{pdur.ToString(CultureInfo.InvariantCulture)} days" : "-");
             if (crossed.Count > 0)
                 Line("Crosses exceptions", $"{crossed.Count} non-working day(s): {string.Join(", ", crossed.Take(6).Select(c => c.ToString("yyyy-MM-dd")))}{(crossed.Count > 6 ? ", ..." : string.Empty)}");
-            Line("Result", isMatch ? "MATCH" : $"DIFFERENCE ({string.Join(", ", reasons)})");
+            if (s.DurationLimitSplit is not null)
+            {
+                limitSplitTasks++;
+                Line("Split by limit", $"partida por límite de duración de Project Operations ({s.DurationLimitSplit})");
+            }
+            if (s.LinkLimitBridge is not null)
+            {
+                bridgeTasks++;
+                Line("Bridge by links", $"puente por límite de vínculos de Project Operations ({s.LinkLimitBridge})");
+            }
+            var splitNote = s.IsSplit ? $"tarea dividida en el MPP: {s.SplitReason ?? "Manual"}; Project Operations no admite divisiones" : null;
+            Line("Result", isMatch ? "MATCH" : s.IsSplit ? $"DIFFERENCE ({splitNote}) [{string.Join(", ", reasons)}]" : $"DIFFERENCE ({string.Join(", ", reasons)})");
         }
 
         _out.WriteLine();
@@ -364,8 +400,14 @@ public sealed class ProjectTaskImporter
         Line("Tasks", plan.Tasks.Count.ToString());
         Line("MATCH / DIFFERENCE", $"{match} / {diff}");
         Line("Crossing exceptions", $"{crossMatch + crossDiff} tasks (MATCH {crossMatch}, DIFFERENCE {crossDiff})");
+        var splitTotal = splitCounts.Values.Sum();
+        if (bridgeTasks > 0)
+            Line("Bridge by links", $"{bridgeTasks} tasks puente por límite de vínculos de Project Operations (hitos de 0 días)");
+        if (limitSplitTasks > 0)
+            Line("Split by limit", $"{limitSplitTasks} tasks partida por límite de duración de Project Operations (resumen + partes de <= 1250 días)");
+        Line("Split tasks", $"{splitTotal} (Progress {splitCounts["Progress"]}, ActualGap {splitCounts["ActualGap"]}, Manual {splitCounts["Manual"]}); differences explained by splits: {splitDiffs}");
         if (!complete) Line("WARNING", "Project Operations had not finished calculating dates for every task when the read-back timed out.");
-        Line("Note", "Differences are observations of what Project Operations calculated (times are UTC as returned); nothing is corrected automatically.");
+        Line("Note", "Differences are observations of what Project Operations calculated (times are shown in local and UTC); nothing is corrected automatically.");
         return new TaskImportSummary(plan.Tasks.Count, created, existing, match, diff, crossMatch, crossDiff, complete);
     }
 
@@ -415,6 +457,7 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
         }, ct).ConfigureAwait(false);
         var operationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
         _lastOperationSetId = operationSetId;
+        PssOperationSets.Register(operationSetId, $"crear {entities.Count} tareas");
 
         var array = new JsonArray();
         foreach (var entity in entities) array.Add(entity);
@@ -471,6 +514,7 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
             ["Description"] = $"Importación MPP: notas de {updates.Count} tareas"
         }, ct).ConfigureAwait(false);
         var operationSetId = JsonHelpers.RequiredGuid(operationSet, "OperationSetId", "msdyn_operationsetid");
+        PssOperationSets.Register(operationSetId, $"notas de {updates.Count} tareas");
         var array = new JsonArray();
         foreach (var (taskId, plain, html) in updates)
             array.Add(new JsonObject
@@ -490,13 +534,14 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
             // Se espera al texto plano exacto y a que el HTML esté informado (no se exige igualdad exacta del HTML por si la plataforma lo reescribe).
             if (updates.All(u => current.TryGetValue(u.TaskId, out var now) && TaskNotes.Normalize(now.Plain) == u.Plain && !string.IsNullOrEmpty(now.Html))) return;
             var set = await _client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value", ct).ConfigureAwait(false);
+            var status = PssOperationSets.Observe(operationSetId, set);
             if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
             {
                 var log = await _client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
                 throw new InvalidOperationException($"El servicio de planificación rechazó las notas (OperationSet {operationSetId:D}): {log["msdyn_errorcode"]}: {log["msdyn_log"]}");
             }
             if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException($"Las tareas no tomaron las notas enviadas en {_operationTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {set["msdyn_status"]}).");
+                throw new TimeoutException($"Las tareas no tomaron las notas enviadas en {_operationTimeoutSeconds} s (OperationSet {operationSetId:D}, estado {PssOperationSets.StatusName(status)}).");
             await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
         }
     }

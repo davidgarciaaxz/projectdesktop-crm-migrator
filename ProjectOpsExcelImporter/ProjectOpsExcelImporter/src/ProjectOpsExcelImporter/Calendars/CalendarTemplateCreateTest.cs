@@ -419,6 +419,10 @@ public sealed class CalendarEventInfoDto
 
     [JsonPropertyName("RulesAndRecurrences")]
     public required RuleAndRecurrenceDto[] RulesAndRecurrences { get; set; }
+
+    /// <summary>Solo para dry-run: resultado esperado tras guardar, uno por grupo de RulesAndRecurrences. No se envía.</summary>
+    [JsonIgnore]
+    public List<string> ExpectedAfterSave { get; set; } = new();
 }
 
 public sealed class RuleAndRecurrenceDto

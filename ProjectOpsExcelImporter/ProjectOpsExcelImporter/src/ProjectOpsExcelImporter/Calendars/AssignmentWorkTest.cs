@@ -10,8 +10,10 @@ namespace ProjectOpsExcelImporter.Calendars;
 /// </summary>
 public static class AssignmentWorkTest
 {
-    public static async Task<int> RunAsync(MppProject project, CalendarImportSettings settings, DataverseClient client, bool execute, TextWriter o, CancellationToken ct)
+    public static async Task<int> RunAsync(MppProject project, CalendarImportSettings settings, DataverseClient client, bool execute, TextWriter o, CancellationToken ct,
+        ISet<string>? fields = null)
     {
+        fields ??= new HashSet<string> { "effort", "effortcompleted", "effortremaining" };
         var mppGuid = project.ProjectGuid ?? throw new InvalidOperationException("El JSON no tiene ProjectProperties.GUID.");
         var projectId = await new DataverseProjectOperationsProjectService(client, settings).FindProjectBySourceGuidAsync(mppGuid, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"No hay ningún proyecto con axz_mppguid = {mppGuid:D} en Dataverse.");
@@ -33,9 +35,9 @@ public static class AssignmentWorkTest
                 ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_resourceassignment",
                 ["msdyn_resourceassignmentid"] = a.AssignmentId.ToString("D")
             };
-            if (a.Source.WorkHours is { } work) entity["msdyn_effort"] = work;
-            if (a.Source.ActualWorkHours is { } actual) entity["msdyn_effortcompleted"] = actual;
-            if (a.Source.RemainingWorkHours is { } remaining) entity["msdyn_effortremaining"] = remaining;
+            if (fields.Contains("effort") && a.Source.WorkHours is { } work) entity["msdyn_effort"] = work;
+            if (fields.Contains("effortcompleted") && a.Source.ActualWorkHours is { } actual) entity["msdyn_effortcompleted"] = actual;
+            if (fields.Contains("effortremaining") && a.Source.RemainingWorkHours is { } remaining) entity["msdyn_effortremaining"] = remaining;
             entities.Add(entity);
         }
 
@@ -59,7 +61,7 @@ public static class AssignmentWorkTest
         while (true)
         {
             assignAfter = await ReadAssignmentsAsync(client, projectId, ct).ConfigureAwait(false);
-            if (items.All(a => Matches(a, assignAfter.GetValueOrDefault(a.AssignmentId)))) break;
+            if (items.All(a => Matches(a, assignAfter.GetValueOrDefault(a.AssignmentId), fields))) break;
             var set = await client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value", ct).ConfigureAwait(false);
             if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
             {
@@ -102,7 +104,7 @@ public static class AssignmentWorkTest
             Line(o, "Before (task)", Planning(taskBefore.GetValueOrDefault(a.Task.TaskId)));
             Line(o, "After (task)", Planning(taskAfter.GetValueOrDefault(a.Task.TaskId)));
             Line(o, "Task result", Same(taskBefore.GetValueOrDefault(a.Task.TaskId), taskAfter.GetValueOrDefault(a.Task.TaskId)) ? "UNCHANGED" : "CHANGED");
-            Line(o, "Assignment result", Matches(a, assignAfter.GetValueOrDefault(a.AssignmentId)) ? "MATCH (values taken)" : "DIFFERENCE (values not as sent)");
+            Line(o, "Assignment result", Matches(a, assignAfter.GetValueOrDefault(a.AssignmentId), fields) ? "MATCH (values taken)" : "DIFFERENCE (values not as sent)");
         }
         return 0;
     }
@@ -232,11 +234,13 @@ public static class AssignmentWorkTest
     private static decimal? Dec(JsonNode? n)
         => n is JsonValue v ? (v.TryGetValue<decimal>(out var d) ? d : v.TryGetValue<double>(out var x) ? (decimal)x : null) : null;
 
-    private static bool Matches(PlannedAssignment a, JsonNode? row)
+    private static bool Matches(PlannedAssignment a, JsonNode? row, ISet<string>? fields = null)
     {
         if (row is null) return false;
         static bool Eq(decimal? expected, decimal? actual) => expected is null || (actual is not null && Math.Abs(expected.Value - actual.Value) < 0.011m);
-        return Eq(a.Source.WorkHours, Dec(row["msdyn_effort"])) && Eq(a.Source.ActualWorkHours, Dec(row["msdyn_effortcompleted"])) && Eq(a.Source.RemainingWorkHours, Dec(row["msdyn_effortremaining"]));
+        bool Use(string f) => fields is null || fields.Contains(f);
+        return (!Use("effort") || Eq(a.Source.WorkHours, Dec(row["msdyn_effort"]))) && (!Use("effortcompleted") || Eq(a.Source.ActualWorkHours, Dec(row["msdyn_effortcompleted"])))
+               && (!Use("effortremaining") || Eq(a.Source.RemainingWorkHours, Dec(row["msdyn_effortremaining"])));
     }
 
     private static bool Same(TaskSnapshot? a, TaskSnapshot? b)

@@ -90,6 +90,25 @@ public interface IProjectCalendarRepository
 {
     void EnsureConfigured();
     Task<ProjectCalendarInfo?> TryGetProjectCalendarAsync(Guid projectId, CancellationToken cancellationToken);
+    
+    /// <summary>Obsoleto: aplica WorkWeek individual sin orquestación.</summary>
+    [Obsolete("Use ApplyWorkWeeksAsync for Fase 1b orquestration")]
     Task<ApplyResult> EnsureWorkWeekAsync(Guid projectCalendarId, NormalizedWorkWeek workWeek, CancellationToken cancellationToken);
+    
+    /// <summary>Fase 1b: aplica todas las WorkWeeks en orquestación completa con verificación post-aplicación.</summary>
+    Task<ApplyWorkWeeksResult> ApplyWorkWeeksAsync(
+        Guid projectId,
+        Guid projectCalendarId,
+        NormalizedCalendar baseCalendar,
+        DateOnly projectStartDate,
+        DateOnly projectEndDate,
+        IReadOnlyList<NormalizedWorkWeek> workWeeks,
+        IReadOnlySet<string> appliedWorkWeekKeys,
+        int timeZoneCode,
+        TextWriter output,
+        bool verbose,
+        Action saveState,
+        CancellationToken cancellationToken);
+    
     Task<ApplyResult> EnsureExceptionAsync(Guid projectCalendarId, NormalizedCalendarException exception, CancellationToken cancellationToken);
 }

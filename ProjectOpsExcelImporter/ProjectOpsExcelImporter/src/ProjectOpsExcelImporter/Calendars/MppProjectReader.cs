@@ -7,7 +7,17 @@ public sealed record MppDay(string Day, string? DefinedDayType, IReadOnlyList<st
 
 public sealed record MppWorkWeek(string? Name, DateOnly From, DateOnly To, IReadOnlyList<MppDay> Days);
 
-public sealed record MppCalendar(int UniqueId, string Name, IReadOnlyList<MppDay> Days, IReadOnlyList<MppWorkWeek> WorkWeeks);
+public sealed record MppCalendar(int UniqueId, string Name, IReadOnlyList<MppDay> Days, IReadOnlyList<MppWorkWeek> WorkWeeks, int? ParentUniqueId = null);
+
+/// <summary>Un tramo de trabajo con escala de tiempo (Timephased) de una asignación: inicio, fin y minutos de trabajo.</summary>
+public sealed record MppTimephasedSegment(DateTime Start, DateTime Finish, decimal Minutes);
+
+/// <summary>Una fila de ResourceRateTables: un tramo de la tabla de tarifas (A-E) de un recurso. Solo lo usa --labor-costs.</summary>
+public sealed record MppRateEntry(
+    int ResourceUniqueId, string RateTable, bool TableIsPopulated, int EntryIndex, DateTime? EffectiveFrom, DateTime? EffectiveTo,
+    bool EffectiveFromIsOpen, bool EffectiveToIsOpen, decimal StandardRate, decimal OvertimeRate, decimal CostPerUse);
+
+public sealed record MppSplit(DateTime? Start, DateTime? Finish, double? WorkHours);
 
 public sealed record MppException(
     int CalendarUniqueId, string? CalendarName, string? Name, DateOnly From, DateOnly To, bool Working,
@@ -16,7 +26,7 @@ public sealed record MppException(
     int? DayNumber, int? MonthNumber, IReadOnlyList<string> WeeklyDays, string? RecurrenceDescription,
     int? ExpandedOccurrenceCount);
 
-public sealed class MppProject
+public sealed record MppProject
 {
     public string? Title { get; init; }
     /// <summary>GUID del proyecto en Project Desktop (ProjectProperties.GUID); se usa como msdyn_projectid.</summary>
@@ -31,6 +41,7 @@ public sealed class MppProject
     public List<MppDependency> Dependencies { get; init; } = [];
     public List<MppResource> Resources { get; init; } = [];
     public List<MppResourceAssignment> ResourceAssignments { get; init; } = [];
+    public List<MppRateEntry> ResourceRateTables { get; init; } = [];
 }
 
 /// <summary>Un recurso de Resources[]: identidad y tipo. La tarifa estándar se lee SOLO para el informe de roles; nunca se envía a Project Operations.</summary>
@@ -39,8 +50,12 @@ public sealed class MppResource
     /// <summary>Tarifa estándar del MPP (solo informe, no se importa) y su unidad.</summary>
     public decimal? StandardRate { get; init; }
     public string? StandardRateUnits { get; init; }
+    /// <summary>Start, End o Prorated (solo lo usa --materials cuando una asignación no tiene escala de tiempo).</summary>
+    public string? AccrueAt { get; init; }
     public int UniqueId { get; init; }
     public int Id { get; init; }
+    /// <summary>UniqueId del calendario base del que hereda el calendario del recurso (null si no consta).</summary>
+    public int? BaseCalendarUniqueId { get; init; }
     /// <summary>Guid del recurso en Project Desktop: identidad de origen.</summary>
     public Guid? Guid { get; init; }
     public string? Name { get; init; }
@@ -50,7 +65,7 @@ public sealed class MppResource
 }
 
 /// <summary>Una asignación de ResourceAssignments[] (solo las referencias a tarea y recurso).</summary>
-public sealed class MppResourceAssignment
+public sealed record MppResourceAssignment
 {
     public int UniqueId { get; init; }
     public Guid? Guid { get; init; }
@@ -65,10 +80,24 @@ public sealed class MppResourceAssignment
     public decimal? WorkHours { get; init; }
     public decimal? ActualWorkHours { get; init; }
     public decimal? RemainingWorkHours { get; init; }
+    /// <summary>Solo lo usa --materials: coste de la asignación en el MPP, fechas y escala de tiempo por nombre (PlannedWork, ActualRegularWork, RemainingRegularWork...).</summary>
+    public decimal? Cost { get; init; }
+    public DateTime? Start { get; init; }
+    public DateTime? Finish { get; init; }
+    public Dictionary<string, List<MppTimephasedSegment>> Timephased { get; init; } = [];
+    /// <summary>UniqueId de la asignación original cuando Split la ha repartido en partes (null si no se ha repartido).</summary>
+    public int? OriginalUniqueId { get; init; }
+    /// <summary>Tabla de tarifas de coste de la asignación (A-E); solo lo usa --labor-costs.</summary>
+    public string? CostRateTable { get; init; }
+    /// <summary>Solo --labor-costs: costes reales y restantes del MPP, tarifa manual (OverrideRate) y origen de la tarifa (RateSource).</summary>
+    public decimal? ActualCost { get; init; }
+    public decimal? RemainingCost { get; init; }
+    public decimal? OverrideRate { get; init; }
+    public string? RateSource { get; init; }
 }
 
 /// <summary>Una relación de Dependencies[] del project-dump.json (predecesora y sucesora por UniqueId).</summary>
-public sealed class MppDependency
+public sealed record MppDependency
 {
     public int RelationUniqueId { get; init; }
     public int PredecessorUniqueId { get; init; }
@@ -79,10 +108,12 @@ public sealed class MppDependency
     public decimal LagValue { get; init; }
     public string LagUnits { get; init; } = "Days";
     public string? LagText { get; init; }
+    /// <summary>Solo lo rellena manyLinksPolicy=Bridge: "moved: ..." (vínculo original reenganchado a un puente) o "added: ..." (vínculo creado entre la original y el puente).</summary>
+    public string? LinkLimitBridge { get; init; }
 }
 
 /// <summary>Datos de una tarea de Tasks[] de project-dump.json necesarios para la fase de tareas (nada de costes, recursos ni dependencias).</summary>
-public sealed class MppTask
+public sealed record MppTask
 {
     public int UniqueId { get; init; }
     public int Id { get; init; }
@@ -104,8 +135,26 @@ public sealed class MppTask
     public string? DurationUnits { get; init; }
     /// <summary>PercentComplete del MPP (0-100). Solo lo usa assignment-work-test; la importación no lo envía.</summary>
     public decimal? PercentComplete { get; init; }
+    /// <summary>Calendario propio de la tarea (null si no tiene).</summary>
+    public int? CalendarUniqueId { get; init; }
+    public bool IgnoreResourceCalendar { get; init; }
+    /// <summary>Tipo de restricción del MPP tal cual viene en el JSON (null si falta); ConstraintDate es su fecha.</summary>
+    public string? ConstraintType { get; init; }
+    public DateTime? ConstraintDate { get; init; }
+    /// <summary>Trabajo (Work) de la tarea en horas; unidades Hours/Minutes/Days(8 h)/Weeks(40 h). Null si falta.</summary>
+    public decimal? WorkHours { get; init; }
     /// <summary>Notas de la tarea en el MPP (texto tal cual, con sus tabuladores y saltos de línea). Va a msdyn_descriptionplaintext.</summary>
     public string? Notes { get; init; }
+    /// <summary>True si la tarea tiene interrupciones (más de un tramo de trabajo; ignora los huecos).</summary>
+    public bool IsSplit { get; init; }
+    /// <summary>Motivo de la división: Progress, ActualGap o Manual. Null si no está dividida o el JSON es antiguo.</summary>
+    public string? SplitReason { get; init; }
+    /// <summary>Solo lo rellena longLeafTaskPolicy=Split: "summary of N parts" (tarea original convertida en resumen) o "part k/N". Null en el resto.</summary>
+    public string? DurationLimitSplit { get; init; }
+    /// <summary>Solo lo rellena manyLinksPolicy=Bridge: la tarea es un hito puente por límite de vínculos ("successors of N; moves M links"). Null en el resto.</summary>
+    public string? LinkLimitBridge { get; init; }
+    /// <summary>Lista de tramos de trabajo cuando IsSplit = true. Contiene Start, Finish y WorkHours.</summary>
+    public List<MppSplit> Splits { get; init; } = [];
 }
 
 /// <summary>Lee de project-dump.json únicamente lo necesario para proyecto y calendarios.</summary>
@@ -139,7 +188,8 @@ public static class MppProjectReader
                 Tasks = Array(root, "Tasks").Select(ReadTask).ToList(),
                 Dependencies = Array(root, "Dependencies").Select(ReadDependency).ToList(),
                 Resources = Array(root, "Resources").Select(ReadResource).ToList(),
-                ResourceAssignments = Array(root, "ResourceAssignments").Select(ReadAssignment).ToList()
+                ResourceAssignments = Array(root, "ResourceAssignments").Select(ReadAssignment).ToList(),
+                ResourceRateTables = Array(root, "ResourceRateTables").Select(ReadRateEntry).ToList()
             };
         }
         catch (CalendarImportException) { throw; }
@@ -175,7 +225,8 @@ public static class MppProjectReader
         Array(c, "Days").Select(ReadDay).ToList(),
         Array(c, "WorkWeeks").Select(w => new MppWorkWeek(
             Str(w, "Name"), Date(w, "From") ?? throw Missing("WorkWeeks.From"), Date(w, "To") ?? throw Missing("WorkWeeks.To"),
-            Array(w, "Days").Select(ReadDay).ToList())).ToList());
+            Array(w, "Days").Select(ReadDay).ToList())).ToList(),
+        Int(c, "ParentUniqueId"));
 
     private static MppDay ReadDay(JsonElement d) => new(
         Str(d, "Day") ?? string.Empty, Str(d, "DefinedDayType"), Strings(d, "DefinedPeriods"),
@@ -199,6 +250,23 @@ public static class MppProjectReader
             if (d.TryGetProperty("Value", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var dec)) durationValue = dec;
             durationUnits = Str(d, "Units");
         }
+        
+        var splits = new List<MppSplit>();
+        if (t.TryGetProperty("Splits", out var splitsArr) && splitsArr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var split in splitsArr.EnumerateArray())
+            {
+                var startTime = split.TryGetProperty("Start", out var startElem) ? ToDateTime(startElem) : null;
+                var finishTime = split.TryGetProperty("Finish", out var finishElem) ? ToDateTime(finishElem) : null;
+                double? workHours = null;
+                if (split.TryGetProperty("WorkHours", out var wh) && wh.ValueKind == JsonValueKind.Number && wh.TryGetDouble(out var whValue))
+                {
+                    workHours = whValue;
+                }
+                splits.Add(new MppSplit(startTime, finishTime, workHours));
+            }
+        }
+        
         return new MppTask
         {
             UniqueId = Int(t, "UniqueId") ?? throw Missing("Tasks.UniqueId"),
@@ -217,7 +285,15 @@ public static class MppProjectReader
             DurationValue = durationValue,
             DurationUnits = durationUnits,
             PercentComplete = t.TryGetProperty("PercentComplete", out var pc) && pc.ValueKind == JsonValueKind.Number && pc.TryGetDecimal(out var pcValue) ? pcValue : null,
-            Notes = Str(t, "Notes")
+            Notes = Str(t, "Notes"),
+            CalendarUniqueId = Int(t, "CalendarUniqueId"),
+            IgnoreResourceCalendar = Bool(t, "IgnoreResourceCalendar"),
+            ConstraintType = Str(t, "ConstraintType"),
+            ConstraintDate = t.TryGetProperty("ConstraintDate", out var cd) ? ToDateTime(cd) : null,
+            WorkHours = AnyHours(t, "Work"),
+            IsSplit = t.TryGetProperty("IsSplit", out var isSplit) && isSplit.ValueKind == JsonValueKind.True,
+            SplitReason = Str(t, "SplitReason"),
+            Splits = splits
         };
     }
 
@@ -225,13 +301,15 @@ public static class MppProjectReader
     {
         UniqueId = Int(r, "UniqueId") ?? throw Missing("Resources.UniqueId"),
         Id = Int(r, "Id") ?? 0,
+        BaseCalendarUniqueId = Int(r, "BaseCalendarUniqueId"),
         Guid = Str(r, "Guid") is { } g && System.Guid.TryParse(g, out var guid) ? guid : null,
         Name = Str(r, "Name"),
         Type = Str(r, "Type") ?? string.Empty,
         IsNull = Bool(r, "IsNull"),
         StandardRate = r.TryGetProperty("StandardRate", out var rate) && rate.ValueKind == JsonValueKind.Object
                        && rate.TryGetProperty("Amount", out var amount) && amount.ValueKind == JsonValueKind.Number && amount.TryGetDecimal(out var dec) ? dec : null,
-        StandardRateUnits = r.TryGetProperty("StandardRate", out var rateUnits) && rateUnits.ValueKind == JsonValueKind.Object ? Str(rateUnits, "Units") : null
+        StandardRateUnits = r.TryGetProperty("StandardRate", out var rateUnits) && rateUnits.ValueKind == JsonValueKind.Object ? Str(rateUnits, "Units") : null,
+        AccrueAt = Str(r, "AccrueAt")
     };
 
     private static MppResourceAssignment ReadAssignment(JsonElement a) => new()
@@ -247,8 +325,57 @@ public static class MppProjectReader
         ResourceMissing = Bool(a, "ResourceMissing"),
         WorkHours = Hours(a, "Work"),
         ActualWorkHours = Hours(a, "ActualWork"),
-        RemainingWorkHours = Hours(a, "RemainingWork")
+        RemainingWorkHours = Hours(a, "RemainingWork"),
+        Cost = a.TryGetProperty("Cost", out var cost) && cost.ValueKind == JsonValueKind.Number && cost.TryGetDecimal(out var costValue) ? costValue : null,
+        Start = a.TryGetProperty("Start", out var aStart) ? ToDateTime(aStart) : null,
+        Finish = a.TryGetProperty("Finish", out var aFinish) ? ToDateTime(aFinish) : null,
+        Timephased = ReadTimephased(a),
+        CostRateTable = Str(a, "CostRateTable"),
+        ActualCost = NumberOf(a, "ActualCost"),
+        RemainingCost = NumberOf(a, "RemainingCost"),
+        OverrideRate = a.TryGetProperty("OverrideRate", out var overrideRate) && overrideRate.ValueKind == JsonValueKind.Object ? RateAmount(a, "OverrideRate") : NumberOf(a, "OverrideRate"),
+        RateSource = Str(a, "RateSource")
     };
+
+    private static decimal? NumberOf(JsonElement p, string name)
+        => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var d) ? d : null;
+
+    private static MppRateEntry ReadRateEntry(JsonElement r) => new(
+        Int(r, "ResourceUniqueId") ?? 0, Str(r, "RateTable") ?? "A", r.TryGetProperty("TableIsPopulated", out var populated) && populated.ValueKind == JsonValueKind.True,
+        Int(r, "EntryIndex") ?? 0, r.TryGetProperty("EffectiveFrom", out var from) ? ToDateTime(from) : null, r.TryGetProperty("EffectiveTo", out var to) ? ToDateTime(to) : null,
+        Bool(r, "EffectiveFromIsOpen"), Bool(r, "EffectiveToIsOpen"), RateAmount(r, "StandardRate"), RateAmount(r, "OvertimeRate"),
+        r.TryGetProperty("CostPerUse", out var cpu) && cpu.ValueKind == JsonValueKind.Number && cpu.TryGetDecimal(out var cpuValue) ? cpuValue : 0m);
+
+    private static decimal RateAmount(JsonElement r, string name)
+        => r.TryGetProperty(name, out var rate) && rate.ValueKind == JsonValueKind.Object && rate.TryGetProperty("Amount", out var amount)
+           && amount.ValueKind == JsonValueKind.Number && amount.TryGetDecimal(out var value) ? value : 0m;
+
+    /// <summary>Lee Timephased: cada clave con un array de tramos { Start, Finish, TotalAmount "123.4 m" }. Los tramos sin fechas o sin cantidad en minutos/horas se ignoran.</summary>
+    private static Dictionary<string, List<MppTimephasedSegment>> ReadTimephased(JsonElement a)
+    {
+        var result = new Dictionary<string, List<MppTimephasedSegment>>();
+        if (!a.TryGetProperty("Timephased", out var t) || t.ValueKind != JsonValueKind.Object) return result;
+        foreach (var property in t.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.Array) continue;
+            var list = new List<MppTimephasedSegment>();
+            foreach (var s in property.Value.EnumerateArray())
+            {
+                if (!s.TryGetProperty("Start", out var st) || ToDateTime(st) is not { } start || !s.TryGetProperty("Finish", out var fi) || ToDateTime(fi) is not { } finish) continue;
+                if (Minutes(Str(s, "TotalAmount")) is { } minutes) list.Add(new MppTimephasedSegment(start, finish, minutes));
+            }
+            result[property.Name] = list;
+        }
+        return result;
+    }
+
+    /// <summary>"279479.4 m" -> 279479.4; "10 h" -> 600; otro formato -> null.</summary>
+    private static decimal? Minutes(string? text)
+    {
+        var parts = (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || !decimal.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return null;
+        return parts[1] switch { "m" => value, "h" => value * 60m, _ => null };
+    }
 
     /// <summary>Lee un objeto { Value, Units } de trabajo y lo devuelve en horas; null si falta o la unidad no es Hours/Minutes.</summary>
     private static decimal? Hours(JsonElement p, string name)
@@ -256,6 +383,14 @@ public static class MppProjectReader
         if (!p.TryGetProperty(name, out var w) || w.ValueKind != JsonValueKind.Object
             || !w.TryGetProperty("Value", out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetDecimal(out var d)) return null;
         return Str(w, "Units") switch { "Hours" => d, "Minutes" => d / 60m, _ => null };
+    }
+
+    /// <summary>Como Hours pero también admite Days (8 h) y Weeks (40 h); lo usa el cálculo del calendario dominante (mismo criterio que el comando profile).</summary>
+    private static decimal? AnyHours(JsonElement p, string name)
+    {
+        if (!p.TryGetProperty(name, out var w) || w.ValueKind != JsonValueKind.Object
+            || !w.TryGetProperty("Value", out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetDecimal(out var d)) return null;
+        return Str(w, "Units") switch { "Hours" => d, "Minutes" => d / 60m, "Days" => d * 8m, "Weeks" => d * 40m, _ => null };
     }
 
     private static MppDependency ReadDependency(JsonElement d) => new()
@@ -305,6 +440,33 @@ public static class MppProjectReader
 /// <summary>Resuelve el calendario por DefaultCalendarUniqueID (nunca por nombre).</summary>
 public static class MppCalendarResolver
 {
+    /// <summary>
+    /// Calendario con lo que hereda de su cadena de calendarios base: las WorkWeeks propias más las de los padres que no se solapen con las ya recogidas,
+    /// y las excepciones de toda la cadena reasignadas al calendario elegido (la del calendario más específico prevalece si coincide el rango).
+    /// </summary>
+    public static (MppCalendar Calendar, List<MppException> Exceptions) ResolveWithInheritance(MppProject project, int uniqueId)
+    {
+        var chain = new List<MppCalendar>();
+        var next = project.Calendars.FirstOrDefault(c => c.UniqueId == uniqueId)
+            ?? throw new CalendarImportException(ImportExitCodes.Functional, "CalendarResolution", $"El calendario UniqueId={uniqueId} no aparece en Calendars[].");
+        while (next is not null && chain.All(c => c.UniqueId != next.UniqueId))
+        {
+            chain.Add(next);
+            next = next.ParentUniqueId is { } parent ? project.Calendars.FirstOrDefault(c => c.UniqueId == parent) : null;
+        }
+
+        var weeks = new List<MppWorkWeek>();
+        var exceptions = new List<MppException>();
+        foreach (var calendar in chain)
+        {
+            foreach (var ww in calendar.WorkWeeks)
+                if (!weeks.Any(w => w.From <= ww.To && ww.From <= w.To)) weeks.Add(ww);
+            foreach (var e in project.Exceptions.Where(x => x.CalendarUniqueId == calendar.UniqueId))
+                if (!exceptions.Any(x => x.From == e.From && x.To == e.To)) exceptions.Add(e with { CalendarUniqueId = uniqueId });
+        }
+        return (chain[0] with { WorkWeeks = weeks }, exceptions);
+    }
+
     public static MppCalendar Resolve(MppProject project)
     {
         if (project.DefaultCalendarUniqueId is not { } id)

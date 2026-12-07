@@ -17,6 +17,8 @@ public static class ImportExitCodes
     public const int Tasks = 9;
     public const int Dependencies = 10;
     public const int Resources = 11;
+    /// <summary>Límites de Project Operations incumplidos (prevalidación offline); no se crea nada.</summary>
+    public const int PlatformLimits = 12;
 }
 
 public readonly record struct NormalizedTimePeriod(int StartMinute, int EndMinute)
@@ -134,10 +136,20 @@ public static class CalendarCodes
         DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
     ];
 
+    /// <summary>Códigos de 3 letras (MON..SUN) para identificadores internos: canonical, fingerprint, keys.
+    /// Estos deben ser ESTABLES y no cambiar con estándares externos.</summary>
     public static string Code(DayOfWeek day) => day switch
     {
         DayOfWeek.Monday => "MON", DayOfWeek.Tuesday => "TUE", DayOfWeek.Wednesday => "WED",
         DayOfWeek.Thursday => "THU", DayOfWeek.Friday => "FRI", DayOfWeek.Saturday => "SAT", _ => "SUN"
+    };
+
+    /// <summary>Códigos BYDAY de 2 letras (MO..SU) según RFC 5545, SOLO para payloads msdyn_SaveCalendar.
+    /// No usar en identificadores internos (canonical, fingerprint, keys).</summary>
+    public static string ByDayCode(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "MO", DayOfWeek.Tuesday => "TU", DayOfWeek.Wednesday => "WE",
+        DayOfWeek.Thursday => "TH", DayOfWeek.Friday => "FR", DayOfWeek.Saturday => "SA", _ => "SU"
     };
 
     /// <summary>Letra española usada en los nombres de plantilla (L M X J V S D).</summary>

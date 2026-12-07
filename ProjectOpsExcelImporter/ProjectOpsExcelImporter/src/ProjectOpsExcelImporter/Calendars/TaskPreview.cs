@@ -38,7 +38,8 @@ public static class TaskPreview
         {
             output.WriteLine();
             output.WriteLine("Atributos exactos enviados para la primera tarea no resumen (los GUID de proyecto y bucket son marcadores):");
-            output.WriteLine(TaskEntityBuilder.Build(leaf, Guid.Empty, Guid.Empty).ToJsonString(JsonDefaults.Options));
+            const int timeZoneCode = 105;  // Madrid
+            output.WriteLine(TaskEntityBuilder.Build(leaf, Guid.Empty, Guid.Empty, timeZoneCode).ToJsonString(JsonDefaults.Options));
         }
 
         var dependencyPlan = DependencyImportPlanner.Build(project, plan, settings.DurationRules, settings, project.ProjectGuid ?? Guid.Empty);

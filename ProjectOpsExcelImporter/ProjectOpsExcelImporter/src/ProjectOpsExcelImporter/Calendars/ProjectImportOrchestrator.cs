@@ -39,6 +39,9 @@ public static class ImportStages
     public const string Tasks = "Tasks";
     public const string Dependencies = "Dependencies";
     public const string Resources = "Resources";
+    public const string PmProgress = "PmProgress";
+    public const string Materials = "Materials";
+    public const string LaborCosts = "LaborCosts";
 }
 
 /// <summary>Carga/guarda el state reutilizando <see cref="ImportState"/> (formato ampliado, compatible hacia atrás).</summary>
@@ -69,7 +72,7 @@ public sealed class ImportStateService
     public static bool IsDone(ImportState state, string stage) => state.CompletedStages?.Contains(stage) == true;
 }
 
-public sealed record CalendarImportRequest(string JsonPath, string SchemaPath, string StatePath, string SourceHash, MppProject Project);
+public sealed record CalendarImportRequest(string JsonPath, string SchemaPath, string StatePath, string SourceHash, MppProject Project, bool DryRun = false);
 
 /// <summary>Orquesta las fases de calendario. No contiene acceso a Dataverse: usa las interfaces.</summary>
 public sealed class ProjectImportOrchestrator
@@ -81,6 +84,9 @@ public sealed class ProjectImportOrchestrator
     private readonly IProjectTaskService? _tasks;
     private readonly IProjectDependencyService? _dependencies;
     private readonly IProjectResourceService? _resources;
+    private readonly IPmProgressService? _pmProgress;
+    private readonly IMaterialEstimateService? _materials;
+    private readonly ILaborCostService? _labor;
     private readonly ImportStateService _stateService;
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
@@ -89,8 +95,13 @@ public sealed class ProjectImportOrchestrator
         CalendarImportSettings settings, ICalendarTemplateRepository templates, IProjectOperationsProjectService projects,
         IProjectCalendarRepository calendars, ImportStateService stateService, TextWriter output,
         Func<TimeSpan, CancellationToken, Task>? delay = null, IProjectTaskService? tasks = null, IProjectDependencyService? dependencies = null,
-        IProjectResourceService? resources = null)
+        IProjectResourceService? resources = null, IPmProgressService? pmProgress = null,
+        IMaterialEstimateService? materials = null,
+        ILaborCostService? labor = null)
     {
+        _labor = labor;
+        _pmProgress = pmProgress;
+        _materials = materials;
         _tasks = tasks;
         _dependencies = dependencies;
         _resources = resources;
@@ -114,6 +125,7 @@ public sealed class ProjectImportOrchestrator
 
         var state = _stateService.LoadOrCreate(request.StatePath, request.JsonPath, request.SourceHash);
         void Save() => _stateService.Save(state, request.StatePath);
+        PssOperationSets.Attach(state, Save);
         var warnings = new List<string>();
         var workWeekCounters = new StageCounters();
         var exceptionCounters = new StageCounters();
@@ -131,22 +143,79 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine();
             _out.WriteLine("[1/8] JSON Schema validation");
             Line("Result", "VALID");
+
+            // Prevalidación offline de los límites de Project Operations (antes de crear plantilla ni proyecto).
+            var project = request.Project;
+            var splitPolicy = _settings.LongLeafTaskPolicy;
+            var linksPolicy = _settings.ManyLinksPolicy;
+            var omittedUnmet = new List<OmittedUnmetLink>();
+            // Vínculos no cumplidos en el MPP con sucesora completada: antes de Bridge para no crear puentes innecesarios.
+            if (_settings.ImportDependencies && string.Equals(_settings.UnmetLinkPolicy, UnmetLinkPolicy.SkipIfSuccessorCompleted, StringComparison.OrdinalIgnoreCase))
+            {
+                var (filteredProject, omitted) = UnmetLinkFilter.Apply(project, _settings.DurationRules);
+                project = filteredProject;
+                omittedUnmet = omitted;
+            }
+            var unresolvedBridges = new List<LinkBridgeUnresolved>();
+            // Puentes por límite de vínculos: antes de partir las tareas largas (usa los UniqueId originales).
+            if (_settings.ImportTasks && _settings.ImportDependencies && string.Equals(linksPolicy, ManyLinksPolicy.Bridge, StringComparison.OrdinalIgnoreCase))
+            {
+                var (bridgedProject, bridged, unresolved) = ManyLinksBridger.Apply(project);
+                project = bridgedProject;
+                unresolvedBridges = unresolved;
+                foreach (var b in bridged)
+                {
+                    Line("Bridge by links", $"UniqueId {b.UniqueId} \"{b.Name}\": {b.Predecessors} pred + {b.Successors} succ -> {b.Bridges.Count} bridge(s), {b.DirectLinks} links kept on the original, {b.Bridges.Sum(x => x.MovedLinks)} moved");
+                    foreach (var x in b.Bridges)
+                        _out.WriteLine($"          bridge {x.UniqueId} \"{x.Name}\": {x.Side}, {(x.Side == "successors" ? "original -> bridge" : "bridge -> original")} {(x.BridgeLink == "FinishStart" ? "FS" : x.BridgeLink == "StartStart" ? "SS" : "FF")} lag 0, {x.MovedLinks} links moved (puente por límite de vínculos de Project Operations)");
+                }
+                foreach (var u in unresolved) Line("Bridge not possible", $"UniqueId {u.UniqueId} \"{u.Name}\": {u.Reason}");
+            }
+            if (_settings.ImportTasks && string.Equals(splitPolicy, LongLeafTaskPolicy.Split, StringComparison.OrdinalIgnoreCase))
+            {
+                var (splitProject, splits) = LongLeafTaskSplitter.Apply(project, _settings.DurationRules);
+                project = splitProject;
+                foreach (var s in splits)
+                    Line("Split by limit", $"UniqueId {s.UniqueId} \"{s.Name}\": {s.TotalDays.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} days -> summary + {s.Parts} parts of <= {PlatformLimits.MaxLeafTaskDays:0} days");
+            }
+            var limitViolations = PlatformLimits.Validate(project, _settings);
+            _out.WriteLine();
+            _out.WriteLine("[1/8] Project Operations limits (offline)");
+            Line("Long leaf task policy", splitPolicy);
+            Line("Many links policy", linksPolicy);
+            Line("Unmet link policy", $"{_settings.UnmetLinkPolicy}" + (omittedUnmet.Count > 0 ? $" ({omittedUnmet.Count} links omitted; listed in [Dependencies])" : string.Empty));
+            Line("Result", limitViolations.Count == 0 ? "WITHIN LIMITS" : $"{limitViolations.Count} VIOLATION(S)");
+            foreach (var v in limitViolations)
+            {
+                _out.WriteLine($"      {PlatformLimits.Format(v)}");
+                if (v.Rule == "LinksPerTask" && unresolvedBridges.FirstOrDefault(u => u.UniqueId == v.UniqueId) is { } why) _out.WriteLine($"          Bridge not possible: {why.Reason}");
+            }
+            if (limitViolations.Count > 0)
+                throw new CalendarImportException(ImportExitCodes.PlatformLimits, stage,
+                    $"{limitViolations.Count} límite(s) de Project Operations incumplido(s); no se ha creado nada." +
+                    (limitViolations.Any(v => v.Rule == "LeafTaskDuration") ? " Para las tareas hoja largas use CalendarImport.LongLeafTaskPolicy = \"Split\"." : string.Empty) +
+                    (limitViolations.Any(v => v.Rule == "LinksPerTask") && !string.Equals(linksPolicy, ManyLinksPolicy.Bridge, StringComparison.OrdinalIgnoreCase) ? " Para las tareas con más de 20 vínculos use CalendarImport.ManyLinksPolicy = \"Bridge\"." : string.Empty));
             state.SchemaValidated = true;
             ImportStateService.MarkStage(state, ImportStages.SchemaValidation);
             Save();
 
             // [2/8] Resolución offline (sin Dataverse): calendario, WorkWeeks y excepciones.
             stage = ImportStages.CalendarResolution;
-            var project = request.Project;
             if (string.IsNullOrWhiteSpace(project.Title))
                 throw new CalendarImportException(ImportExitCodes.Functional, stage, $"{MppProjectReader.PropTitle} está vacío; no se puede nombrar el proyecto.");
-            var mppCalendar = MppCalendarResolver.Resolve(project);
+            var choice = ProjectCalendarSelector.Choose(project, _settings, warnings);
+            var mppProjectCalendar = choice.ProjectCalendar;
+            var mppCalendar = choice.Chosen;
+            var calendarExceptions = choice.Exceptions;
+            var calendarReason = choice.Reason;
+            var calendarHoursPercent = choice.HoursPercent;
+            var projectForExceptions = project with { Exceptions = calendarExceptions };
             var weekly = MppCalendarNormalizer.NormalizeBase(mppCalendar);
             var normalized = _settings.ApplyWorkWeeks ? MppCalendarNormalizer.NormalizeWorkWeeks(mppCalendar, warnings) : [];
             var projectStartDate = project.StartDate.HasValue ? DateOnly.FromDateTime(project.StartDate.Value) : (DateOnly?)null;
             var filterResult = WorkWeekFilterService.Filter(normalized, projectStartDate, warnings);
             var workWeeks = filterResult.Filtered;
-            var exceptions = _settings.ApplyCalendarExceptions ? MppExceptionNormalizer.Normalize(project, mppCalendar, _settings, warnings) : [];
+            var exceptions = _settings.ApplyCalendarExceptions ? MppExceptionNormalizer.Normalize(projectForExceptions, mppCalendar, _settings, warnings) : [];
             exceptionCount = exceptions.Count;
 
             var cal = state.Calendar!;
@@ -158,6 +227,10 @@ public sealed class ProjectImportOrchestrator
             cal.Fingerprint = weekly.Fingerprint;
             _out.WriteLine();
             _out.WriteLine("[2/8] MPP project calendar");
+            Line("MPP project calendar", $"{mppProjectCalendar.Name} (UniqueId {mppProjectCalendar.UniqueId})");
+            Line("Chosen calendar", $"{mppCalendar.Name} (UniqueId {mppCalendar.UniqueId})");
+            Line("Work hours %", calendarHoursPercent is { } pct ? pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "-");
+            Line("Reason", calendarReason);
             Line("Name", mppCalendar.Name);
             Line("UniqueId", mppCalendar.UniqueId.ToString());
             Line("Pattern", weekly.DisplayPattern);
@@ -173,6 +246,18 @@ public sealed class ProjectImportOrchestrator
             }
             ImportStateService.MarkStage(state, ImportStages.CalendarResolution);
             Save();
+
+            // [LaborCosts] Plan offline (perfiles de tarifa y precios por año); en esta versión no crea nada.
+            LaborCostPlan? laborPlan = null;
+            IReadOnlyDictionary<int, Guid>? laborProfiles = null;
+            if (_settings.ImportLaborCosts)
+            {
+                laborPlan = LaborCostPlanner.Build(project);
+                LaborCostPlanner.Print(laborPlan, _out);
+                var laborRows = LaborCostPlanner.Validate(project, laborPlan, new ProjectWorkingTime(choice));
+                LaborCostPlanner.PrintValidation(laborRows, _out);
+                LaborCostPlanner.PrintNotReproducible(laborRows, _out);
+            }
 
             // Metadatos sin confirmar: se detecta ANTES de crear nada y antes de conectar.
             stage = "MetadataCheck";
@@ -262,8 +347,10 @@ public sealed class ProjectImportOrchestrator
             {
                 try
                 {
-                    var actual = await _projects.EnsureProjectActualStartAsync(proj.ProjectId.Value, mppStart, cancellationToken).ConfigureAwait(false);
-                    Line("Actual start", $"{mppStart:yyyy-MM-dd HH:mm} (MPP first row 'Comienzo') -> msdyn_actualstart: {(actual.Changed ? $"SET (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
+                    const int timeZoneCode = 105;  // Madrid
+                    var utcStart = TimeZoneHelper.ConvertMppToUtc(mppStart, timeZoneCode);
+                    var actual = await _projects.EnsureProjectActualStartAsync(proj.ProjectId.Value, utcStart, cancellationToken).ConfigureAwait(false);
+                    Line("Actual start", $"{TimeZoneHelper.FormatMppWithUtcFull(mppStart, timeZoneCode)} (MPP first row 'Comienzo') -> msdyn_actualstart: {(actual.Changed ? $"SET (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not CalendarImportException)
                 {
@@ -317,8 +404,28 @@ public sealed class ProjectImportOrchestrator
                 Line("Filtered", filterResult.Filtered.Count.ToString());
                 if (filterResult.Filtered.Count > 0)
                 {
-                    try { await new ProjectWorkWeekImporter(_calendars).ApplyAsync(info.CalendarId, workWeeks, cal, workWeekCounters, Save, cancellationToken).ConfigureAwait(false); }
-                    finally { PrintCounters(workWeekCounters); }
+                    const int timeZoneCode = 105;  // Madrid
+                    var projectEndDate = project.FinishDate.HasValue ? DateOnly.FromDateTime(project.FinishDate.Value) : DateOnly.MaxValue;
+                    
+                    try
+                    {
+                        await new ProjectWorkWeekImporter(_calendars).ApplyAsync(
+                            projectId: state.Project!.ProjectId!.Value,
+                            projectCalendarId: info.CalendarId,
+                            baseCalendar: weekly,
+                            projectStartDate: projectStartDate ?? DateOnly.MinValue,
+                            projectEndDate: projectEndDate,
+                            workWeeks: workWeeks,
+                            timeZoneCode: timeZoneCode,
+                            state: cal,
+                            counters: workWeekCounters,
+                            output: _out,
+                            verbose: DataverseClient.Trace is not null,
+                            saveState: Save,
+                            cancellationToken: cancellationToken
+                        ).ConfigureAwait(false);
+                    }
+                    finally { PrintCounters(workWeekCounters, request.DryRun); }
                 }
                 else
                 {
@@ -336,8 +443,8 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[7/8] Calendar exceptions");
             if (_settings.ApplyCalendarExceptions)
             {
-                try { await new ProjectCalendarExceptionImporter(_calendars).ApplyAsync(info.CalendarId, exceptions, cal, exceptionCounters, Save, cancellationToken).ConfigureAwait(false); }
-                finally { PrintCounters(exceptionCounters); }
+                try { await new ProjectCalendarExceptionImporter(_calendars, _out, DataverseClient.Trace is not null).ApplyAsync(info.CalendarId, exceptions, cal, exceptionCounters, Save, cancellationToken).ConfigureAwait(false); }
+                finally { PrintCounters(exceptionCounters, request.DryRun); }
                 ImportStateService.MarkStage(state, stage);
                 Save();
             }
@@ -347,10 +454,20 @@ public sealed class ProjectImportOrchestrator
             // [Tasks] Solo con CalendarImport.ImportTasks=true: estructura básica de tareas y comparación con lo que calcula Project Operations.
             if (_settings.ImportTasks)
             {
+                // [LaborCosts setup] listas de coste, perfiles y líneas de precio (no dependen del proyecto); antes de crear los miembros del equipo.
+                if (_settings.ImportLaborCosts && laborPlan is not null)
+                {
+                    stage = ImportStages.LaborCosts;
+                    var laborService = _labor ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "--labor-costs true pero no hay servicio de costes de mano de obra configurado.");
+                    laborProfiles = (await new LaborCostSetupImporter(laborService, _settings, _out).RunAsync(laborPlan, request.DryRun, cancellationToken).ConfigureAwait(false)).ProfileByResource;
+                    Lap("Labor costs setup");
+                }
+
                 stage = ImportStages.Tasks;
                 var taskService = _tasks ?? throw new CalendarImportException(ImportExitCodes.Tasks, stage, "CalendarImport.ImportTasks=true pero no hay servicio de tareas configurado.");
                 _out.WriteLine();
                 _out.WriteLine("[Tasks] Basic task structure (name, hierarchy, start, duration; no dependencies, resources, assignments, costs or progress)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
                 await new ProjectTaskImporter(taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, exceptions, state, Save, cancellationToken).ConfigureAwait(false);
                 Lap("Tasks (create + notes + read-back)");
                 ImportStateService.MarkStage(state, stage);
@@ -365,7 +482,8 @@ public sealed class ProjectImportOrchestrator
                 var taskService = _tasks ?? throw new CalendarImportException(ImportExitCodes.Dependencies, stage, "La fase de dependencias necesita el servicio de tareas.");
                 _out.WriteLine();
                 _out.WriteLine("[Dependencies] Task dependencies (type and lag; no resources, assignments, costs or progress)");
-                await new ProjectDependencyImporter(dependencyService, taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken).ConfigureAwait(false);
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Dependencies, cancellationToken).ConfigureAwait(false);
+                await new ProjectDependencyImporter(dependencyService, taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken, omittedUnmet).ConfigureAwait(false);
                 Lap("Dependencies");
                 ImportStateService.MarkStage(state, stage);
                 Save();
@@ -379,9 +497,46 @@ public sealed class ProjectImportOrchestrator
                 var taskService = _tasks ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "La fase de recursos necesita el servicio de tareas.");
                 _out.WriteLine();
                 _out.WriteLine("[Resources] Generic project team members (one per used Work resource, shared generic resource), role, resourcing unit and assignments (no work, units, rates, costs or resource calendars)");
-                resourceImporter = new ProjectResourceImporter(resourceService, taskService, _settings, _out, _delay);
+                resourceImporter = new ProjectResourceImporter(resourceService, taskService, _settings, _out, _delay) { CostRateProfiles = laborProfiles };
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
                 try { await resourceImporter.RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken).ConfigureAwait(false); }
                 finally { Lap("Resources, assignments, effort and progress (total)"); }
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
+            // [LaborCosts validation] Tras importar: coste de trabajo del MPP por tarea frente a msdyn_plannedcost de Project Operations.
+            if (_settings.ImportLaborCosts && _settings.ImportResources && _labor is not null && !request.DryRun)
+            {
+                stage = ImportStages.LaborCosts;
+                await new LaborCostValidator(_labor, _settings, _out).RunAsync(proj.ProjectId.Value, project, cancellationToken).ConfigureAwait(false);
+                Lap("Labor costs validation");
+            }
+
+            // [PM progress] Solo con --progresspm true: % de avance del MPP en axz_pmpercentcomplete (no toca msdyn_progress ni crea reales).
+            if (_settings.ImportPmProgress)
+            {
+                stage = ImportStages.PmProgress;
+                var pmService = _pmProgress ?? throw new CalendarImportException(ImportExitCodes.Tasks, stage, "--progresspm true pero no hay servicio de avance PM configurado.");
+                _out.WriteLine();
+                _out.WriteLine($"[PM progress] MPP PercentComplete (0-100) -> {PmProgressPlanner.Field} on msdyn_projecttask (planning API; msdyn_progress is not touched)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
+                await new ProjectPmProgressImporter(pmService, _settings, _out).RunAsync(proj.ProjectId.Value, project, request.DryRun, cancellationToken).ConfigureAwait(false);
+                Lap("PM progress");
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
+            // [Materials] Solo con --materials true: líneas de estimación de coste de los recursos Material (una por asignación y mes).
+            if (_settings.ImportMaterials)
+            {
+                stage = ImportStages.Materials;
+                var materialService = _materials ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "--materials true pero no hay servicio de materiales configurado.");
+                _out.WriteLine();
+                _out.WriteLine("[Materials] Cost estimate lines for Material assignments (one per assignment and month; amount = MPP cost split by timephased units)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
+                await new ProjectMaterialImporter(materialService, _settings, _out).RunAsync(proj.ProjectId.Value, project, choice, request.DryRun, cancellationToken).ConfigureAwait(false);
+                Lap("Materials");
                 ImportStateService.MarkStage(state, stage);
                 Save();
             }
@@ -470,6 +625,9 @@ public sealed class ProjectImportOrchestrator
         ImportStages.WorkWeeks => ImportExitCodes.WorkWeeks,
         ImportStages.CalendarExceptions => ImportExitCodes.CalendarExceptions,
         ImportStages.Tasks => ImportExitCodes.Tasks,
+        ImportStages.PmProgress => ImportExitCodes.Tasks,
+        ImportStages.Materials => ImportExitCodes.Resources,
+        ImportStages.LaborCosts => ImportExitCodes.Resources,
         ImportStages.Dependencies => ImportExitCodes.Dependencies,
         ImportStages.Resources => ImportExitCodes.Resources,
         _ => ImportExitCodes.Functional
@@ -511,11 +669,11 @@ public sealed class ProjectImportOrchestrator
         _out.WriteLine("Re-run the same command with the same --state to resume without duplicating data.");
     }
 
-    private void PrintCounters(StageCounters c)
+    private void PrintCounters(StageCounters c, bool isDryRun = false)
     {
         Line("Found", c.Found.ToString());
-        Line("Created", c.Created.ToString());
-        Line("Reused", c.Reused.ToString());
+        Line(isDryRun ? "Would create" : "Created", c.Created.ToString());
+        Line(isDryRun ? "Would reuse" : "Reused", c.Reused.ToString());
         Line("Failed", c.Failed.ToString());
     }
 

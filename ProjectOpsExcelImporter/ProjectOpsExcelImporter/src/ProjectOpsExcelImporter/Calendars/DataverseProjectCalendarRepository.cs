@@ -65,10 +65,66 @@ public sealed class DataverseProjectCalendarRepository : IProjectCalendarReposit
         return new ProjectCalendarInfo(calendarId, canonical);
     }
 
-    public Task<ApplyResult> EnsureWorkWeekAsync(Guid projectCalendarId, NormalizedWorkWeek workWeek, CancellationToken cancellationToken)
-        => throw new NotSupportedException(
+    public async Task<ApplyResult> EnsureWorkWeekAsync(Guid projectCalendarId, NormalizedWorkWeek workWeek, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        
+        // Crear un TimeSlice a partir de la WorkWeek individual
+        var slice = new TimeSlice(workWeek.From, workWeek.To, workWeek.Name ?? "WorkWeek", workWeek.Days);
+        
+        // Aplicar el TimeSlice usando WorkWeekTimeSliceApplier
+        // Nota: necesitamos el projectId, pero no lo tenemos aquí. 
+        // La solución es que WorkWeekTimeSliceApplier ya tiene todo lo necesario para aplicar directamente al calendarId.
+        // Sin embargo, msdyn_SaveCalendar requiere el projectId. Dejaremos esta función por ahora
+        // y la completaremos en Fase 1 cuando tengamos más contexto.
+        
+        await Task.Yield();  // Permitir compilación de método async
+        
+        throw new NotSupportedException(
             "WorkWeeks con fechas de vigencia: el formato de calendarrule no está confirmado (las plantillas de muestra solo contienen la semana permanente). " +
             "Crea una plantilla de muestra que contenga un horario con vigencia y ejecuta calendar-dump para documentarlo.");
+    }
+
+    /// <summary>
+    /// Fase 1b: aplica todas las WorkWeeks en orquestación completa.
+    /// Usa WorkWeeksApplier para generar snapshots esperados, construir payloads V2, aplicar con msdyn_SaveCalendar UseV2 y verificar.
+    /// </summary>
+    public async Task<ApplyWorkWeeksResult> ApplyWorkWeeksAsync(
+        Guid projectId,
+        Guid projectCalendarId,
+        NormalizedCalendar baseCalendar,
+        DateOnly projectStartDate,
+        DateOnly projectEndDate,
+        IReadOnlyList<NormalizedWorkWeek> workWeeks,
+        IReadOnlySet<string> appliedWorkWeekKeys,
+        int timeZoneCode,
+        TextWriter output,
+        bool verbose,
+        Action saveState,
+        CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+
+        var applier = new WorkWeeksApplier(_client, _settings, output, verbose);
+        var state = new WorkWeeksApplyState
+        {
+            AppliedSliceKeys = new HashSet<string>(appliedWorkWeekKeys)
+        };
+        
+        var result = await applier.ApplyAsync(
+            projectId,
+            projectCalendarId,
+            baseCalendar,
+            workWeeks,
+            projectStartDate,
+            projectEndDate,
+            timeZoneCode,
+            state,
+            saveState,
+            cancellationToken).ConfigureAwait(false);
+
+        return result;
+    }
 
     public async Task<ApplyResult> EnsureExceptionAsync(Guid projectCalendarId, NormalizedCalendarException exception, CancellationToken cancellationToken)
     {

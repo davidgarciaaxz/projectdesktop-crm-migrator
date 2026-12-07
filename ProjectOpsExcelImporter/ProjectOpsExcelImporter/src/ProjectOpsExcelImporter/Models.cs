@@ -101,6 +101,8 @@ public sealed class AppSettings
     public string EnvironmentUrl { get; set; } = string.Empty;
     public string ApiVersion { get; set; } = "v9.2";
     public string AuthMode { get; set; } = "Interactive";
+    /// <summary>Opcional: usuario (UPN) cuya cuenta se reutiliza de la caché de tokens si hay varias.</summary>
+    public string? UserName { get; set; }
     public string RedirectUri { get; set; } = "http://localhost";
     public string? WorksheetName { get; set; }
     public decimal HoursPerDay { get; set; } = 8m;
@@ -124,7 +126,7 @@ public sealed class AppSettings
         ["FinishToStart"] = 192350000,
         ["StartToStart"] = 192350001,
         ["FinishToFinish"] = 192350002,
-        ["StartToFinish"] = 192350003
+        ["StartToFinish"] = 192350004
     };
     public string? DependencyLagCustomField { get; set; }
     public string BookableResourceNavigationProperty { get; set; } = "msdyn_bookableresourceid";
@@ -183,6 +185,17 @@ public sealed class ImportedResourceState
     public Guid? ResourcingUnitId { get; set; }
 }
 
+/// <summary>Un OperationSet lanzado: msdyn_status se guarda por código y por nombre (Open, Pending, Abandoned, Completed, Failed).</summary>
+public sealed class OperationSetRecord
+{
+    public Guid OperationSetId { get; set; }
+    public string? Description { get; set; }
+    public int? StatusCode { get; set; }
+    public string? Status { get; set; }
+    public DateTimeOffset LaunchedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 public sealed class ImportState
 {
     public Guid ProjectId { get; set; }
@@ -204,6 +217,8 @@ public sealed class ImportState
     public List<string>? CompletedStages { get; set; }
     /// <summary>Recursos Work del MPP importados como genéricos, por UniqueID del recurso en el MPP (aditivo; los states anteriores siguen cargando).</summary>
     public Dictionary<int, ImportedResourceState>? Resources { get; set; }
+    /// <summary>OperationSets lanzados por la importación con su último estado conocido (aditivo; los states anteriores siguen cargando).</summary>
+    public List<OperationSetRecord>? OperationSets { get; set; }
 
     public static ImportState? Load(string path)
         => File.Exists(path) ? JsonSerializer.Deserialize<ImportState>(File.ReadAllText(path), JsonDefaults.Options) : null;

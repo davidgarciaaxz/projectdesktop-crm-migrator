@@ -100,6 +100,23 @@ internal static class PssOperationSets
         }
     }
 
+    /// <summary>Espera a que el OperationSet termine en Completed; si acaba en Failed o Abandoned, o no termina en el timeout, lanza la excepción.</summary>
+    public static async Task WaitForCompletedAsync(DataverseClient client, Guid operationSetId, int timeoutSeconds, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (true)
+        {
+            var operationSet = await client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status", ct).ConfigureAwait(false);
+            var status = Observe(operationSetId, operationSet);
+            if (status == Completed) return;
+            if (status is Failed or Abandoned)
+                throw new InvalidOperationException($"El OperationSet {operationSetId:D} terminó en estado {StatusName(status)}.");
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException($"El OperationSet {operationSetId:D} no llegó a Completed en {timeoutSeconds} s (estado {StatusName(status)}).");
+            await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Al reanudar, antes de leer lo existente: espera a que los OperationSets del state que siguen Pending terminen (Completed, Failed o Abandoned).
     /// Si siguen Pending tras el timeout, para sin lanzar nada nuevo.

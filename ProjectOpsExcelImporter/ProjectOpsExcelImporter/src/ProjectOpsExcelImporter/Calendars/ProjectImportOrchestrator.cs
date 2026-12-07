@@ -212,6 +212,12 @@ public sealed class ProjectImportOrchestrator
             Line("Unmet link policy", $"{_settings.UnmetLinkPolicy}" + (omittedUnmet.Count > 0 ? $" ({omittedUnmet.Count} links omitted; listed in [Dependencies])" : string.Empty));
             foreach (var o in omittedUnmet)
                 _out.WriteLine($"          omitted link {o.Link.PredecessorUniqueId} -> {o.Link.SuccessorUniqueId} [{o.Link.RelationType} lag {o.Link.LagValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {o.Link.LagUnits}]: {o.Detail}");
+            if (_settings.ImportTasks)
+            {
+                var selection = new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds);
+                var batchPlan = TaskImportPlanner.Build(project, _settings.DurationRules, selection, project.ProjectGuid ?? Guid.Empty);
+                TaskBatchPlanner.PrintPlan(batchPlan.Tasks, _settings.TaskBatchSize, _out);
+            }
             Line("Result", limitViolations.Count == 0 ? "WITHIN LIMITS" : $"{limitViolations.Count} VIOLATION(S)");
             foreach (var v in limitViolations)
             {

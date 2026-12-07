@@ -222,6 +222,70 @@ public static class TaskCrossing
     }
 }
 
+/// <summary>Lote de creación de tareas; ForcedCut = corte dentro de un subárbol que no cabe en un lote (las hijas siguen en el lote).</summary>
+public sealed record TaskBatch(IReadOnlyList<PlannedTask> Tasks, bool ForcedCut);
+
+/// <summary>
+/// Reparte las tareas pendientes (en orden de esquema, padre antes que hijas) en lotes de como máximo maxSize cortando solo en fronteras seguras:
+/// la tarea siguiente no tiene padre pendiente o su padre ya está en un lote anterior. Si ningún corte es seguro (un subárbol no cabe), corta en maxSize
+/// y lo marca como ForcedCut; el importador espera entonces a ver completado el lote antes de enviar las hijas.
+/// </summary>
+public static class TaskBatchPlanner
+{
+    public static List<TaskBatch> Split(IReadOnlyList<PlannedTask> pending, int maxSize)
+    {
+        var index = new Dictionary<Guid, int>();
+        for (var i = 0; i < pending.Count; i++) index[pending[i].TaskId] = i;
+        var batches = new List<TaskBatch>();
+        var start = 0;
+        while (start < pending.Count)
+        {
+            var end = Math.Min(start + maxSize, pending.Count);
+            var forced = false;
+            if (end < pending.Count && !IsSafeCut(pending, index, start, end))
+            {
+                var safe = end - 1;
+                while (safe > start && !IsSafeCut(pending, index, start, safe)) safe--;
+                if (safe > start) end = safe;
+                else forced = true;
+            }
+            batches.Add(new TaskBatch(pending.Skip(start).Take(end - start).ToList(), forced));
+            start = end;
+        }
+        return batches;
+    }
+
+    // Cortar antes de pending[next] es seguro si su padre no está en el lote que empieza en start (las siguientes tampoco: el esquema es un árbol).
+    private static bool IsSafeCut(IReadOnlyList<PlannedTask> pending, Dictionary<Guid, int> index, int start, int next)
+        => pending[next].ParentTaskId is not { } parent || !index.TryGetValue(parent, out var parentIndex) || parentIndex < start;
+
+    /// <summary>Informe offline: cómo se cortarían los lotes y cuántos cortes de tamaño fijo habrían separado a una hija de su padre.</summary>
+    public static void PrintPlan(IReadOnlyList<PlannedTask> tasks, int maxSize, TextWriter o)
+    {
+        var batches = Split(tasks, maxSize);
+        var index = new Dictionary<Guid, int>();
+        for (var i = 0; i < tasks.Count; i++) index[tasks[i].TaskId] = i;
+        var position = 0;
+        var forcedCount = 0;
+        o.WriteLine($"      Batches (max {maxSize})   : {batches.Count} for {tasks.Count} tasks; a cut needs the next task without parent in the batch");
+        foreach (var (batch, number) in batches.Select((b, n) => (b, n + 1)))
+        {
+            position += batch.Tasks.Count;
+            var last = batch.Tasks[^1].Source;
+            var next = position < tasks.Count ? tasks[position].Source : null;
+            if (batch.ForcedCut) forcedCount++;
+            var cut = next is null ? "end"
+                : batch.ForcedCut ? $"FORCED: next {next.UniqueId} (level {next.OutlineLevel}) is a child of {next.ParentUniqueId}, inside this batch"
+                : $"safe: next {next.UniqueId} (level {next.OutlineLevel}, parent {next.ParentUniqueId})";
+            o.WriteLine($"          batch {number,3}: {batch.Tasks.Count,3} tasks, last {last.UniqueId} (level {last.OutlineLevel}); {cut}");
+        }
+        var unsafeFixed = 0;
+        for (var boundary = maxSize; boundary < tasks.Count; boundary += maxSize)
+            if (tasks[boundary].ParentTaskId is { } p && index.TryGetValue(p, out var pi) && pi >= boundary - maxSize) unsafeFixed++;
+        o.WriteLine($"      Forced cuts           : {forcedCount}; cuts of the previous fixed-size batching that split a child from its parent: {unsafeFixed}");
+    }
+}
+
 public sealed record TaskImportSummary(int Selected, int Created, int AlreadyExisting, int Match, int Difference, int CrossingMatch, int CrossingDifference, bool ReadbackComplete,
     int NotesSent = 0, int NotesUpdated = 0, int NotesAlreadyEqual = 0);
 
@@ -261,17 +325,20 @@ public sealed class ProjectTaskImporter
         Line("Existing", $"{plan.Tasks.Count - pending.Count} already in Dataverse (not recreated)");
 
         var created = 0;
-        foreach (var batch in pending.Chunk(_settings.TaskBatchSize))
+        foreach (var item in TaskBatchPlanner.Split(pending, _settings.TaskBatchSize))
         {
+            var batch = item.Tasks.ToArray();
             await PssOperationSets.SendWithDuplicateRetryAsync<PlannedTask>(batch, async part =>
             {
                 await _service.CreateTasksAsync(projectId, part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode)).ToList(), ct).ConfigureAwait(false);
                 await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
             }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
+            await WaitUntilVisibleAsync(projectId, batch, ct).ConfigureAwait(false);   // nunca se envía el siguiente lote sin ver todas las tareas de este
             foreach (var t in batch) state.CreatedTasks.Add(t.Source.UniqueId);
             created += batch.Length;
             save();
-            Line("Created", $"{created}/{pending.Count}");
+            var forcedNote = item.ForcedCut ? " (cut inside a subtree; waited for completion before the children)" : string.Empty;
+            Line("Created", $"{created}/{pending.Count}{forcedNote}");
         }
 
         // Notas: las tareas nuevas ya las llevan en la creación; las que ya existían se actualizan solo si el texto difiere.
@@ -303,6 +370,20 @@ public sealed class ProjectTaskImporter
         {
             NotesSent = notesSent, NotesUpdated = notesUpdated, NotesAlreadyEqual = notesEqual
         };
+    }
+
+    private async Task WaitUntilVisibleAsync(Guid projectId, IReadOnlyList<PlannedTask> batch, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(_settings.OperationSetTimeoutSeconds);
+        while (true)
+        {
+            var existing = await _service.GetExistingTaskIdsAsync(projectId, ct).ConfigureAwait(false);
+            var missing = batch.Count(t => !existing.Contains(t.TaskId));
+            if (missing == 0) return;
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException($"{missing} tarea(s) del lote no aparecen en Dataverse tras {_settings.OperationSetTimeoutSeconds} s.");
+            await _delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+        }
     }
 
     private async Task<Guid> GetBucketAsync(Guid projectId, CancellationToken ct)
@@ -470,10 +551,18 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
     }
 
     // Si el servicio de planificación rechaza el lote, se informa enseguida con su mensaje en lugar de esperar al timeout.
-    public Task WaitForTaskAsync(Guid taskId, CancellationToken ct)
-        => _lastOperationSetId == Guid.Empty
-            ? _client.WaitForRecordAsync("msdyn_projecttasks", taskId, ct)
-            : PssOperationSets.WaitForRecordOrFailureAsync(_client, _lastOperationSetId, "msdyn_projecttasks", taskId, _operationTimeoutSeconds, ct);
+    // Además de ver el registro, espera a que el OperationSet esté Completed: el lote siguiente puede depender de las tareas de este (hijas de un resumen).
+    public async Task WaitForTaskAsync(Guid taskId, CancellationToken ct)
+    {
+        if (_lastOperationSetId == Guid.Empty)
+        {
+            await _client.WaitForRecordAsync("msdyn_projecttasks", taskId, ct).ConfigureAwait(false);
+            return;
+        }
+        await PssOperationSets.WaitForRecordOrFailureAsync(
+            _client, _lastOperationSetId, "msdyn_projecttasks", taskId, _operationTimeoutSeconds, ct).ConfigureAwait(false);
+        await PssOperationSets.WaitForCompletedAsync(_client, _lastOperationSetId, _operationTimeoutSeconds, ct).ConfigureAwait(false);
+    }
 
     public async Task<IReadOnlyList<TaskSnapshot>> ReadTasksAsync(Guid projectId, CancellationToken ct)
     {

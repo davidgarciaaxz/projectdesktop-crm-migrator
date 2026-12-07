@@ -169,6 +169,31 @@ public static class Program
                 using var createClient = new DataverseClient(createSettings);
                 return await OperationSetExperiments.CreateAssignmentsTestAsync(createSettings.CalendarImport, createClient, createProjectId, members, efforts, createExecute, createDelete, Console.Out, cts.Token).ConfigureAwait(false);
             }
+            if (command == "cost-adjustment-test")
+            {
+                // EXPERIMENTAL y aislado: una línea de estimación de coste (ajuste) en una tarea. Sin --execute true es dry-run.
+                var adjSettings = AppSettings.Load(Required(options, "config"));
+                adjSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var adjProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                if (!Guid.TryParse(Required(options, "task-id"), out var adjTaskId)) throw new ArgumentException("--task-id no es un GUID válido.");
+                var adjClassification = int.Parse(Required(options, "classification"), System.Globalization.CultureInfo.InvariantCulture);
+                var adjAmount = decimal.Parse(Required(options, "amount"), System.Globalization.CultureInfo.InvariantCulture);
+                var adjExecute = options.TryGetValue("execute", out var adjExecuteText) && adjExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var adjClient = new DataverseClient(adjSettings);
+                return await OperationSetExperiments.CreateCostAdjustmentTestAsync(adjSettings.CalendarImport, adjClient, adjProjectId, adjTaskId, adjClassification, adjAmount,
+                    options.GetValueOrDefault("description", "Ajuste reparto MO MPP"), adjExecute, Console.Out, cts.Token).ConfigureAwait(false);
+            }
+            if (command == "labor-adjust-remove")
+            {
+                // Borra todas las líneas "Ajuste reparto MO MPP" (Expense) del proyecto del fichero --state. Sin --execute true solo informa.
+                var removeSettings = AppSettings.Load(Required(options, "config"));
+                removeSettings.ValidateForImport();
+                var removeState = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(Required(options, "state"), cts.Token).ConfigureAwait(false));
+                if (!Guid.TryParse(removeState?["projectId"]?.GetValue<string>(), out var removeProjectId)) throw new ArgumentException("El fichero --state no tiene projectId.");
+                var removeExecute = options.TryGetValue("execute", out var removeExecuteText) && removeExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var removeClient = new DataverseClient(removeSettings, dryRun: !removeExecute);
+                return await LaborAdjustRemover.RunAsync(new DataverseLaborAdjustService(removeClient, removeSettings.CalendarImport), removeProjectId, removeExecute, Console.Out, cts.Token).ConfigureAwait(false);
+            }
             if (command == "calendar-save-test")
             {
                 // EXPERIMENTAL y aislado: un único día no laborable mediante msdyn_SaveCalendar.
@@ -234,7 +259,7 @@ public static class Program
             {
                 // Crear plantilla de horario desde JSON de proyecto MPP basado en fingerprint.
                 // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
-                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "materials", "material-max-lines", "labor-costs", "max-tasks", "task-ids" };
+                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "materials", "material-max-lines", "labor-costs", "labor-adjust", "max-tasks", "task-ids" };
                 var conflictingOption = importOnlyOptions.FirstOrDefault(opt => options.ContainsKey(opt));
                 if (conflictingOption != null)
                 {
@@ -404,7 +429,8 @@ public static class Program
                     new DataverseProjectResourceService(client, settings.CalendarImport),
                     new DataversePmProgressService(client, settings.CalendarImport),
                     new DataverseMaterialEstimateService(client, settings.CalendarImport),
-                    new DataverseLaborCostService(client));
+                    new DataverseLaborCostService(client),
+                    new DataverseLaborAdjustService(client, settings.CalendarImport));
             }, Console.Out, Console.Error, cancellationToken, dryRun).ConfigureAwait(false);
         }
         finally { client?.Dispose(); }
@@ -465,6 +491,19 @@ public static class Program
             {
                 calendar.ImportTasks = true;        // las tareas tienen que existir
                 calendar.ImportWork = true;         // el coste sale de horas x precio: miembros con perfil, asignaciones y esfuerzo (implica --resources)
+                calendar.ImportResources = true;
+            }
+        }
+        if (options.TryGetValue("labor-adjust", out var laborAdjust))
+        {
+            calendar.ImportLaborAdjust = laborAdjust.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : laborAdjust.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--labor-adjust debe ser true o false.");
+            if (calendar.ImportLaborAdjust)
+            {
+                calendar.ImportLaborCosts = true;   // implica --labor-costs (y con él tareas, recursos y trabajo)
+                calendar.ImportTasks = true;
+                calendar.ImportWork = true;
                 calendar.ImportResources = true;
             }
         }
@@ -562,6 +601,8 @@ public static class Program
     assignment-create-test --config appsettings.json --project-id <guid> --members "Nombre A;Nombre B" --efforts 56,16 [--execute true] [--delete true]   (EXPERIMENTAL: tarea de prueba con dos asignaciones y msdyn_effort al crearlas; --delete borra la tarea de prueba)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
+    import ... [--labor-adjust true|false]   (por defecto false: implica --labor-costs; al final, leyendo Project Operations, crea por tarea hoja y mes líneas de estimación de coste Expense "Ajuste reparto MO MPP" = coste de trabajo del MPP - msdyn_plannedcost, repartido por las horas planificadas; idempotente (id determinista por tarea y mes; actualiza el importe o recrea la línea; borra las que ya no aplican); con --dry-run no escribe)
+    labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
     import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask con la API de planificación; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)
     import ... [--resources true]   (tras las tareas y dependencias: recursos Work usados como genéricos del proyecto, equipo y asignaciones; solo proyecto, tarea y recurso)

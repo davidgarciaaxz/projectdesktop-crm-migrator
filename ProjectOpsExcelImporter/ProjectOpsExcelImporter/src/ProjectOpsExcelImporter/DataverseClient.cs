@@ -261,6 +261,25 @@ public sealed class DataverseClient : IDisposable
         await SendJsonAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>DELETE de un registro (un 404 se considera ya borrado). En dry-run, se omite.</summary>
+    public async Task DeleteAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        if (_dryRun)
+        {
+            Console.WriteLine($"[DRY-RUN] Se omite DELETE {relativeUrl}");
+            return;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Delete, relativeUrl);
+        var token = await _tokens.GetTokenAsync(cancellationToken).ConfigureAwait(false);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        LogHttp(request.Method.Method, request.RequestUri, (int)response.StatusCode, watch.ElapsedMilliseconds);
+        if (response.StatusCode == HttpStatusCode.NotFound) return;
+        await EnsureSuccessAsync(response, request, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>GET de solo lectura que devuelve el cuerpo como texto (p. ej. $metadata en XML).</summary>
     public async Task<string> GetRawAsync(string relativeUrl, string accept, CancellationToken cancellationToken)
     {

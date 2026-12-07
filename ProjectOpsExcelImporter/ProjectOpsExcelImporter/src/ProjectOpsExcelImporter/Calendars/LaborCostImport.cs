@@ -162,12 +162,15 @@ public sealed class LaborCostValidator
     private readonly ILaborCostService _service;
     private readonly CalendarImportSettings _settings;
     private readonly TextWriter _out;
+    private readonly ILaborAdjustService? _adjust;
 
-    public LaborCostValidator(ILaborCostService service, CalendarImportSettings settings, TextWriter output)
+    /// <param name="adjust">Con --labor-adjust: el coste de Project Operations es msdyn_plannedcost + las líneas "Ajuste reparto MO MPP" de la tarea.</param>
+    public LaborCostValidator(ILaborCostService service, CalendarImportSettings settings, TextWriter output, ILaborAdjustService? adjust = null)
     {
         _service = service;
         _settings = settings;
         _out = output;
+        _adjust = adjust;
     }
 
     public async Task RunAsync(Guid projectId, MppProject project, CancellationToken ct)
@@ -176,30 +179,34 @@ public sealed class LaborCostValidator
         var taskPlan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
         var costs = (await _service.ReadTaskCostsAsync(projectId, ct).ConfigureAwait(false)).ToDictionary(c => c.TaskId);
         var tasksByUid = project.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First());
-        int Root(int uid) => tasksByUid.TryGetValue(uid, out var t) && t.DurationLimitSplit?.StartsWith("part", StringComparison.Ordinal) == true ? t.ParentUniqueId : uid;
-
-        // Coste de trabajo del MPP por tarea (una vez por asignación original; las partes de Split se agrupan en la tarea original).
-        var workResources = project.Resources.Where(r => string.Equals(r.Type, "Work", StringComparison.OrdinalIgnoreCase)).Select(r => r.UniqueId).ToHashSet();
-        var mpp = new Dictionary<int, decimal>();
-        foreach (var g in project.ResourceAssignments.GroupBy(a => a.OriginalUniqueId ?? a.UniqueId))
-        {
-            var a = g.First();
-            if (a.ResourceUniqueId is not { } ru || !workResources.Contains(ru) || a.TaskUniqueId is not { } tu) continue;
-            var root = Root(tu);
-            mpp[root] = mpp.GetValueOrDefault(root) + (a.Cost ?? 0m);
-        }
+        var mpp = LaborCostMath.MppByRoot(project, tasksByUid);
 
         // Project Operations por tarea: msdyn_plannedcost; las partes se suman en la original; solo hojas.
         var po = new Dictionary<int, decimal>();
+        var rootByTask = new Dictionary<Guid, int>();
         foreach (var t in taskPlan.Tasks.Where(t => t.Source.LinkLimitBridge is null && !t.Source.IsSummary))
             if (costs.TryGetValue(t.TaskId, out var c))
-                po[Root(t.Source.UniqueId)] = po.GetValueOrDefault(Root(t.Source.UniqueId)) + c.PlannedCost;
+            {
+                var root = LaborCostMath.Root(tasksByUid, t.Source.UniqueId);
+                rootByTask[t.TaskId] = root;
+                po[root] = po.GetValueOrDefault(root) + c.PlannedCost;
+            }
+        decimal adjustTotal = 0m;
+        if (_adjust is not null)
+            foreach (var l in await _adjust.ReadAdjustLinesAsync(projectId, ct).ConfigureAwait(false))
+                if (l.TaskId is { } tid && rootByTask.TryGetValue(tid, out var r))
+                {
+                    po[r] = po.GetValueOrDefault(r) + (l.Amount ?? 0m);
+                    adjustTotal += l.Amount ?? 0m;
+                }
 
         var rows = mpp.Keys.Union(po.Keys).Select(uid => (Uid: uid, Name: tasksByUid.TryGetValue(uid, out var t) ? t.Name : null, Mpp: mpp.GetValueOrDefault(uid), Po: po.GetValueOrDefault(uid)))
             .Select(x => (x.Uid, x.Name, x.Mpp, x.Po, Diff: x.Po - x.Mpp)).ToList();
         var different = rows.Where(x => Math.Abs(x.Diff) > 0.01m).ToList();
         _out.WriteLine();
-        _out.WriteLine("[LaborCosts validation] MPP labor cost per task vs msdyn_plannedcost (leaf tasks; msdyn_plannedcost does not include msdyn_plannedmaterialcost: checked with the I-9016 materials)");
+        _out.WriteLine(_adjust is null
+            ? "[LaborCosts validation] MPP labor cost per task vs msdyn_plannedcost (leaf tasks; msdyn_plannedcost does not include msdyn_plannedmaterialcost: checked with the I-9016 materials)"
+            : $"[LaborCosts validation] MPP labor cost per task vs msdyn_plannedcost + \"{LaborAdjustPlanner.Description}\" lines (leaf tasks; adjustment lines {adjustTotal.ToString("0.00", inv)})");
         _out.WriteLine($"      Tasks compared        : {rows.Count}");
         _out.WriteLine($"      MPP total             : {rows.Sum(x => x.Mpp).ToString("0.00", inv)}");
         _out.WriteLine($"      Project Operations    : {rows.Sum(x => x.Po).ToString("0.00", inv)}");

@@ -42,6 +42,7 @@ public static class ImportStages
     public const string PmProgress = "PmProgress";
     public const string Materials = "Materials";
     public const string LaborCosts = "LaborCosts";
+    public const string LaborAdjust = "LaborAdjust";
 }
 
 /// <summary>Carga/guarda el state reutilizando <see cref="ImportState"/> (formato ampliado, compatible hacia atrás).</summary>
@@ -87,6 +88,7 @@ public sealed class ProjectImportOrchestrator
     private readonly IPmProgressService? _pmProgress;
     private readonly IMaterialEstimateService? _materials;
     private readonly ILaborCostService? _labor;
+    private readonly ILaborAdjustService? _laborAdjust;
     private readonly ImportStateService _stateService;
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
@@ -97,9 +99,11 @@ public sealed class ProjectImportOrchestrator
         Func<TimeSpan, CancellationToken, Task>? delay = null, IProjectTaskService? tasks = null, IProjectDependencyService? dependencies = null,
         IProjectResourceService? resources = null, IPmProgressService? pmProgress = null,
         IMaterialEstimateService? materials = null,
-        ILaborCostService? labor = null)
+        ILaborCostService? labor = null,
+        ILaborAdjustService? laborAdjust = null)
     {
         _labor = labor;
+        _laborAdjust = laborAdjust;
         _pmProgress = pmProgress;
         _materials = materials;
         _tasks = tasks;
@@ -506,7 +510,7 @@ public sealed class ProjectImportOrchestrator
             }
 
             // [LaborCosts validation] Tras importar: coste de trabajo del MPP por tarea frente a msdyn_plannedcost de Project Operations.
-            if (_settings.ImportLaborCosts && _settings.ImportResources && _labor is not null && !request.DryRun)
+            if (_settings.ImportLaborCosts && !_settings.ImportLaborAdjust && _settings.ImportResources && _labor is not null && !request.DryRun)
             {
                 stage = ImportStages.LaborCosts;
                 await new LaborCostValidator(_labor, _settings, _out).RunAsync(proj.ProjectId.Value, project, cancellationToken).ConfigureAwait(false);
@@ -537,6 +541,22 @@ public sealed class ProjectImportOrchestrator
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
                 await new ProjectMaterialImporter(materialService, _settings, _out).RunAsync(proj.ProjectId.Value, project, choice, request.DryRun, cancellationToken).ConfigureAwait(false);
                 Lap("Materials");
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
+            // [LaborAdjust] Solo con --labor-adjust true: al final, leyendo Project Operations, líneas de coste (Expense) que corrigen el reparto de esfuerzo.
+            if (_settings.ImportLaborAdjust)
+            {
+                stage = ImportStages.LaborAdjust;
+                var adjustService = _laborAdjust ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "--labor-adjust true pero no hay servicio de ajuste configurado.");
+                var laborService = _labor ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "--labor-adjust true pero no hay servicio de costes configurado.");
+                _out.WriteLine();
+                _out.WriteLine($"[LaborAdjust] Cost estimate lines \"{LaborAdjustPlanner.Description}\" (Expense): MPP labor cost - msdyn_plannedcost per leaf task, split by month by planned hours");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
+                await new ProjectLaborAdjustImporter(adjustService, laborService, _settings, _out).RunAsync(proj.ProjectId.Value, project, request.DryRun, cancellationToken).ConfigureAwait(false);
+                if (!request.DryRun) await new LaborCostValidator(laborService, _settings, _out, adjustService).RunAsync(proj.ProjectId.Value, project, cancellationToken).ConfigureAwait(false);
+                Lap("Labor adjust");
                 ImportStateService.MarkStage(state, stage);
                 Save();
             }
@@ -628,6 +648,7 @@ public sealed class ProjectImportOrchestrator
         ImportStages.PmProgress => ImportExitCodes.Tasks,
         ImportStages.Materials => ImportExitCodes.Resources,
         ImportStages.LaborCosts => ImportExitCodes.Resources,
+        ImportStages.LaborAdjust => ImportExitCodes.Resources,
         ImportStages.Dependencies => ImportExitCodes.Dependencies,
         ImportStages.Resources => ImportExitCodes.Resources,
         _ => ImportExitCodes.Functional

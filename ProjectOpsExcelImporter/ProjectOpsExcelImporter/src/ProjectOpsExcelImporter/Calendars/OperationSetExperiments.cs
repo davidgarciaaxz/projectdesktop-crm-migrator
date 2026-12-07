@@ -178,4 +178,52 @@ public static class OperationSetExperiments
         o.WriteLine("La tarea de prueba sigue existiendo tras la espera.");
         return 2;
     }
+
+    /// <summary>Una única línea de estimación de coste (ajuste) en una tarea, con la clasificación indicada. Sin execute solo muestra el cuerpo.</summary>
+    public static async Task<int> CreateCostAdjustmentTestAsync(
+        CalendarImportSettings settings, DataverseClient client, Guid projectId, Guid taskId, int classification, decimal amount, string description,
+        bool execute, TextWriter o, CancellationToken ct)
+    {
+        const string Fields = "msdyn_subject,msdyn_plannedcost,msdyn_plannedmaterialcost,msdyn_plannedexpensecost,msdyn_totalplannedcost";
+        async Task PrintTaskAsync(string title)
+        {
+            var t = await client.GetAsync($"msdyn_projecttasks({taskId:D})?$select={Fields}", ct).ConfigureAwait(false);
+            o.WriteLine($"{title}: {t["msdyn_subject"]}");
+            foreach (var f in Fields.Split(',').Skip(1)) o.WriteLine($"  {f,-28}: {t[f]}");
+        }
+        var env = await new DataverseMaterialEstimateService(client, settings).ReadEnvironmentAsync(projectId, ct).ConfigureAwait(false);
+        var lineId = DeterministicGuid.Create(ProjectOpsImporter.IdNamespace, $"{projectId:D}:costadjustment:{taskId:D}");
+        var utc = TimeZoneHelper.ConvertMppToUtc(new DateTime(2025, 1, 1), 105).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        var body = new JsonObject
+        {
+            ["msdyn_estimatelineid"] = lineId.ToString("D"),
+            ["msdyn_transactiontypecode"] = 192350000,
+            ["msdyn_transactionclassification"] = classification,
+            ["msdyn_isproductoverridden"] = true,
+            ["msdyn_writeinproductdescription"] = description,
+            ["msdyn_quantity"] = 1,
+            ["msdyn_price"] = amount,
+            ["msdyn_amount"] = amount,
+            ["msdyn_startdatetime"] = utc,
+            ["msdyn_enddatetime"] = utc,
+            ["msdyn_accountingdate"] = utc,
+            ["msdyn_billingtype"] = 192350001,
+            ["msdyn_Task@odata.bind"] = $"/msdyn_projecttasks({taskId:D})",
+            ["msdyn_Project@odata.bind"] = $"/msdyn_projects({projectId:D})",
+            ["msdyn_Estimate@odata.bind"] = $"/msdyn_estimates({env.EstimateId:D})",
+            ["msdyn_Unit@odata.bind"] = $"/uoms({env.UnitId:D})",
+            ["msdyn_UnitSchedule@odata.bind"] = $"/uomschedules({env.UnitScheduleId:D})",
+            ["msdyn_ResourceOrganizationalUnitId@odata.bind"] = $"/msdyn_organizationalunits({env.OrganizationalUnitId:D})"
+        };
+        o.WriteLine(body.ToJsonString(JsonDefaults.Options));
+        await PrintTaskAsync("Antes").ConfigureAwait(false);
+        if (!execute) { o.WriteLine("Dry-run: no se ha escrito nada (use --execute true)."); return 0; }
+        await client.PostActionAsync("msdyn_estimatelines", body, ct).ConfigureAwait(false);
+        o.WriteLine($"Línea creada: {lineId:D}. Esperando a que Project Operations recalcule la tarea...");
+        await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+        await PrintTaskAsync("Después").ConfigureAwait(false);
+        var line = await client.GetAsync($"msdyn_estimatelines?$select=msdyn_amount,msdyn_transactiontypecode,msdyn_transactionclassification&$filter={Uri.EscapeDataString($"_msdyn_task_value eq {taskId:D}")}", ct).ConfigureAwait(false);
+        o.WriteLine("Líneas de estimación de la tarea: " + line["value"]!.ToJsonString());
+        return 0;
+    }
 }

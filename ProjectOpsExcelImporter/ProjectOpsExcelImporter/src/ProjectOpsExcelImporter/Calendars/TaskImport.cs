@@ -508,6 +508,7 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
 
     public async Task UpdateTaskNotesAsync(Guid projectId, IReadOnlyList<(Guid TaskId, string Plain, string Html)> updates, CancellationToken ct)
     {
+        if (_client.IsDryRun) return;   // dry-run: no se crea el OperationSet (la respuesta simulada no trae su id)
         var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
         {
             ["ProjectId"] = projectId.ToString("D"),

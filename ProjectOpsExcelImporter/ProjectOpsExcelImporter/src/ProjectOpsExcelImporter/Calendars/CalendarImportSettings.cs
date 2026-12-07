@@ -111,6 +111,8 @@ public sealed class CalendarImportSettings
     public bool ImportMaterials { get; set; }
     /// <summary>--labor-costs: coste de mano de obra con la dimensión de precio axz_mppcostrateid (perfiles de tarifa del MPP). Por defecto false.</summary>
     public bool ImportLaborCosts { get; set; }
+    /// <summary>--labor-adjust: líneas de estimación de coste (Expense, "Ajuste reparto MO MPP") que corrigen la diferencia de coste de trabajo por tarea. Implica ImportLaborCosts. Por defecto false.</summary>
+    public bool ImportLaborAdjust { get; set; }
     /// <summary>--material-max-lines: solo para pruebas; limita las líneas de estimación que se crean en la ejecución.</summary>
     public int? MaterialMaxLines { get; set; }
     /// <summary>GUID del recurso reservable genérico que ya existe en Project Operations ("Recurso genérico"). Todos los miembros genéricos apuntan a él. Obligatorio con ImportResources.</summary>

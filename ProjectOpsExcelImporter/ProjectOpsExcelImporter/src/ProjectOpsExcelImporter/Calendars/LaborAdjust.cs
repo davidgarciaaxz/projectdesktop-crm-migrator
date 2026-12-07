@@ -8,6 +8,7 @@ namespace ProjectOpsExcelImporter.Calendars;
 // de trabajo (msdyn_plannedcost) puede diferir del MPP. La diferencia por tarea hoja se corrige con líneas de estimación de coste de clasificación
 // Expense (una por tarea y mes, repartida por las horas planificadas de Project Operations). No toca horas ni msdyn_plannedcost.
 
+/// <summary>Month es la clave del período de la línea según la granularidad: yyyy-MM (Month), yyyy (Year) o "task" (Task).</summary>
 public sealed record LaborAdjustLine(Guid LineId, Guid TaskId, string Month, DateTime LocalDate, decimal Amount);
 
 public sealed record LaborAdjustTask(int RootUid, string? Name, decimal Mpp, decimal Po, decimal Diff, IReadOnlyList<LaborAdjustLine> Lines, string? Note);
@@ -53,18 +54,52 @@ public static class LaborCostMath
     }
 }
 
+/// <summary>Valores de CalendarImport.LaborAdjustGranularity: una línea de ajuste por tarea y mes, por tarea y año natural, o una sola por tarea.</summary>
+public static class LaborAdjustGranularity
+{
+    public const string Month = "Month";
+    public const string Year = "Year";
+    public const string Task = "Task";
+    public static readonly string[] All = [Month, Year, Task];
+
+    public static string Normalize(string? value)
+        => All.FirstOrDefault(v => string.Equals(v, value?.Trim(), StringComparison.OrdinalIgnoreCase))
+           ?? throw new ArgumentException($"LaborAdjustGranularity '{value}' no válido. Valores: {string.Join(", ", All)}.");
+}
+
 public static class LaborAdjustPlanner
 {
     public const string Description = "Ajuste reparto MO MPP";
     public const int ExpenseClassification = 192350001;
     public const decimal Threshold = 0.01m;
 
-    public static Guid LineId(Guid projectId, Guid taskId, string month)
-        => DeterministicGuid.Create(ProjectOpsImporter.IdNamespace, $"{projectId:D}:{taskId:D}:{month}:labor-adjust");
+    /// <summary>
+    /// Id determinista de la línea. Con Month conserva la fórmula original (las líneas ya creadas siguen valiendo); con Year y Task la granularidad
+    /// forma parte del id: al cambiar de granularidad las líneas anteriores dejan de coincidir y se borran como obsoletas.
+    /// </summary>
+    public static Guid LineId(Guid projectId, Guid taskId, string key, string granularity = LaborAdjustGranularity.Month)
+        => DeterministicGuid.Create(ProjectOpsImporter.IdNamespace, string.Equals(granularity, LaborAdjustGranularity.Month, StringComparison.OrdinalIgnoreCase)
+            ? $"{projectId:D}:{taskId:D}:{key}:labor-adjust"
+            : $"{projectId:D}:{taskId:D}:{key}:{granularity.ToLowerInvariant()}:labor-adjust");
 
-    public static LaborAdjustPlan Build(
-        MppProject project, TaskPlan taskPlan, IReadOnlyList<LaborTaskCost> costs, IReadOnlyList<PlannedWorkSlice> slices, Guid projectId)
+    public static string PeriodKey(DateTime localStart, string granularity) => granularity switch
     {
+        LaborAdjustGranularity.Month => localStart.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+        LaborAdjustGranularity.Year => localStart.ToString("yyyy", CultureInfo.InvariantCulture),
+        _ => "task"
+    };
+
+    private static DateTime PeriodStart(string key, string granularity) => granularity switch
+    {
+        LaborAdjustGranularity.Month => DateTime.ParseExact(key + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture),
+        LaborAdjustGranularity.Year => new DateTime(int.Parse(key, CultureInfo.InvariantCulture), 1, 1),
+        _ => DateTime.MinValue
+    };
+
+    public static LaborAdjustPlan Build(MppProject project, TaskPlan taskPlan, IReadOnlyList<LaborTaskCost> costs, IReadOnlyList<PlannedWorkSlice> slices,
+        Guid projectId, string granularity = LaborAdjustGranularity.Year)
+    {
+        granularity = LaborAdjustGranularity.Normalize(granularity);
         var inv = CultureInfo.InvariantCulture;
         var costByTask = costs.GroupBy(c => c.TaskId).ToDictionary(g => g.Key, g => g.First().PlannedCost);
         var tasksByUid = project.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First());
@@ -95,16 +130,16 @@ public static class LaborAdjustPlanner
                     tasks.Add(new LaborAdjustTask(group.Key, name, mppCost, po, diff, [], "no planned work in Project Operations and no task start: no line"));
                     continue;
                 }
-                var month = start.ToString("yyyy-MM", inv);
+                var key = PeriodKey(start, granularity);
                 tasks.Add(new LaborAdjustTask(group.Key, name, mppCost, po, diff,
-                    [new LaborAdjustLine(LineId(projectId, parts[0].TaskId, month), parts[0].TaskId, month, start.Date, diff)],
+                    [new LaborAdjustLine(LineId(projectId, parts[0].TaskId, key, granularity), parts[0].TaskId, key, start.Date, diff)],
                     "no planned work in Project Operations: one line at the task start"));
                 continue;
             }
 
             var taskStart = work.Min(s => s.LocalStart).Date;
             var totalHours = work.Sum(s => s.Hours);
-            var months = work.GroupBy(s => s.LocalStart.ToString("yyyy-MM", inv)).OrderBy(g => g.Key).ToList();
+            var months = work.GroupBy(s => PeriodKey(s.LocalStart, granularity)).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
             var lines = new List<LaborAdjustLine>();
             decimal assigned = 0m;
             for (var i = 0; i < months.Count; i++)
@@ -113,9 +148,10 @@ public static class LaborAdjustPlanner
                 var amount = i == months.Count - 1 ? diff - assigned : Math.Round(diff * m.Sum(s => s.Hours) / totalHours, 2, MidpointRounding.AwayFromZero);
                 assigned += amount;
                 if (amount == 0m) continue;
-                var firstOfMonth = DateTime.ParseExact(m.Key + "-01", "yyyy-MM-dd", inv);
+                var firstOfPeriod = PeriodStart(m.Key, granularity);
                 var attach = m.GroupBy(s => s.TaskId).OrderByDescending(x => x.Sum(s => s.Hours)).ThenBy(x => parts.FindIndex(p => p.TaskId == x.Key)).First().Key;
-                lines.Add(new LaborAdjustLine(LineId(projectId, attach, m.Key), attach, m.Key, taskStart > firstOfMonth ? taskStart : firstOfMonth, amount));
+                var lineDate = taskStart > firstOfPeriod ? taskStart : firstOfPeriod;
+                lines.Add(new LaborAdjustLine(LineId(projectId, attach, m.Key, granularity), attach, m.Key, lineDate, amount));
             }
             tasks.Add(new LaborAdjustTask(group.Key, name, mppCost, po, diff, lines, null));
         }
@@ -153,7 +189,10 @@ public sealed class ProjectLaborAdjustImporter
             return null;
         }
         var slices = await _adjust.ReadPlannedWorkAsync(projectId, ct).ConfigureAwait(false);
-        var plan = LaborAdjustPlanner.Build(project, taskPlan, costs, slices, projectId);
+        var granularity = LaborAdjustGranularity.Normalize(_settings.LaborAdjustGranularity);
+        var period = granularity == LaborAdjustGranularity.Month ? "month" : granularity == LaborAdjustGranularity.Year ? "calendar year" : "task";
+        Line("Granularity", $"{granularity} (one line per task and {period})");
+        var plan = LaborAdjustPlanner.Build(project, taskPlan, costs, slices, projectId, granularity);
         var env = await _adjust.ReadEnvironmentAsync(projectId, ct).ConfigureAwait(false);
         var existing = (await _adjust.ReadAdjustLinesAsync(projectId, ct).ConfigureAwait(false)).GroupBy(l => l.Id).ToDictionary(g => g.Key, g => g.First());
         var plannedIds = plan.Tasks.SelectMany(t => t.Lines).Select(l => l.LineId).ToHashSet();

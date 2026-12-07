@@ -539,6 +539,8 @@ public static class Program
                 calendar.ImportResources = true;
             }
         }
+        if (options.TryGetValue("labor-adjust-granularity", out var laborAdjustGranularity))
+            calendar.LaborAdjustGranularity = LaborAdjustGranularity.Normalize(laborAdjustGranularity);
         if (options.TryGetValue("material-max-lines", out var materialMax))
             calendar.MaterialMaxLines = int.TryParse(materialMax, out var nm) && nm >= 1 ? nm : throw new ArgumentException("--material-max-lines debe ser un entero >= 1.");
         if (options.TryGetValue("summary-dependencies", out var summaryDeps))
@@ -633,6 +635,7 @@ public static class Program
     assignment-create-test --config appsettings.json --project-id <guid> --members "Nombre A;Nombre B" --efforts 56,16 [--execute true] [--delete true]   (EXPERIMENTAL: tarea de prueba con dos asignaciones y msdyn_effort al crearlas; --delete borra la tarea de prueba)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
+    import ... [--labor-adjust-granularity Month|Year|Task]   (por defecto Year: una línea de ajuste por tarea y año natural; Month = por tarea y mes; Task = una por tarea; el importe se reparte por las horas planificadas de PO; al cambiar de granularidad se borran las líneas de la anterior)
     import ... [--labor-adjust true|false]   (por defecto false: implica --labor-costs; al final, leyendo Project Operations, crea por tarea hoja y mes líneas de estimación de coste Expense "Ajuste reparto MO MPP" = coste de trabajo del MPP - msdyn_plannedcost, repartido por las horas planificadas; idempotente (id determinista por tarea y mes; actualiza el importe o recrea la línea; borra las que ya no aplican); con --dry-run no escribe)
     task-calendar-test --config <fichero> --project-id <guid> --task-id <guid> [--template-id <guid-plantilla>] [--ignore-resource-calendar true|false] [--execute true]   (EXPERIMENTAL: fija la plantilla de horario (msdyn_taskworkhourtemplate) y/o ignorar el calendario del recurso de una tarea con msdyn_PssUpdateV2 y lee la tarea antes y después; sin --execute solo lee)
     perf-test --config <fichero> --project-id <guid> [--cleanup true] [--execute true]   (EXPERIMENTAL: mide 60 líneas de gasto PERF-TEST en un proyecto de prueba: secuencial, $batch y $batch paralelos; --cleanup las borra; sin --execute solo lee)

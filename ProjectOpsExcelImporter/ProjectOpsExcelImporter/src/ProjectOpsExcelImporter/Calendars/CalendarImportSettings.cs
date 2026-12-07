@@ -113,6 +113,8 @@ public sealed class CalendarImportSettings
     public bool ImportLaborCosts { get; set; }
     /// <summary>--labor-adjust: líneas de estimación de coste (Expense, "Ajuste reparto MO MPP") que corrigen la diferencia de coste de trabajo por tarea. Implica ImportLaborCosts. Por defecto false.</summary>
     public bool ImportLaborAdjust { get; set; }
+    /// <summary>--labor-adjust-granularity: Month (por tarea y mes), Year (por tarea y año natural; por defecto) o Task (una por tarea).</summary>
+    public string LaborAdjustGranularity { get; set; } = Calendars.LaborAdjustGranularity.Year;
     /// <summary>--material-max-lines: solo para pruebas; limita las líneas de estimación que se crean en la ejecución.</summary>
     public int? MaterialMaxLines { get; set; }
     /// <summary>GUID del recurso reservable genérico que ya existe en Project Operations ("Recurso genérico"). Todos los miembros genéricos apuntan a él. Obligatorio con ImportResources.</summary>
@@ -165,6 +167,7 @@ public sealed class CalendarImportSettings
         }
         if (!new[] { ModeExpand, ModeFail, ModeSkipWithWarning }.Contains(RecurringExceptionsMode, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.RecurringExceptionsMode '{RecurringExceptionsMode}' no válido. Valores: {ModeExpand}, {ModeFail}, {ModeSkipWithWarning}.");
+        _ = Calendars.LaborAdjustGranularity.Normalize(LaborAdjustGranularity);
         if (!new[] { Calendars.LongLeafTaskPolicy.Stop, Calendars.LongLeafTaskPolicy.Split }.Contains(LongLeafTaskPolicy, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.LongLeafTaskPolicy '{LongLeafTaskPolicy}' no válido. Valores: Stop, Split.");
         if (!new[] { Calendars.UnmetLinkPolicy.Keep, Calendars.UnmetLinkPolicy.SkipIfSuccessorCompleted }.Contains(UnmetLinkPolicy, StringComparer.OrdinalIgnoreCase))

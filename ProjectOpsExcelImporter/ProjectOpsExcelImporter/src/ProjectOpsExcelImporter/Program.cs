@@ -218,6 +218,47 @@ public static class Program
                 return await OperationSetExperiments.TaskActualsTestAsync(
                     taClient, taProjectId, taTaskId, taStart, taEnd, taExecute, Console.Out, cts.Token).ConfigureAwait(false);
             }
+            if (command == "sandbox-project")
+            {
+                // EXPERIMENTAL: crea (--name), borra (--delete-project-id) o lista los proyectos de prueba ZZ-TEST-*. Sin --execute true solo lee.
+                var sbSettings = AppSettings.Load(Required(options, "config"));
+                sbSettings.ValidateForImport();
+                var sbExecute = options.TryGetValue("execute", out var sbExecuteText) && sbExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var sbClient = new DataverseClient(sbSettings);
+                if (options.TryGetValue("name", out var sbName))
+                    return await SandboxExperiments.CreateProjectAsync(sbClient, sbName, sbExecute, Console.Out, cts.Token).ConfigureAwait(false);
+                Guid? sbDelete = null;
+                if (options.TryGetValue("delete-project-id", out var sbDeleteText) && Guid.TryParse(sbDeleteText, out var sbDeleteId)) sbDelete = sbDeleteId;
+                return await SandboxExperiments.ListOrDeleteAsync(sbClient, sbDelete, sbExecute, Console.Out, cts.Token).ConfigureAwait(false);
+            }
+            if (command == "manual-task-test")
+            {
+                // EXPERIMENTAL: tarea A manual con comienzo y fin + tarea B automática con vínculo FS desde A, en un proyecto de prueba ZZ-TEST-*.
+                var mtSettings = AppSettings.Load(Required(options, "config"));
+                mtSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var mtProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                var mtExecute = options.TryGetValue("execute", out var mtExecuteText) && mtExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var mtClient = new DataverseClient(mtSettings);
+                var mtMode = options.GetValueOrDefault("mode", "create");
+                var mtFields = options.GetValueOrDefault("fields", "scheduled");
+                return await SandboxExperiments.ManualTaskTestAsync(mtClient, mtProjectId, mtMode, mtFields, mtExecute, Console.Out, cts.Token)
+                    .ConfigureAwait(false);
+            }
+            if (command == "calendar-perf-test")
+            {
+                // EXPERIMENTAL: crea N tareas hoja en un proyecto de prueba ZZ-TEST-* (sin calendario, con plantilla o con PssUpdateV2 después) y cronometra.
+                var cpSettings = AppSettings.Load(Required(options, "config"));
+                cpSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var cpProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                if (!Guid.TryParse(Required(options, "template-id"), out var cpTemplateId)) throw new ArgumentException("--template-id no es un GUID válido.");
+                var cpVariant = options.GetValueOrDefault("variant", "none");
+                var cpCount = int.Parse(options.GetValueOrDefault("count", "100"), System.Globalization.CultureInfo.InvariantCulture);
+                var cpTag = options.GetValueOrDefault("tag", "1");
+                var cpExecute = options.TryGetValue("execute", out var cpExecuteText) && cpExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var cpClient = new DataverseClient(cpSettings);
+                return await SandboxExperiments.CalendarPerfTestAsync(
+                    cpClient, cpProjectId, cpTemplateId, cpVariant, cpCount, cpTag, cpExecute, Console.Out, cts.Token).ConfigureAwait(false);
+            }
             if (command == "perf-test")
             {
                 // EXPERIMENTAL y aislado: mide 60 líneas de gasto "PERF-TEST" (secuencial, $batch, $batch paralelos) en un proyecto de prueba.
@@ -654,6 +695,9 @@ public static class Program
     import ... [--labor-adjust true|false]   (por defecto false: implica --labor-costs; al final, leyendo Project Operations, crea por tarea hoja y mes líneas de estimación de coste Expense "Ajuste reparto MO MPP" = coste de trabajo del MPP - msdyn_plannedcost, repartido por las horas planificadas; idempotente (id determinista por tarea y mes; actualiza el importe o recrea la línea; borra las que ya no aplican); con --dry-run no escribe)
     task-calendar-test --config <fichero> --project-id <guid> --task-id <guid> [--template-id <guid-plantilla>] [--ignore-resource-calendar true|false] [--execute true]   (EXPERIMENTAL: fija la plantilla de horario (msdyn_taskworkhourtemplate) y/o ignorar el calendario del recurso de una tarea con msdyn_PssUpdateV2 y lee la tarea antes y después; sin --execute solo lee)
     task-actuals-test --config <fichero> --project-id <guid> --task-id <guid> [--actual-start <fecha local MPP>] [--actual-end <fecha local MPP>] [--execute true]   (EXPERIMENTAL: fija msdyn_actualstart y/o msdyn_actualend de una tarea con msdyn_PssUpdateV2 y lee la tarea y los msdyn_actual del proyecto antes y después; sin --execute solo lee)
+    sandbox-project --config <fichero> [--name <nombre>] [--delete-project-id <guid>] [--execute true]   (EXPERIMENTAL: crea el proyecto de prueba ZZ-TEST-<nombre>, borra uno de prueba o lista los ZZ-TEST-*; sin --execute solo lee)
+    manual-task-test --config <fichero> --project-id <guid> [--mode create|update] [--fields scheduled|startfinish] [--execute true]   (EXPERIMENTAL: tarea A manual con comienzo y fin, tarea B automática y vínculo FS A->B en un proyecto de prueba)
+    calendar-perf-test --config <fichero> --project-id <guid> --template-id <guid> [--variant none|template|after] [--count 100] [--tag <t>] [--execute true]   (EXPERIMENTAL: crea N tareas hoja en un proyecto de prueba y cronometra la creación sin calendario, con plantilla de horario o con PssUpdateV2 después)
     perf-test --config <fichero> --project-id <guid> [--cleanup true] [--execute true]   (EXPERIMENTAL: mide 60 líneas de gasto PERF-TEST en un proyecto de prueba: secuencial, $batch y $batch paralelos; --cleanup las borra; sin --execute solo lee)
     labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))

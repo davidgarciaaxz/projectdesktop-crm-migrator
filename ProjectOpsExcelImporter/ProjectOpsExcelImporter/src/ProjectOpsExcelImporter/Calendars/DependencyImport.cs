@@ -7,7 +7,8 @@ namespace ProjectOpsExcelImporter.Calendars;
 // No se importan recursos, asignaciones, costes ni porcentaje completado. Las fechas de las tareas las recalcula Project Operations
 // con las dependencias; aquí se observa y se compara con el MPP, sin corregir nada.
 
-public sealed record PlannedDependency(MppDependency Source, Guid DependencyId, PlannedTask Predecessor, PlannedTask Successor, string LinkTypeKey, int LinkTypeValue, long LagSeconds);
+public sealed record PlannedDependency(MppDependency Source, Guid DependencyId, PlannedTask Predecessor, PlannedTask Successor, string LinkTypeKey, int LinkTypeValue, long LagSeconds,
+    long? OriginalLagSeconds = null);
 
 public sealed record SkippedDependency(MppDependency Source, string Reason);
 
@@ -158,6 +159,7 @@ public static class DependencyImportPlanner
         var skipped = new List<SkippedDependency>();
         var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc, string Reason)>();
         var seen = new HashSet<Guid>();
+        var converter = settings.ConvertLags ? new LagConverter(project, settings, []) : null;
 
         foreach (var d in project.Dependencies.OrderBy(x => x.RelationUniqueId))
         {
@@ -180,7 +182,8 @@ public static class DependencyImportPlanner
             {
                 foreach (var succ in initialSuccessors)
                 {
-                    var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, lag);
+                    var sentLag = converter?.Convert(pred.Source, succ.Source, key, lag) ?? lag;
+                    var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, sentLag);
                     if (!seen.Add(id))
                     {
                         skipped.Add(new SkippedDependency(d, $"relación duplicada ({pred.Source.UniqueId} → {succ.Source.UniqueId})"));
@@ -194,7 +197,7 @@ public static class DependencyImportPlanner
                             $"{predecessor.Source.Name} → {pred.Source.Name}; {successor.Source.Name} → {succ.Source.Name}"));
                     }
 
-                    planned.Add(new PlannedDependency(d, id, pred, succ, key, value, lag));
+                    planned.Add(new PlannedDependency(d, id, pred, succ, key, value, sentLag, sentLag != lag ? lag : null));
                 }
             }
         }
@@ -304,6 +307,7 @@ public sealed class ProjectDependencyImporter
             _out.WriteLine();
         }
         Line("Selected", $"{usable.Count} dependencies to apply; {skipped.Count} skipped (of {project.Dependencies.Count} in the JSON)");
+        if (_settings.ConvertLags) LagConversionReport.Print(usable, _out);
         foreach (var group in skipped.GroupBy(s => s.Reason))
             Line("Skipped", $"{group.Count()}: {group.Key}" + (group.Count() <= 3 ? " (" + string.Join(", ", group.Select(g => $"{g.Source.PredecessorUniqueId}->{g.Source.SuccessorUniqueId}")) + ")" : string.Empty));
 
@@ -391,7 +395,8 @@ public sealed class ProjectDependencyImporter
             Line("Predecessor", $"{d.Predecessor.Source.UniqueId} ({d.Predecessor.Source.Name})");
             Line("Successor", $"{d.Successor.Source.UniqueId} ({d.Successor.Source.Name})");
             Line("MPP Type", $"{d.Source.RelationType} -> {DependencyImportPlanner.LinkTypeDisplayText(d.LinkTypeKey)} ({d.LinkTypeKey} = {d.LinkTypeValue})");
-            Line("MPP Lag", $"{d.Source.LagValue.ToString(CultureInfo.InvariantCulture)} {d.Source.LagUnits} -> {d.LagSeconds} s sent");
+            Line("MPP Lag", $"{d.Source.LagValue.ToString(CultureInfo.InvariantCulture)} {d.Source.LagUnits} -> {d.LagSeconds} s sent" +
+                            (d.OriginalLagSeconds is { } originalLag ? $" (converted from {originalLag} s)" : string.Empty));
             Line("Project Operations ID", d.DependencyId.ToString("D"));
             var expectedMsProjectType = DependencyImportPlanner.MsProjectLinkType(d.LinkTypeKey);
             Line("PO Type", po?.MsProjectLinkType is { } mlT ? $"{GetLinkTypeTextFromMsProject(mlT)} ({mlT}) [msdyn_linktype={po.LinkType}]" : "-");

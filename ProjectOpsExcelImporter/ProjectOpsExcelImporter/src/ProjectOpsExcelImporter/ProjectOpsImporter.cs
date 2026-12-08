@@ -225,7 +225,7 @@ public sealed class ProjectOpsImporter
         {
             if (task.Start.HasValue) entity["msdyn_scheduledstart"] = AtTime(task.Start.Value, 9);
             if (_settings.IncludeScheduledEnd && task.Finish.HasValue) entity["msdyn_scheduledend"] = AtTime(task.Finish.Value, 17);
-            entity["msdyn_duration"] = Math.Round(task.DurationDays,2,MidpointRounding.AwayFromZero);
+            entity["msdyn_duration"] = Calendars.TaskDurations.Truncate(task.DurationDays);
             entity["msdyn_effort"] = Math.Round(task.WorkHours,2,MidpointRounding.AwayFromZero);
         }
         ApplyMappings(entity, task.RawValues, _settings.TaskColumnMappings);

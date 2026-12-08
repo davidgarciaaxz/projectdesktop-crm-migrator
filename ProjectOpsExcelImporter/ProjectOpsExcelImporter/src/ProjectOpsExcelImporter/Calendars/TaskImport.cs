@@ -101,10 +101,19 @@ public static class TaskImportPlanner
             "months" => v * rules.DaysPerMonth,
             var other => throw Fail($"Unidad de duración '{other}' no soportada en la tarea {task.UniqueId}.")
         };
-        return Math.Round(days, 2, MidpointRounding.AwayFromZero);
+        return TaskDurations.Truncate(days);
     }
 
     private static CalendarImportException Fail(string message) => new(ImportExitCodes.Tasks, Stage, message);
+}
+
+/// <summary>
+/// Duración que se envía a PO: msdyn_duration admite como máximo 2 decimales (ScheduleAPI-AV-0012). Se trunca hacia abajo, nunca hacia arriba: el redondeo
+/// al alza añade minutos que pueden llevar el fin al día siguiente (225,5 h = 28,1875 d; 28,19 d son 1,2 min más y el fin pasa del viernes al lunes).
+/// </summary>
+public static class TaskDurations
+{
+    public static decimal Truncate(decimal days) => Math.Floor(days * 100m) / 100m;
 }
 
 /// <summary>Notas de la tarea del MPP -> msdyn_descriptionplaintext. Un único criterio de normalización para enviar y para comparar.</summary>
@@ -199,7 +208,7 @@ public static class TaskEntityBuilder
                 var utcStart = TimeZoneHelper.ConvertMppToUtc(start, timeZoneCode);
                 entity["msdyn_scheduledstart"] = utcStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
             }
-            if (task.DurationDays is { } days) entity["msdyn_duration"] = Math.Round(days, 2, MidpointRounding.AwayFromZero);     // los hitos van con duración 0
+            if (task.DurationDays is { } days) entity["msdyn_duration"] = TaskDurations.Truncate(days);     // los hitos van con duración 0
             if (workHourTemplateId is { } template) SetCalendar(entity, template, templateEntitySet);
         }
         return entity;

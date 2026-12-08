@@ -55,6 +55,7 @@ public static class TaskPreview
         }
         foreach (var group in dependencyPlan.Skipped.GroupBy(s => s.Reason))
             output.WriteLine($"  omitidas {group.Count(),5}: {group.Key}");
+        if (settings.ConvertLags) LagConversionReport.Print(dependencyPlan.Dependencies, output);
         var sample = dependencyPlan.Dependencies.FirstOrDefault(d => d.LagSeconds != 0) ?? dependencyPlan.Dependencies.FirstOrDefault();
         if (sample is not null)
         {

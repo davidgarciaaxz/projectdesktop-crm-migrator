@@ -74,6 +74,8 @@ public sealed class CalendarImportSettings
     public int? DependencyMaxCount { get; set; }
     /// <summary>Si es false (predeterminado) se omiten, con aviso, las dependencias cuya predecesora o sucesora es una tarea resumen (aún no verificado que Project Operations las admita).</summary>
     public bool IncludeSummaryDependencies { get; set; }
+    /// <summary>Si es true (--convert-lags), el retardo se convierte a horas laborables del calendario de Project Operations (ver LagConverter). Por defecto false.</summary>
+    public bool ConvertLags { get; set; }
     /// <summary>
     /// Columna del tipo de enlace que EXIGE el servicio de planificación (error ScheduleAPI-EV-0003: columnas obligatorias msdyn_linktype,
     /// msdyn_predecessortask, msdyn_project y msdyn_successortask). Es un conjunto de opciones global (msdyn_activitylinktype).

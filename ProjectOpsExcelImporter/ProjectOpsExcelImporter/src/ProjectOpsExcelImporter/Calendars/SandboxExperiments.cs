@@ -232,6 +232,53 @@ public static class SandboxExperiments
         return 0;
     }
 
+    /// <summary>
+    /// Fija la duración de UNA tarea con msdyn_PssUpdateV2 (msdyn_duration en días y/o msdyn_scheduleddurationminutes) y lee ella y, si se indica,
+    /// otra tarea (la sucesora) antes y después. Sin execute solo lee. Si la API rechaza la petición, muestra el error exacto.
+    /// </summary>
+    public static async Task<int> TaskDurationTestAsync(
+        DataverseClient client,
+        Guid projectId,
+        Guid taskId,
+        Guid? otherTaskId,
+        double? durationDays,
+        int? durationMinutes,
+        bool execute,
+        TextWriter o,
+        CancellationToken ct)
+    {
+        const string Fields = "msdyn_subject,msdyn_duration,msdyn_scheduleddurationminutes,msdyn_scheduledstart,msdyn_scheduledend,msdyn_tzascheduledend";
+        async Task PrintAsync(string title)
+        {
+            o.WriteLine(title);
+            foreach (var id in new[] { taskId, otherTaskId ?? Guid.Empty }.Where(g => g != Guid.Empty))
+            {
+                var t = await client.GetAsync($"msdyn_projecttasks({id:D})?$select={Fields}", ct).ConfigureAwait(false);
+                o.WriteLine($"  {id:D}: " + string.Join(" | ", Fields.Split(',').Select(f => $"{f.Replace("msdyn_", "")}={t[f]}")));
+            }
+        }
+        var entity = new JsonObject { ["@odata.type"] = TaskType, ["msdyn_projecttaskid"] = taskId.ToString("D") };
+        if (durationDays is { } days) entity["msdyn_duration"] = days;
+        if (durationMinutes is { } minutes) entity["msdyn_scheduleddurationminutes"] = minutes;
+        o.WriteLine(entity.ToJsonString(JsonDefaults.Options));
+        await PrintAsync("Antes").ConfigureAwait(false);
+        if (!execute) { o.WriteLine("Dry-run: no se ha escrito nada (use --execute true)."); return 0; }
+        var payload = new JsonArray { entity };
+        var error = await RunSetAsync(client, projectId, "prueba: duracion de la tarea", "msdyn_PssUpdateV2", payload, o, ct).ConfigureAwait(false);
+        if (error is not null) { o.WriteLine($"RECHAZADO: {error}"); return 2; }
+        string? previous = null;
+        for (var i = 1; i <= 12; i++)
+        {
+            await Task_Delay(5, ct).ConfigureAwait(false);
+            var t = await client.GetAsync($"msdyn_projecttasks({otherTaskId ?? taskId:D})?$select=msdyn_scheduledend", ct).ConfigureAwait(false);
+            var end = t["msdyn_scheduledend"]?.ToString();
+            if (end == previous && i >= 3) break;
+            previous = end;
+        }
+        await PrintAsync("Despues").ConfigureAwait(false);
+        return 0;
+    }
+
     private const string ReadFields = "msdyn_ismanual,msdyn_scheduledstart,msdyn_scheduledend,msdyn_start,msdyn_finish,msdyn_duration";
 
     private static Task Task_Delay(int seconds, CancellationToken ct) => System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(seconds), ct);

@@ -259,6 +259,22 @@ public static class Program
                 return await SandboxExperiments.CalendarPerfTestAsync(
                     cpClient, cpProjectId, cpTemplateId, cpVariant, cpCount, cpTag, cpExecute, Console.Out, cts.Token).ConfigureAwait(false);
             }
+            if (command == "task-duration-test")
+            {
+                // EXPERIMENTAL: fija la duración de UNA tarea con PssUpdateV2 y lee ella y su sucesora. Sin --execute true solo lee.
+                var tdSettings = AppSettings.Load(Required(options, "config"));
+                tdSettings.ValidateForImport();
+                if (!Guid.TryParse(Required(options, "project-id"), out var tdProjectId)) throw new ArgumentException("--project-id no es un GUID válido.");
+                if (!Guid.TryParse(Required(options, "task-id"), out var tdTaskId)) throw new ArgumentException("--task-id no es un GUID válido.");
+                Guid? tdOther = options.TryGetValue("other-task-id", out var tdOtherText) && Guid.TryParse(tdOtherText, out var tdOtherId) ? tdOtherId : null;
+                var tdCulture = System.Globalization.CultureInfo.InvariantCulture;
+                double? tdDays = options.TryGetValue("duration", out var tdDaysText) ? double.Parse(tdDaysText, tdCulture) : null;
+                int? tdMinutes = options.TryGetValue("minutes", out var tdMinutesText) ? int.Parse(tdMinutesText, tdCulture) : null;
+                var tdExecute = options.TryGetValue("execute", out var tdExecuteText) && tdExecuteText.Equals("true", StringComparison.OrdinalIgnoreCase);
+                using var tdClient = new DataverseClient(tdSettings);
+                return await SandboxExperiments.TaskDurationTestAsync(
+                    tdClient, tdProjectId, tdTaskId, tdOther, tdDays, tdMinutes, tdExecute, Console.Out, cts.Token).ConfigureAwait(false);
+            }
             if (command == "perf-test")
             {
                 // EXPERIMENTAL y aislado: mide 60 líneas de gasto "PERF-TEST" (secuencial, $batch, $batch paralelos) en un proyecto de prueba.
@@ -603,6 +619,10 @@ public static class Program
             calendar.IncludeSummaryDependencies = summaryDeps.Equals("true", StringComparison.OrdinalIgnoreCase)
                 ? true
                 : summaryDeps.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--summary-dependencies debe ser true o false.");
+        if (options.TryGetValue("convert-lags", out var convertLags))
+            calendar.ConvertLags = convertLags.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : convertLags.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--convert-lags debe ser true o false.");
         if (options.TryGetValue("max-dependencies", out var maxDeps))
             calendar.DependencyMaxCount = int.TryParse(maxDeps, out var nd) && nd >= 1 ? nd : throw new ArgumentException("--max-dependencies debe ser un entero >= 1.");
         if (options.TryGetValue("max-tasks", out var max))
@@ -698,6 +718,7 @@ public static class Program
     sandbox-project --config <fichero> [--name <nombre>] [--delete-project-id <guid>] [--execute true]   (EXPERIMENTAL: crea el proyecto de prueba ZZ-TEST-<nombre>, borra uno de prueba o lista los ZZ-TEST-*; sin --execute solo lee)
     manual-task-test --config <fichero> --project-id <guid> [--mode create|update] [--fields scheduled|startfinish] [--execute true]   (EXPERIMENTAL: tarea A manual con comienzo y fin, tarea B automática y vínculo FS A->B en un proyecto de prueba)
     calendar-perf-test --config <fichero> --project-id <guid> --template-id <guid> [--variant none|template|after] [--count 100] [--tag <t>] [--execute true]   (EXPERIMENTAL: crea N tareas hoja en un proyecto de prueba y cronometra la creación sin calendario, con plantilla de horario o con PssUpdateV2 después)
+    task-duration-test --config <fichero> --project-id <guid> --task-id <guid> [--other-task-id <guid>] [--duration <dias>] [--minutes <n>] [--execute true]   (EXPERIMENTAL: fija la duración de una tarea con PssUpdateV2 y lee ella y otra tarea antes y después; sin --execute solo lee)
     perf-test --config <fichero> --project-id <guid> [--cleanup true] [--execute true]   (EXPERIMENTAL: mide 60 líneas de gasto PERF-TEST en un proyecto de prueba: secuencial, $batch y $batch paralelos; --cleanup las borra; sin --execute solo lee)
     labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))

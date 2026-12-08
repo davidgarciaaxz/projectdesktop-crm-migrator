@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace ProjectOpsExcelImporter.Calendars;
 
@@ -131,6 +132,24 @@ public static class TaskNotes
             html.Append("<div>").Append(text).Append("</div>");
         }
         return html.ToString();
+    }
+
+    /// <summary>
+    /// Compara dos HTML de nota como los entiende Project Operations: éste reescribe <c>&amp;nbsp;</c> como <c>&amp;#160;</c> (mismo carácter)
+    /// y puede cambiar mayúsculas de etiquetas, <c>&lt;br/&gt;</c> por <c>&lt;br&gt;</c> y espacios o saltos de línea entre etiquetas.
+    /// </summary>
+    public static bool HtmlEquivalent(string? left, string? right) => string.Equals(NormalizeHtml(left), NormalizeHtml(right), StringComparison.Ordinal);
+
+    private static string NormalizeHtml(string? html)
+    {
+        if (string.IsNullOrEmpty(html)) return string.Empty;
+        const RegexOptions Ignore = RegexOptions.IgnoreCase;
+        var value = Regex.Replace(html, "&nbsp;|&#160;|&#xa0;", "&nbsp;", Ignore);
+        value = Regex.Replace(value, @"<\s*br\s*/?\s*>", "<br>", Ignore);
+        value = Regex.Replace(value, @"</?[A-Za-z][A-Za-z0-9]*", m => m.Value.ToLowerInvariant());
+        value = Regex.Replace(value, @">\s+<", "><");
+        value = Regex.Replace(value, @"[ \t\r\n]+", " ");
+        return value.Trim();
     }
 
     /// <summary>Saltos de línea unificados (\n) y sin espacios finales; null si no hay texto. Los tabuladores y las líneas intermedias se conservan.</summary>
@@ -383,7 +402,9 @@ public sealed class ProjectTaskImporter
             {
                 var target = TaskNotes.Normalize(t.Source.Notes)!;
                 var targetHtml = TaskNotes.ToHtml(target);
-                if (current.TryGetValue(t.TaskId, out var now) && TaskNotes.Normalize(now.Plain) == target && now.Html == targetHtml) notesEqual++;
+                var equal = current.TryGetValue(t.TaskId, out var now)
+                    && TaskNotes.Normalize(now.Plain) == target && TaskNotes.HtmlEquivalent(now.Html, targetHtml);
+                if (equal) notesEqual++;
                 else changes.Add((t.TaskId, target, targetHtml));
             }
             foreach (var batch in changes.Chunk(_settings.TaskBatchSize))

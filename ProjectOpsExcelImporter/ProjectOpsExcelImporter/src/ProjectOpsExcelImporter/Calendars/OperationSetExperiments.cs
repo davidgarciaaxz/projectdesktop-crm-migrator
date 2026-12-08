@@ -179,6 +179,85 @@ public static class OperationSetExperiments
         return 2;
     }
 
+    /// <summary>
+    /// Prueba aislada: fija msdyn_actualstart y/o msdyn_actualend de UNA tarea con msdyn_PssUpdateV2 (fechas MPP en hora local de Madrid, se envían en UTC).
+    /// Lee la tarea y el número de msdyn_actual del proyecto antes y después, para comprobar que se guardan, que las fechas planificadas no cambian
+    /// y que no se crean actuals. Sin execute solo lee. Si la API rechaza la petición, muestra el error exacto.
+    /// </summary>
+    public static async Task<int> TaskActualsTestAsync(
+        DataverseClient client,
+        Guid projectId,
+        Guid taskId,
+        DateTime? actualStartLocal,
+        DateTime? actualEndLocal,
+        bool execute,
+        TextWriter o,
+        CancellationToken ct)
+    {
+        const int TimeZoneCode = 105;  // Madrid
+        const string Fields = "msdyn_subject,msdyn_actualstart,msdyn_actualend,msdyn_scheduledstart,msdyn_scheduledend,msdyn_duration,msdyn_effort,"
+            + "msdyn_progress,axz_pmpercentcomplete,msdyn_effortcompleted,msdyn_effortremaining";
+        async Task PrintAsync(string title)
+        {
+            var t = await client.GetAsync($"msdyn_projecttasks({taskId:D})?$select={Fields}", ct).ConfigureAwait(false);
+            var filter = Uri.EscapeDataString($"_msdyn_project_value eq {projectId:D}");
+            var actuals = await client.GetAsync($"msdyn_actuals?$select=msdyn_actualid&$count=true&$top=1&$filter={filter}", ct).ConfigureAwait(false);
+            o.WriteLine($"{title}: {t["msdyn_subject"]} | msdyn_actual del proyecto: {actuals["@odata.count"]}");
+            foreach (var f in Fields.Split(',').Skip(1)) o.WriteLine($"  {f,-26}: {t[f]}");
+        }
+        string Utc(DateTime local) => TimeZoneHelper.ConvertMppToUtc(local, TimeZoneCode).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var entity = new JsonObject
+        {
+            ["@odata.type"] = "Microsoft.Dynamics.CRM.msdyn_projecttask",
+            ["msdyn_projecttaskid"] = taskId.ToString("D")
+        };
+        if (actualStartLocal is { } actualStart) entity["msdyn_actualstart"] = Utc(actualStart);
+        if (actualEndLocal is { } actualEnd) entity["msdyn_actualend"] = Utc(actualEnd);
+        o.WriteLine(entity.ToJsonString(JsonDefaults.Options));
+        await PrintAsync("Antes").ConfigureAwait(false);
+        if (!execute) { o.WriteLine("Dry-run: no se ha escrito nada (use --execute true)."); return 0; }
+        Guid operationSetId = Guid.Empty;
+        try
+        {
+            var set = await client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
+            {
+                ["ProjectId"] = projectId.ToString("D"),
+                ["Description"] = "Prueba: fechas reales de la tarea"
+            }, ct).ConfigureAwait(false);
+            operationSetId = JsonHelpers.RequiredGuid(set, "OperationSetId", "msdyn_operationsetid");
+            PssOperationSets.Register(operationSetId, "prueba fechas reales de tarea");
+            await client.PostActionAsync("msdyn_PssUpdateV2", new JsonObject
+            {
+                ["EntityCollection"] = new JsonArray { entity },
+                ["OperationSetId"] = operationSetId.ToString("D")
+            }, ct).ConfigureAwait(false);
+            var executeBody = new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") };
+            await client.PostActionAsync("msdyn_ExecuteOperationSetV1", executeBody, ct).ConfigureAwait(false);
+            await PssOperationSets.WaitForCompletedAsync(client, operationSetId, 180, ct).ConfigureAwait(false);
+            o.WriteLine($"OperationSet {operationSetId:D}: Completed.");
+        }
+        catch (Exception ex)
+        {
+            o.WriteLine($"RECHAZADO O FALLIDO (OperationSet {operationSetId:D}): {ex.Message}");
+            if (operationSetId != Guid.Empty)
+            {
+                var url = $"msdyn_operationsets({operationSetId:D})?$select=msdyn_status,_msdyn_psserrorlog_value";
+                var set = await client.GetAsync(url, ct).ConfigureAwait(false);
+                o.WriteLine($"  estado: {PssOperationSets.StatusName(set["msdyn_status"]?.GetValue<int>())}; psserrorlog: {set["_msdyn_psserrorlog_value"]}");
+                if (Guid.TryParse(set["_msdyn_psserrorlog_value"]?.GetValue<string>(), out var logId))
+                {
+                    var log = await client.GetAsync($"msdyn_psserrorlogs({logId:D})?$select=msdyn_errorcode,msdyn_log", ct).ConfigureAwait(false);
+                    o.WriteLine($"  {log["msdyn_errorcode"]}: {log["msdyn_log"]}");
+                }
+            }
+        }
+        await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);   // PO recalcula de forma asíncrona
+        await PrintAsync("Después (10 s)").ConfigureAwait(false);
+        await Task.Delay(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
+        await PrintAsync("Después (30 s)").ConfigureAwait(false);
+        return 0;
+    }
+
     /// <summary>Una única línea de estimación de coste (ajuste) en una tarea, con la clasificación indicada. Sin execute solo muestra el cuerpo.</summary>
     /// <summary>
     /// Prueba aislada: fija la plantilla de horario de la tarea (lookup msdyn_taskworkhourtemplate) y/o msdyn_ignoreresourcecalendar de UNA tarea

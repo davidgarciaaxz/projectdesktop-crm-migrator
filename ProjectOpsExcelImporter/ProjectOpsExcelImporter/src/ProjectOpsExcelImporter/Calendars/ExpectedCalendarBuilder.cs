@@ -164,7 +164,7 @@ public static class ExpectedCalendarBuilder
 
         return new CalendarSlice(
             startDate.ToDateTime(TimeOnly.MinValue),
-            endDate.ToDateTime(TimeOnly.Parse("23:59:00")),
+            endDate.ToDateTime(TimeOnly.MinValue),
             laboralDays.OrderBy(d => (int)d).ToList(),
             hoursByDay,
             timeZoneCode);
@@ -200,8 +200,8 @@ public static class ExpectedCalendarBuilder
             }
         }
 
-        // effectiveintervalend = fin EXCLUSIVO = último día del tramo + 1 a T23:59:00Z
-        var effectiveEnd = workWeek.To.AddDays(1).ToDateTime(TimeOnly.Parse("23:59:00"));
+        // effectiveintervalend = fin EXCLUSIVO = último día del tramo + 1 a T00:00:00Z
+        var effectiveEnd = workWeek.To.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
         return new CalendarSlice(
             workWeek.From.ToDateTime(TimeOnly.MinValue),

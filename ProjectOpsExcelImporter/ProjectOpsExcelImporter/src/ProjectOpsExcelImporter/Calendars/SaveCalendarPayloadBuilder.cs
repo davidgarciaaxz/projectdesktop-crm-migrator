@@ -35,11 +35,9 @@ public static class SaveCalendarPayloadBuilder
         // Horas en formato UTC con Z (hora local + Z; TimeZoneCode 105 lo interpreta)
         var startTimeUtc = slice.StartTime.ToString("yyyy-MM-ddTHH:mm:00Z");
         
-        // RecurrenceEndDate = último día INCLUIDO a T23:59:00Z 
-        // EffectiveIntervalEnd del fixture es EXCLUSIVO (ej. 2027-10-01T00:00:00Z)
-        // Queremos el último segundo del último día incluido (ej. 2027-09-30T23:59:00Z)
-        // Fórmula: (EffectiveIntervalEnd - 1 día) a las 23:59:00Z
-        var recurrenceEndDate = slice.EffectiveIntervalEnd.AddDays(-1).ToString("yyyy-MM-ddT23:59:00Z");
+        // RecurrenceEndDate = fin EXCLUSIVO del tramo a las 00:00:00Z (el final del último día incluido): el tramo siguiente empieza en ese mismo instante,
+        // sin hueco de un minuto ni solape (antes era el último día a T23:59:00Z y el tramo siguiente heredaba ese inicio de 23:59).
+        var recurrenceEndDate = slice.EffectiveIntervalEnd.ToString("yyyy-MM-ddT00:00:00Z");
 
         var calendarEventInfo = new CalendarEventInfo
         {

@@ -13,9 +13,68 @@ Console.OutputEncoding = Encoding.UTF8;
 
 try
 {
-    var positional = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
-    var flags = new HashSet<string>(args.Where(a => a.StartsWith("--", StringComparison.Ordinal)), StringComparer.OrdinalIgnoreCase);
-    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--debug-splits" or "--help")).ToList();
+    // "--baseline N" / "--baseline=N" carries a value, so it is extracted before splitting positional arguments and flags.
+    int? baselineNumber = null;
+    int? evBaselineNumber = null;
+    var cleanArgs = new List<string>();
+    for (var i = 0; i < args.Length; i++)
+    {
+        var arg = args[i];
+        string? value = null;
+        var optionName = "--baseline";
+        if (arg.Equals("--baseline", StringComparison.OrdinalIgnoreCase))
+        {
+            value = i + 1 < args.Length ? args[++i] : "";
+        }
+        else if (arg.StartsWith("--baseline=", StringComparison.OrdinalIgnoreCase))
+        {
+            value = arg["--baseline=".Length..];
+        }
+        else if (arg.Equals("--evbaseline", StringComparison.OrdinalIgnoreCase))
+        {
+            optionName = "--evbaseline";
+            value = i + 1 < args.Length ? args[++i] : "";
+        }
+        else if (arg.StartsWith("--evbaseline=", StringComparison.OrdinalIgnoreCase))
+        {
+            optionName = "--evbaseline";
+            value = arg["--evbaseline=".Length..];
+        }
+        else
+        {
+            cleanArgs.Add(arg);
+            continue;
+        }
+
+        if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) || parsed > 10)
+        {
+            Console.Error.WriteLine($"ERROR: {optionName} requiere un número entre 0 y 10 (recibido '{value}').");
+            return ExitBadArguments;
+        }
+        if (optionName == "--evbaseline") evBaselineNumber = parsed;
+        else baselineNumber = parsed;
+    }
+
+    var positional = cleanArgs.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
+    var flags = new HashSet<string>(cleanArgs.Where(a => a.StartsWith("--", StringComparison.Ordinal)), StringComparer.OrdinalIgnoreCase);
+    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--debug-splits" or "--baseline-probe" or "--evm-baseline" or "--help")).ToList();
+    var baselineProbe = flags.Contains("--baseline-probe");
+    var evmBaseline = flags.Contains("--evm-baseline");
+    if (baselineNumber.HasValue && !baselineProbe)
+    {
+        Console.Error.WriteLine("ERROR: --baseline solo se puede usar junto con --baseline-probe.");
+        return ExitBadArguments;
+    }
+    if (evBaselineNumber.HasValue && !evmBaseline)
+    {
+        Console.Error.WriteLine("ERROR: --evbaseline solo se puede usar junto con --evm-baseline.");
+        return ExitBadArguments;
+    }
+    if (baselineProbe && evmBaseline)
+    {
+        Console.Error.WriteLine("ERROR: --baseline-probe y --evm-baseline no se pueden combinar.");
+        return ExitBadArguments;
+    }
 
     if (flags.Contains("--help") || positional.Count == 0 || positional.Count > 2 || unknownFlags.Count > 0)
     {
@@ -57,6 +116,72 @@ try
         case ReadFailureKind.ReadError:
             Console.Error.WriteLine($"ERROR: {read.Message}");
             return ExitReadError;
+    }
+
+    if (baselineProbe)
+    {
+        BaselineProbeDump probe;
+        try
+        {
+            probe = new ProjectInspector(read.Project!, mppPath, read.ReaderName, false).RunBaselineProbe(mppPath, baselineNumber);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"ERROR: fallo inesperado en --baseline-probe: {ex}");
+            return ExitUnexpected;
+        }
+
+        var probePath = Path.Combine(outputDir, $"{baseName}.baseline-probe.json");
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+            if (File.Exists(probePath)) Console.WriteLine($"[Aviso] Sobrescribiendo {probePath}");
+            ProjectInspector.WriteBaselineProbe(probe, probePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException or ArgumentException)
+        {
+            Console.Error.WriteLine($"ERROR generando los ficheros de salida en '{outputDir}': {ex.GetType().Name}: {ex.Message}");
+            return ExitOutputError;
+        }
+
+        ProjectInspector.PrintBaselineProbe(probe, probePath);
+        return ExitOk;
+    }
+
+    if (evmBaseline)
+    {
+        EvmBaselineDump evm;
+        try
+        {
+            evm = new ProjectInspector(read.Project!, mppPath, read.ReaderName, false).RunEvmBaseline(mppPath, evBaselineNumber);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"ERROR: fallo inesperado en --evm-baseline: {ex}");
+            return ExitUnexpected;
+        }
+
+        if (evm.EvBaseline == null)
+        {
+            ProjectInspector.PrintEvmBaseline(evm, "");
+            return ExitOk;
+        }
+
+        var evmPath = Path.Combine(outputDir, $"{baseName}.evm-baseline.json");
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+            if (File.Exists(evmPath)) Console.WriteLine($"[Aviso] Sobrescribiendo {evmPath}");
+            ProjectInspector.WriteEvmBaseline(evm, evmPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException or ArgumentException)
+        {
+            Console.Error.WriteLine($"ERROR generando los ficheros de salida en '{outputDir}': {ex.GetType().Name}: {ex.Message}");
+            return ExitOutputError;
+        }
+
+        ProjectInspector.PrintEvmBaseline(evm, evmPath);
+        return ExitOk;
     }
 
     ProjectDump dump;
@@ -165,6 +290,16 @@ static void PrintUsage()
     Console.WriteLine("Opciones de volcado dinámico:");
     Console.WriteLine("  --no-dynamic            Desactiva el volcado diagnóstico de todos los FieldType (acelera la ejecución).");
     Console.WriteLine("  --dynamic-json          Incluye cada valor del volcado dinámico en el JSON (puede generar ficheros de cientos de MB).");
+    Console.WriteLine();
+    Console.WriteLine("Modo diagnóstico de líneas base:");
+    Console.WriteLine("  dotnet run -- \"<ruta .mpp>\" \"<carpeta de salida>\" --baseline-probe [--baseline N]");
+    Console.WriteLine("  --baseline-probe        Inventario de líneas base 0-10 y reparto mensual de la elegida: <nombre>.baseline-probe.json. No genera el resto de salidas.");
+    Console.WriteLine("  --baseline N            Usa la línea base N (0-10). Sin esta opción: la de fecha de guardado más reciente con datos.");
+    Console.WriteLine();
+    Console.WriteLine("Modo línea base del valor ganado (EVM):");
+    Console.WriteLine("  dotnet run -- \"<ruta .mpp>\" \"<carpeta de salida>\" --evm-baseline [--evbaseline N]");
+    Console.WriteLine("  --evm-baseline          Exporta la línea base por tarea hoja y mes: <nombre>.evm-baseline.json. No genera el resto de salidas.");
+    Console.WriteLine("  --evbaseline N          Usa la línea base N (0-10); si no tiene datos, avisa y no genera fichero. Sin esta opción: la de número más alto con datos.");
     Console.WriteLine();
     Console.WriteLine("El nombre de salida se deriva del nombre del fichero .mpp (ej: 'Test Importacion.mpp' → 'Test Importacion.json').");
     Console.WriteLine("Códigos de salida: 0 OK, 1 argumentos, 2 fichero no encontrado, 3 error de lectura MPP, 4 error de salida, 5 inesperado.");

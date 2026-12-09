@@ -50,14 +50,15 @@ public sealed class WorkWeekTimeSliceApplier
         }
 
         // Paso 4: Verificar que se aplicaron correctamente
-        var verifyRules = await LoadWeeklyRulesAsync(projectCalendarId, cancellationToken).ConfigureAwait(false);
+        var verifyRules = await LoadWeeklyRulesAsync(projectCalendarId, cancellationToken, e => result.ReadError = ApplyWorkWeeksResult.DescribeException(e)).ConfigureAwait(false);
         result.VerifiedRulesCount = verifyRules.Count;
 
         if (result.AppliedSlicesCount != verifyRules.Count)
         {
             result.VerificationFailed = true;
             result.VerificationMessage = $"Se aplicaron {result.AppliedSlicesCount} tramos pero Dataverse contiene {verifyRules.Count} reglas. " +
-                "Es posible que V2 haya fusionado algunas reglas o haya reescrito su estructura.";
+                "Es posible que V2 haya fusionado algunas reglas o haya reescrito su estructura."
+                + (result.ReadError is null ? string.Empty : $" Error al leer las reglas para verificar: {result.ReadError}");
         }
 
         return result;
@@ -66,7 +67,7 @@ public sealed class WorkWeekTimeSliceApplier
     /// <summary>
     /// Lee todas las reglas semanales (FREQ=WEEKLY) del calendario (rank 0 = semana permanente).
     /// </summary>
-    private async Task<List<JsonNode>> LoadWeeklyRulesAsync(Guid calendarId, CancellationToken ct)
+    private async Task<List<JsonNode>> LoadWeeklyRulesAsync(Guid calendarId, CancellationToken ct, Action<Exception>? onError = null)
     {
         var rules = new List<JsonNode>();
         try
@@ -80,9 +81,10 @@ public sealed class WorkWeekTimeSliceApplier
                     rules.Add(rule!);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Si falla la lectura, continuamos (podría no haber reglas)
+            // Si falla la lectura, continuamos (podría no haber reglas); el error se informa para el diagnóstico.
+            onError?.Invoke(ex);
         }
         return rules;
     }
@@ -241,9 +243,41 @@ public sealed class ApplyWorkWeeksResult
     public int ReusedCount { get; set; }  // Tramos que ya existían y fueron reutilizados
     public int VerifiedRulesCount { get; set; }
     public bool VerificationFailed { get; set; }
-    public string? VerificationMessage { get; set; }
     public string? SendError { get; set; }  // Error al enviar a Dataverse
     public string? ResponseError { get; set; }  // Respuesta de error de Dataverse
+    public string? ReadError { get; set; }  // Error al leer las reglas para verificar
+
+    private string? _verificationMessage;
+
+    /// <summary>Con VerificationFailed nunca queda vacío: si nadie lo informó se construye con lo disponible.</summary>
+    public string? VerificationMessage
+    {
+        get => !VerificationFailed || !string.IsNullOrWhiteSpace(_verificationMessage) ? _verificationMessage : BuildFallbackMessage();
+        set => _verificationMessage = value;
+    }
+
+    private string BuildFallbackMessage()
+    {
+        var parts = new List<string>();
+        if (AppliedSlicesCount > 0 || VerifiedRulesCount > 0 || ExistingRulesCount > 0 || DeletedRulesCount > 0)
+            parts.Add($"esperadas {AppliedSlicesCount} reglas aplicadas, leídas {VerifiedRulesCount} (previas {ExistingRulesCount}, borradas {DeletedRulesCount}, reutilizadas {ReusedCount})");
+        if (!string.IsNullOrWhiteSpace(SendError)) parts.Add($"error de envío: {SendError}");
+        if (!string.IsNullOrWhiteSpace(ResponseError)) parts.Add($"respuesta del servicio: {ResponseError}");
+        if (!string.IsNullOrWhiteSpace(ReadError)) parts.Add($"error de lectura: {ReadError}");
+        return parts.Count > 0 ? string.Join("; ", parts) : "(sin detalle del servicio)";
+    }
+
+    /// <summary>Tipo y mensaje de la excepción y de sus InnerException encadenadas, con el código HTTP si existe.</summary>
+    public static string DescribeException(Exception? ex)
+    {
+        var parts = new List<string>();
+        for (; ex is not null; ex = ex.InnerException)
+        {
+            var http = ex is HttpRequestException { StatusCode: { } code } ? $" [HTTP {(int)code}]" : string.Empty;
+            parts.Add($"{ex.GetType().Name}{http}: {ex.Message}");
+        }
+        return parts.Count > 0 ? string.Join(" -> ", parts) : "(sin detalle del servicio)";
+    }
 
     public string Summary => VerificationFailed
         ? SendError != null

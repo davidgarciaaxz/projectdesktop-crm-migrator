@@ -241,8 +241,8 @@ public class WorkWeekTimeSlicesTests
         Assert.Contains("2027-06-01", display);
         Assert.Contains("2027-09-30", display);
         Assert.Contains("Jornada intensiva", display);
-        Assert.Contains("MON", display);  // Lunes (código inglés de 3 letras)
-        Assert.Contains("THU", display);  // Jueves
+        Assert.Contains("MO", display);  // Lunes (código de 2 letras)
+        Assert.Contains("TH", display);  // Jueves
     }
 
     [Fact]

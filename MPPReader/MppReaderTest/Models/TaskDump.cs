@@ -49,6 +49,8 @@ public sealed class TaskDump
     public string? TaskType { get; set; }
     public bool EffortDriven { get; set; }
     public int? CalendarUniqueId { get; set; }
+    /// <summary>True si la tarea ignora el calendario de los recursos asignados.</summary>
+    public bool? IgnoreResourceCalendar { get; set; }
     public string? CalendarName { get; set; }
     public string? EffectiveCalendarName { get; set; }
     public string? ResourceNames { get; set; }
@@ -63,6 +65,20 @@ public sealed class TaskDump
     public List<BaselineDump> Baselines { get; set; } = new();
     /// <summary>Values of the MS Project visible columns requested for the migration analysis (display name -> formatted value).</summary>
     public Dictionary<string, string?> VisibleColumnValues { get; set; } = new();
+    /// <summary>True if the task has interruptions (more than one work segment; ignores gaps).</summary>
+    public bool IsSplit { get; set; }
+    /// <summary>List of work segments when IsSplit = true. Only populated when IsSplit is true.</summary>
+    public List<SplitDump>? Splits { get; set; }
+    /// <summary>"Progress" if the split comes from Stop/Resume (progress); "ActualGap" if every timephased gap starts on or before StatusDate; "Manual" otherwise; null if not split.</summary>
+    public string? SplitReason { get; set; }
+    /// <summary>Stop date of the task (when work was halted).</summary>
+    public DateTime? Stop { get; set; }
+    /// <summary>Resume date of the task (when work resumed).</summary>
+    public DateTime? Resume { get; set; }
+    /// <summary>Percent of work completed (0-100, optional).</summary>
+    public DurationDump? ActualWorkDuration { get; set; }
+    /// <summary>Remaining work to complete (from RemainingWork, optional).</summary>
+    public DurationDump? RemainingWorkDuration { get; set; }
 }
 
 public sealed class BaselineDump
@@ -76,6 +92,16 @@ public sealed class BaselineDump
     public DurationDump? Work { get; set; }
     public DurationDump? Duration { get; set; }
     public double? FixedCost { get; set; }
+}
+
+public sealed class SplitDump
+{
+    /// <summary>Start date of the work segment (local time, ISO 8601 format).</summary>
+    public DateTime? Start { get; set; }
+    /// <summary>Finish date of the work segment (local time, ISO 8601 format).</summary>
+    public DateTime? Finish { get; set; }
+    /// <summary>Work hours in this segment (decimal).</summary>
+    public double? WorkHours { get; set; }
 }
 
 public sealed class DependencyDump

@@ -35,7 +35,7 @@ internal sealed class FakeDependencies : IProjectDependencyService
             if (Overrides.TryGetValue(id, out var o)) { list.Add(o); continue; }
             Guid Task(string key) => Guid.Parse(e[key]!.GetValue<string>().Split('(', ')')[1]);
             list.Add(new DependencySnapshot(id, Task("msdyn_PredecessorTask@odata.bind"), Task("msdyn_SuccessorTask@odata.bind"),
-                e[LinkTypeAttribute]!.GetValue<int>(), e[LagAttribute] is { } l ? l.GetValue<long>() : null));
+                e[LinkTypeAttribute]!.GetValue<int>(), e["msdyn_projecttaskdependencylinktype"] is { } ml ? ml.GetValue<int>() : null, e[LagAttribute] is { } l ? l.GetValue<long>() : null));
         }
         return Task.FromResult<IReadOnlyList<DependencySnapshot>>(list);
     }
@@ -247,7 +247,7 @@ public class DependencyImporterTests
         var project = Parse();
         var tasks = new FakeTasks();
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
-        await tasks.CreateTasksAsync(ProjectId, plan.Tasks.Select(t => TaskEntityBuilder.Build(t, ProjectId, tasks.Bucket)).ToList(), CancellationToken.None);
+        await tasks.CreateTasksAsync(ProjectId, plan.Tasks.Select(t => TaskEntityBuilder.Build(t, ProjectId, tasks.Bucket, 105)).ToList(), CancellationToken.None);
         return (tasks, project);
     }
 
@@ -288,7 +288,7 @@ public class DependencyImporterTests
         var plan = DependencyImportPlanner.Build(project, TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId),
             new TaskDurationRules(), Settings(), ProjectId);
         var lagged = plan.Dependencies.Single(d => d.LagSeconds != 0);
-        deps.Overrides[lagged.DependencyId] = new DependencySnapshot(lagged.DependencyId, lagged.Predecessor.TaskId, lagged.Successor.TaskId, lagged.LinkTypeValue, 0);
+        deps.Overrides[lagged.DependencyId] = new DependencySnapshot(lagged.DependencyId, lagged.Predecessor.TaskId, lagged.Successor.TaskId, lagged.LinkTypeValue, DependencyImportPlanner.MsProjectLinkType(lagged.LinkTypeKey), 0);
         var writer = new StringWriter();
 
         var summary = await NewImporter(deps, tasks, writer).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);

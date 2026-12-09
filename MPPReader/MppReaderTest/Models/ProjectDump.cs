@@ -46,6 +46,8 @@ public sealed class ProjectInfoDump
     public List<PropertyEntry> CustomProperties { get; set; } = new();
     public List<PropertyEntry> OtherPopulatedProjectFields { get; set; } = new();
     public List<CurrencyDump> Currencies { get; set; } = new();
+    /// <summary>Project status date (the "current" date for progress tracking).</summary>
+    public DateTime? StatusDate { get; set; }
 }
 
 public sealed class CurrencyDump

@@ -15,7 +15,7 @@ try
 {
     var positional = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
     var flags = new HashSet<string>(args.Where(a => a.StartsWith("--", StringComparison.Ordinal)), StringComparer.OrdinalIgnoreCase);
-    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--help")).ToList();
+    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--debug-splits" or "--help")).ToList();
 
     if (flags.Contains("--help") || positional.Count == 0 || positional.Count > 2 || unknownFlags.Count > 0)
     {
@@ -32,6 +32,7 @@ try
     var outputDir = Path.GetFullPath(positional.Count > 1 ? positional[1] : Path.Combine(Environment.CurrentDirectory, "output"));
     var dynamicDump = !flags.Contains("--no-dynamic");
     var dynamicInJson = dynamicDump && flags.Contains("--dynamic-json");
+    var debugSplits = flags.Contains("--debug-splits");
     
     // Determinar qué ficheros generar: por defecto solo JSON
     bool generateTxt = flags.Contains("--txt") || flags.Contains("--all");
@@ -61,7 +62,7 @@ try
     ProjectDump dump;
     try
     {
-        dump = new ProjectInspector(read.Project!, mppPath, read.ReaderName, dynamicDump).Inspect();
+        dump = new ProjectInspector(read.Project!, mppPath, read.ReaderName, dynamicDump, debugSplits).Inspect();
     }
     catch (Exception ex)
     {

@@ -13,16 +13,18 @@ public sealed partial class ProjectInspector
     private readonly ProjectFile _project;
     private readonly ProjectDump _dump;
     private readonly bool _dynamicDump;
+    private readonly bool _debugSplits;
     private readonly Dictionary<string, (string Message, int Count)> _warnings = new();
     private readonly List<string> _errors = new();
     private readonly List<Task> _tasks;
     private readonly List<Resource> _resources;
     private readonly List<ResourceAssignment> _assignments;
 
-    public ProjectInspector(ProjectFile project, string sourceFile, string? readerName, bool dynamicDump)
+    public ProjectInspector(ProjectFile project, string sourceFile, string? readerName, bool dynamicDump, bool debugSplits = false)
     {
         _project = project;
         _dynamicDump = dynamicDump;
+        _debugSplits = debugSplits;
         _dump = new ProjectDump
         {
             SourceFile = sourceFile,
@@ -111,6 +113,9 @@ public sealed partial class ProjectInspector
         var p = _project.ProjectProperties;
         var info = _dump.Project;
         var currency = Safe(() => p.CurrencyCode ?? p.CurrencySymbol, "ProjectProperties.Currency");
+
+        // Assign StatusDate at root level (used for split detection)
+        info.StatusDate = Safe(() => p.StatusDate, "ProjectProperties.StatusDate");
 
         void Add(string name, string mpxj, Func<object?> getter, string? unit = null)
         {

@@ -178,16 +178,19 @@ internal static class PssOperationSets
     /// (si el reintento falla, el error se propaga).
     /// </summary>
     public static async Task SendWithDuplicateRetryAsync<T>(IReadOnlyList<T> batch, Func<IReadOnlyList<T>, Task> send, Func<Task<IReadOnlySet<Guid>>> readExisting,
-        Func<T, Guid> idOf, Action<string> report)
+        Func<T, Guid> idOf, Action<string> report, TextWriter? output = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
+        CancellationToken ct = default, string label = "Batch")
     {
-        try { await send(batch).ConfigureAwait(false); }
+        // Si el proyecto está ocupado con otro recálculo, se repite el bloque entero (send crea un OperationSet nuevo en cada llamada).
+        Task SendBusyAware(IReadOnlyList<T> part) => PssBusyRetry.RunAsync(_ => send(part), label, output, delay, ct);
+        try { await SendBusyAware(batch).ConfigureAwait(false); }
         catch (Exception ex) when (IsDuplicateId(ex))
         {
             var existing = await readExisting().ConfigureAwait(false);
             var remaining = batch.Where(x => !existing.Contains(idOf(x))).ToList();
             report($"E_DUPLICATE_ID: {batch.Count - remaining.Count} of {batch.Count} already exist in Dataverse; retrying once with {remaining.Count}.");
             if (remaining.Count == 0) return;
-            await send(remaining).ConfigureAwait(false);
+            await SendBusyAware(remaining).ConfigureAwait(false);
         }
     }
 }

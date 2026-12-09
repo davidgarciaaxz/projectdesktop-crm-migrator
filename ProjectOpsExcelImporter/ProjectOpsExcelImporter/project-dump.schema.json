@@ -125,6 +125,13 @@
             "additionalProperties": false
           }
         },
+        "StatusDate": {
+          "type": [
+            "null",
+            "string"
+          ],
+          "description": "Project status date (used for split detection)"
+        },
         "Currencies": {
           "type": "array",
           "items": {}
@@ -379,6 +386,12 @@
           "EffortDriven": {
             "type": "boolean"
           },
+          "IgnoreResourceCalendar": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "CalendarUniqueId": {
             "type": [
               "null",
@@ -507,6 +520,98 @@
                 "Duration",
                 "FixedCost"
               ],
+              "additionalProperties": false
+            }
+          },
+          "IsSplit": {
+            "type": "boolean"
+          },
+          "SplitReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Progress (Stop/Resume), ActualGap (every gap starts on or before StatusDate) or Manual (gaps in planned work); null if not split"
+          },
+          "Stop": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stop date/time when task was paused (optional, only when IsSplit=true)"
+          },
+          "Resume": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Resume date/time when task was resumed (optional, only when IsSplit=true)"
+          },
+          "ActualWorkDuration": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "Value": {
+                "type": "number"
+              },
+              "Units": {
+                "type": "string"
+              },
+              "Text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Actual work completed (optional, duplicate of ActualWork for splits)"
+          },
+          "RemainingWorkDuration": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "Value": {
+                "type": "number"
+              },
+              "Units": {
+                "type": "string"
+              },
+              "Text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Remaining work (optional, duplicate of RemainingWork for splits)"
+          },
+          "Splits": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "Start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "Finish": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "WorkHours": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
               "additionalProperties": false
             }
           },
@@ -973,6 +1078,30 @@
           },
           "BaseCalendar": {
             "type": "null"
+          },
+          "BaseCalendarUniqueId": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "BaseCalendarName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "HasOwnExceptions": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "HasOwnWorkWeeks": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "MaxUnits": {
             "type": "number"

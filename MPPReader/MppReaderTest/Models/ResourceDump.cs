@@ -19,6 +19,13 @@ public sealed class ResourceDump
     public int? CalendarUniqueId { get; set; }
     public string? CalendarName { get; set; }
     public string? BaseCalendar { get; set; }
+    /// <summary>UniqueId del calendario base del que hereda el calendario del recurso.</summary>
+    public int? BaseCalendarUniqueId { get; set; }
+    public string? BaseCalendarName { get; set; }
+    /// <summary>True si el calendario del recurso tiene excepciones propias (no heredadas).</summary>
+    public bool? HasOwnExceptions { get; set; }
+    /// <summary>True si el calendario del recurso tiene semanas laborales propias (no heredadas).</summary>
+    public bool? HasOwnWorkWeeks { get; set; }
     public double? MaxUnits { get; set; }
     public DateTime? AvailableFrom { get; set; }
     public DateTime? AvailableTo { get; set; }

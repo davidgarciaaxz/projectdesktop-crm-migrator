@@ -182,6 +182,20 @@ public sealed class DataverseProjectOperationsProjectService : IProjectOperation
         return new ProjectSettingResult(before, true);
     }
 
+    public async Task<ProjectSabanaOutcome> UpdateProjectSabanaAsync(Guid projectId, decimal? amount, CancellationToken cancellationToken)
+    {
+        var attribute = _settings.DataverseMetadata.ProjectSabanaAmountAttribute;
+        if (string.IsNullOrWhiteSpace(attribute)) return ProjectSabanaOutcome.NotConfigured;
+        var row = await _client.GetAsync($"msdyn_projects({projectId:D})?$select={attribute}", cancellationToken).ConfigureAwait(false);
+        decimal? current = row[attribute] is { } node ? node.GetValue<decimal>() : null;
+        decimal? target = amount is { } a ? Math.Round(a, 2, MidpointRounding.AwayFromZero) : null;
+        if (current is null && target is null) return ProjectSabanaOutcome.AlreadyEqual;
+        if (current is { } c && target is { } t && Math.Abs(c - t) < 0.005m) return ProjectSabanaOutcome.AlreadyEqual;
+        var body = new System.Text.Json.Nodes.JsonObject { [attribute] = target is { } value ? System.Text.Json.Nodes.JsonValue.Create(value) : null };
+        await _client.PatchAsync($"msdyn_projects({projectId:D})", body, cancellationToken).ConfigureAwait(false);
+        return target is null ? ProjectSabanaOutcome.Cleared : ProjectSabanaOutcome.Updated;
+    }
+
     public async Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken cancellationToken)
     {
         const string attribute = "msdyn_actualstart";

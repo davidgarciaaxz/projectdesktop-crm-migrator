@@ -17,6 +17,8 @@ public sealed class DataverseMetadataSettings
     /// GUID propio de Project Operations y se localiza por este campo (un proyecto borrado no se puede recrear con el mismo msdyn_projectid).
     /// </summary>
     public string? ProjectSourceGuidAttribute { get; set; }
+    /// <summary>Columna moneda de msdyn_project donde se guarda el importe "Sábana" del MPP. Cadena vacía = función desactivada. La variación la calcula Dataverse.</summary>
+    public string? ProjectSabanaAmountAttribute { get; set; } = "axz_sabanaamount";
     public string? CalendarEntitySet { get; set; }
     public string? CalendarRuleEntitySet { get; set; }
 }
@@ -107,7 +109,7 @@ public sealed class CalendarImportSettings
     /// msdyn_allowpercentcompleteupdate = true en el proyecto (valor comprobado; sin él no se ha probado).
     /// </summary>
     public bool ImportProgress { get; set; }
-    /// <summary>--progresspm: escribe el PercentComplete del MPP (0-100) en el campo personalizado axz_pmpercentcomplete de msdyn_projecttask. Independiente de ImportProgress.</summary>
+    /// <summary>--progresspm: escribe el PercentComplete del MPP (0-100) en axz_pmpercentcomplete, el ActualStart en axz_actualstart y el ActualFinish (solo con 100 %) en axz_actualfinish de msdyn_projecttask, sin vaciar fechas existentes. Independiente de ImportProgress.</summary>
     public bool ImportPmProgress { get; set; }
     /// <summary>--materials: crea las líneas de estimación de coste de las asignaciones de recursos Material (una por mes). Por defecto false.</summary>
     public bool ImportMaterials { get; set; }
@@ -153,9 +155,16 @@ public sealed class CalendarImportSettings
     public int ProjectCalendarMaxRetries { get; set; } = 5;
     public int ProjectCalendarInitialDelaySeconds { get; set; } = 2;
     public DataverseMetadataSettings DataverseMetadata { get; set; } = new();
+    /// <summary>Palabras (normalizadas: minúsculas, sin tildes) que identifican el alias del campo de coste "Sábana" del MPP. Hasta 3 letras = palabra completa; el resto, subcadena.</summary>
+    public string[] SabanaAliasKeywords { get; set; } = ["sabana"];
+    /// <summary>Palabras que, si aparecen en el alias, lo convierten en el campo de variación (y lo excluyen de Sábana). Mismas reglas de comparación.</summary>
+    public string[] SabanaVarianceKeywords { get; set; } = ["variac", "vs", "respecto"];
 
     public void Validate()
     {
+        if (!string.IsNullOrWhiteSpace(DataverseMetadata.ProjectSabanaAmountAttribute) && (SabanaAliasKeywords is null || SabanaAliasKeywords.All(string.IsNullOrWhiteSpace)))
+            throw new InvalidOperationException("CalendarImport.SabanaAliasKeywords no puede estar vacía si DataverseMetadata.ProjectSabanaAmountAttribute está informado.");
+        SabanaVarianceKeywords ??= [];
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var mapping in CalendarTemplates)
         {

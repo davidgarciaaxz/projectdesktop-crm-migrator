@@ -78,7 +78,16 @@ public interface IProjectOperationsProjectService
     /// puede importar el avance de las tareas. Idempotente: si ya está en true no escribe. No se revierte al terminar.
     /// </summary>
     Task<ProjectSettingResult> EnsureAllowPercentCompleteUpdateAsync(Guid projectId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Escribe el importe Sábana en la columna moneda configurada del proyecto (PATCH directo; no usa la API de programación). Si el atributo está vacío no hace nada;
+    /// si el valor actual ya es igual (diferencia &lt; 0.005) no escribe; amount null borra el valor si lo había. La implementación por defecto no hace nada.
+    /// </summary>
+    Task<ProjectSabanaOutcome> UpdateProjectSabanaAsync(Guid projectId, decimal? amount, CancellationToken cancellationToken)
+        => Task.FromResult(ProjectSabanaOutcome.NotConfigured);
 }
+
+/// <summary>Qué hizo UpdateProjectSabanaAsync (solo para el log).</summary>
+public enum ProjectSabanaOutcome { NotConfigured, AlreadyEqual, Updated, Cleared }
 
 /// <summary>Valor anterior de un ajuste booleano del proyecto y si hubo que escribirlo.</summary>
 public sealed record ProjectSettingResult(bool? Before, bool Changed);

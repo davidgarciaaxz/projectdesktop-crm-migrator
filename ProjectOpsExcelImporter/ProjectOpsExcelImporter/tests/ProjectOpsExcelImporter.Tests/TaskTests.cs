@@ -97,7 +97,7 @@ public class TaskPlannerTests
         };
         var plan = TaskImportPlanner.Build(Parse(tasks), Rules, new TaskSelection());
         Assert.Equal(["B", "C", "D"], plan.Tasks.Select(t => t.Source.Name));
-        Assert.Equal([3d, 4d, 5d], plan.Tasks.Select(t => TaskEntityBuilder.Build(t, Guid.NewGuid(), Guid.NewGuid())["msdyn_displaysequence"]!.GetValue<double>()));
+        Assert.Equal([3d, 4d, 5d], plan.Tasks.Select(t => TaskEntityBuilder.Build(t, Guid.NewGuid(), Guid.NewGuid(), 105)["msdyn_displaysequence"]!.GetValue<double>()));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class TaskPlannerTests
     {
         var plan = TaskImportPlanner.Build(Parse(Hierarchy()), Rules, new TaskSelection());
         foreach (var task in plan.Tasks)
-            Assert.True(TaskEntityBuilder.Build(task, Guid.NewGuid(), Guid.NewGuid())["msdyn_displaysequence"]!.GetValue<double>() > 1d);
+            Assert.True(TaskEntityBuilder.Build(task, Guid.NewGuid(), Guid.NewGuid(), 105)["msdyn_displaysequence"]!.GetValue<double>() > 1d);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class TaskPlannerTests
         var project = Guid.NewGuid();
         var bucket = Guid.NewGuid();
 
-        var leaf = TaskEntityBuilder.Build(plan.Tasks[1], project, bucket);
+        var leaf = TaskEntityBuilder.Build(plan.Tasks[1], project, bucket, 105);
         Assert.Equal("Tarea A", leaf["msdyn_subject"]!.GetValue<string>());
         Assert.Equal("2026-11-16T09:00:00", leaf["msdyn_scheduledstart"]!.GetValue<string>());
         Assert.Equal(3m, leaf["msdyn_duration"]!.GetValue<decimal>());
@@ -195,10 +195,10 @@ public class TaskPlannerTests
         foreach (var forbidden in new[] { "msdyn_scheduledend", "msdyn_finish", "msdyn_effort", "msdyn_progress", "msdyn_effortcompleted" })
             Assert.False(leaf.ContainsKey(forbidden), forbidden);
 
-        var milestone = TaskEntityBuilder.Build(plan.Tasks[2], project, bucket);
+        var milestone = TaskEntityBuilder.Build(plan.Tasks[2], project, bucket, 105);
         Assert.Equal(0m, milestone["msdyn_duration"]!.GetValue<decimal>());
 
-        var summary = TaskEntityBuilder.Build(plan.Tasks[0], project, bucket);        // la calcula Project Operations
+        var summary = TaskEntityBuilder.Build(plan.Tasks[0], project, bucket, 105);        // la calcula Project Operations
         Assert.False(summary.ContainsKey("msdyn_scheduledstart"));
         Assert.False(summary.ContainsKey("msdyn_duration"));
         Assert.False(summary.ContainsKey("msdyn_parenttask@odata.bind"));

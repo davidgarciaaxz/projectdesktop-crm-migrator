@@ -423,6 +423,40 @@ public sealed class ProjectImportOrchestrator
             Line("BucketId", proj.DefaultBucketId?.ToString("D") ?? "(n/a)");
             if (proj.CreationMethod is not null) Line("Method", proj.CreationMethod);
 
+            // [Sabana] Importe "Sábana" del MPP -> columna moneda del proyecto (creado o reutilizado). Sin importe no es error.
+            var sabana = SabanaKeywords.Detect(request.Project.CustomFieldValues, _settings.SabanaAliasKeywords, _settings.SabanaVarianceKeywords);
+            var sabanaAttribute = _settings.DataverseMetadata.ProjectSabanaAmountAttribute;
+            string sabanaResult;
+            if (string.IsNullOrWhiteSpace(sabanaAttribute)) sabanaResult = "Skipped (attribute not configured)";
+            else if (request.DryRun) sabanaResult = "Skipped (dry-run)";
+            else
+            {
+                try
+                {
+                    sabanaResult = (await _projects.UpdateProjectSabanaAsync(proj.ProjectId.Value, sabana.Amount, cancellationToken).ConfigureAwait(false)) switch
+                    {
+                        ProjectSabanaOutcome.Updated => "Updated",
+                        ProjectSabanaOutcome.Cleared => "Cleared",
+                        ProjectSabanaOutcome.AlreadyEqual => "Already equal",
+                        _ => "Skipped (attribute not configured)"
+                    };
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not CalendarImportException)
+                {
+                    throw new CalendarImportException(ImportExitCodes.ProjectCreation, stage, $"No se pudo guardar {sabanaAttribute} en el proyecto: {ex.Message}", ex);
+                }
+            }
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            _out.WriteLine();
+            _out.WriteLine("[Sabana]");
+            Line("Keywords", $"{string.Join(", ", _settings.SabanaAliasKeywords)} | exclude: {string.Join(", ", _settings.SabanaVarianceKeywords)}", 6, 20);
+            Line("MPP field", sabana.Field is not null ? $"{sabana.Field} '{sabana.Alias}'" : sabana.AmbiguousFields.Count > 0 ? $"ambiguous: {string.Join(", ", sabana.AmbiguousFields)}" : "not found", 6, 20);
+            Line("MPP amount", sabana.Amount?.ToString("0.00", inv) ?? "-", 6, 20);
+            if (sabana.VarianceField is not null)
+                Line("MPP variance field", $"{sabana.VarianceField} '{sabana.VarianceAlias}' = {sabana.VarianceMpp?.ToString("0.00", inv) ?? "-"} (informative; PO calculates it)", 6, 20);
+            Line("Project Operations", sabanaResult, 6, 20);
+            foreach (var w in sabana.Warnings) Line("WARNING", w, 6, 20);
+
             // Inicio real del proyecto = "Comienzo" de la primera fila del MPP (la tarea resumen del proyecto), en msdyn_actualstart.
             var summaryStart = project.Tasks.FirstOrDefault(t => t.IsProjectSummaryTask)?.Start;
             if (summaryStart is { } mppStart)
@@ -596,13 +630,13 @@ public sealed class ProjectImportOrchestrator
                 Lap("Labor costs validation");
             }
 
-            // [PM progress] Solo con --progresspm true: % de avance del MPP en axz_pmpercentcomplete (no toca msdyn_progress ni crea reales).
+            // [PM progress] Solo con --progresspm true: % de avance del MPP en axz_pmpercentcomplete y fechas reales en axz_actualstart / axz_actualfinish (solo con 100 %, sin vaciar fechas; no toca msdyn_progress ni crea reales).
             if (_settings.ImportPmProgress)
             {
                 stage = ImportStages.PmProgress;
                 var pmService = _pmProgress ?? throw new CalendarImportException(ImportExitCodes.Tasks, stage, "--progresspm true pero no hay servicio de avance PM configurado.");
                 _out.WriteLine();
-                _out.WriteLine($"[PM progress] MPP PercentComplete (0-100) -> {PmProgressPlanner.Field} on msdyn_projecttask (planning API; msdyn_progress is not touched)");
+                _out.WriteLine($"[PM progress] MPP PercentComplete (0-100) -> {PmProgressPlanner.Field}, ActualStart -> {PmProgressPlanner.StartField}, ActualFinish (only at 100 %) -> {PmProgressPlanner.FinishField} on msdyn_projecttask (planning API; existing dates are never cleared; msdyn_progress is not touched)");
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
                 await new ProjectPmProgressImporter(pmService, _settings, _out).RunAsync(proj.ProjectId.Value, project, request.DryRun, cancellationToken).ConfigureAwait(false);
                 Lap("PM progress");

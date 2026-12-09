@@ -457,7 +457,8 @@ public sealed class ProjectTaskImporter
                     var entities = part.Select(t => TaskEntityBuilder.Build(t, projectId, bucketId, timeZoneCode, TemplateFor(t), TemplateEntitySet)).ToList();
                     await _service.CreateTasksAsync(projectId, entities, ct).ConfigureAwait(false);
                     await _service.WaitForTaskAsync(part[^1].TaskId, ct).ConfigureAwait(false);
-                }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message)).ConfigureAwait(false);
+                }, () => _service.GetExistingTaskIdsAsync(projectId, ct), t => t.TaskId, message => Line("WARNING", message),
+                    _out, _delay, ct).ConfigureAwait(false);
                 return;
             }
             catch (Exception ex) when (PssOperationSets.IsTaskNotFound(ex) && attempt < MaxBatchAttempts)
@@ -729,7 +730,10 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
         return map;
     }
 
-    public async Task UpdateTasksAsync(Guid projectId, IReadOnlyList<JsonObject> entities, string description, CancellationToken ct)
+    public Task UpdateTasksAsync(Guid projectId, IReadOnlyList<JsonObject> entities, string description, CancellationToken ct)
+        => PssBusyRetry.RunAsync(_ => UpdateTasksOnceAsync(projectId, entities, description, ct), "Task update", null, null, ct);
+
+    private async Task UpdateTasksOnceAsync(Guid projectId, IReadOnlyList<JsonObject> entities, string description, CancellationToken ct)
     {
         if (_client.IsDryRun) return;   // dry-run: no se crea el OperationSet (la respuesta simulada no trae su id)
         var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
@@ -779,7 +783,10 @@ public sealed class DataverseProjectTaskService : IProjectTaskService
         return map;
     }
 
-    public async Task UpdateTaskNotesAsync(Guid projectId, IReadOnlyList<(Guid TaskId, string Plain, string Html)> updates, CancellationToken ct)
+    public Task UpdateTaskNotesAsync(Guid projectId, IReadOnlyList<(Guid TaskId, string Plain, string Html)> updates, CancellationToken ct)
+        => PssBusyRetry.RunAsync(_ => UpdateTaskNotesOnceAsync(projectId, updates, ct), "Notes", null, null, ct);
+
+    private async Task UpdateTaskNotesOnceAsync(Guid projectId, IReadOnlyList<(Guid TaskId, string Plain, string Html)> updates, CancellationToken ct)
     {
         if (_client.IsDryRun) return;   // dry-run: no se crea el OperationSet (la respuesta simulada no trae su id)
         var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject

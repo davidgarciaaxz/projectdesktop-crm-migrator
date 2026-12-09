@@ -194,6 +194,59 @@ internal sealed class FakeCalendars : IProjectCalendarRepository
         CreatedWorkWeeks.Add(ww.Key);
         return Task.FromResult(new ApplyResult(ApplyOutcome.Created));
     }
+
+    public Task<ApplyWorkWeeksResult> ApplyWorkWeeksAsync(
+        Guid projectId,
+        Guid projectCalendarId,
+        NormalizedCalendar baseCalendar,
+        DateOnly projectStartDate,
+        DateOnly projectEndDate,
+        IReadOnlyList<NormalizedWorkWeek> workWeeks,
+        IReadOnlySet<string> appliedWorkWeekKeys,
+        int timeZoneCode,
+        TextWriter output,
+        bool verbose,
+        Action saveState,
+        CancellationToken cancellationToken)
+    {
+        // Mock implementation: simula aplicación de WorkWeeks
+        var created = 0;
+        var reused = 0;
+        
+        foreach (var ww in workWeeks)
+        {
+            // Detectar si la WorkWeek tiene al menos un día laborable
+            var hasWorkingDay = ww.Days.Any(d => d.Kind == DayScheduleKind.Working);
+            if (!hasWorkingDay)
+            {
+                // WorkWeek sin días laborables: se omite (como hace el código real)
+                continue;
+            }
+            
+            // Chequear si el WorkWeek ya fue aplicado (en state) o si ya existe en Dataverse
+            if (appliedWorkWeekKeys.Contains(ww.Key) || ExistingWorkWeeks.Contains(ww.Key))
+            {
+                reused++;
+            }
+            else
+            {
+                EnsureWorkWeekCalls++;  // Solo incrementar si es NUEVO
+                CreatedWorkWeeks.Add(ww.Key);
+                created++;
+            }
+        }
+        
+        var result = new ApplyWorkWeeksResult
+        {
+            ExistingRulesCount = 1,
+            AppliedSlicesCount = created,
+            ReusedCount = reused,
+            VerificationFailed = false,
+            VerificationMessage = "Mock: OK"
+        };
+        return Task.FromResult(result);
+    }
+
     public Task<ApplyResult> EnsureExceptionAsync(Guid calendarId, NormalizedCalendarException ex, CancellationToken ct)
     {
         EnsureExceptionCalls++;

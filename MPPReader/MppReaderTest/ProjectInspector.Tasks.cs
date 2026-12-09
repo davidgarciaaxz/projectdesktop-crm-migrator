@@ -126,6 +126,7 @@ public sealed partial class ProjectInspector
             TaskType = Safe(() => t.Type, ctx + ".Type")?.ToString(),
             EffortDriven = Safe(() => t.EffortDriven, ctx + ".EffortDriven"),
             CalendarUniqueId = Safe(() => t.CalendarUniqueID, ctx + ".CalendarUniqueID"),
+            IgnoreResourceCalendar = Safe(() => (bool?)t.IgnoreResourceCalendar, ctx + ".IgnoreResourceCalendar"),
             CalendarName = calendar?.Name,
             EffectiveCalendarName = Safe(() => t.EffectiveCalendar?.Name, ctx + ".EffectiveCalendar"),
             ResourceNames = Safe(() => t.ResourceNames, ctx + ".ResourceNames"),
@@ -179,7 +180,98 @@ public sealed partial class ProjectInspector
             Warn("b6mismatch", $"Diferencia entre Task.GetBaselineCost(6) y Task.Get(TaskField.Baseline6Cost) en {ctx}: {Fmt.Num(b6)} vs {Fmt.Num(d)}");
         }
 
+        // Read splits (interruptions): detect tasks with work gaps
+        var (isSplit, splits, splitReason) = DetectSplits(t, ctx);
+        dump.IsSplit = isSplit;
+        dump.Splits = splits;
+        dump.SplitReason = splitReason;
+        dump.Stop = Safe(() => t.Stop, ctx + ".Stop");
+        dump.Resume = Safe(() => t.Resume, ctx + ".Resume");
+        dump.ActualWorkDuration = Fmt.ToDump(Safe(() => t.ActualWork, ctx + ".ActualWork"));
+        dump.RemainingWorkDuration = Fmt.ToDump(Safe(() => t.RemainingWork, ctx + ".RemainingWork"));
+
         return dump;
+    }
+
+    /// <summary>
+    /// Detects interrupted tasks. 1) Progress: Stop/Resume with at least one working day between them.
+    /// 2) Manual: timephased work ranges separated by at least one working day without work. 3) No assignments/timephased: not split.
+    /// </summary>
+    private (bool IsSplit, List<SplitDump>? Splits, string? SplitReason) DetectSplits(Task t, string ctx)
+    {
+        var calendar = Safe(() => t.Calendar, ctx + ".Calendar") ?? Safe(() => _project.DefaultCalendar, "ProjectFile.DefaultCalendar");
+        var stop = Safe(() => t.Stop, ctx + ".Stop");
+        var resume = Safe(() => t.Resume, ctx + ".Resume");
+
+        if (calendar != null && stop.HasValue && resume.HasValue && HasWorkingDayBetween(calendar, stop.Value, resume.Value))
+        {
+            var progressSplits = new List<SplitDump>
+            {
+                new() { Start = Safe(() => t.Start, ctx + ".Start"), Finish = stop.Value, WorkHours = ToHours(Safe(() => t.ActualWork, ctx + ".ActualWork")) },
+                new() { Start = resume.Value, Finish = Safe(() => t.Finish, ctx + ".Finish"), WorkHours = ToHours(Safe(() => t.RemainingWork, ctx + ".RemainingWork")) }
+            };
+            LogSplits(t, "Progress", progressSplits);
+            return (true, progressSplits, "Progress");
+        }
+
+        var ranges = new List<(DateTime Start, DateTime Finish, double Hours)>();
+        foreach (var a in Safe(() => t.ResourceAssignments?.ToList(), ctx + ".ResourceAssignments") ?? new List<ResourceAssignment>())
+        {
+            var lists = new[]
+            {
+                Safe(() => a.RawTimephasedActualRegularWork?.ToList(), ctx + ".RawTimephasedActualRegularWork"),
+                Safe(() => a.RawTimephasedActualOvertimeWork?.ToList(), ctx + ".RawTimephasedActualOvertimeWork"),
+                Safe(() => a.RawTimephasedRemainingRegularWork?.ToList(), ctx + ".RawTimephasedRemainingRegularWork"),
+                Safe(() => a.RawTimephasedRemainingOvertimeWork?.ToList(), ctx + ".RawTimephasedRemainingOvertimeWork")
+            };
+            foreach (var p in lists.Where(l => l != null).SelectMany(l => l!))
+            {
+                var hours = ToHours(p.TotalAmount);
+                if (p.Start.HasValue && p.Finish.HasValue && hours > 0) ranges.Add((p.Start.Value, p.Finish.Value, hours.Value));
+            }
+        }
+
+        if (calendar == null || ranges.Count == 0) return (false, null, null);
+
+        var segments = new List<SplitDump>();
+        foreach (var r in ranges.OrderBy(x => x.Start))
+        {
+            var last = segments.Count > 0 ? segments[^1] : null;
+            if (last != null && !HasWorkingDayBetween(calendar, last.Finish!.Value, r.Start))
+            {
+                if (r.Finish > last.Finish) last.Finish = r.Finish;
+                last.WorkHours += r.Hours;
+            }
+            else
+            {
+                segments.Add(new SplitDump { Start = r.Start, Finish = r.Finish, WorkHours = r.Hours });
+            }
+        }
+
+        if (segments.Count <= 1) return (false, null, null);
+
+        var statusDate = Safe(() => _project.ProjectProperties.StatusDate, "ProjectProperties.StatusDate");
+        var allGapsInActuals = statusDate.HasValue && Enumerable.Range(1, segments.Count - 1).All(i => segments[i - 1].Finish <= statusDate.Value);
+        var reason = allGapsInActuals ? "ActualGap" : "Manual";
+        LogSplits(t, reason, segments);
+        return (true, segments, reason);
+    }
+
+    private static bool HasWorkingDayBetween(ProjectCalendar calendar, DateTime from, DateTime to)
+    {
+        for (var d = DateOnly.FromDateTime(from).AddDays(1); d < DateOnly.FromDateTime(to); d = d.AddDays(1))
+        {
+            if (calendar.IsWorkingDate(d)) return true;
+        }
+
+        return false;
+    }
+
+    private void LogSplits(Task t, string reason, List<SplitDump> splits)
+    {
+        if (!_debugSplits) return;
+        Console.WriteLine($"[DEBUG SPLITS] Task {t.UniqueID} \"{t.Name}\" -> {reason}, {splits.Count} segments");
+        foreach (var s in splits) Console.WriteLine($"    {s.Start:yyyy-MM-dd HH:mm} .. {s.Finish:yyyy-MM-dd HH:mm} ({s.WorkHours:F2} h)");
     }
 
     // ---------------------------------------------------------------- Visible columns

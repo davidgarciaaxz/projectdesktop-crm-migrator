@@ -72,6 +72,13 @@ public sealed class LaborCostSetupImporter
         {
             var name = LaborCostIds.ListName(year);
             var found = await _service.FindListAsync(name, ct).ConfigureAwait(false);
+            var concurrent = false;
+            var newListId = LaborCostIds.ListId(year);
+            if (found is null && !dryRun)
+            {
+                found = await CreateOrReuseAsync(() => _service.FindListAsync(name, ct), () => _service.CreateListAsync(newListId, name, year, env, ct), ct).ConfigureAwait(false);
+                concurrent = found is not null;
+            }
             Guid id;
             bool exists;
             if (found is not null)
@@ -81,14 +88,13 @@ public sealed class LaborCostSetupImporter
                 id = found.Id;
                 exists = true;
                 listsReused++;
-                Line($"List {name}", $"Reused {id:D}");
+                Line($"List {name}", concurrent ? $"Reused (created concurrently) {id:D}" : $"Reused {id:D}");
             }
             else
             {
-                id = LaborCostIds.ListId(year);
+                id = newListId;
                 exists = false;
                 listsCreated++;
-                if (!dryRun) await _service.CreateListAsync(id, name, year, env, ct).ConfigureAwait(false);
                 Line($"List {name}", $"{verb} {id:D} (cost, EUR, hour, {year}-01-01 - {year}-12-31)");
             }
             listIds[year] = id;
@@ -109,7 +115,12 @@ public sealed class LaborCostSetupImporter
             var found = await _service.FindProfileAsync(p.Name, ct).ConfigureAwait(false);
             if (found is { } existing) { profileIds[p.Name] = existing; profilesReused++; Line($"Profile {p.Name}", $"Reused {existing:D}"); continue; }
             var id = LaborCostIds.ProfileId(p.Name);
-            if (!dryRun) await _service.CreateProfileAsync(id, p.Name, ct).ConfigureAwait(false);
+            if (!dryRun)
+            {
+                var name = p.Name;
+                var other = await CreateOrReuseAsync(() => _service.FindProfileAsync(name, ct), () => _service.CreateProfileAsync(id, name, ct), ct).ConfigureAwait(false);
+                if (other is { } reusedId) { profileIds[p.Name] = reusedId; profilesReused++; Line($"Profile {p.Name}", $"Reused (created concurrently) {reusedId:D}"); continue; }
+            }
             profileIds[p.Name] = id;
             profilesCreated++;
             Line($"Profile {p.Name}", $"{verb} {id:D}");
@@ -129,14 +140,26 @@ public sealed class LaborCostSetupImporter
                 if (profileId == Guid.Empty) throw new CalendarImportException(ImportExitCodes.Resources, "LaborCosts", $"El perfil '{p.Name}' no tiene id: no se crean líneas con el perfil vacío.");
                 var price = p.PriceByYear[year];
                 var line = existing.FirstOrDefault(l => l.ProfileId == profileId && l.RoleId == role && l.OrganizationalUnitId == unit && l.UnitId == env.HourUnitId);
+                var lineConcurrent = false;
+                var lineId = LaborCostIds.LineId(listId, profileId, role, unit);
+                if (line is null && !dryRun)
+                {
+                    line = await CreateOrReuseAsync(async () => (await _service.ReadLinesAsync(listId, ct).ConfigureAwait(false))
+                        .FirstOrDefault(l => l.ProfileId == profileId && l.RoleId == role && l.OrganizationalUnitId == unit && l.UnitId == env.HourUnitId),
+                        () => _service.CreateLineAsync(lineId, listId, role, unit, profileId, price, env, ct), ct).ConfigureAwait(false);
+                    lineConcurrent = line is not null;
+                }
                 if (line is not null)
                 {
-                    if (line.Price is { } have && Math.Abs(have - price) <= 0.005m) { linesReused++; continue; }
+                    if (line.Price is { } have && Math.Abs(have - price) <= 0.005m)
+                    {
+                        linesReused++;
+                        if (lineConcurrent) Line($"Line {year}", $"Reused (created concurrently) {p.Name}");
+                        continue;
+                    }
                     throw new CalendarImportException(ImportExitCodes.Resources, "LaborCosts",
                         $"La línea de precio de '{LaborCostIds.ListName(year)}' para el perfil '{p.Name}' existe con precio {line.Price?.ToString("0.00", CultureInfo.InvariantCulture) ?? "-"} y el plan pide {price.ToString("0.00", CultureInfo.InvariantCulture)}; no se toca.");
                 }
-                var lineId = LaborCostIds.LineId(listId, profileId, role, unit);
-                if (!dryRun) await _service.CreateLineAsync(lineId, listId, role, unit, profileId, price, env, ct).ConfigureAwait(false);
                 linesCreated++;
                 Line($"Line {year}", $"{verb} {p.Name} = {price.ToString("0.00", CultureInfo.InvariantCulture)} EUR/h");
             }
@@ -154,6 +177,44 @@ public sealed class LaborCostSetupImporter
     }
 
     private void Line(string label, string value) => _out.WriteLine($"      {label,-28}: {value}");
+
+    private const int MaxCreateAttempts = 3;
+
+    /// <summary>
+    /// Crea el registro; si otro proceso lo creó antes (duplicado), espera 1-3 s (creciente por intento), relee con <paramref name="find"/> y devuelve el encontrado.
+    /// Devuelve null si lo ha creado este proceso. Tras 3 intentos sin encontrarlo relanza el último error.
+    /// </summary>
+    private static async Task<T> CreateOrReuseAsync<T>(Func<Task<T>> find, Func<Task> create, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await create().ConfigureAwait(false);
+                return default!;
+            }
+            catch (Exception ex) when (IsDuplicate(ex))
+            {
+                await Task.Delay(Random.Shared.Next(1000, 3001) * attempt, ct).ConfigureAwait(false);
+                var found = await find().ConfigureAwait(false);
+                if (found is not null) return found;
+                if (attempt >= MaxCreateAttempts) throw;
+            }
+        }
+    }
+
+    internal static bool IsDuplicate(Exception? ex)
+    {
+        for (; ex is not null; ex = ex.InnerException)
+        {
+            if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.PreconditionFailed }) return true;
+            var m = ex.Message;
+            if (m.Contains("0x80040237", StringComparison.OrdinalIgnoreCase) || m.Contains("0x80060892", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("already exists", StringComparison.OrdinalIgnoreCase) || m.Contains("Duplicate", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("PreconditionFailed", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(m, @"\b412\b")) return true;
+        }
+        return false;
+    }
 }
 
 /// <summary>Tras importar: coste de trabajo del MPP por tarea frente a msdyn_plannedcost leído de Project Operations (no incluye el material).</summary>
@@ -226,7 +287,16 @@ public sealed class DataverseLaborCostService : ILaborCostService
     private const int PriceCalculationPricePerUnit = 192350000;
     private readonly DataverseClient _client;
 
-    public DataverseLaborCostService(DataverseClient client) => _client = client;
+    private readonly TextWriter _log;
+
+    public DataverseLaborCostService(DataverseClient client, TextWriter? log = null)
+    {
+        _client = client;
+        _log = log ?? Console.Out;
+    }
+
+    private void WarnDuplicates(string what, string name, IEnumerable<Guid?> ids, Guid? used)
+        => _log.WriteLine($"      WARNING: there are {ids.Count()} {what} named '{name}' ({string.Join(", ", ids.Select(x => x?.ToString("D")))}); using the oldest by createdon ({used:D}).");
 
     private static string Quote(string value) => Uri.EscapeDataString($"'{value.Replace("'", "''")}'");
     private static Guid? G(JsonNode? n, string key) => Guid.TryParse(n?[key]?.GetValue<string>(), out var g) ? g : null;
@@ -250,10 +320,10 @@ public sealed class DataverseLaborCostService : ILaborCostService
 
     public async Task<ExistingPriceList?> FindListAsync(string name, CancellationToken ct)
     {
-        var r = await _client.GetAsync($"pricelevels?$select=pricelevelid,name,msdyn_entity,msdyn_begindate,msdyn_enddate&$filter=name eq {Quote(name)}", ct).ConfigureAwait(false);
+        var r = await _client.GetAsync($"pricelevels?$select=pricelevelid,name,msdyn_entity,msdyn_begindate,msdyn_enddate,createdon&$filter=name eq {Quote(name)}&$orderby=createdon asc", ct).ConfigureAwait(false);
         var items = r["value"] as JsonArray ?? [];
-        if (items.Count > 1) throw new CalendarImportException(ImportExitCodes.Resources, "LaborCosts", $"Hay {items.Count} listas de precios llamadas '{name}'.");
         var i = items.FirstOrDefault();
+        if (items.Count > 1) WarnDuplicates("price lists", name, items.Select(x => G(x, "pricelevelid")), G(i, "pricelevelid"));
         return i is null || G(i, "pricelevelid") is not { } id
             ? null
             : new ExistingPriceList(id, name, i["msdyn_entity"]?.GetValue<int>(), i["msdyn_begindate"]?.GetValue<string>(), i["msdyn_enddate"]?.GetValue<string>());
@@ -287,10 +357,11 @@ public sealed class DataverseLaborCostService : ILaborCostService
 
     public async Task<Guid?> FindProfileAsync(string name, CancellationToken ct)
     {
-        var r = await _client.GetAsync($"axz_mppcostrates?$select=axz_mppcostrateid&$filter=axz_name eq {Quote(name)}", ct).ConfigureAwait(false);
+        var r = await _client.GetAsync($"axz_mppcostrates?$select=axz_mppcostrateid,createdon&$filter=axz_name eq {Quote(name)}&$orderby=createdon asc", ct).ConfigureAwait(false);
         var items = r["value"] as JsonArray ?? [];
-        if (items.Count > 1) throw new CalendarImportException(ImportExitCodes.Resources, "LaborCosts", $"Hay {items.Count} perfiles axz_mppcostrate llamados '{name}'.");
-        return G(items.FirstOrDefault(), "axz_mppcostrateid");
+        var used = G(items.FirstOrDefault(), "axz_mppcostrateid");
+        if (items.Count > 1) WarnDuplicates("axz_mppcostrate profiles", name, items.Select(x => G(x, "axz_mppcostrateid")), used);
+        return used;
     }
 
     public async Task CreateProfileAsync(Guid id, string name, CancellationToken ct)

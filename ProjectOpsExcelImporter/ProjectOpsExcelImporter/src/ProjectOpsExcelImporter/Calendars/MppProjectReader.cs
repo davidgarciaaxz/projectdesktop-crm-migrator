@@ -42,6 +42,118 @@ public sealed record MppProject
     public List<MppResource> Resources { get; init; } = [];
     public List<MppResourceAssignment> ResourceAssignments { get; init; } = [];
     public List<MppRateEntry> ResourceRateTables { get; init; } = [];
+    /// <summary>Filas de CustomFieldValues del dump (solo las que tienen EntityType, EntityUniqueId, InternalName y Value).</summary>
+    public List<MppCustomFieldValue> CustomFieldValues { get; init; } = [];
+    /// <summary>Importe "Sábana" (valor de la tarea resumen del proyecto, UID 0) detectado con las palabras por defecto; el orquestador lo recalcula con la configuración.</summary>
+    public decimal? SabanaAmount { get; init; }
+    public string? SabanaField { get; init; }
+    public string? SabanaAlias { get; init; }
+    public List<string> SabanaWarnings { get; init; } = [];
+    public string? SabanaVarianceField { get; init; }
+    public string? SabanaVarianceAlias { get; init; }
+    /// <summary>Valor de la variación en el MPP (UID 0); solo para el log: Project Operations la calcula.</summary>
+    public decimal? SabanaVarianceMpp { get; init; }
+    /// <summary>InternalName de todos los candidatos Sábana cuando hay más de uno (ambigüedad); vacío en el resto.</summary>
+    public List<string> SabanaAmbiguousFields { get; init; } = [];
+}
+
+/// <summary>Una fila de CustomFieldValues: valor de un campo personalizado para una entidad (tarea, recurso...).</summary>
+public sealed record MppCustomFieldValue(string EntityType, int EntityUniqueId, string InternalName, string? Alias, decimal? Value);
+
+/// <summary>Resultado de la detección del importe Sábana en el MPP (sin Dataverse).</summary>
+public sealed record MppSabanaInfo(
+    decimal? Amount, string? Field, string? Alias, IReadOnlyList<string> Warnings, string? VarianceField, string? VarianceAlias, decimal? VarianceMpp,
+    IReadOnlyList<string> AmbiguousFields);
+
+/// <summary>Normalización y comparación de las palabras clave de los alias Sábana / variación.</summary>
+public static class SabanaKeywords
+{
+    public static readonly string[] DefaultAlias = ["sabana"];
+    public static readonly string[] DefaultVariance = ["variac", "vs", "respecto"];
+
+    /// <summary>Minúsculas, sin tildes (NFD sin marcas diacríticas) y sin espacios en los extremos.</summary>
+    public static string Normalize(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var decomposed = text.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+        return sb.ToString().Normalize(System.Text.NormalizationForm.FormC).Trim();
+    }
+
+    /// <summary>True si el alias normalizado contiene alguna palabra: las de 3 letras o menos como palabra completa; las demás como subcadena.</summary>
+    public static bool ContainsAny(string normalizedAlias, IEnumerable<string> keywords)
+    {
+        foreach (var raw in keywords)
+        {
+            var word = Normalize(raw);
+            if (word.Length == 0) continue;
+            if (word.Length > 3)
+            {
+                if (normalizedAlias.Contains(word, StringComparison.Ordinal)) return true;
+                continue;
+            }
+            for (var index = normalizedAlias.IndexOf(word, StringComparison.Ordinal); index >= 0; index = normalizedAlias.IndexOf(word, index + 1, StringComparison.Ordinal))
+            {
+                var before = index == 0 || !char.IsLetterOrDigit(normalizedAlias[index - 1]);
+                var end = index + word.Length;
+                var after = end >= normalizedAlias.Length || !char.IsLetterOrDigit(normalizedAlias[end]);
+                if (before && after) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Detecta el campo Sábana (Task, InternalName "Cost*", alias con palabra Sábana y sin palabra de variación) y el de variación (mismo criterio
+    /// pero con palabra de variación). El importe es el valor de la fila de la tarea resumen del proyecto (UID 0).
+    /// </summary>
+    public static MppSabanaInfo Detect(IReadOnlyList<MppCustomFieldValue> rows, IReadOnlyList<string> aliasKeywords, IReadOnlyList<string> varianceKeywords)
+    {
+        var sabanaRows = new List<MppCustomFieldValue>();
+        var varianceRows = new List<MppCustomFieldValue>();
+        foreach (var row in rows)
+        {
+            if (!row.EntityType.Equals("Task", StringComparison.OrdinalIgnoreCase) || !row.InternalName.StartsWith("Cost", StringComparison.OrdinalIgnoreCase)) continue;
+            var alias = Normalize(row.Alias);
+            if (!ContainsAny(alias, aliasKeywords)) continue;
+            (ContainsAny(alias, varianceKeywords) ? varianceRows : sabanaRows).Add(row);
+        }
+
+        var warnings = new List<string>();
+        var fields = sabanaRows.Select(r => r.InternalName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        string? field = null, alias2 = null;
+        decimal? amount = null;
+        var ambiguous = new List<string>();
+        if (fields.Count > 1)
+        {
+            ambiguous.AddRange(fields);
+            warnings.Add($"Several MPP fields look like the Sabana amount ({string.Join(", ", fields)}); none was used.");
+        }
+        else if (fields.Count == 1)
+        {
+            field = fields[0];
+            var fieldRows = sabanaRows.Where(r => r.InternalName.Equals(field, StringComparison.OrdinalIgnoreCase)).ToList();
+            alias2 = fieldRows[0].Alias;
+            amount = fieldRows.FirstOrDefault(r => r.EntityUniqueId == 0)?.Value is { } v && v != 0m ? v : null;
+            var others = fieldRows.Where(r => r.EntityUniqueId != 0 && r.Value is { } x && x != 0m).Select(r => r.EntityUniqueId).Distinct().OrderBy(u => u).ToList();
+            if (others.Count > 0)
+                warnings.Add($"{others.Count} task(s) have a value in the Sabana field {field}: UniqueID {string.Join(", ", others.Take(10))}{(others.Count > 10 ? ", ..." : string.Empty)}.");
+        }
+
+        var varianceFields = varianceRows.Select(r => r.InternalName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        string? varianceField = null, varianceAlias = null;
+        decimal? varianceValue = null;
+        if (varianceFields.Count == 1)
+        {
+            varianceField = varianceFields[0];
+            var fieldRows = varianceRows.Where(r => r.InternalName.Equals(varianceField, StringComparison.OrdinalIgnoreCase)).ToList();
+            varianceAlias = fieldRows[0].Alias;
+            varianceValue = fieldRows.FirstOrDefault(r => r.EntityUniqueId == 0)?.Value;
+        }
+        return new MppSabanaInfo(amount, field, alias2, warnings, varianceField, varianceAlias, varianceValue, ambiguous);
+    }
 }
 
 /// <summary>Un recurso de Resources[]: identidad y tipo. La tarifa estándar se lee SOLO para el informe de roles; nunca se envía a Project Operations.</summary>
@@ -135,6 +247,10 @@ public sealed record MppTask
     public string? DurationUnits { get; init; }
     /// <summary>PercentComplete del MPP (0-100). Solo lo usa assignment-work-test; la importación no lo envía.</summary>
     public decimal? PercentComplete { get; init; }
+    /// <summary>ActualStart del MPP: solo la fecha (yyyy-MM-dd), sin conversión de zona horaria. Lo usa --progresspm.</summary>
+    public DateOnly? ActualStart { get; init; }
+    /// <summary>ActualFinish del MPP: solo la fecha (yyyy-MM-dd), sin conversión de zona horaria. Lo usa --progresspm.</summary>
+    public DateOnly? ActualFinish { get; init; }
     /// <summary>Calendario propio de la tarea (null si no tiene).</summary>
     public int? CalendarUniqueId { get; init; }
     public bool IgnoreResourceCalendar { get; init; }
@@ -166,17 +282,30 @@ public static class MppProjectReader
     public const string PropFinish = "ProjectProperties.FinishDate";
     public const string PropDefaultCalendar = "ProjectProperties.DefaultCalendarUniqueID";
 
-    public static MppProject ReadFile(string path) => Parse(File.ReadAllText(path));
+    public static MppProject ReadFile(string path, IReadOnlyList<string>? sabanaAliasKeywords = null, IReadOnlyList<string>? sabanaVarianceKeywords = null)
+        => Parse(File.ReadAllText(path), sabanaAliasKeywords, sabanaVarianceKeywords);
 
-    public static MppProject Parse(string json)
+    /// <summary>Las listas de palabras Sábana / variación vienen de la configuración; null = valores por defecto. El lector no lee configuración global.</summary>
+    public static MppProject Parse(string json, IReadOnlyList<string>? sabanaAliasKeywords = null, IReadOnlyList<string>? sabanaVarianceKeywords = null)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             var props = ReadProperties(root);
+            var customFields = Array(root, "CustomFieldValues").Select(ReadCustomFieldValue).OfType<MppCustomFieldValue>().ToList();
+            var sabana = SabanaKeywords.Detect(customFields, sabanaAliasKeywords ?? SabanaKeywords.DefaultAlias, sabanaVarianceKeywords ?? SabanaKeywords.DefaultVariance);
             return new MppProject
             {
+                CustomFieldValues = customFields,
+                SabanaAmount = sabana.Amount,
+                SabanaField = sabana.Field,
+                SabanaAlias = sabana.Alias,
+                SabanaWarnings = sabana.Warnings.ToList(),
+                SabanaVarianceField = sabana.VarianceField,
+                SabanaVarianceAlias = sabana.VarianceAlias,
+                SabanaVarianceMpp = sabana.VarianceMpp,
+                SabanaAmbiguousFields = sabana.AmbiguousFields.ToList(),
                 Title = props.GetValueOrDefault(PropTitle) is { ValueKind: JsonValueKind.String } t ? t.GetString() : null,
                 ProjectGuid = props.GetValueOrDefault(PropGuid) is { ValueKind: JsonValueKind.String } g && Guid.TryParse(g.GetString(), out var projectGuid) ? projectGuid : null,
                 StartDate = ToDateTime(props.GetValueOrDefault(PropStart)),
@@ -217,6 +346,19 @@ public static class MppProjectReader
             if (task.TryGetProperty("Finish", out var f) && ToDateTime(f) is { } d && (max is null || d > max)) max = d;
         }
         return max;
+    }
+
+    private static MppCustomFieldValue? ReadCustomFieldValue(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object || Str(e, "EntityType") is not { } type || Str(e, "InternalName") is not { } name
+            || !e.TryGetProperty("EntityUniqueId", out var uid) || ToInt(uid) is not { } uniqueId) return null;
+        decimal? value = null;
+        if (e.TryGetProperty("Value", out var v))
+        {
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var d)) value = d;
+            else if (v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)) value = parsed;
+        }
+        return new MppCustomFieldValue(type, uniqueId, name, Str(e, "Alias"), value);
     }
 
     private static MppCalendar ReadCalendar(JsonElement c) => new(
@@ -285,6 +427,8 @@ public static class MppProjectReader
             DurationValue = durationValue,
             DurationUnits = durationUnits,
             PercentComplete = t.TryGetProperty("PercentComplete", out var pc) && pc.ValueKind == JsonValueKind.Number && pc.TryGetDecimal(out var pcValue) ? pcValue : null,
+            ActualStart = DatePart(t, "ActualStart"),
+            ActualFinish = DatePart(t, "ActualFinish"),
             Notes = Str(t, "Notes"),
             CalendarUniqueId = Int(t, "CalendarUniqueId"),
             IgnoreResourceCalendar = Bool(t, "IgnoreResourceCalendar"),
@@ -424,6 +568,14 @@ public static class MppProjectReader
     private static DateOnly? Date(JsonElement p, string name)
         => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
            && DateOnly.TryParse(v.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    /// <summary>Solo los 10 primeros caracteres (yyyy-MM-dd) de un texto de fecha; sin zona horaria ni conversión. Ausente, vacío o no parseable: null.</summary>
+    internal static DateOnly? DatePart(JsonElement p, string name)
+        => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? ParseDatePart(v.GetString()) : null;
+
+    internal static DateOnly? ParseDatePart(string? text)
+        => !string.IsNullOrWhiteSpace(text) && text.Trim() is { Length: >= 10 } t
+           && DateOnly.TryParseExact(t[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     private static int? ToInt(JsonElement v) => v.ValueKind switch
     {

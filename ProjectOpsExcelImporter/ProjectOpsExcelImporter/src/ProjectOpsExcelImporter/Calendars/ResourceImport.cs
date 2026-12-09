@@ -467,13 +467,17 @@ public sealed class ProjectResourceImporter
         var existingAssignments = await _resources.GetExistingAssignmentIdsAsync(projectId, ct).ConfigureAwait(false);
         var pending = assignments.Where(a => !existingAssignments.Contains(a.AssignmentId)).ToList();
         var created = 0;
+        var batchNumber = 0;
+        var batchTotal = (pending.Count + _settings.TaskBatchSize - 1) / _settings.TaskBatchSize;
         foreach (var batch in pending.Chunk(_settings.TaskBatchSize))
         {
+            batchNumber++;
             await PssOperationSets.SendWithDuplicateRetryAsync<PlannedAssignment>(batch, async part =>
             {
                 await _resources.CreateAssignmentsAsync(projectId, part.Select(a => ResourceEntityBuilder.Assignment(a, projectId, teamIds[a.Resource.Source.UniqueId].Id)).ToList(), ct).ConfigureAwait(false);
                 await _resources.WaitForAssignmentAsync(part[^1].AssignmentId, ct).ConfigureAwait(false);
-            }, () => _resources.GetExistingAssignmentIdsAsync(projectId, ct), a => a.AssignmentId, message => Line("WARNING", message)).ConfigureAwait(false);
+            }, () => _resources.GetExistingAssignmentIdsAsync(projectId, ct), a => a.AssignmentId, message => Line("WARNING", message),
+                _out, _delay, ct, $"Batch {batchNumber}/{batchTotal}").ConfigureAwait(false);
             foreach (var a in batch) state.CreatedAssignments.Add(a.AssignmentId);
             created += batch.Length;
             save();
@@ -936,7 +940,11 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
     private static decimal? ToDecimal(JsonNode? node)
         => node is JsonValue v ? (v.TryGetValue<decimal>(out var d) ? d : v.TryGetValue<double>(out var x) ? (decimal)x : null) : null;
 
-    public async Task UpdateTaskEffortAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Hours)> updates, CancellationToken ct)
+    public Task UpdateTaskEffortAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Hours)> updates, CancellationToken ct)
+        => PssBusyRetry.RunAsync(_ => UpdateTaskEffortOnceAsync(projectId, updates, ct), "Effort", null, null, ct);
+
+    // Bloque completo (OperationSet nuevo + PssUpdateV2 + Execute + espera); PssBusyRetry lo repite entero si el proyecto está ocupado.
+    private async Task UpdateTaskEffortOnceAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Hours)> updates, CancellationToken ct)
     {
         var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
         {
@@ -972,7 +980,10 @@ public sealed class DataverseProjectResourceService : IProjectResourceService
         }
     }
 
-    public async Task UpdateTaskProgressAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Percent)> updates, CancellationToken ct)
+    public Task UpdateTaskProgressAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Percent)> updates, CancellationToken ct)
+        => PssBusyRetry.RunAsync(_ => UpdateTaskProgressOnceAsync(projectId, updates, ct), "Progress", null, null, ct);
+
+    private async Task UpdateTaskProgressOnceAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Percent)> updates, CancellationToken ct)
     {
         var operationSet = await _client.PostActionAsync("msdyn_CreateOperationSetV1", new JsonObject
         {

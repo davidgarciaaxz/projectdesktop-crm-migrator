@@ -53,8 +53,30 @@ public sealed class ProjectCalendarResolver
 
 public sealed class ProjectWorkWeekImporter
 {
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)];
     private readonly IProjectCalendarRepository _repository;
-    public ProjectWorkWeekImporter(IProjectCalendarRepository repository) => _repository = repository;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+
+    public ProjectWorkWeekImporter(IProjectCalendarRepository repository, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        _repository = repository;
+        _delay = delay ?? Task.Delay;
+    }
+
+    /// <summary>WorkWeeks aún no aplicadas (o todas si no se sabe cuál falló), con nombre y rango de fechas.</summary>
+    private static string DescribePending(IReadOnlyList<NormalizedWorkWeek> workWeeks, CalendarImportState state)
+    {
+        var pending = workWeeks.Where(w => !state.AppliedWorkWeekKeys.Contains(w.Key)).ToList();
+        if (pending.Count == 0) pending = workWeeks.ToList();
+        return string.Join("; ", pending.Select(w => $"'{w.Name}' ({w.From:yyyy-MM-dd}..{w.To:yyyy-MM-dd})"));
+    }
+
+    private static string Summarize(string? text)
+    {
+        var line = (text ?? string.Empty).Split('\n', 2)[0].Trim();
+        if (string.IsNullOrWhiteSpace(line)) return "(sin detalle del servicio)";
+        return line.Length > 200 ? line[..200] + "..." : line;
+    }
 
     /// <summary>
     /// Aplica WorkWeeks usando la implementación moderna de Fase 1b (orquestación completa con verificación).
@@ -79,19 +101,31 @@ public sealed class ProjectWorkWeekImporter
 
         try
         {
-            var result = await _repository.ApplyWorkWeeksAsync(
-                projectId,
-                projectCalendarId,
-                baseCalendar,
-                projectStartDate,
-                projectEndDate,
-                workWeeks,
-                state.AppliedWorkWeekKeys,  // Pasar keys de WorkWeeks que ya fueron aplicadas
-                timeZoneCode,
-                output,
-                verbose,
-                saveState,
-                cancellationToken).ConfigureAwait(false);
+            // Con verificación fallida se reintenta (5, 10 y 20 s). Cada llamada relee y reutiliza lo ya aplicado (AppliedWorkWeekKeys), sin duplicar.
+            ApplyWorkWeeksResult result;
+            var retry = 0;
+            while (true)
+            {
+                result = await _repository.ApplyWorkWeeksAsync(
+                    projectId,
+                    projectCalendarId,
+                    baseCalendar,
+                    projectStartDate,
+                    projectEndDate,
+                    workWeeks,
+                    state.AppliedWorkWeekKeys,  // Pasar keys de WorkWeeks que ya fueron aplicadas
+                    timeZoneCode,
+                    output,
+                    verbose,
+                    saveState,
+                    cancellationToken).ConfigureAwait(false);
+                if (!result.VerificationFailed || retry >= RetryDelays.Length) break;
+
+                output.WriteLine($"      Retry       : {DescribePending(workWeeks, state)} attempt {retry + 1}/{RetryDelays.Length} after {Summarize(result.VerificationMessage)}");
+                await _delay(RetryDelays[retry], cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                retry++;
+            }
 
             // Mapear resultado de ApplyWorkWeeksResult a counters
             counters.Created = result.AppliedSlicesCount;
@@ -99,7 +133,8 @@ public sealed class ProjectWorkWeekImporter
             counters.Failed = result.VerificationFailed ? 1 : 0;
 
             if (result.VerificationFailed)
-                throw new CalendarImportException(ImportExitCodes.WorkWeeks, "WorkWeeks", $"Verificación fallida: {result.VerificationMessage}");
+                throw new CalendarImportException(ImportExitCodes.WorkWeeks, "WorkWeeks",
+                    $"Verificación fallida en WorkWeek {DescribePending(workWeeks, state)} tras {retry} reintentos: {result.VerificationMessage}");
 
             // Actualizar state con WorkWeeks aplicadas
             foreach (var ww in workWeeks)

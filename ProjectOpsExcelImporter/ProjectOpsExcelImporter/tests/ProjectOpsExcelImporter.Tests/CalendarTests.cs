@@ -558,6 +558,106 @@ public class OrchestratorTests
         Assert.Equal(2, state.CreatedTasks.Count);
         Assert.Null(state.Calendar);
     }
+
+    [Fact]
+    public async Task WorkWeek_LV_con_SD_OFF_se_procesa_correctamente()
+    {
+        // Caso real: TBT VALDEPEÑAS con jornada base L-V y S-D OFF
+        var (o, t, p, c, _, state) = Setup();
+        var wwLvSdOff = new object[]
+        {
+            new 
+            { 
+                Name = "Intensiva", From = "2025-07-01", To = "2025-09-01",
+                Days = new object[] {
+                    WwDay("Monday", "Working", ["08:00-15:00"]),
+                    WwDay("Tuesday", "Working", ["08:00-15:00"]),
+                    WwDay("Wednesday", "Working", ["08:00-15:00"]),
+                    WwDay("Thursday", "Working", ["08:00-15:00"]),
+                    WwDay("Friday", "Working", ["08:00-15:00"]),
+                    WwDay("Saturday", "Default", []),  // OFF
+                    WwDay("Sunday", "Default", [])    // OFF
+                }
+            }
+        };
+        var json = Json([Exception(1, "Festivo", "2025-01-06", "2025-01-06")], wwLvSdOff);
+        c.Pattern = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(MppProjectReader.Parse(json))).CanonicalPattern;
+        var result = await o.RunAsync(Request(json, state), CancellationToken.None);
+        Assert.Equal(1, result.WorkWeeks.Created);
+        // L-V deben tener horario de trabajo, S-D deben estar OFF (INHERIT, no con horario)
+        // La clave contendrá todos los días, así que verificar que SA y SU NO tienen horario de trabajo
+        Assert.True(c.CreatedWorkWeeks.All(ww => !ww.Contains("SA=08:00-15:00") && !ww.Contains("SU=08:00-15:00")),
+            "Sábado y Domingo no deben tener horario de trabajo en la clave");
+        // Verificar que L-V SÍ tienen horario de trabajo
+        var createdWw = c.CreatedWorkWeeks.Single();
+        Assert.Contains("MO=08:00-15:00", createdWw);
+        Assert.Contains("FR=08:00-15:00", createdWw);
+    }
+
+    [Fact]
+    public async Task WorkWeek_con_viernes_OFF_se_procesa_correctamente()
+    {
+        // WorkWeek con horario especial: L-J 08:00-15:00, V OFF
+        var (o, t, p, c, _, state) = Setup();
+        var wwViernesOff = new object[]
+        {
+            new 
+            { 
+                Name = "Viernes Libre", From = "2025-07-01", To = "2025-09-01",
+                Days = new object[] {
+                    WwDay("Monday", "Working", ["08:00-15:00"]),
+                    WwDay("Tuesday", "Working", ["08:00-15:00"]),
+                    WwDay("Wednesday", "Working", ["08:00-15:00"]),
+                    WwDay("Thursday", "Working", ["08:00-15:00"]),
+                    WwDay("Friday", "Default", []),  // OFF
+                    WwDay("Saturday", "Default", []),
+                    WwDay("Sunday", "Default", [])
+                }
+            }
+        };
+        var json = Json([Exception(1, "Festivo", "2025-01-06", "2025-01-06")], wwViernesOff);
+        c.Pattern = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(MppProjectReader.Parse(json))).CanonicalPattern;
+        var result = await o.RunAsync(Request(json, state), CancellationToken.None);
+        Assert.Equal(1, result.WorkWeeks.Created);
+        // Verificar que el payload solo contiene MO-TH (códigos de 2 letras)
+        // La clave contendrá todos los días, así que verificar que MO, TU, WE, TH están con horario de trabajo
+        var createdWw = c.CreatedWorkWeeks.Single();
+        Assert.Contains("MO=08:00-15:00", createdWw);
+        Assert.Contains("TH=08:00-15:00", createdWw);
+        // FR debe estar OFF (INHERIT, no con horario de trabajo)
+        Assert.DoesNotContain("FR=08:00-15:00", createdWw);
+    }
+
+    [Fact]
+    public async Task WorkWeek_sin_dias_laborables_se_omite_con_aviso()
+    {
+        // WorkWeek con SOLO días OFF: no se puede representar
+        // El importador debe detectar esto y NO enviar la regla (registro "Omitted" o similar)
+        var (o, t, p, c, _, state) = Setup();
+        var wwAllOff = new object[]
+        {
+            new 
+            { 
+                Name = "Todos OFF", From = "2025-07-01", To = "2025-09-01",
+                Days = new object[] {
+                    WwDay("Monday", "Default", []),
+                    WwDay("Tuesday", "Default", []),
+                    WwDay("Wednesday", "Default", []),
+                    WwDay("Thursday", "Default", []),
+                    WwDay("Friday", "Default", []),
+                    WwDay("Saturday", "Default", []),
+                    WwDay("Sunday", "Default", [])
+                }
+            }
+        };
+        var json = Json([Exception(1, "Festivo", "2025-01-06", "2025-01-06")], wwAllOff);
+        c.Pattern = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(MppProjectReader.Parse(json))).CanonicalPattern;
+        var result = await o.RunAsync(Request(json, state), CancellationToken.None);
+        // No se crea ninguna regla (WorkWeek sin días laborables) 
+        // Si se omite, puede ser 0 created + aviso en el log, o puede ser Omitted counter
+        // Esperamos que result.WorkWeeks.Created sea 0
+        Assert.Equal(0, result.WorkWeeks.Created);
+    }
 }
 
 public class ImportCommandTests

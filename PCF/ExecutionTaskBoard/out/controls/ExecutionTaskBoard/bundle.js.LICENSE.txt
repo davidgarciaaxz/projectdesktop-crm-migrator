@@ -1,9 +1,0 @@
-/*! @e965/xlsx */
-
-/*! sheetjs (C) 2013-present SheetJS -- http://sheetjs.com */
-
-/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
-
-/*!**************************************************!*\
-  !*** ./ExecutionTaskBoard/index.ts + 45 modules ***!
-  \**************************************************/

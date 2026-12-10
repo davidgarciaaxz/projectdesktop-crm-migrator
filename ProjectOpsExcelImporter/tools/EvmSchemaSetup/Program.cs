@@ -13,10 +13,12 @@ internal static class Program
 
         string? solution = null;
         bool dryRun = false;
+        bool fixLabels = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--solution" && i + 1 < args.Length) solution = args[++i];
             else if (args[i] == "--dry-run") dryRun = true;
+            else if (args[i] == "--fix-labels") fixLabels = true;
         }
 
         if (string.IsNullOrWhiteSpace(solution))
@@ -41,8 +43,9 @@ internal static class Program
                 return 1;
             }
 
+            Labels.Init(client);
             int optionPrefix = ReadPublisher(client, solution);
-            SchemaSetup setup = new(client, solution, optionPrefix, dryRun);
+            SchemaSetup setup = new(client, solution, optionPrefix, dryRun, fixLabels);
             return setup.Run();
         }
         catch (Exception ex)

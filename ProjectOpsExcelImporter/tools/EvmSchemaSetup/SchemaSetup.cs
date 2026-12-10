@@ -5,7 +5,7 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace EvmSchemaSetup;
 
-internal sealed class SchemaSetup
+internal sealed partial class SchemaSetup
 {
     private const string Entity = "axz_evmopeningbalance";
     private const string ProjectEntity = "msdyn_project";
@@ -14,20 +14,24 @@ internal sealed class SchemaSetup
     private readonly string _solution;
     private readonly int _optionPrefix;
     private readonly bool _dryRun;
+    private readonly bool _fixLabels;
     private int _created;
     private int _skipped;
     private int _errors;
 
-    public SchemaSetup(IOrganizationService service, string solution, int optionPrefix, bool dryRun)
+    public SchemaSetup(IOrganizationService service, string solution, int optionPrefix, bool dryRun, bool fixLabels)
     {
         _service = service;
         _solution = solution;
         _optionPrefix = optionPrefix;
         _dryRun = dryRun;
+        _fixLabels = fixLabels;
     }
 
     public int Run()
     {
+        if (_fixLabels) return RunFixLabels();
+
         CreateTable();
         CreateLookups();
         CreateColumns(Entity, OpeningBalanceColumns());
@@ -51,14 +55,14 @@ internal sealed class SchemaSetup
                 RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
                 MaxLength = 400,
                 FormatName = StringFormatName.Text,
-                DisplayName = L("Nombre")
+                DisplayName = L("axz_name")
             };
             EntityMetadata metadata = new()
             {
                 SchemaName = Entity,
-                DisplayName = L("Saldo inicial EVM"),
-                DisplayCollectionName = L("Saldos iniciales EVM"),
-                Description = L("Coste real (AC) de partida por tarea a la fecha de corte, para proyectos migrados desde MPP"),
+                DisplayName = L("entity.name"),
+                DisplayCollectionName = L("entity.collection"),
+                Description = L("entity.description"),
                 OwnershipType = OwnershipTypes.UserOwned,
                 IsAuditEnabled = new BooleanManagedProperty(true)
             };
@@ -75,13 +79,13 @@ internal sealed class SchemaSetup
 
     private void CreateLookups()
     {
-        CreateLookup("axz_projectid", "Proyecto", AttributeRequiredLevel.ApplicationRequired, ProjectEntity, "msdyn_projectid",
+        CreateLookup("axz_projectid", AttributeRequiredLevel.ApplicationRequired, ProjectEntity, "msdyn_projectid",
             "axz_msdyn_project_axz_evmopeningbalance_projectid", CascadeType.Cascade);
-        CreateLookup("axz_projecttaskid", "Tarea", AttributeRequiredLevel.None, "msdyn_projecttask", "msdyn_projecttaskid",
+        CreateLookup("axz_projecttaskid", AttributeRequiredLevel.None, "msdyn_projecttask", "msdyn_projecttaskid",
             "axz_msdyn_projecttask_axz_evmopeningbalance_projecttaskid", CascadeType.RemoveLink);
     }
 
-    private void CreateLookup(string name, string label, AttributeRequiredLevel level, string target, string targetKey,
+    private void CreateLookup(string name, AttributeRequiredLevel level, string target, string targetKey,
         string relationship, CascadeType deleteBehavior)
     {
         Step($"columna {Entity}.{name} (lookup -> {target})", () => AttributeExists(Entity, name), () =>
@@ -107,7 +111,7 @@ internal sealed class SchemaSetup
                 Lookup = new LookupAttributeMetadata
                 {
                     SchemaName = name,
-                    DisplayName = L(label),
+                    DisplayName = L(name),
                     RequiredLevel = Required(level)
                 },
                 SolutionUniqueName = _solution
@@ -143,7 +147,7 @@ internal sealed class SchemaSetup
                 EntityKey = new EntityKeyMetadata
                 {
                     SchemaName = keyName,
-                    DisplayName = L("Proyecto y tarea MPP"),
+                    DisplayName = L("key.project_task"),
                     KeyAttributes = new[] { "axz_projectid", "axz_mpptaskuniqueid" }
                 },
                 SolutionUniqueName = _solution
@@ -180,18 +184,18 @@ internal sealed class SchemaSetup
     {
         return new List<AttributeMetadata>
         {
-            Int("axz_mpptaskuniqueid", "Id. único MPP", AttributeRequiredLevel.ApplicationRequired),
-            Str("axz_outlinenumber", "Número de esquema", 100),
-            Str("axz_taskname", "Nombre de tarea", 400),
-            Money("axz_actualcost", "Coste real total", AttributeRequiredLevel.ApplicationRequired),
-            Money("axz_actuallaborcost", "Coste real mano de obra", AttributeRequiredLevel.None),
-            Money("axz_actualmaterialcost", "Coste real material", AttributeRequiredLevel.None),
-            Money("axz_actualfixedcost", "Coste real fijo", AttributeRequiredLevel.None),
-            Dec("axz_actualwork", "Trabajo real (h)", 1000000000m),
-            Dec("axz_percentcomplete", "% completado al corte", 100m),
-            Date("axz_cutoffdate", "Fecha de corte", AttributeRequiredLevel.ApplicationRequired, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly),
+            Int("axz_mpptaskuniqueid", AttributeRequiredLevel.ApplicationRequired),
+            Str("axz_outlinenumber", 100),
+            Str("axz_taskname", 400),
+            Money("axz_actualcost", AttributeRequiredLevel.ApplicationRequired),
+            Money("axz_actuallaborcost", AttributeRequiredLevel.None),
+            Money("axz_actualmaterialcost", AttributeRequiredLevel.None),
+            Money("axz_actualfixedcost", AttributeRequiredLevel.None),
+            Dec("axz_actualwork", 1000000000m),
+            Dec("axz_percentcomplete", 100m),
+            Date("axz_cutoffdate", AttributeRequiredLevel.ApplicationRequired, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly),
             Source(),
-            Str("axz_sourcefile", "Fichero origen", 400)
+            Str("axz_sourcefile", 400)
         };
     }
 
@@ -199,10 +203,9 @@ internal sealed class SchemaSetup
     {
         return new List<AttributeMetadata>
         {
-            Date("axz_evmopeningdate", "Fecha inicio EVM", AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly),
-            Date("axz_evmignoreactualsuntil", "Ignorar actuals hasta", AttributeRequiredLevel.None, DateTimeFormat.DateAndTime,
-                DateTimeBehavior.TimeZoneIndependent),
-            Money("axz_evmopeningactualcost", "Saldo inicial AC (control)", AttributeRequiredLevel.None)
+            Date("axz_evmopeningdate", AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly),
+            Date("axz_evmignoreactualsuntil", AttributeRequiredLevel.None, DateTimeFormat.DateAndTime, DateTimeBehavior.TimeZoneIndependent),
+            Money("axz_evmopeningactualcost", AttributeRequiredLevel.None)
         };
     }
 
@@ -212,7 +215,7 @@ internal sealed class SchemaSetup
         return new PicklistAttributeMetadata
         {
             SchemaName = "axz_source",
-            DisplayName = L("Origen"),
+            DisplayName = L("axz_source"),
             RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
             DefaultFormValue = first,
             OptionSet = new OptionSetMetadata
@@ -221,36 +224,36 @@ internal sealed class SchemaSetup
                 OptionSetType = OptionSetType.Picklist,
                 Options =
                 {
-                    new OptionMetadata(L("Migración MPP"), first),
-                    new OptionMetadata(L("Ajuste manual"), first + 1)
+                    new OptionMetadata(L("axz_source.first"), first),
+                    new OptionMetadata(L("axz_source.second"), first + 1)
                 }
             }
         };
     }
 
-    private static AttributeMetadata Str(string name, string label, int maxLength) => new StringAttributeMetadata
+    private static AttributeMetadata Str(string name, int maxLength) => new StringAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(label),
+        DisplayName = L(name),
         RequiredLevel = Required(AttributeRequiredLevel.None),
         MaxLength = maxLength,
         FormatName = StringFormatName.Text
     };
 
-    private static AttributeMetadata Int(string name, string label, AttributeRequiredLevel level) => new IntegerAttributeMetadata
+    private static AttributeMetadata Int(string name, AttributeRequiredLevel level) => new IntegerAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(label),
+        DisplayName = L(name),
         RequiredLevel = Required(level),
         Format = IntegerFormat.None,
         MinValue = 0,
         MaxValue = int.MaxValue
     };
 
-    private static AttributeMetadata Money(string name, string label, AttributeRequiredLevel level) => new MoneyAttributeMetadata
+    private static AttributeMetadata Money(string name, AttributeRequiredLevel level) => new MoneyAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(label),
+        DisplayName = L(name),
         RequiredLevel = Required(level),
         MinValue = -1000000000,
         MaxValue = 1000000000,
@@ -258,21 +261,21 @@ internal sealed class SchemaSetup
         PrecisionSource = 0
     };
 
-    private static AttributeMetadata Dec(string name, string label, decimal max) => new DecimalAttributeMetadata
+    private static AttributeMetadata Dec(string name, decimal max) => new DecimalAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(label),
+        DisplayName = L(name),
         RequiredLevel = Required(AttributeRequiredLevel.None),
         Precision = 2,
         MinValue = 0m,
         MaxValue = max
     };
 
-    private static AttributeMetadata Date(string name, string label, AttributeRequiredLevel level, DateTimeFormat format,
+    private static AttributeMetadata Date(string name, AttributeRequiredLevel level, DateTimeFormat format,
         DateTimeBehavior behavior) => new DateTimeAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(label),
+        DisplayName = L(name),
         RequiredLevel = Required(level),
         Format = format,
         DateTimeBehavior = behavior
@@ -280,7 +283,7 @@ internal sealed class SchemaSetup
 
     // ---------- Utilidades ----------
 
-    private static Label L(string text) => new(text, 1033);
+    private static Label L(string key) => Labels.Make(key);
 
     private static AttributeRequiredLevelManagedProperty Required(AttributeRequiredLevel level) => new(level);
 

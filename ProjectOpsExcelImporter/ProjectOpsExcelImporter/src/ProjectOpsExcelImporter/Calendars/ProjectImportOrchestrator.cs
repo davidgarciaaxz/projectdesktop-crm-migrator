@@ -642,7 +642,7 @@ public sealed class ProjectImportOrchestrator
                 var resourceService = _resources ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "CalendarImport.ImportResources=true pero no hay servicio de recursos configurado.");
                 var taskService = _tasks ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "La fase de recursos necesita el servicio de tareas.");
                 _out.WriteLine();
-                _out.WriteLine("[Resources] Generic project team members (one per used Work resource, shared generic resource), role, resourcing unit and assignments (no work, units, rates, costs or resource calendars)");
+                _out.WriteLine("[Resources] Generic project team members (one per used Work resource, shared generic resource), role, resourcing unit and assignments");
                 resourceImporter = new ProjectResourceImporter(resourceService, taskService, _settings, _out, _delay) { CostRateProfiles = laborProfiles };
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
                 try { await resourceImporter.RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken).ConfigureAwait(false); }
@@ -738,8 +738,16 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine();
             if (_settings.ImportResources)
             {
-                _out.WriteLine("Import stopped after the Resources and Assignments phase.");
-                _out.WriteLine("No Work, Units, Rates, Costs, Actuals, Progress, Resource Calendars, bookable resources or Material resources were imported.");
+                var optionalPhases = new (string Name, bool Run)[]
+                {
+                    ("WorkWeeks", _settings.ApplyWorkWeeks), ("Dependencies", _settings.ImportDependencies), ("Work", _settings.ImportWork),
+                    ("Labor costs", _settings.ImportLaborCosts), ("PM progress", _settings.ImportPmProgress), ("EVM baseline", evmFile is not null),
+                    ("EVM opening", evmActuals is not null), ("Materials", _settings.ImportMaterials), ("Labor adjust", _settings.ImportLaborAdjust),
+                };
+                var phasesRun = string.Join(", ", optionalPhases.Where(p => p.Run).Select(p => p.Name));
+                var phasesSkipped = string.Join(", ", optionalPhases.Where(p => !p.Run).Select(p => p.Name));
+                _out.WriteLine($"Phases run: {(phasesRun.Length > 0 ? phasesRun : "(none)")}");
+                _out.WriteLine($"Phases skipped: {(phasesSkipped.Length > 0 ? phasesSkipped : "(none)")}");
             }
             else if (_settings.ImportDependencies)
             {

@@ -580,7 +580,7 @@ public sealed class ProjectResourceImporter
         Line("Tasks affected", $"{affected.Count}; {changed} changed Start/Finish/Duration/Effort after the assignments");
         if (_settings.ImportWork) Line("Task effort", $"updated {effortUpdated}, already equal {effortAlready}, skipped {effortSkipped} (msdyn_effort = sum of the MPP Work of the task assignments; completed/remaining/progress are not imported)");
         if (_settings.ImportProgress) Line("Task progress", $"updated {progressUpdated}, already equal {progressAlready}, skipped {progressSkipped} (msdyn_progress = MPP PercentComplete; completed/remaining are derived by Project Operations)");
-        Line("Note", "No Work, Units, costs, rates, price lists or resource calendars were imported; differences are observations of what Project Operations calculated (times are UTC as returned).");
+        Line("Note", "Differences are observations of what Project Operations calculated (times are UTC as returned).");
         var summary = new ResourceImportSummary(resources.Count, teamIds.Values.Count(t => t.Created), teamIds.Values.Count(t => !t.Created), plan.SkippedMaterials.Count, plan.Unresolved.Count,
             assignments.Count, created, assignmentsReused, skipped.Count, affected.Count, changed, effortUpdated, effortAlready, effortSkipped, progressUpdated, progressAlready, progressSkipped);
         if (plan.Unresolved.Count > 0)

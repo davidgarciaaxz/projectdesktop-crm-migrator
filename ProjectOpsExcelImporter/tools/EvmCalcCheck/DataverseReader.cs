@@ -1,0 +1,189 @@
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
+using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Query;
+
+namespace EvmCalcCheck;
+
+/// <summary>Read-only access to Dataverse: only Retrieve, RetrieveMultiple and RetrieveAttribute are used.</summary>
+internal sealed class DataverseReader
+{
+    public const int StatusSuperseded = 5;
+    public const int TransactionTypeCost = 192350000;
+    private const string UserLocal = "UserLocal";
+    private const string RomanceTimeZoneId = "Romance Standard Time";
+    private const string FallbackTimeZoneId = "Europe/Madrid";
+    private readonly IOrganizationService _service;
+
+    public DataverseReader(IOrganizationService service) => _service = service;
+
+    public List<string> Warnings { get; } = [];
+
+    public ProjectInfo ReadProject(Guid projectId)
+    {
+        Entity p = _service.Retrieve("msdyn_project", projectId, new ColumnSet("msdyn_subject", "axz_evmopeningdate", "axz_evmignoreactualsuntil"));
+        return new ProjectInfo(
+            p.GetAttributeValue<string>("msdyn_subject") ?? string.Empty,
+            p.GetAttributeValue<DateTime?>("axz_evmopeningdate"),
+            p.GetAttributeValue<DateTime?>("axz_evmignoreactualsuntil"));
+    }
+
+    public List<BaselineHeader> ReadHeaders(Guid projectId)
+    {
+        QueryExpression query = new("axz_projectbaseline")
+        {
+            ColumnSet = new ColumnSet("axz_name", "axz_baselinenumber", "axz_mppbaselinenumber", "axz_status")
+        };
+        query.Criteria.AddCondition("axz_projectid", ConditionOperator.Equal, projectId);
+        return RetrieveAll(query)
+            .Select(e => new BaselineHeader(
+                e.Id,
+                e.GetAttributeValue<string>("axz_name") ?? string.Empty,
+                e.GetAttributeValue<int?>("axz_baselinenumber"),
+                e.GetAttributeValue<int?>("axz_mppbaselinenumber"),
+                e.GetAttributeValue<OptionSetValue>("axz_status")?.Value))
+            .ToList();
+    }
+
+    public List<TaskBaselineRecord> ReadTaskBaselines(Guid baselineId)
+    {
+        QueryExpression query = new("axz_projecttaskbaseline")
+        {
+            ColumnSet = new ColumnSet("axz_name", "axz_projecttaskid", "axz_sourceprojecttaskid", "axz_totalcost")
+        };
+        query.Criteria.AddCondition("axz_projectbaselineid", ConditionOperator.Equal, baselineId);
+        return RetrieveAll(query)
+            .Select(e => new TaskBaselineRecord(
+                e.Id,
+                e.GetAttributeValue<EntityReference>("axz_projecttaskid")?.Id,
+                int.TryParse(e.GetAttributeValue<string>("axz_sourceprojecttaskid"), out int uid) ? uid : null,
+                e.GetAttributeValue<string>("axz_name") ?? string.Empty,
+                Dec(e, "axz_totalcost")))
+            .ToList();
+    }
+
+    public List<PeriodRecord> ReadPeriods(Guid baselineId)
+    {
+        string behavior = BehaviorOf("axz_projecttaskbaselineperiod", "axz_periodstart");
+        QueryExpression query = new("axz_projecttaskbaselineperiod")
+        {
+            ColumnSet = new ColumnSet("axz_projecttaskbaselineid", "axz_periodstart", "axz_totalcost")
+        };
+        query.Criteria.AddCondition("axz_projectbaselineid", ConditionOperator.Equal, baselineId);
+        List<PeriodRecord> periods = [];
+        foreach (Entity e in RetrieveAll(query))
+        {
+            EntityReference? taskBaseline = e.GetAttributeValue<EntityReference>("axz_projecttaskbaselineid");
+            DateTime? start = e.GetAttributeValue<DateTime?>("axz_periodstart");
+            if (taskBaseline is null || start is null) continue;
+            periods.Add(new PeriodRecord(taskBaseline.Id, ToDay(start.Value, behavior), Dec(e, "axz_totalcost")));
+        }
+        return periods;
+    }
+
+    public List<PoTask> ReadPoTasks(Guid projectId)
+    {
+        QueryExpression query = new("msdyn_projecttask") { ColumnSet = new ColumnSet("msdyn_subject", "axz_pmpercentcomplete") };
+        query.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
+        return RetrieveAll(query)
+            .Select(e => new PoTask(e.Id, e.GetAttributeValue<string>("msdyn_subject") ?? string.Empty, DecN(e, "axz_pmpercentcomplete")))
+            .ToList();
+    }
+
+    public List<OpeningRecord> ReadOpeningBalances(Guid projectId)
+    {
+        QueryExpression query = new("axz_evmopeningbalance")
+        {
+            ColumnSet = new ColumnSet("axz_mpptaskuniqueid", "axz_projecttaskid", "axz_actualcost")
+        };
+        query.Criteria.AddCondition("axz_projectid", ConditionOperator.Equal, projectId);
+        return RetrieveAll(query)
+            .Select(e => new OpeningRecord(
+                e.GetAttributeValue<int?>("axz_mpptaskuniqueid"),
+                e.GetAttributeValue<EntityReference>("axz_projecttaskid")?.Id,
+                Dec(e, "axz_actualcost")))
+            .ToList();
+    }
+
+    /// <summary>Cost actuals of the project up to the cutoff day (inclusive). Returns the included ones and how many were read.</summary>
+    public (List<ActualRecord> Included, int Read) ReadActuals(Guid projectId, DateOnly cutoff, DateTime? ignoreCreatedUntil)
+    {
+        string behavior = BehaviorOf("msdyn_actual", "msdyn_transactiondate");
+        QueryExpression query = new("msdyn_actual")
+        {
+            ColumnSet = new ColumnSet("msdyn_amount", "msdyn_task", "msdyn_transactiondate", "createdon")
+        };
+        query.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
+        query.Criteria.AddCondition("msdyn_transactiontypecode", ConditionOperator.Equal, TransactionTypeCost);
+        query.Criteria.AddCondition("msdyn_amount", ConditionOperator.NotNull);
+        // Loose server-side bound (two extra days); the exact day comparison is done below with the column's DateTimeBehavior.
+        query.Criteria.AddCondition("msdyn_transactiondate", ConditionOperator.LessThan, cutoff.AddDays(2).ToDateTime(TimeOnly.MinValue));
+        if (ignoreCreatedUntil is { } until) query.Criteria.AddCondition("createdon", ConditionOperator.GreaterThan, until);
+
+        List<Entity> rows = RetrieveAll(query);
+        List<ActualRecord> included = [];
+        foreach (Entity e in rows)
+        {
+            DateTime? date = e.GetAttributeValue<DateTime?>("msdyn_transactiondate");
+            if (date is null) continue;
+            DateOnly day = ToDay(date.Value, behavior);
+            if (day > cutoff) continue;
+            included.Add(new ActualRecord(e.GetAttributeValue<EntityReference>("msdyn_task")?.Id, Dec(e, "msdyn_amount"), day));
+        }
+        return (included, rows.Count);
+    }
+
+    private List<Entity> RetrieveAll(QueryExpression query)
+    {
+        List<Entity> all = [];
+        query.PageInfo = new PagingInfo { Count = 5000, PageNumber = 1 };
+        while (true)
+        {
+            EntityCollection page = _service.RetrieveMultiple(query);
+            all.AddRange(page.Entities);
+            if (!page.MoreRecords) break;
+            query.PageInfo.PageNumber++;
+            query.PageInfo.PagingCookie = page.PagingCookie;
+        }
+        return all;
+    }
+
+    private string BehaviorOf(string entity, string attribute)
+    {
+        try
+        {
+            RetrieveAttributeRequest request = new() { EntityLogicalName = entity, LogicalName = attribute, RetrieveAsIfPublished = false };
+            RetrieveAttributeResponse response = (RetrieveAttributeResponse)_service.Execute(request);
+            if (response.AttributeMetadata is DateTimeAttributeMetadata dateTime && dateTime.DateTimeBehavior is { } behavior) return behavior.Value;
+        }
+        catch (Exception ex)
+        {
+            Warnings.Add($"Could not read the DateTimeBehavior of {entity}.{attribute} ({ex.Message}); assuming {UserLocal}.");
+        }
+        return UserLocal;
+    }
+
+    private static DateOnly ToDay(DateTime value, string behavior)
+    {
+        if (!behavior.Equals(UserLocal, StringComparison.OrdinalIgnoreCase)) return DateOnly.FromDateTime(value);
+        DateTime utc = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Zone()));
+    }
+
+    private static TimeZoneInfo Zone()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById(RomanceTimeZoneId); }
+        catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById(FallbackTimeZoneId); }
+    }
+
+    private static decimal Dec(Entity e, string attribute) => DecN(e, attribute) ?? 0m;
+
+    private static decimal? DecN(Entity e, string attribute) => e.GetAttributeValue<object>(attribute) switch
+    {
+        Money m => m.Value,
+        decimal d => d,
+        double x => (decimal)x,
+        int i => i,
+        _ => null
+    };
+}

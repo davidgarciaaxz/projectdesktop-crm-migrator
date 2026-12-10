@@ -255,7 +255,8 @@ public sealed class ProjectEvmOpeningImporter
 
 public sealed class DataverseEvmOpeningService : IEvmOpeningService
 {
-    private const string MigrationLabel = "Migración MPP";
+    // axz_source = MPP Migration; valor estable entre entornos al transportar la solución
+    private const int SourceMigrationMppValue = 913640000;
     private const int EnglishLanguageCode = 1033;
     private static readonly Regex PartStatus = new(@"HTTP/1\.1 (\d{3})", RegexOptions.Compiled);
 
@@ -279,12 +280,13 @@ public sealed class DataverseEvmOpeningService : IEvmOpeningService
         var metadata = await _client.GetAsync(url, ct).ConfigureAwait(false);
         foreach (var option in metadata["OptionSet"]?["Options"] as JsonArray ?? [])
         {
-            var labels = option?["Label"]?["LocalizedLabels"] as JsonArray ?? [];
-            var match = labels.Any(l => l?["LanguageCode"]?.GetValue<int>() == EnglishLanguageCode
-                && string.Equals(l["Label"]?.GetValue<string>(), MigrationLabel, StringComparison.Ordinal));
-            if (match && option?["Value"] is JsonValue value && value.TryGetValue<int>(out var number)) return number;
+            if (option?["Value"] is not JsonValue value || !value.TryGetValue<int>(out var number) || number != SourceMigrationMppValue) continue;
+            var labels = option["Label"]?["LocalizedLabels"] as JsonArray ?? [];
+            var label = labels.FirstOrDefault(l => l?["LanguageCode"]?.GetValue<int>() == EnglishLanguageCode)?["Label"]?.GetValue<string>();
+            Console.WriteLine($"      axz_source            : {number} ('{label}', {EnglishLanguageCode})");
+            return number;
         }
-        throw new InvalidOperationException($"axz_source de {EvmOpeningEntities.Table} no tiene la opción '{MigrationLabel}' (LanguageCode {EnglishLanguageCode}).");
+        throw new InvalidOperationException($"axz_source no tiene la opción {SourceMigrationMppValue} (MPP Migration)");
     }
 
     public async Task<EvmOpeningProject> ReadProjectAsync(Guid projectId, CancellationToken ct)

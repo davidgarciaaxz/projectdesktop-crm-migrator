@@ -53,11 +53,15 @@ internal static class Program
         ProjectInfo project = reader.ReadProject(options.ProjectId);
 
         List<BaselineHeader> headers = reader.ReadHeaders(options.ProjectId);
-        BaselineHeader? header = ChooseHeader(headers, options.BaselineId, out string how);
+        BaselineHeader? header = ChooseHeader(headers, options.ProjectId, options.BaselineId, out string how);
         if (header is null)
         {
-            Console.WriteLine($"ERROR: {how}");
+            Console.WriteLine(how);
             return 1;
+        }
+        if (options.BaselineId is not null && !IsCurrentStatus(header.Status))
+        {
+            Console.WriteLine($"WARNING: baseline given with --baseline has status {StatusLabel(header.Status)}, not Completed or Approved.");
         }
 
         List<TaskBaselineRecord> baselineTasks = reader.ReadTaskBaselines(header.Id);
@@ -70,7 +74,7 @@ internal static class Program
         List<string> warnings = [.. reader.Warnings, .. result.Warnings];
 
         Console.WriteLine($"Project: {project.Name} ({options.ProjectId:D})");
-        Console.WriteLine($"Baseline: {header.Name} | id {header.Id:D} | number {header.Number?.ToString() ?? "-"} | MPP number {header.MppNumber?.ToString() ?? "-"}");
+        Console.WriteLine($"Baseline: {header.Name} | id {header.Id:D} | number {header.Number?.ToString() ?? "-"} | MPP number {header.MppNumber?.ToString() ?? "-"} | status {StatusLabel(header.Status)}");
         Console.WriteLine($"Selection: {how}");
         Console.WriteLine($"Cutoff: {options.Cutoff:yyyy-MM-dd}");
         Console.WriteLine($"Opening date: {project.OpeningDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-"} | ignore actuals created until: "
@@ -85,19 +89,33 @@ internal static class Program
         return 0;
     }
 
-    private static BaselineHeader? ChooseHeader(List<BaselineHeader> headers, Guid? explicitId, out string how)
+    private static bool IsCurrentStatus(int? status)
+        => status is DataverseReader.BaselineStatusCompleted or DataverseReader.BaselineStatusApproved;
+
+    private static string StatusLabel(int? status) => status switch
+    {
+        1 => "Creating (1)",
+        DataverseReader.BaselineStatusCompleted => "Completed (2)",
+        3 => "Failed (3)",
+        DataverseReader.BaselineStatusApproved => "Approved (4)",
+        5 => "Superseded (5)",
+        null => "-",
+        _ => $"Unknown ({status})"
+    };
+
+    private static BaselineHeader? ChooseHeader(List<BaselineHeader> headers, Guid projectId, Guid? explicitId, out string how)
     {
         if (explicitId is { } id)
         {
             BaselineHeader? match = headers.FirstOrDefault(h => h.Id == id);
-            how = match is null ? $"baseline {id:D} does not belong to the project." : "given with --baseline";
+            how = match is null ? $"ERROR: baseline {id:D} does not belong to the project." : "given with --baseline";
             return match;
         }
 
-        List<BaselineHeader> current = headers.Where(h => h.Status != DataverseReader.StatusSuperseded).ToList();
+        List<BaselineHeader> current = headers.Where(h => IsCurrentStatus(h.Status)).ToList();
         if (current.Count == 0)
         {
-            how = "the project has no current (non-superseded) baseline header.";
+            how = $"No hay línea base vigente (Completed o Approved) para el proyecto {projectId:D}";
             return null;
         }
         how = current.Count == 1 ? "the only current baseline" : $"highest baseline number among {current.Count} current baselines";

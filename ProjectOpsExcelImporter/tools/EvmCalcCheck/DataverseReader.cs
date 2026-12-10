@@ -8,7 +8,8 @@ namespace EvmCalcCheck;
 /// <summary>Read-only access to Dataverse: only Retrieve, RetrieveMultiple and RetrieveAttribute are used.</summary>
 internal sealed class DataverseReader
 {
-    public const int StatusSuperseded = 5;
+    public const int BaselineStatusCompleted = 2;
+    public const int BaselineStatusApproved = 4;
     public const int TransactionTypeCost = 192350000;
     private const string UserLocal = "UserLocal";
     private const string RomanceTimeZoneId = "Romance Standard Time";

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Project Calendar Viewer</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Annual view of the project calendar: working hours per day, holidays and exceptions.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Host column</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
+  <data name="nativeCalendarTabNameName" xml:space="preserve"><value>Native calendar tab name</value></data>
+  <data name="nativeCalendarTabNameDescription" xml:space="preserve"><value>Name of the form tab that holds the native calendar. If empty, the edit button is hidden.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Save the project to see its calendar</value></data>
+  <data name="calendarTitle" xml:space="preserve"><value>Calendar</value></data>
+  <data name="unnamedProject" xml:space="preserve"><value>Project</value></data>
+  <data name="previousYear" xml:space="preserve"><value>Previous year</value></data>
+  <data name="nextYear" xml:space="preserve"><value>Next year</value></data>
+  <data name="editNative" xml:space="preserve"><value>Edit in native calendar</value></data>
+  <data name="exportExcel" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exportErrorMessage" xml:space="preserve"><value>The Excel export failed: {0}</value></data>
+  <data name="kpiCalendar" xml:space="preserve"><value>Project calendar</value></data>
+  <data name="kpiHours" xml:space="preserve"><value>Working hours {0}</value></data>
+  <data name="kpiWorkingDays" xml:space="preserve"><value>Working days</value></data>
+  <data name="kpiHolidays" xml:space="preserve"><value>Non-working days</value></data>
+  <data name="kpiResources" xml:space="preserve"><value>Resources with a different calendar</value></data>
+  <data name="hoursUnit" xml:space="preserve"><value>h</value></data>
+  <data name="monthsShort" xml:space="preserve"><value>Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec</value></data>
+  <data name="legendHoliday" xml:space="preserve"><value>Non-working / holiday</value></data>
+  <data name="legendWeekend" xml:space="preserve"><value>Weekend</value></data>
+  <data name="holidaysTitle" xml:space="preserve"><value>Holidays and exceptions</value></data>
+  <data name="noHolidays" xml:space="preserve"><value>No holidays in this year</value></data>
+  <data name="differentShift" xml:space="preserve"><value>Different working day ({0} h)</value></data>
+  <data name="loading" xml:space="preserve"><value>Loading calendar...</value></data>
+  <data name="errorMessage" xml:space="preserve"><value>The calendar could not be loaded: {0}</value></data>
+  <data name="emptyCalendar" xml:space="preserve"><value>The project has no calendar or the calendar has no rules</value></data>
+  <data name="workHourTemplate" xml:space="preserve"><value>Work hour template</value></data>
+  <data name="unnamedCalendar" xml:space="preserve"><value>Project calendar (unnamed)</value></data>
+  <data name="weekendOnly" xml:space="preserve"><value>weekend</value></data>
+  <data name="workingDayOne" xml:space="preserve"><value>{0} working day</value></data>
+  <data name="workingDaysMany" xml:space="preserve"><value>{0} working days</value></data>
+</root>

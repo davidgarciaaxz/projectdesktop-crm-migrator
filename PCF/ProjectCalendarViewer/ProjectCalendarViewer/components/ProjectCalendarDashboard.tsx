@@ -1,0 +1,194 @@
+import * as React from "react";
+import { Button, FluentProvider, Spinner, Theme } from "@fluentui/react-components";
+import { GetString, ProjectCalendarYear } from "../models";
+import { ProjectCalendarService } from "../services/ProjectCalendarService";
+import { detectDifferentShift, heatmapColors } from "../services/heatmapPalette";
+import { fillTemplate, formatDayMonth, formatDayRange, formatHours, formatNumber } from "../services/formatting";
+import { exportCalendarYear } from "../services/excelExport";
+import { useCalendarStyles } from "./calendarStyles";
+import { YearHeatmap } from "./YearHeatmap";
+
+export interface ProjectCalendarDashboardProps {
+    projectId: string;
+    entityTypeName: string;
+    nativeCalendarTabName: string;
+    service: ProjectCalendarService;
+    getString: GetString;
+    locale: string;
+    theme: Theme;
+    width: number;
+}
+
+type LoadState =
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; data: ProjectCalendarYear };
+
+const NARROW_WIDTH = 900;
+
+function errorMessageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (typeof error === "object" && error !== null) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === "string") return message;
+        try {
+            const json = JSON.stringify(error);
+            if (json !== undefined) return json;
+        } catch {
+            // Not serializable: fall through to String().
+        }
+    }
+    return String(error);
+}
+
+function focusNativeTab(tabName: string): void {
+    const host = window as unknown as { Xrm?: { Page?: { ui?: { tabs?: { get(name: string): { setFocus(): void } | null | undefined } } } } };
+    try {
+        host.Xrm?.Page?.ui?.tabs?.get(tabName)?.setFocus();
+    } catch {
+        // Tab not found: nothing to do.
+    }
+}
+
+export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> = (props) => {
+    const { projectId, entityTypeName, nativeCalendarTabName, service, getString, locale, theme, width } = props;
+    const styles = useCalendarStyles();
+    const [year, setYear] = React.useState(new Date().getFullYear());
+    const [state, setState] = React.useState<LoadState>({ status: "loading" });
+    const [projectName, setProjectName] = React.useState("");
+    const [exporting, setExporting] = React.useState(false);
+    const [exportError, setExportError] = React.useState("");
+    const canLoad = projectId !== "" && entityTypeName === "msdyn_project";
+
+    React.useEffect(() => {
+        if (!canLoad) return undefined;
+        let cancelled = false;
+        setState({ status: "loading" });
+        service.load(projectId, year).then((data) => {
+            if (cancelled) return;
+            setProjectName(data.projectName);
+            setState({ status: "ready", data });
+        }).catch((error: unknown) => {
+            if (!cancelled) setState({ status: "error", message: errorMessageOf(error) });
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [canLoad, projectId, service, year]);
+
+    const shift = React.useMemo(() => (state.status === "ready" ? detectDifferentShift(state.data.days) : undefined), [state]);
+    const handleExport = (): void => {
+        if (state.status !== "ready") return;
+        const data = state.data;
+        setExporting(true);
+        setExportError("");
+        exportCalendarYear(data, data.projectName || getString("unnamedProject"), data.calendarName || getString("unnamedCalendar"))
+            .catch((error: unknown) => setExportError(errorMessageOf(error)))
+            .then(() => setExporting(false), () => setExporting(false));
+    };
+    const isNarrow = width > 0 && width < NARROW_WIDTH;
+    const unit = getString("hoursUnit");
+
+    if (!canLoad) {
+        return (
+            <FluentProvider theme={theme}>
+                <div className={styles.message}>{getString("saveProject")}</div>
+            </FluentProvider>
+        );
+    }
+
+    const renderContent = (): React.ReactElement => {
+        if (state.status === "loading") return <div className={styles.message}><Spinner label={getString("loading")} /></div>;
+        if (state.status === "error") return <div className={styles.error}>{fillTemplate(getString("errorMessage"), state.message)}</div>;
+        const data = state.data;
+        if (data.days.length === 0) return <div className={styles.message}>{getString("emptyCalendar")}</div>;
+        const monthNames = getString("monthsShort").split(",");
+        const kpis: { label: string; value: string; sub?: string; alert?: boolean; small?: boolean }[] = [
+            { label: getString("kpiCalendar"), value: data.calendarName || getString("unnamedCalendar"), sub: getString("workHourTemplate"), small: true },
+            { label: fillTemplate(getString("kpiHours"), String(data.year)), value: formatHours(data.totalHours, locale, unit) },
+            { label: getString("kpiWorkingDays"), value: formatNumber(data.workingDays, locale) },
+            { label: getString("kpiHolidays"), value: formatNumber(data.nonWorkingDays, locale) },
+            { label: getString("kpiResources"), value: "—" },
+        ];
+        return (
+            <>
+                <div className={styles.kpis}>
+                    {kpis.map((kpi) => (
+                        <div key={kpi.label} className={styles.card}>
+                            <div className={styles.kpiLabel}>{kpi.label}</div>
+                            <div
+                                className={[styles.kpiValue, kpi.alert ? styles.kpiAlert : "", kpi.small ? styles.kpiValueSmall : ""].join(" ").trim()}
+                                title={kpi.small ? kpi.value : undefined}
+                            >
+                                {kpi.value}
+                            </div>
+                            {kpi.sub && <div className={styles.kpiSub}>{kpi.sub}</div>}
+                        </div>
+                    ))}
+                </div>
+                <div className={isNarrow ? `${styles.body} ${styles.bodyNarrow}` : styles.body}>
+                    <div className={`${styles.card} ${styles.heatmapCard}`}>
+                        <YearHeatmap data={data} shift={shift} getString={getString} locale={locale} />
+                    </div>
+                    <div className={isNarrow ? `${styles.card} ${styles.sideCardNarrow}` : `${styles.card} ${styles.sideCard}`}>
+                        <h3 className={styles.cardTitle}>{getString("holidaysTitle")}</h3>
+                        <ul className={styles.holidayList}>
+                            {data.exceptions.map((exception) => (
+                                <li key={exception.start.getTime()} className={styles.holidayItem}>
+                                    <span className={styles.holidayBar} style={{ backgroundColor: heatmapColors.holiday }} />
+                                    <span className={styles.holidayDate}>{formatDayRange(exception.start, exception.end, monthNames)}</span>
+                                    <span className={styles.holidayName}>{exception.label}</span>
+                                    <span className={styles.holidayDetail}>
+                                        {exception.workingDays === 0
+                                            ? getString("weekendOnly")
+                                            : fillTemplate(getString(exception.workingDays === 1 ? "workingDayOne" : "workingDaysMany"), String(exception.workingDays))}
+                                    </span>
+                                </li>
+                            ))}
+                            {data.exceptions.length === 0 && !shift && <li className={styles.kpiLabel}>{getString("noHolidays")}</li>}
+                            {shift && (
+                                <li className={styles.holidayItem}>
+                                    <span className={styles.holidayBar} style={{ backgroundColor: heatmapColors.differentShift }} />
+                                    <span className={styles.holidayDate}>{`${formatDayMonth(shift.start)}–${formatDayMonth(shift.end)}`}</span>
+                                    <span className={styles.holidayName}>
+                                        {fillTemplate(getString("differentShift"), formatNumber(shift.hours, locale))}
+                                    </span>
+                                </li>
+                            )}
+                        </ul>
+                    </div>
+                </div>
+                <div className={styles.team} data-section="team-vs-project-calendar" />
+            </>
+        );
+    };
+
+    return (
+        <FluentProvider theme={theme}>
+            <div className={styles.root}>
+                <div className={styles.header}>
+                    <div className={styles.headerSide}>
+                        <span className={styles.title}>{`${projectName || getString("unnamedProject")} · ${getString("calendarTitle")}`}</span>
+                    </div>
+                    <div className={styles.yearNav}>
+                        <Button appearance="subtle" aria-label={getString("previousYear")} onClick={() => setYear(year - 1)}>◀</Button>
+                        <span className={styles.year}>{year}</span>
+                        <Button appearance="subtle" aria-label={getString("nextYear")} onClick={() => setYear(year + 1)}>▶</Button>
+                    </div>
+                    <div className={`${styles.headerSide} ${styles.headerRight}`}>
+                        <div className={styles.headerButtons}>
+                            <Button appearance="secondary" disabled={state.status !== "ready" || exporting} onClick={handleExport}>
+                                {getString("exportExcel")}
+                            </Button>
+                            {nativeCalendarTabName !== "" && (
+                                <Button appearance="secondary" onClick={() => focusNativeTab(nativeCalendarTabName)}>{getString("editNative")}</Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+                {exportError !== "" && <div className={styles.error}>{fillTemplate(getString("exportErrorMessage"), exportError)}</div>}
+                {renderContent()}
+            </div>
+        </FluentProvider>
+    );
+};

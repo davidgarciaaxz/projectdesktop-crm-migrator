@@ -111,6 +111,8 @@ public sealed class CalendarImportSettings
     public bool ImportProgress { get; set; }
     /// <summary>--progresspm: escribe el PercentComplete del MPP (0-100) en axz_pmpercentcomplete, el ActualStart en axz_actualstart y el ActualFinish (solo con 100 %) en axz_actualfinish de msdyn_projecttask, sin vaciar fechas existentes. Independiente de ImportProgress.</summary>
     public bool ImportPmProgress { get; set; }
+    /// <summary>--evmbaseline: ruta del "&lt;proyecto&gt;.evm-baseline.json" con la línea base del valor ganado del MPP. Vacío = la fase [EVMbaseline] no se ejecuta.</summary>
+    public string? EvmBaselinePath { get; set; }
     /// <summary>--materials: crea las líneas de estimación de coste de las asignaciones de recursos Material (una por mes). Por defecto false.</summary>
     public bool ImportMaterials { get; set; }
     /// <summary>--labor-costs: coste de mano de obra con la dimensión de precio axz_mppcostrateid (perfiles de tarifa del MPP). Por defecto false.</summary>

@@ -43,6 +43,7 @@ public static class ImportStages
     public const string Materials = "Materials";
     public const string LaborCosts = "LaborCosts";
     public const string LaborAdjust = "LaborAdjust";
+    public const string EvmBaseline = "EvmBaseline";
 }
 
 /// <summary>Carga/guarda el state reutilizando <see cref="ImportState"/> (formato ampliado, compatible hacia atrás).</summary>
@@ -89,6 +90,7 @@ public sealed class ProjectImportOrchestrator
     private readonly IMaterialEstimateService? _materials;
     private readonly ILaborCostService? _labor;
     private readonly ILaborAdjustService? _laborAdjust;
+    private readonly IEvmBaselineService? _evmBaseline;
     private readonly ImportStateService _stateService;
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
@@ -100,8 +102,10 @@ public sealed class ProjectImportOrchestrator
         IProjectResourceService? resources = null, IPmProgressService? pmProgress = null,
         IMaterialEstimateService? materials = null,
         ILaborCostService? labor = null,
-        ILaborAdjustService? laborAdjust = null)
+        ILaborAdjustService? laborAdjust = null,
+        IEvmBaselineService? evmBaseline = null)
     {
+        _evmBaseline = evmBaseline;
         _labor = labor;
         _laborAdjust = laborAdjust;
         _pmProgress = pmProgress;
@@ -303,6 +307,18 @@ public sealed class ProjectImportOrchestrator
                 LaborCostPlanner.PrintNotReproducible(laborRows, _out);
             }
             if (_settings.ImportMaterials) ProjectMaterialImporter.PrintOfflinePlan(project, _settings, choice, _out);
+            // [EVMbaseline] Lectura y validación offline del fichero (antes de crear nada).
+            EvmBaselineFile? evmFile = null;
+            if (!string.IsNullOrWhiteSpace(_settings.EvmBaselinePath))
+            {
+                evmFile = EvmBaselineFileReader.ReadFile(_settings.EvmBaselinePath);
+                _out.WriteLine();
+                _out.WriteLine("[EVMbaseline] Plan (offline)");
+                Line("File", _settings.EvmBaselinePath, 6, 22);
+                Line("Baseline", $"MPP baseline {evmFile.EvBaseline.Number} ({evmFile.EvBaseline.Selection}), saved {evmFile.EvBaseline.SavedOn?.ToString("yyyy-MM-dd HH:mm") ?? "-"}", 6, 22);
+                Line("Leaf tasks", evmFile.Tasks.Count.ToString(), 6, 22);
+                Line("controls.leafTasksCost", evmFile.Controls.LeafTasksCost.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), 6, 22);
+            }
             // Calendario por tarea (offline): qué tareas hoja necesitan una plantilla distinta de la del proyecto.
             TaskCalendarPlan? taskCalendarPlan = null;
             if (_settings.ImportTasks)
@@ -644,6 +660,20 @@ public sealed class ProjectImportOrchestrator
                 Save();
             }
 
+            // [EVMbaseline] Solo con --evmbaseline: línea base del valor ganado del MPP (cabecera, tareas y meses axz_*), al final de [PM progress].
+            if (evmFile is not null)
+            {
+                stage = ImportStages.EvmBaseline;
+                var evmService = _evmBaseline ?? throw new CalendarImportException(ImportExitCodes.Tasks, stage, "--evmbaseline pero no hay servicio de línea base EVM configurado.");
+                _out.WriteLine();
+                _out.WriteLine("[EVMbaseline] MPP baseline -> axz_projectbaseline (header), axz_projecttaskbaseline (leaf tasks) and axz_projecttaskbaselineperiod (task x month)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
+                await new ProjectEvmBaselineImporter(evmService, _settings, _out).RunAsync(proj.ProjectId.Value, evmFile, state.TaskIds, request.DryRun, cancellationToken).ConfigureAwait(false);
+                Lap("EVM baseline");
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
             // [Materials] Solo con --materials true: líneas de estimación de coste de los recursos Material (una por asignación y mes).
             if (_settings.ImportMaterials)
             {
@@ -759,6 +789,7 @@ public sealed class ProjectImportOrchestrator
         ImportStages.CalendarExceptions => ImportExitCodes.CalendarExceptions,
         ImportStages.Tasks => ImportExitCodes.Tasks,
         ImportStages.PmProgress => ImportExitCodes.Tasks,
+        ImportStages.EvmBaseline => ImportExitCodes.Tasks,
         ImportStages.Materials => ImportExitCodes.Resources,
         ImportStages.LaborCosts => ImportExitCodes.Resources,
         ImportStages.LaborAdjust => ImportExitCodes.Resources,

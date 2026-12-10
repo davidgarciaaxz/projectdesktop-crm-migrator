@@ -13,7 +13,8 @@ public sealed record CalendarImportServices(
     IPmProgressService? PmProgress = null,
     IMaterialEstimateService? Materials = null,
     ILaborCostService? Labor = null,
-    ILaborAdjustService? LaborAdjust = null);
+    ILaborAdjustService? LaborAdjust = null,
+    IEvmBaselineService? EvmBaseline = null);
 
 public sealed record CalendarImportCommandResult(int ExitCode, bool ContinueWithTaskImport);
 
@@ -48,7 +49,8 @@ public static class CalendarImportCommand
             var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(jsonPath)));
             var services = servicesFactory();
             var orchestrator = new ProjectImportOrchestrator(settings, services.Templates, services.Projects, services.Calendars,
-                new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources, services.PmProgress, services.Materials, services.Labor, services.LaborAdjust);
+                new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources, services.PmProgress, services.Materials, services.Labor, services.LaborAdjust,
+                services.EvmBaseline);
             await orchestrator.RunAsync(new CalendarImportRequest(jsonPath, schemaPath, statePath, hash, project, dryRun), cancellationToken).ConfigureAwait(false);
             // Con ImportTasks la importación termina tras la fase de tareas: no se continúa con el flujo antiguo.
             return new CalendarImportCommandResult(ImportExitCodes.Ok, !settings.StopAfterCalendar && !settings.ImportTasks && !settings.ImportDependencies && !settings.ImportResources);

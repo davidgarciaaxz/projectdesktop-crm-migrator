@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Control_Display" xml:space="preserve"><value>Indicadores - Barras de progreso</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Control que muestra barras de progreso para campos numéricos con umbrales de color personalizables</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Columna auxiliar</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Columna auxiliar solo para anclar el control en el formulario</value></data>
+  <data name="Field1_Display" xml:space="preserve"><value>Campo 1</value></data>
+  <data name="Field1_Desc" xml:space="preserve"><value>Primer campo numérico</value></data>
+  <data name="Field2_Display" xml:space="preserve"><value>Campo 2</value></data>
+  <data name="Field2_Desc" xml:space="preserve"><value>Segundo campo numérico</value></data>
+  <data name="Field3_Display" xml:space="preserve"><value>Campo 3</value></data>
+  <data name="Field3_Desc" xml:space="preserve"><value>Tercer campo numérico</value></data>
+  <data name="Field4_Display" xml:space="preserve"><value>Campo 4</value></data>
+  <data name="Field4_Desc" xml:space="preserve"><value>Cuarto campo numérico</value></data>
+  <data name="Field5_Display" xml:space="preserve"><value>Campo 5</value></data>
+  <data name="Field5_Desc" xml:space="preserve"><value>Quinto campo numérico</value></data>
+  <data name="Label1_Display" xml:space="preserve"><value>Etiqueta 1</value></data>
+  <data name="Label1_Desc" xml:space="preserve"><value>Texto opcional para sustituir el nombre para mostrar de la columna 1</value></data>
+  <data name="Label2_Display" xml:space="preserve"><value>Etiqueta 2</value></data>
+  <data name="Label2_Desc" xml:space="preserve"><value>Texto opcional para sustituir el nombre para mostrar de la columna 2</value></data>
+  <data name="Label3_Display" xml:space="preserve"><value>Etiqueta 3</value></data>
+  <data name="Label3_Desc" xml:space="preserve"><value>Texto opcional para sustituir el nombre para mostrar de la columna 3</value></data>
+  <data name="Label4_Display" xml:space="preserve"><value>Etiqueta 4</value></data>
+  <data name="Label4_Desc" xml:space="preserve"><value>Texto opcional para sustituir el nombre para mostrar de la columna 4</value></data>
+  <data name="Label5_Display" xml:space="preserve"><value>Etiqueta 5</value></data>
+  <data name="Label5_Desc" xml:space="preserve"><value>Texto opcional para sustituir el nombre para mostrar de la columna 5</value></data>
+  <data name="AmberThreshold_Display" xml:space="preserve"><value>Umbral ámbar (%)</value></data>
+  <data name="AmberThreshold_Desc" xml:space="preserve"><value>Valor de porcentaje a partir del cual empieza el color ámbar</value></data>
+  <data name="RedThreshold_Display" xml:space="preserve"><value>Umbral rojo (%)</value></data>
+  <data name="RedThreshold_Desc" xml:space="preserve"><value>Valor de porcentaje a partir del cual empieza el color rojo</value></data>
+</root>

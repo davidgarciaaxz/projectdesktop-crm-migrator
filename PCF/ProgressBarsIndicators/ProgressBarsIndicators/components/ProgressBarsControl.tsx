@@ -45,7 +45,7 @@ export const ProgressBarsControl: React.FC<IProgressBarsControlProps> = ({
     }
 
     if (bars.length === 0) {
-        return <div className={styles.masked}>Sin datos</div>;
+        return null;
     }
 
     return (

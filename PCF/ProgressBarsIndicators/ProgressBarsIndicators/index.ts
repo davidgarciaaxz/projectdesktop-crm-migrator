@@ -3,9 +3,9 @@ import { ProgressBarsControl, IProgressBarsControlProps } from "./components/Pro
 import * as React from "react";
 import { Theme, webLightTheme } from "@fluentui/react-components";
 
-interface IFieldMapping {
-    campo: keyof IInputs;
-    etiqueta: keyof IInputs;
+interface IValueMapping {
+    value: keyof IInputs;
+    label: keyof IInputs;
 }
 
 interface IBarData {
@@ -22,40 +22,38 @@ export class ProgressBarsIndicators implements ComponentFramework.ReactControl<I
     }
 
     public updateView(context: ComponentFramework.Context<IInputs>): React.ReactElement {
-        const fields: IFieldMapping[] = [
-            { campo: "campo1", etiqueta: "etiqueta1" },
-            { campo: "campo2", etiqueta: "etiqueta2" },
-            { campo: "campo3", etiqueta: "etiqueta3" },
-            { campo: "campo4", etiqueta: "etiqueta4" },
-            { campo: "campo5", etiqueta: "etiqueta5" },
+        const valueMappings: IValueMapping[] = [
+            { value: "value1", label: "label1" },
+            { value: "value2", label: "label2" },
+            { value: "value3", label: "label3" },
+            { value: "value4", label: "label4" },
+            { value: "value5", label: "label5" },
         ];
 
         const barData: IBarData[] = [];
-        for (const f of fields) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const field: any = context.parameters[f.campo];
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
-            const attrs = field?.attributes;
-            if (attrs) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const labelField: any = context.parameters[f.etiqueta];
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
+        for (const mapping of valueMappings) {
+            const field = context.parameters[mapping.value] as ComponentFramework.PropertyTypes.NumberProperty | undefined;
+            const labelField = context.parameters[mapping.label] as ComponentFramework.PropertyTypes.StringProperty | undefined;
+            const logicalName = field?.attributes?.LogicalName;
+            // A bar is drawn only when the property is bound to a column on the form
+            if (typeof logicalName === "string" && logicalName !== "") {
                 const customLabel = labelField?.raw;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
-                const displayName = attrs.DisplayName ?? "";
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-                const label = typeof customLabel === "string" && customLabel ? customLabel : displayName;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
-                const value = typeof field.raw === "number" ? field.raw : null;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+                const displayName = field?.attributes?.DisplayName;
+                let label = logicalName;
+                if (typeof customLabel === "string" && customLabel.trim() !== "") {
+                    label = customLabel;
+                } else if (typeof displayName === "string" && displayName !== "") {
+                    label = displayName;
+                }
+                const value = typeof field?.raw === "number" ? field.raw : null;
                 barData.push({ label, value });
             }
         }
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const amberThresholdRaw: any = context.parameters.umbralAmbar?.raw;
+        const amberThresholdRaw: any = context.parameters.amberThreshold?.raw;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const redThresholdRaw: any = context.parameters.umbralRojo?.raw;
+        const redThresholdRaw: any = context.parameters.redThreshold?.raw;
         const amberThreshold = typeof amberThresholdRaw === "number" ? amberThresholdRaw : 70;
         const redThreshold = typeof redThresholdRaw === "number" ? redThresholdRaw : 100;
 

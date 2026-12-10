@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <data name="Control_Display" xml:space="preserve"><value>Indicadores - Barras de progreso</value></data>
-  <data name="Control_Desc" xml:space="preserve"><value>Control que muestra barras de progreso para campos numéricos con umbrales de color personalizables</value></data>
-  <data name="Host_Display" xml:space="preserve"><value>Columna auxiliar</value></data>
-  <data name="Host_Desc" xml:space="preserve"><value>Columna auxiliar solo para anclar el control en el formulario</value></data>
-  <data name="Field1_Display" xml:space="preserve"><value>Campo 1</value></data>
-  <data name="Field1_Desc" xml:space="preserve"><value>Primer campo numérico</value></data>
-  <data name="Field2_Display" xml:space="preserve"><value>Campo 2</value></data>
-  <data name="Field2_Desc" xml:space="preserve"><value>Segundo campo numérico</value></data>
-  <data name="Field3_Display" xml:space="preserve"><value>Campo 3</value></data>
-  <data name="Field3_Desc" xml:space="preserve"><value>Tercer campo numérico</value></data>
-  <data name="Field4_Display" xml:space="preserve"><value>Campo 4</value></data>
-  <data name="Field4_Desc" xml:space="preserve"><value>Cuarto campo numérico</value></data>
-  <data name="Field5_Display" xml:space="preserve"><value>Campo 5</value></data>
-  <data name="Field5_Desc" xml:space="preserve"><value>Quinto campo numérico</value></data>
-  <data name="Label1_Display" xml:space="preserve"><value>Etiqueta 1</value></data>
-  <data name="Label1_Desc" xml:space="preserve"><value>Texto opcional para sustituir el DisplayName de la columna 1</value></data>
-  <data name="Label2_Display" xml:space="preserve"><value>Etiqueta 2</value></data>
-  <data name="Label2_Desc" xml:space="preserve"><value>Texto opcional para sustituir el DisplayName de la columna 2</value></data>
-  <data name="Label3_Display" xml:space="preserve"><value>Etiqueta 3</value></data>
-  <data name="Label3_Desc" xml:space="preserve"><value>Texto opcional para sustituir el DisplayName de la columna 3</value></data>
-  <data name="Label4_Display" xml:space="preserve"><value>Etiqueta 4</value></data>
-  <data name="Label4_Desc" xml:space="preserve"><value>Texto opcional para sustituir el DisplayName de la columna 4</value></data>
-  <data name="Label5_Display" xml:space="preserve"><value>Etiqueta 5</value></data>
-  <data name="Label5_Desc" xml:space="preserve"><value>Texto opcional para sustituir el DisplayName de la columna 5</value></data>
-  <data name="AmberThreshold_Display" xml:space="preserve"><value>Umbral Ámbar</value></data>
-  <data name="AmberThreshold_Desc" xml:space="preserve"><value>Valor de porcentaje que marca el inicio del color ámbar</value></data>
-  <data name="RedThreshold_Display" xml:space="preserve"><value>Umbral Rojo</value></data>
-  <data name="RedThreshold_Desc" xml:space="preserve"><value>Valor de porcentaje que marca el inicio del color rojo</value></data>
+  <data name="Control_Display" xml:space="preserve"><value>Indicators - Progress bars</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Control that shows progress bars for numeric fields with customizable color thresholds</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Helper column</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Helper column used only to anchor the control on the form</value></data>
+  <data name="Field1_Display" xml:space="preserve"><value>Field 1</value></data>
+  <data name="Field1_Desc" xml:space="preserve"><value>First numeric field</value></data>
+  <data name="Field2_Display" xml:space="preserve"><value>Field 2</value></data>
+  <data name="Field2_Desc" xml:space="preserve"><value>Second numeric field</value></data>
+  <data name="Field3_Display" xml:space="preserve"><value>Field 3</value></data>
+  <data name="Field3_Desc" xml:space="preserve"><value>Third numeric field</value></data>
+  <data name="Field4_Display" xml:space="preserve"><value>Field 4</value></data>
+  <data name="Field4_Desc" xml:space="preserve"><value>Fourth numeric field</value></data>
+  <data name="Field5_Display" xml:space="preserve"><value>Field 5</value></data>
+  <data name="Field5_Desc" xml:space="preserve"><value>Fifth numeric field</value></data>
+  <data name="Label1_Display" xml:space="preserve"><value>Label 1</value></data>
+  <data name="Label1_Desc" xml:space="preserve"><value>Optional text to override the display name of column 1</value></data>
+  <data name="Label2_Display" xml:space="preserve"><value>Label 2</value></data>
+  <data name="Label2_Desc" xml:space="preserve"><value>Optional text to override the display name of column 2</value></data>
+  <data name="Label3_Display" xml:space="preserve"><value>Label 3</value></data>
+  <data name="Label3_Desc" xml:space="preserve"><value>Optional text to override the display name of column 3</value></data>
+  <data name="Label4_Display" xml:space="preserve"><value>Label 4</value></data>
+  <data name="Label4_Desc" xml:space="preserve"><value>Optional text to override the display name of column 4</value></data>
+  <data name="Label5_Display" xml:space="preserve"><value>Label 5</value></data>
+  <data name="Label5_Desc" xml:space="preserve"><value>Optional text to override the display name of column 5</value></data>
+  <data name="AmberThreshold_Display" xml:space="preserve"><value>Amber threshold (%)</value></data>
+  <data name="AmberThreshold_Desc" xml:space="preserve"><value>Percentage value at which the amber color starts</value></data>
+  <data name="RedThreshold_Display" xml:space="preserve"><value>Red threshold (%)</value></data>
+  <data name="RedThreshold_Desc" xml:space="preserve"><value>Percentage value at which the red color starts</value></data>
 </root>

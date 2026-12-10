@@ -92,7 +92,7 @@ export const ProgressBar: React.FC<IProgressBarProps> = ({
 }) => {
     const styles = useStyles();
 
-    const displayValue = value === null || value === undefined ? "Sin datos" : `${value.toFixed(2)}%`;
+    const displayValue = value === null || value === undefined ? "—" : `${value.toFixed(2)}%`;
     const fillWidth = value === null || value === undefined ? "0%" : `${Math.min(value, 100)}%`;
     const fillColor = getColor(value, amberThreshold, redThreshold);
     const valueClass = getValueClass(value, amberThreshold, redThreshold, styles);

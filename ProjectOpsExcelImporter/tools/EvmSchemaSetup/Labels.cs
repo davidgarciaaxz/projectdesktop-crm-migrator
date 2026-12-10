@@ -35,7 +35,18 @@ internal static class Labels
         ["key.project_task"] = ("Project and MPP Task", "Proyecto y tarea MPP"),
         ["axz_evmopeningdate"] = ("EVM Opening Date", "Fecha inicio EVM"),
         ["axz_evmignoreactualsuntil"] = ("Ignore Actuals Until", "Ignorar actuals hasta"),
-        ["axz_evmopeningactualcost"] = ("EVM Opening AC (Control)", "Saldo inicial AC (control)")
+        ["axz_evmopeningactualcost"] = ("EVM Opening AC (Control)", "Saldo inicial AC (control)"),
+        ["axz_acopening"] = ("AC opening balance", "AC saldo inicial"),
+        ["axz_acopening.desc"] = ("Part of the actual cost (AC) that comes from the migrated opening balance (axz_evmopeningbalance).",
+            "Parte del coste real (AC) que procede del saldo inicial migrado (axz_evmopeningbalance)."),
+        ["axz_acprojectops"] = ("AC Project Operations actuals", "AC actuals de Project Operations"),
+        ["axz_acprojectops.desc"] = ("Part of the actual cost (AC) that comes from Project Operations actuals.",
+            "Parte del coste real (AC) que procede de los actuals de Project Operations."),
+        ["snapshot.axz_source"] = ("Calculation source", "Origen del cálculo"),
+        ["snapshot.axz_source.desc"] = ("Whether the snapshot was created from the form button or by an automated flow.",
+            "Indica si el snapshot se creó con el botón del formulario o con un flujo automático."),
+        ["snapshot.axz_source.first"] = ("Manual", "Manual"),
+        ["snapshot.axz_source.second"] = ("Automatic", "Automático")
     };
 
     public static bool SpanishEnabled { get; private set; }

@@ -9,6 +9,33 @@ internal sealed partial class SchemaSetup
 {
     private const string Entity = "axz_evmopeningbalance";
     private const string ProjectEntity = "msdyn_project";
+    private const string SnapshotEntity = "axz_evmsnapshot";
+    private const string SnapshotLineEntity = "axz_evmsnapshotline";
+    private const double MoneyMin = -1000000000;
+    private const double MoneyMax = 1000000000;
+    private const int SnapshotSourceManual = 913640000;
+    private const int SnapshotSourceAutomatic = 913640001;
+    private const string SnapshotSourceKey = "snapshot.axz_source";
+
+    private static readonly string[] SnapshotMoneyRangeColumns =
+    {
+        "axz_ac", "axz_aclabor", "axz_acmaterial", "axz_acexpense", "axz_acoutsidebaseline", "axz_bac", "axz_pv", "axz_ev", "axz_cv",
+        "axz_sv", "axz_vac", "axz_etc", "axz_eac", "axz_eacbudget", "axz_eaccpi", "axz_eaccpispi", "axz_eacmanual"
+    };
+
+    private static readonly string[] SnapshotLineMoneyRangeColumns = { "axz_ac", "axz_bac", "axz_pv", "axz_ev", "axz_cv", "axz_sv" };
+
+    /// <summary>New axz_evmsnapshot columns: logical name and label key (the description key is the label key + ".desc").</summary>
+    private static readonly (string Name, string Key)[] SnapshotNewColumns =
+    {
+        ("axz_acopening", "axz_acopening"),
+        ("axz_acprojectops", "axz_acprojectops"),
+        ("axz_source", SnapshotSourceKey)
+    };
+
+    private bool _snapshotOk;
+    private bool _snapshotLineOk;
+    private int _widened;
 
     private readonly IOrganizationService _service;
     private readonly string _solution;
@@ -30,16 +57,26 @@ internal sealed partial class SchemaSetup
 
     public int Run()
     {
-        if (_fixLabels) return RunFixLabels();
+        _snapshotOk = RequireTable(SnapshotEntity);
+        _snapshotLineOk = RequireTable(SnapshotLineEntity);
+
+        if (_fixLabels)
+        {
+            FixSnapshotLabels();
+            return RunFixLabels();
+        }
 
         CreateTable();
         CreateLookups();
         CreateColumns(Entity, OpeningBalanceColumns());
         CreateKey();
         CreateColumns(ProjectEntity, ProjectColumns());
+        CreateSnapshotColumns();
+        WidenMoneyRanges();
         Publish();
 
-        Console.WriteLine($"RESUMEN: creados={_created}, omitidos={_skipped}, errores={_errors}");
+        Console.WriteLine($"RESUMEN: creados={_created}, omitidos={_skipped}, ampliados={_widened}, sin cambios={_unchanged}, "
+            + $"dry-run={_planned}, avisos={_warnings}, errores={_errors}");
         return _errors > 0 ? 1 : 0;
     }
 
@@ -165,9 +202,12 @@ internal sealed partial class SchemaSetup
 
         try
         {
+            string snapshot = _snapshotOk ? $"<entity>{SnapshotEntity}</entity>" : string.Empty;
+            string snapshotLine = _snapshotLineOk ? $"<entity>{SnapshotLineEntity}</entity>" : string.Empty;
             _service.Execute(new PublishXmlRequest
             {
-                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ProjectEntity}</entity></entities></importexportxml>"
+                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ProjectEntity}</entity>{snapshot}{snapshotLine}"
+                    + "</entities></importexportxml>"
             });
             Console.WriteLine("PUBLICADO");
         }
@@ -176,6 +216,193 @@ internal sealed partial class SchemaSetup
             _errors++;
             Console.WriteLine($"ERROR: publicación: {Flatten(ex)}");
         }
+    }
+
+    // ---------- axz_evmsnapshot / axz_evmsnapshotline (tablas existentes) ----------
+
+    private bool RequireTable(string name)
+    {
+        if (EntityExists(name)) return true;
+
+        _errors++;
+        Console.WriteLine($"ERROR: no existe la tabla {name}");
+        return false;
+    }
+
+    private bool ColumnPresent(string entity, string name)
+    {
+        if (AttributeExists(entity, name)) return true;
+
+        _warnings++;
+        Console.WriteLine($"AVISO: no existe la columna {entity}.{name}");
+        return false;
+    }
+
+    private void CreateSnapshotColumns()
+    {
+        if (!_snapshotOk) return;
+
+        foreach (AttributeMetadata column in SnapshotColumns())
+        {
+            string name = column.SchemaName;
+            Step($"columna {SnapshotEntity}.{name}", () => AttributeExists(SnapshotEntity, name), () =>
+            {
+                _service.Execute(new CreateAttributeRequest
+                {
+                    EntityName = SnapshotEntity,
+                    Attribute = column,
+                    SolutionUniqueName = _solution
+                });
+            }, "SIN CAMBIOS");
+        }
+    }
+
+    private List<AttributeMetadata> SnapshotColumns()
+    {
+        return new List<AttributeMetadata>
+        {
+            SnapshotMoney("axz_acopening"),
+            SnapshotMoney("axz_acprojectops"),
+            SnapshotSource()
+        };
+    }
+
+    private static AttributeMetadata SnapshotMoney(string name)
+    {
+        AttributeMetadata column = Money(name, AttributeRequiredLevel.None);
+        column.Description = L($"{name}.desc");
+        return column;
+    }
+
+    private static AttributeMetadata SnapshotSource() => new PicklistAttributeMetadata
+    {
+        SchemaName = "axz_source",
+        DisplayName = L(SnapshotSourceKey),
+        Description = L($"{SnapshotSourceKey}.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        DefaultFormValue = SnapshotSourceManual,
+        OptionSet = new OptionSetMetadata
+        {
+            IsGlobal = false,
+            OptionSetType = OptionSetType.Picklist,
+            Options =
+            {
+                new OptionMetadata(L($"{SnapshotSourceKey}.first"), SnapshotSourceManual),
+                new OptionMetadata(L($"{SnapshotSourceKey}.second"), SnapshotSourceAutomatic)
+            }
+        }
+    };
+
+    private void WidenMoneyRanges()
+    {
+        if (_snapshotOk)
+        {
+            foreach (string name in SnapshotMoneyRangeColumns) WidenMoneyRange(SnapshotEntity, name);
+        }
+
+        if (_snapshotLineOk)
+        {
+            foreach (string name in SnapshotLineMoneyRangeColumns) WidenMoneyRange(SnapshotLineEntity, name);
+        }
+    }
+
+    /// <summary>Reads the existing Money column and, only if its range is narrower than the target, changes just MinValue and MaxValue.</summary>
+    private void WidenMoneyRange(string entity, string name)
+    {
+        string description = $"rango {entity}.{name}";
+        try
+        {
+            if (!ColumnPresent(entity, name)) return;
+
+            if (RetrieveAttribute(entity, name) is not MoneyAttributeMetadata money)
+            {
+                _warnings++;
+                Console.WriteLine($"AVISO: la columna {entity}.{name} no es de tipo Money");
+                return;
+            }
+
+            bool narrow = money.MinValue is null || money.MinValue > MoneyMin || money.MaxValue is null || money.MaxValue < MoneyMax;
+            if (!narrow)
+            {
+                _unchanged++;
+                Console.WriteLine($"SIN CAMBIOS: {description}");
+                return;
+            }
+
+            if (_dryRun)
+            {
+                _planned++;
+                Console.WriteLine($"DRY-RUN: se ampliaría {description} (min actual {money.MinValue})");
+                return;
+            }
+
+            money.MinValue = MoneyMin;
+            money.MaxValue = MoneyMax;
+            _service.Execute(new UpdateAttributeRequest { EntityName = entity, Attribute = money, MergeLabels = true });
+            _widened++;
+            Console.WriteLine($"AMPLIADO: {description}");
+        }
+        catch (Exception ex)
+        {
+            _errors++;
+            Console.WriteLine($"ERROR: {description}: {Flatten(ex)}");
+        }
+    }
+
+    /// <summary>--fix-labels: labels and descriptions of the 3 new snapshot columns and the options of axz_source only.</summary>
+    private void FixSnapshotLabels()
+    {
+        if (!_snapshotOk) return;
+
+        foreach ((string name, string key) in SnapshotNewColumns)
+        {
+            if (!ColumnPresent(SnapshotEntity, name)) continue;
+
+            FixItem($"columna {SnapshotEntity}.{name}", () =>
+            {
+                AttributeMetadata attribute = RetrieveAttribute(SnapshotEntity, name);
+                if (!Labels.Differs(attribute.DisplayName, key) && !Labels.Differs(attribute.Description, $"{key}.desc")) return null;
+
+                return () =>
+                {
+                    attribute.DisplayName = Labels.Make(key);
+                    attribute.Description = Labels.Make($"{key}.desc");
+                    _service.Execute(new UpdateAttributeRequest
+                    {
+                        EntityName = SnapshotEntity,
+                        Attribute = attribute,
+                        SolutionUniqueName = _solution,
+                        MergeLabels = true
+                    });
+                };
+            });
+        }
+
+        if (!ColumnPresent(SnapshotEntity, "axz_source")) return;
+
+        FixSnapshotOption(SnapshotSourceManual, $"{SnapshotSourceKey}.first");
+        FixSnapshotOption(SnapshotSourceAutomatic, $"{SnapshotSourceKey}.second");
+    }
+
+    private void FixSnapshotOption(int value, string key)
+    {
+        FixItem($"opción {SnapshotEntity}.axz_source={value}", () =>
+        {
+            PicklistAttributeMetadata attribute = (PicklistAttributeMetadata)RetrieveAttribute(SnapshotEntity, "axz_source");
+            OptionMetadata? option = attribute.OptionSet.Options.FirstOrDefault(o => o.Value == value);
+            if (option == null) throw new InvalidOperationException($"no existe la opción con valor {value}");
+            if (!Labels.Differs(option.Label, key)) return null;
+
+            return () => _service.Execute(new UpdateOptionValueRequest
+            {
+                EntityLogicalName = SnapshotEntity,
+                AttributeLogicalName = "axz_source",
+                Value = value,
+                Label = Labels.Make(key),
+                SolutionUniqueName = _solution,
+                MergeLabels = true
+            });
+        });
     }
 
     // ---------- Definiciones de columnas ----------
@@ -287,14 +514,14 @@ internal sealed partial class SchemaSetup
 
     private static AttributeRequiredLevelManagedProperty Required(AttributeRequiredLevel level) => new(level);
 
-    private void Step(string description, Func<bool> exists, Action create)
+    private void Step(string description, Func<bool> exists, Action create, string existsLabel = "OMITIDO (ya existe)")
     {
         try
         {
             if (exists())
             {
                 _skipped++;
-                Console.WriteLine($"OMITIDO (ya existe): {description}");
+                Console.WriteLine($"{existsLabel}: {description}");
                 return;
             }
 

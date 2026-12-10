@@ -14,10 +14,12 @@ internal static class Program
         string? solution = null;
         bool dryRun = false;
         bool fixLabels = false;
+        bool ui = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--solution" && i + 1 < args.Length) solution = args[++i];
             else if (args[i] == "--dry-run") dryRun = true;
+            else if (args[i] == "--ui") ui = true;
             else if (args[i] == "--fix-labels") fixLabels = true;
         }
 
@@ -42,6 +44,8 @@ internal static class Program
                 Console.WriteLine($"ERROR: no se pudo conectar a Dataverse: {client.LastError}");
                 return 1;
             }
+
+            if (ui) return new UiSetup(client, solution, dryRun).Run();
 
             Labels.Init(client);
             int optionPrefix = ReadPublisher(client, solution);

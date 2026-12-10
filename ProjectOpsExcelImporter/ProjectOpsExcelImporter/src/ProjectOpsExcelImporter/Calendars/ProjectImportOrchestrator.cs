@@ -44,6 +44,7 @@ public static class ImportStages
     public const string LaborCosts = "LaborCosts";
     public const string LaborAdjust = "LaborAdjust";
     public const string EvmBaseline = "EvmBaseline";
+    public const string EvmOpening = "EvmOpening";
 }
 
 /// <summary>Carga/guarda el state reutilizando <see cref="ImportState"/> (formato ampliado, compatible hacia atrás).</summary>
@@ -318,6 +319,18 @@ public sealed class ProjectImportOrchestrator
                 Line("Baseline", $"MPP baseline {evmFile.EvBaseline.Number} ({evmFile.EvBaseline.Selection}), saved {evmFile.EvBaseline.SavedOn?.ToString("yyyy-MM-dd HH:mm") ?? "-"}", 6, 22);
                 Line("Leaf tasks", evmFile.Tasks.Count.ToString(), 6, 22);
                 Line("controls.leafTasksCost", evmFile.Controls.LeafTasksCost.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), 6, 22);
+            }
+            // [EVMopening] Lectura y validación offline del fichero de saldo inicial (antes de crear nada).
+            EvmActualsFile? evmActuals = null;
+            if (!string.IsNullOrWhiteSpace(EvmOpeningOptions.Path))
+            {
+                evmActuals = EvmActualsFileReader.ReadFile(EvmOpeningOptions.Path);
+                _out.WriteLine();
+                _out.WriteLine("[EVMopening] Plan (offline)");
+                Line("File", EvmOpeningOptions.Path, 6, 22);
+                Line("Cutoff date", evmActuals.CutoffDate ?? "-", 6, 22);
+                Line("Leaf tasks", evmActuals.Tasks.Count.ToString(), 6, 22);
+                Line("Sum actualCost", evmActuals.Tasks.Sum(t => EvmBaselineMapper.Round(t.ActualCost)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), 6, 22);
             }
             // Calendario por tarea (offline): qué tareas hoja necesitan una plantilla distinta de la del proyecto.
             TaskCalendarPlan? taskCalendarPlan = null;
@@ -674,6 +687,20 @@ public sealed class ProjectImportOrchestrator
                 Save();
             }
 
+            // [EVMopening] Solo con --evmopening: saldo inicial de coste real (AC) por tarea hoja en axz_evmopeningbalance y 2 campos del proyecto. Sin actuals ni diarios.
+            if (evmActuals is not null)
+            {
+                stage = ImportStages.EvmOpening;
+                var openingService = EvmOpeningOptions.Service ?? throw new CalendarImportException(ImportExitCodes.Tasks, stage, "--evmopening pero no hay servicio de saldo inicial EVM configurado.");
+                _out.WriteLine();
+                _out.WriteLine("[EVMopening] MPP actual cost at cutoff -> axz_evmopeningbalance (leaf tasks) and axz_evmopeningdate / axz_evmopeningactualcost on msdyn_project (no actuals, no journals)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
+                await new ProjectEvmOpeningImporter(openingService, _settings, _out).RunAsync(proj.ProjectId.Value, evmActuals, EvmOpeningOptions.Path!, state.TaskIds, request.DryRun, cancellationToken).ConfigureAwait(false);
+                Lap("EVM opening");
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
             // [Materials] Solo con --materials true: líneas de estimación de coste de los recursos Material (una por asignación y mes).
             if (_settings.ImportMaterials)
             {
@@ -790,6 +817,7 @@ public sealed class ProjectImportOrchestrator
         ImportStages.Tasks => ImportExitCodes.Tasks,
         ImportStages.PmProgress => ImportExitCodes.Tasks,
         ImportStages.EvmBaseline => ImportExitCodes.Tasks,
+        ImportStages.EvmOpening => ImportExitCodes.Tasks,
         ImportStages.Materials => ImportExitCodes.Resources,
         ImportStages.LaborCosts => ImportExitCodes.Resources,
         ImportStages.LaborAdjust => ImportExitCodes.Resources,

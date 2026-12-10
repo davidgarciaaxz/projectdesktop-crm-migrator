@@ -16,12 +16,24 @@ try
     // "--baseline N" / "--baseline=N" carries a value, so it is extracted before splitting positional arguments and flags.
     int? baselineNumber = null;
     int? evBaselineNumber = null;
+    DateTime? cutoffDate = null;
     var cleanArgs = new List<string>();
     for (var i = 0; i < args.Length; i++)
     {
         var arg = args[i];
         string? value = null;
         var optionName = "--baseline";
+        if (arg.Equals("--cutoff", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("--cutoff=", StringComparison.OrdinalIgnoreCase))
+        {
+            var text = arg.Length > "--cutoff".Length ? arg["--cutoff=".Length..] : (i + 1 < args.Length ? args[++i] : "");
+            if (!DateTime.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedCutoff))
+            {
+                Console.Error.WriteLine($"ERROR: --cutoff requiere una fecha con formato yyyy-MM-dd (recibido '{text}').");
+                return ExitBadArguments;
+            }
+            cutoffDate = parsedCutoff;
+            continue;
+        }
         if (arg.Equals("--baseline", StringComparison.OrdinalIgnoreCase))
         {
             value = i + 1 < args.Length ? args[++i] : "";
@@ -57,9 +69,20 @@ try
 
     var positional = cleanArgs.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
     var flags = new HashSet<string>(cleanArgs.Where(a => a.StartsWith("--", StringComparison.Ordinal)), StringComparer.OrdinalIgnoreCase);
-    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--debug-splits" or "--baseline-probe" or "--evm-baseline" or "--help")).ToList();
+    var unknownFlags = flags.Where(f => f is not ("--no-dynamic" or "--dynamic-json" or "--txt" or "--csv" or "--all" or "--debug-splits" or "--baseline-probe" or "--evm-baseline" or "--evm-actuals" or "--help")).ToList();
     var baselineProbe = flags.Contains("--baseline-probe");
     var evmBaseline = flags.Contains("--evm-baseline");
+    var evmActuals = flags.Contains("--evm-actuals");
+    if (cutoffDate.HasValue && !evmActuals)
+    {
+        Console.Error.WriteLine("ERROR: --cutoff solo se puede usar junto con --evm-actuals.");
+        return ExitBadArguments;
+    }
+    if (evmActuals && (baselineProbe || evmBaseline))
+    {
+        Console.Error.WriteLine("ERROR: --evm-actuals no se puede combinar con --baseline-probe ni con --evm-baseline.");
+        return ExitBadArguments;
+    }
     if (baselineNumber.HasValue && !baselineProbe)
     {
         Console.Error.WriteLine("ERROR: --baseline solo se puede usar junto con --baseline-probe.");
@@ -184,6 +207,36 @@ try
         return ExitOk;
     }
 
+    if (evmActuals)
+    {
+        EvmActualsDump actuals;
+        try
+        {
+            actuals = new ProjectInspector(read.Project!, mppPath, read.ReaderName, false).RunEvmActuals(mppPath, cutoffDate);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"ERROR: fallo inesperado en --evm-actuals: {ex}");
+            return ExitUnexpected;
+        }
+
+        var actualsPath = Path.Combine(outputDir, $"{baseName}.evm-actuals.json");
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+            if (File.Exists(actualsPath)) Console.WriteLine($"[Aviso] Sobrescribiendo {actualsPath}");
+            ProjectInspector.WriteEvmActuals(actuals, actualsPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException or ArgumentException)
+        {
+            Console.Error.WriteLine($"ERROR generando los ficheros de salida en '{outputDir}': {ex.GetType().Name}: {ex.Message}");
+            return ExitOutputError;
+        }
+
+        ProjectInspector.PrintEvmActuals(actuals, actualsPath);
+        return ExitOk;
+    }
+
     ProjectDump dump;
     try
     {
@@ -300,6 +353,11 @@ static void PrintUsage()
     Console.WriteLine("  dotnet run -- \"<ruta .mpp>\" \"<carpeta de salida>\" --evm-baseline [--evbaseline N]");
     Console.WriteLine("  --evm-baseline          Exporta la línea base por tarea hoja y mes: <nombre>.evm-baseline.json. No genera el resto de salidas.");
     Console.WriteLine("  --evbaseline N          Usa la línea base N (0-10); si no tiene datos, avisa y no genera fichero. Sin esta opción: la de número más alto con datos.");
+    Console.WriteLine();
+    Console.WriteLine("Modo coste real acumulado del valor ganado (EVM):");
+    Console.WriteLine("  dotnet run -- \"<ruta .mpp>\" \"<carpeta de salida>\" --evm-actuals [--cutoff yyyy-MM-dd]");
+    Console.WriteLine("  --evm-actuals           Exporta el coste real por tarea hoja a la fecha de corte y comprueba el trabajo real: <nombre>.evm-actuals.json. No genera el resto de salidas.");
+    Console.WriteLine("  --cutoff yyyy-MM-dd     Fecha de corte. Sin esta opción: StatusDate del MPP; si no existe, 2026-10-31.");
     Console.WriteLine();
     Console.WriteLine("El nombre de salida se deriva del nombre del fichero .mpp (ej: 'Test Importacion.mpp' → 'Test Importacion.json').");
     Console.WriteLine("Códigos de salida: 0 OK, 1 argumentos, 2 fichero no encontrado, 3 error de lectura MPP, 4 error de salida, 5 inesperado.");

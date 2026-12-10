@@ -363,7 +363,7 @@ public static class Program
             {
                 // Crear plantilla de horario desde JSON de proyecto MPP basado en fingerprint.
                 // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
-                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "evmbaseline", "materials", "material-max-lines", "labor-costs", "labor-adjust", "max-tasks", "task-ids" };
+                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "evmbaseline", "evmopening", "materials", "material-max-lines", "labor-costs", "labor-adjust", "max-tasks", "task-ids" };
                 var conflictingOption = importOnlyOptions.FirstOrDefault(opt => options.ContainsKey(opt));
                 if (conflictingOption != null)
                 {
@@ -524,6 +524,7 @@ public static class Program
                 settings.ValidateForImport();
                 client = new DataverseClient(settings, dryRun);
                 PssOperationSets.Configure(client);
+                EvmOpeningOptions.Service = new DataverseEvmOpeningService(client);
                 return new CalendarImportServices(
                     new DataverseCalendarTemplateRepository(client, settings.CalendarImport),
                     new DataverseProjectOperationsProjectService(client, settings.CalendarImport),
@@ -584,6 +585,12 @@ public static class Program
         {
             if (!File.Exists(evmBaseline)) throw new ArgumentException($"--evmbaseline: no se encuentra el fichero '{evmBaseline}'.");
             calendar.EvmBaselinePath = Path.GetFullPath(evmBaseline);
+            calendar.ImportTasks = true;                // el mapa de tareas sale de la fase de tareas (idempotente); no activa --resources
+        }
+        if (options.TryGetValue("evmopening", out var evmOpening))
+        {
+            if (!File.Exists(evmOpening)) throw new ArgumentException($"--evmopening: no se encuentra el fichero '{evmOpening}'.");
+            EvmOpeningOptions.Path = Path.GetFullPath(evmOpening);
             calendar.ImportTasks = true;                // el mapa de tareas sale de la fase de tareas (idempotente); no activa --resources
         }
         if (options.TryGetValue("materials", out var materials))
@@ -731,6 +738,7 @@ public static class Program
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
     import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en axz_pmpercentcomplete y las fechas reales en axz_actualstart (ActualStart del MPP) y axz_actualfinish (ActualFinish del MPP, solo con 100 %) de msdyn_projecttask con la API de planificación, sin vaciar fechas existentes; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)
     import ... [--evmbaseline "<ruta>.evm-baseline.json"]   (opcional; al final, tras [PMprogress]: importa la línea base del valor ganado generada por MppReader --evm-baseline: una cabecera axz_projectbaseline (axz_source = 2 MPP Migration, Approved; reutiliza la del mismo axz_mppbaselinenumber y pasa las demás aprobadas a Superseded), una axz_projecttaskbaseline por tarea hoja (coste total, mano de obra, material, gasto, coste fijo y residuo) y una axz_projecttaskbaselineperiod por tarea y mes; idempotente (upsert; borra los meses que ya no vienen); implica --tasks true; muestra la suma de los meses frente a controls.leafTasksCost y avisa si la diferencia supera 1; con --dry-run no escribe; con --trace true detalla cada tarea)
+    import ... [--evmopening "<ruta>.evm-actuals.json"]   (opcional; justo después de --evmbaseline: carga el saldo inicial de coste real (AC) por tarea hoja generado por MppReader --evm-actuals en axz_evmopeningbalance (una fila por tarea hoja con coste real o trabajo real distinto de 0; axz_source = Migración MPP; clave alternativa proyecto + UniqueId de la tarea MPP) y rellena axz_evmopeningdate (fecha de corte) y axz_evmopeningactualcost (suma cargada) del proyecto; idempotente (crea las que faltan, actualiza las que cambian, no borra: avisa de las filas que no están en el fichero); no crea actuals ni diarios ni toca tareas ni avance; implica --tasks true; control final: la suma de axz_actualcost en Dataverse debe coincidir con la suma de actualCost del fichero (diferencia máxima 0,01) o termina con error; con --dry-run no escribe; con --trace true detalla cada tarea)
     import ... [--resources true]   (tras las tareas y dependencias: recursos Work usados como genéricos del proyecto, equipo y asignaciones; solo proyecto, tarea y recurso)
     import ... [--dependencies true] [--max-dependencies N] [--summary-dependencies true]   (tras las tareas crea las dependencias entre ellas y termina; las que enlazan con tareas resumen se omiten salvo --summary-dependencies true)
     import ... [--tasks true] [--max-tasks N] [--task-ids 12,45]   (tras las excepciones crea la estructura básica de tareas y termina; --max-tasks/--task-ids activan --tasks)

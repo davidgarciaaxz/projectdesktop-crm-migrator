@@ -369,7 +369,12 @@ namespace Axazure.ProjectOps.AvancePM
             else { snap.Id = id; svc.Update(snap); }
             trace.Trace("EVM save: header {0} {1}", existing == null ? "created" : "updated", id);
 
-            foreach (var x in r.Rows) svc.Create(Line(x, id, project));
+            var lines = r.Rows.Select(x => Line(x, id, project)).ToList();
+            for (int i = 0; i < lines.Count; i += 100)
+            {
+                var col = new EntityCollection(lines.Skip(i).Take(100).ToList()) { EntityName = "axz_evmsnapshotline" };
+                svc.Execute(new CreateMultipleRequest { Targets = col });
+            }
             trace.Trace("EVM save: {0} lines created", r.Rows.Count);
 
             // Project outputs.

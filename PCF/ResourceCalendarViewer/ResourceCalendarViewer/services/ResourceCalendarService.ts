@@ -98,12 +98,12 @@ export class ResourceCalendarService {
 
     private async getResource(resourceId: string): Promise<ResourceDto> {
         const response: unknown = await this.webAPI.retrieveRecord(
-            "bookableresource", resourceId, "?$select=bookableresourceid,name,timezone,axz_resourceimage,_calendarid_value");
+            "bookableresource", resourceId, "?$select=bookableresourceid,name,timezone,_calendarid_value");
         const row = object(response);
         const calendarId = text(row._calendarid_value);
         return {
             bookableresourceid: normalizeGuid(text(row.bookableresourceid) ?? ""),
-            name: text(row.name) ?? "", timezone: number(row.timezone), axz_resourceimage: text(row.axz_resourceimage),
+            name: text(row.name) ?? "", timezone: number(row.timezone),
             _calendarid_value: calendarId ? normalizeGuid(calendarId) : undefined,
         };
     }

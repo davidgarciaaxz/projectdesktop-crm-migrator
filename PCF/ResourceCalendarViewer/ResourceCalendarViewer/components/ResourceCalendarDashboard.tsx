@@ -47,13 +47,6 @@ function flattenRules(nodes: CalendarRuleNode[]): CalendarRuleNode[] {
     return nodes.flatMap((node) => [node, ...flattenRules(node.children)]);
 }
 
-function safeImage(value?: string): string | undefined {
-    if (!value) return undefined;
-    if (/^https:\/\//i.test(value) || /^\/(?!\/)/.test(value) || /^data:image\/(png|jpeg|webp);base64,/i.test(value)) return value;
-    if (/^[A-Za-z0-9+/=]+$/.test(value)) return `data:image/png;base64,${value}`;
-    return undefined;
-}
-
 export function ResourceCalendarDashboard(props: DashboardProps): React.ReactElement {
     return <FluentProvider theme={props.theme} style={{ minWidth: 0, width: "100%" }}>
         <DashboardContent {...props} />
@@ -183,7 +176,7 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
     return <div className={styles.root} style={width > 0 ? { maxWidth: width, boxSizing: "border-box" } : undefined}>
         <header className={styles.header}>
             <div className={styles.identity}>
-                <Avatar name={data.resource.name} image={safeImage(data.resource.axz_resourceimage) ? { src: safeImage(data.resource.axz_resourceimage) } : undefined} size={56} />
+                <Avatar name={data.resource.name} size={56} />
                 <div className={styles.stack}>
                     <span className={styles.name}>{data.resource.name || getString("resource")}</span>
                     <span className={styles.muted}>{getString("timezone")}: {data.resource.timezone ?? "—"} · {getString("utcDisplay")}</span>

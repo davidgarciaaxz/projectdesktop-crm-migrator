@@ -30,3 +30,23 @@ Si a) o b) no se reflejan en PreOperation, alternativa: PostOperation asíncrono
 
 ### Tests
 `dotnet run --project tests/Axazure.ProjectOps.AvancePM.Tests`
+
+## Custom API axz_CalculateEVM (EVM)
+
+Código: `EvmCalculator.cs` (lógica pura, con tests) y `CalculateEvmPlugin.cs` (lectura, calendario, snapshot, JSON). Lógica de referencia: `ProjectOpsExcelImporter/tools/EvmCalcCheck`.
+
+### Registro (manual; no registrado)
+- Custom API `axz_CalculateEVM`: acción, enlazada a `msdyn_project`, no privada, sin tipo de plugin extra. Solución **AXAZURE - EVM**.
+- Entrada: `ReportingMonth` DateTime, `SaveSnapshot` Boolean, `Source` Integer (1 Manual, 2 Automático), `SkipIfExists` Boolean, `CutoffDate` DateTime (opcional, solo validación). Todas opcionales.
+- Salida: `Status` String, `Message` String, `SnapshotId` Guid, `ResultJson` String.
+- Plugin type: `Axazure.ProjectOps.AvancePM.CalculateEvmPlugin` (etapa principal = dentro de la transacción; síncrono). Config no segura opcional: id de zona horaria Windows.
+- Botón "Calcular EVM" en el formulario de proyecto: acción JS `Axazure.AvancePM.calculateEvm` (parámetro `PrimaryControl`) de `web/axz_AvancePM.js`; web resource `axz_EvmDialog.html` (nombre exacto `axz_EvmDialog.html`).
+
+### Supuestos NO verificados contra DEV (comprobar antes de dar por válido)
+- Nombres/tipos de columnas escritas: `axz_name`, `axz_wbs`, `axz_percentcomplete`, horas (`axz_*hours`), `axz_esdays`…; `axz_lastevmsnapshotid` como lookup a `axz_evmsnapshot`; `axz_evmethod`/`axz_eacmethod`/`axz_eacmanual` en `msdyn_project` (valores 1-4; otro valor → método 1).
+- Horas: BAC/PV h = `axz_effort` de tarea/periodo de línea base; AC h = `axz_actualwork` (saldo inicial) + `msdyn_quantity` de los actuals de coste.
+- Calendario: días laborables = bloques `Available` de `ExpandCalendar` sobre `msdyn_calendarid` (como ProjectCalendarViewer); sin calendario → lunes-viernes con aviso.
+- EV métodos 2-4, EAC métodos 2-4 y Earned Schedule (días naturales, interpolación lineal mensual): definición estándar, validar con Javier.
+- AC por tipo: actuals de PO según `msdyn_transactionclassification` (Time → labor, Material → material, Expense → expense; otro valor → expense con aviso) y saldo inicial con `axz_actuallaborcost/materialcost/fixedcost` (la diferencia con `axz_actualcost` va a expense con aviso). Se guardan en `axz_aclabor/material/expense`; `axz_acexpense` absorbe el redondeo para que la suma cuadre con `axz_ac`. Valor 192350000 de Time no verificado contra metadatos.
+- `axz_acoutsidebaseline` = AC de filas sin tarea de línea base. Esas filas no tienen BAC/PV/EV: SPI y CPI vacíos; el porcentaje sale de `axz_pmpercentcomplete` de la tarea.
+- Zona horaria: id configurado → "Romance Standard Time" → "Europe/Madrid" (sin respaldo UTC; si ninguna existe, error). `axz_periodstart` y `msdyn_transactiondate` se leen según su DateTimeBehavior; si falla la lectura de metadatos se asume UserLocal y se avisa en `ResultJson`.

@@ -35,7 +35,7 @@ Si a) o b) no se reflejan en PreOperation, alternativa: PostOperation asíncrono
 
 Código: `EvmCalculator.cs` (lógica pura, con tests) y `CalculateEvmPlugin.cs` (lectura, calendario, snapshot, JSON). Lógica de referencia: `ProjectOpsExcelImporter/tools/EvmCalcCheck`.
 
-### Registro (manual; no registrado)
+### Registro (DEV, solución AXAZUREEVMCustomAPI; ensamblado en AXAZUREAvancePM)
 - Custom API `axz_CalculateEVM`: acción, enlazada a `msdyn_project`, no privada, sin tipo de plugin extra. Solución **AXAZURE - EVM**.
 - Entrada: `ReportingMonth` DateTime, `SaveSnapshot` Boolean, `Source` Integer (1 Manual, 2 Automático), `SkipIfExists` Boolean, `CutoffDate` DateTime (opcional, solo validación). Todas opcionales.
 - Salida: `Status` String, `Message` String, `SnapshotId` Guid, `ResultJson` String.

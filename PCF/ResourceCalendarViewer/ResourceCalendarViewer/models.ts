@@ -2,7 +2,6 @@ export interface ResourceDto {
     bookableresourceid: string;
     name: string;
     timezone?: number;
-    axz_resourceimage?: string;
     _calendarid_value?: string;
 }
 

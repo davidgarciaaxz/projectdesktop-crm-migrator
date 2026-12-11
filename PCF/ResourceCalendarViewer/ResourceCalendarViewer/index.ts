@@ -17,7 +17,7 @@ export class ResourceCalendarViewer implements ComponentFramework.ReactControl<I
 
     public updateView(context: ComponentFramework.Context<IInputs>): React.ReactElement {
         return React.createElement(ResourceCalendarDashboard, {
-            resourceId: (context.parameters.resourceId.raw ?? "").replace(/[{}]/g, ""),
+            resourceId: resolveResourceId(context),
             service: this.service,
             expansionService: this.expansionService,
             getString: (key: string) => context.resources.getString(key),
@@ -36,4 +36,17 @@ export class ResourceCalendarViewer implements ComponentFramework.ReactControl<I
     public destroy(): void {
         this.expansionService.clear();
     }
+}
+
+function resolveResourceId(context: ComponentFramework.Context<IInputs>): string {
+    const configured = context.parameters.resourceId.raw;
+    if (configured) {
+        return configured.replace(/[{}]/g, "").toLowerCase();
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const page = (context as any).page;
+    if (page?.entityTypeName === "bookableresource" && page?.entityId) {
+        return String(page.entityId).replace(/[{}]/g, "").toLowerCase();
+    }
+    return "";
 }

@@ -197,9 +197,9 @@ namespace Axazure.ProjectOps.AvancePM
 
         static List<EvmTask> Tasks(IOrganizationService svc, Guid projectId)
         {
-            var q = new QueryExpression("msdyn_projecttask") { ColumnSet = new ColumnSet("msdyn_subject", "msdyn_wbsid", "axz_pmpercentcomplete") };
+            var q = new QueryExpression("msdyn_projecttask") { ColumnSet = new ColumnSet("msdyn_subject", "axz_pmpercentcomplete") };
             q.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
-            return All(svc, q).Select(e => new EvmTask { Id = e.Id, Subject = e.GetAttributeValue<string>("msdyn_subject") ?? "", Wbs = e.GetAttributeValue<string>("msdyn_wbsid"), Percent = Dec(e, "axz_pmpercentcomplete") }).ToList();
+            return All(svc, q).Select(e => new EvmTask { Id = e.Id, Subject = e.GetAttributeValue<string>("msdyn_subject") ?? "", Percent = Dec(e, "axz_pmpercentcomplete") }).ToList();
         }
 
         static List<EvmOpening> Openings(IOrganizationService svc, Guid projectId)

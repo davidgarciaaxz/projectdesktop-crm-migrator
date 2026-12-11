@@ -52,8 +52,9 @@ public static class CalendarImportCommand
                 new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources, services.PmProgress, services.Materials, services.Labor, services.LaborAdjust,
                 services.EvmBaseline);
             await orchestrator.RunAsync(new CalendarImportRequest(jsonPath, schemaPath, statePath, hash, project, dryRun), cancellationToken).ConfigureAwait(false);
-            // Con ImportTasks la importación termina tras la fase de tareas: no se continúa con el flujo antiguo.
-            return new CalendarImportCommandResult(ImportExitCodes.Ok, !settings.StopAfterCalendar && !settings.ImportTasks && !settings.ImportDependencies && !settings.ImportResources);
+            // El flujo antiguo (JsonProjectReader -> ProjectRow) no entiende el JSON del MPP que acaba de procesar el flujo de calendario:
+            // continuar con StopAfterCalendar=false terminaba siempre con "JSON no válido ... ProjectRow". La importación termina aquí.
+            return new CalendarImportCommandResult(ImportExitCodes.Ok, false);
         }
         catch (OperationCanceledException) { throw; }
         catch (CalendarMetadataNotConfiguredException ex)

@@ -155,17 +155,18 @@ public static class MppExceptionNormalizer
         return result;
     }
 
-    private static (DateOnly, DateOnly) ResolveWindow(MppProject project, CalendarImportSettings settings)
+    internal static (DateOnly Start, DateOnly End) ResolveWindow(MppProject project, CalendarImportSettings settings)
     {
+        // "ProjectStart" = 1 de enero del año de inicio del proyecto. Siempre dentro del rango propio de la regla (lo limita Expand).
         var start = settings.RecurrenceExpansionStart.Equals("ProjectStart", StringComparison.OrdinalIgnoreCase)
-            ? project.StartDate is { } s ? DateOnly.FromDateTime(s) : throw Error("No se puede expandir recurrencias: el proyecto no tiene StartDate.")
+            ? project.StartDate is { } s ? new DateOnly(s.Year, 1, 1) : throw Error("No se puede expandir recurrencias: el proyecto no tiene StartDate.")
             : DateOnly.ParseExact(settings.RecurrenceExpansionStart, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         DateOnly end;
         if (settings.RecurrenceExpansionEnd.Equals("ProjectFinish", StringComparison.OrdinalIgnoreCase))
         {
-            var finish = project.FinishDate ?? project.MaxTaskFinish
-                ?? throw Error("No se puede expandir recurrencias: no hay FinishDate ni fechas de fin en Tasks[].");
-            end = DateOnly.FromDateTime(finish);
+            // 31 de diciembre del año de FinishDate + 2; sin FinishDate, 31 de diciembre del año de inicio + 5.
+            var endYear = project.FinishDate is { } finish ? finish.Year + 2 : start.Year + 5;
+            end = new DateOnly(Math.Min(endYear, CalendarCodes.MaxDate.Year), 12, 31);
         }
         else end = DateOnly.ParseExact(settings.RecurrenceExpansionEnd, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (end < start) throw Error($"Intervalo de expansión no válido: {start:yyyy-MM-dd}..{end:yyyy-MM-dd}.");

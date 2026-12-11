@@ -133,7 +133,8 @@ public sealed class ProjectImportOrchestrator
         Line("Schema", request.SchemaPath, 0);
 
         var state = _stateService.LoadOrCreate(request.StatePath, request.JsonPath, request.SourceHash);
-        void Save() => _stateService.Save(state, request.StatePath);
+        // En --dry-run nada se escribe en Dataverse, así que el state no se guarda: marcaría como aplicado lo que no lo está.
+        void Save() { if (!request.DryRun) _stateService.Save(state, request.StatePath); }
         PssOperationSets.Attach(state, Save);
         var warnings = new List<string>();
         var workWeekCounters = new StageCounters();
@@ -588,6 +589,15 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[7/8] Calendar exceptions");
             if (_settings.ApplyCalendarExceptions)
             {
+                var expanded = exceptions.Where(x => x.IsExpanded).OrderBy(x => x.From).ToList();
+                if (expanded.Count > 0)
+                {
+                    var (windowStart, windowEnd) = MppExceptionNormalizer.ResolveWindow(projectForExceptions, _settings);
+                    Line("Recurrence window", $"{windowStart:yyyy-MM-dd}..{windowEnd:yyyy-MM-dd}");
+                    Line("Recurring dates", expanded.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    Line("Recurring first/last", $"{expanded[0].From:yyyy-MM-dd} / {expanded[^1].From:yyyy-MM-dd}");
+                }
+                else Line("Recurrence window", "no recurring exceptions expanded");
                 try { await new ProjectCalendarExceptionImporter(_calendars, _out, DataverseClient.Trace is not null).ApplyAsync(info.CalendarId, exceptions, cal, exceptionCounters, Save, cancellationToken).ConfigureAwait(false); }
                 finally { PrintCounters(exceptionCounters, request.DryRun); }
                 ImportStateService.MarkStage(state, stage);

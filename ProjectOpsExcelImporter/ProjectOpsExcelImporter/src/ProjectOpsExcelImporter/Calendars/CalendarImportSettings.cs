@@ -149,9 +149,9 @@ public sealed class CalendarImportSettings
     /// <summary>Si es true (predeterminado) import termina tras configurar el calendario del proyecto.</summary>
     public bool StopAfterCalendar { get; set; } = true;
     public string RecurringExceptionsMode { get; set; } = ModeExpand;
-    /// <summary>"ProjectStart" o una fecha ISO (yyyy-MM-dd).</summary>
+    /// <summary>"ProjectStart" (1 de enero del año de inicio del proyecto) o una fecha ISO (yyyy-MM-dd). Solo afecta a las excepciones recurrentes; las simples no se filtran.</summary>
     public string RecurrenceExpansionStart { get; set; } = "ProjectStart";
-    /// <summary>"ProjectFinish" o una fecha ISO (yyyy-MM-dd).</summary>
+    /// <summary>"ProjectFinish" (31 de diciembre del año de fin del proyecto + 2; sin fin, año de inicio + 5) o una fecha ISO (yyyy-MM-dd).</summary>
     public string RecurrenceExpansionEnd { get; set; } = "ProjectFinish";
     public int MaxExpandedOccurrencesPerRule { get; set; } = 1000;
     public int ProjectCalendarMaxRetries { get; set; } = 5;

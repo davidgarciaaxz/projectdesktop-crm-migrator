@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest>
-  <control namespace="Axazure" constructor="ResourceCalendarViewer" version="1.1.4" display-name-key="controlName" description-key="controlDescription" control-type="virtual">
+  <control namespace="Axazure" constructor="ResourceCalendarViewer" version="1.1.5" display-name-key="controlName" description-key="controlDescription" control-type="virtual">
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
       <external-service-usage enabled="true">

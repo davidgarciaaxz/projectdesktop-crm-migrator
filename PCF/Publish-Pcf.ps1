@@ -1,3 +1,13 @@
+# Publish-Pcf.ps1 -Pcf <NombrePCF>
+# Sube version del control y de la solucion, compila en Release administrada e importa con pac.
+#
+# Normalizacion de versiones (antes de sumar 1):
+#   - Se separa la version por "." y cada parte debe ser un entero; si no, error claro y se para.
+#   - Si tiene MAS partes de las esperadas (control: 3, solucion: 4), error y se para sin tocar ficheros.
+#   - Si tiene MENOS, se rellena con 0 hasta completar (solucion 1.0 -> 1.0.0.0; control 1.1 -> 1.1.0).
+#   - Despues se suma 1 a la ultima parte (solucion 1.0.0.0 -> 1.0.0.1; control 1.1.0 -> 1.1.1).
+# Las versiones se escriben con una sustitucion de texto acotada (no con [xml].Save()), conservando la
+# codificacion original (BOM UTF-8 si lo tenia, UTF-8 sin BOM si no), la cabecera y los saltos de linea.
 param([Parameter(Mandatory)][string]$Pcf)   # p. ej. ProjectCalendarViewer
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -6,20 +16,56 @@ $solDir   = Join-Path $root "AXAZURE$Pcf"
 $manifest = Join-Path $root "$Pcf\ControlManifest.Input.xml"
 $solXml   = Join-Path $solDir 'src\Other\Solution.xml'
 
-# 1. Version del control (x.y.z -> x.y.z+1)
-[xml]$m = Get-Content $manifest -Raw -Encoding UTF8
-$c = $m.manifest.control
-$v = [version]$c.version
-$c.version = '{0}.{1}.{2}' -f $v.Major, $v.Minor, ($v.Build + 1)
-$m.Save($manifest)
+# Atributo version del elemento <control ...> (no el de <resources>, <code>, etc.)
+$controlPattern  = '(<control\s[^>]*?\sversion\s*=\s*")([^"]*)(")'
+# Contenido de <Version> dentro de <SolutionManifest>
+$solutionPattern = '(?s)(<SolutionManifest\b(?:(?!</SolutionManifest>).)*?<Version>)([^<]*)(</Version>)'
 
-# 2. Version de la solucion (a.b.c.d -> a.b.c.d+1)
-[xml]$s = Get-Content $solXml -Raw -Encoding UTF8
-$sm = $s.ImportExportXml.SolutionManifest
-$sv = [version]$sm.Version
-$sm.Version = '{0}.{1}.{2}.{3}' -f $sv.Major, $sv.Minor, $sv.Build, ($sv.Revision + 1)
-$s.Save($solXml)
-"Control $($c.version) | Solucion $($sm.Version)"
+function Read-XmlText([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+    $text = [IO.File]::ReadAllText($Path, (New-Object Text.UTF8Encoding($false)))
+    [pscustomobject]@{ Text = $text; HasBom = $hasBom }
+}
+
+function Get-VersionMatch([string]$Text, [string]$Pattern, [string]$What, [string]$Path) {
+    $found = [regex]::Matches($Text, $Pattern)
+    if ($found.Count -ne 1) { throw "$What : se esperaba exactamente 1 version en '$Path' y hay $($found.Count)" }
+    $found[0]
+}
+
+function Get-NextVersion([string]$Current, [int]$Parts, [string]$What) {
+    $items = @($Current.Trim().Split('.'))
+    if ($items.Count -gt $Parts) { throw "$What : la version '$Current' tiene $($items.Count) partes y se esperaban como maximo $Parts" }
+    $numbers = New-Object 'System.Collections.Generic.List[int]'
+    foreach ($item in $items) {
+        if ($item -notmatch '^\d+$') { throw "$What : la version '$Current' no es numerica (parte '$item')" }
+        $numbers.Add([int]$item)
+    }
+    while ($numbers.Count -lt $Parts) { $numbers.Add(0) }
+    $numbers[$Parts - 1] = $numbers[$Parts - 1] + 1
+    $numbers -join '.'
+}
+
+function Set-VersionText([string]$Text, [System.Text.RegularExpressions.Match]$Match, [string]$NewVersion) {
+    $g = $Match.Groups[2]
+    $Text.Substring(0, $g.Index) + $NewVersion + $Text.Substring($g.Index + $g.Length)
+}
+
+# 1. Leer y validar ambas versiones (sin tocar ficheros hasta que las dos sean correctas)
+$mFile = Read-XmlText $manifest
+$sFile = Read-XmlText $solXml
+$mMatch = Get-VersionMatch $mFile.Text $controlPattern 'Control' $manifest
+$sMatch = Get-VersionMatch $sFile.Text $solutionPattern 'Solucion' $solXml
+$controlVersion  = Get-NextVersion $mMatch.Groups[2].Value 3 'Control'
+$solutionVersion = Get-NextVersion $sMatch.Groups[2].Value 4 'Solucion'
+
+# 2. Escribir solo el valor de la version, conservando codificacion y saltos de linea
+$mText = Set-VersionText $mFile.Text $mMatch $controlVersion
+$sText = Set-VersionText $sFile.Text $sMatch $solutionVersion
+[IO.File]::WriteAllText($manifest, $mText, (New-Object Text.UTF8Encoding($mFile.HasBom)))
+[IO.File]::WriteAllText($solXml, $sText, (New-Object Text.UTF8Encoding($sFile.HasBom)))
+"Control $controlVersion | Solucion $solutionVersion"
 
 # 3. Compilar como administrada
 Push-Location $solDir

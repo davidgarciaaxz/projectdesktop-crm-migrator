@@ -13,24 +13,34 @@ export interface YearHeatmapProps {
 
 const MONTH_INDEXES = Array.from({ length: 12 }, (_, month) => month);
 const DAY_NUMBERS = Array.from({ length: 31 }, (_, day) => day + 1);
-const MIN_CELL_WIDTH_FOR_LETTER = 18;
-const MAX_LETTER_SIZE = 12;
-const LETTER_RATIO = 0.6;
+const MIN_CELL_WIDTH_ONE_LETTER = 18;
+const MIN_CELL_WIDTH_TWO_LETTERS = 22;
+const ONE_LETTER_RATIO = 0.6;
+const ONE_LETTER_MAX_SIZE = 12;
+const TWO_LETTERS_RATIO = 0.45;
+const TWO_LETTERS_MAX_SIZE = 11;
 const WEDNESDAY = 3;
 
-/** Narrow weekday initials indexed by Date.getDay() (0 = Sunday) for the given locale. */
-function buildWeekdayInitials(locale: string): string[] {
+function isSpanishLocale(locale: string): boolean {
+    return locale.toLowerCase().startsWith("es");
+}
+
+/** Weekday labels indexed by Date.getDay() (0 = Sunday): one letter in Spanish, two letters (Mo, Tu...) elsewhere. */
+function buildWeekdayLabels(locale: string): string[] {
+    const spanish = isSpanishLocale(locale);
     let formatter: Intl.DateTimeFormat;
     try {
-        formatter = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
+        formatter = new Intl.DateTimeFormat(locale, { weekday: spanish ? "narrow" : "short" });
     } catch {
-        formatter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
+        formatter = new Intl.DateTimeFormat(undefined, { weekday: spanish ? "narrow" : "short" });
     }
-    const isSpanish = locale.toLowerCase().startsWith("es");
     // 7 January 2024 is a Sunday; local-time constructor avoids time zone shifts.
     return Array.from({ length: 7 }, (_, weekday) => {
-        if (isSpanish && weekday === WEDNESDAY) return "X";
-        return formatter.format(new Date(2024, 0, 7 + weekday));
+        if (spanish) return weekday === WEDNESDAY ? "X" : formatter.format(new Date(2024, 0, 7 + weekday));
+        const text = formatter.format(new Date(2024, 0, 7 + weekday)).replace(/\./g, "").trim();
+        const first = text.charAt(0).toLocaleUpperCase(locale);
+        const second = text.charAt(1).toLocaleLowerCase(locale);
+        return `${first}${second}`;
     });
 }
 
@@ -39,7 +49,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
     const unit = getString("hoursUnit");
     const monthNames = getString("monthsShort").split(",");
     const hoursColors = React.useMemo(() => buildHoursColors(data.days, shift), [data.days, shift]);
-    const weekdayInitials = React.useMemo(() => buildWeekdayInitials(locale), [locale]);
+    const weekdayLabels = React.useMemo(() => buildWeekdayLabels(locale), [locale]);
     const headRef = React.useRef<HTMLDivElement>(null);
     const [cellWidth, setCellWidth] = React.useState(0);
     React.useEffect(() => {
@@ -52,8 +62,11 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
-    const showLetter = cellWidth >= MIN_CELL_WIDTH_FOR_LETTER;
-    const letterSize = Math.min(MAX_LETTER_SIZE, Math.floor(cellWidth * LETTER_RATIO));
+    const twoLetters = !isSpanishLocale(locale);
+    const showLetter = cellWidth >= (twoLetters ? MIN_CELL_WIDTH_TWO_LETTERS : MIN_CELL_WIDTH_ONE_LETTER);
+    const letterSize = twoLetters
+        ? Math.min(TWO_LETTERS_MAX_SIZE, Math.floor(cellWidth * TWO_LETTERS_RATIO))
+        : Math.min(ONE_LETTER_MAX_SIZE, Math.floor(cellWidth * ONE_LETTER_RATIO));
     const lookup = React.useMemo(() => {
         const table = MONTH_INDEXES.map(() => new Array<ProjectCalendarDay | undefined>(32).fill(undefined));
         for (const day of data.days) table[day.date.getMonth()][day.date.getDate()] = day;
@@ -91,7 +104,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
                                     >
                                         {showLetter && (
                                             <span className={styles.cellLetter} style={{ color: readableTextColor(background), fontSize: `${letterSize}px` }}>
-                                                {weekdayInitials[day.date.getDay()]}
+                                                {weekdayLabels[day.date.getDay()]}
                                             </span>
                                         )}
                                     </div>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { GetString, ProjectCalendarDay, ProjectCalendarYear } from "../models";
-import { buildHoursColors, DifferentShift, dayColor, heatmapColors } from "../services/heatmapPalette";
+import { buildHoursColors, DifferentShift, dayColor, heatmapColors, readableTextColor } from "../services/heatmapPalette";
 import { formatHours, formatLongDate } from "../services/formatting";
 import { useCalendarStyles } from "./calendarStyles";
 
@@ -13,12 +13,47 @@ export interface YearHeatmapProps {
 
 const MONTH_INDEXES = Array.from({ length: 12 }, (_, month) => month);
 const DAY_NUMBERS = Array.from({ length: 31 }, (_, day) => day + 1);
+const MIN_CELL_WIDTH_FOR_LETTER = 18;
+const MAX_LETTER_SIZE = 12;
+const LETTER_RATIO = 0.6;
+const WEDNESDAY = 3;
+
+/** Narrow weekday initials indexed by Date.getDay() (0 = Sunday) for the given locale. */
+function buildWeekdayInitials(locale: string): string[] {
+    let formatter: Intl.DateTimeFormat;
+    try {
+        formatter = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
+    } catch {
+        formatter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
+    }
+    const isSpanish = locale.toLowerCase().startsWith("es");
+    // 7 January 2024 is a Sunday; local-time constructor avoids time zone shifts.
+    return Array.from({ length: 7 }, (_, weekday) => {
+        if (isSpanish && weekday === WEDNESDAY) return "X";
+        return formatter.format(new Date(2024, 0, 7 + weekday));
+    });
+}
 
 export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString, locale }) => {
     const styles = useCalendarStyles();
     const unit = getString("hoursUnit");
     const monthNames = getString("monthsShort").split(",");
     const hoursColors = React.useMemo(() => buildHoursColors(data.days, shift), [data.days, shift]);
+    const weekdayInitials = React.useMemo(() => buildWeekdayInitials(locale), [locale]);
+    const headRef = React.useRef<HTMLDivElement>(null);
+    const [cellWidth, setCellWidth] = React.useState(0);
+    React.useEffect(() => {
+        const element = headRef.current;
+        if (!element) return undefined;
+        const update = (): void => setCellWidth(element.getBoundingClientRect().width);
+        update();
+        if (typeof ResizeObserver === "undefined") return undefined;
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    const showLetter = cellWidth >= MIN_CELL_WIDTH_FOR_LETTER;
+    const letterSize = Math.min(MAX_LETTER_SIZE, Math.floor(cellWidth * LETTER_RATIO));
     const lookup = React.useMemo(() => {
         const table = MONTH_INDEXES.map(() => new Array<ProjectCalendarDay | undefined>(32).fill(undefined));
         for (const day of data.days) table[day.date.getMonth()][day.date.getDate()] = day;
@@ -37,7 +72,9 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
             <div className={styles.scroll}>
                 <div className={styles.grid}>
                     <div />
-                    {DAY_NUMBERS.map((day) => <div key={`head-${day}`} className={styles.gridHead}>{day}</div>)}
+                    {DAY_NUMBERS.map((day) => (
+                        <div key={`head-${day}`} ref={day === 1 ? headRef : undefined} className={styles.gridHead}>{day}</div>
+                    ))}
                     <div />
                     {MONTH_INDEXES.map((month) => (
                         <React.Fragment key={`month-${month}`}>
@@ -46,11 +83,18 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
                                 const day = lookup[month][dayNumber];
                                 if (!day) return <div key={`${month}-${dayNumber}`} />;
                                 const tooltip = tooltipOf(day);
+                                const background = colorOf(day);
                                 return (
                                     <div
                                         key={`${month}-${dayNumber}`} className={styles.cell} title={tooltip} aria-label={tooltip}
-                                        style={{ backgroundColor: colorOf(day) }}
-                                    />
+                                        style={{ backgroundColor: background }}
+                                    >
+                                        {showLetter && (
+                                            <span className={styles.cellLetter} style={{ color: readableTextColor(background), fontSize: `${letterSize}px` }}>
+                                                {weekdayInitials[day.date.getDay()]}
+                                            </span>
+                                        )}
+                                    </div>
                                 );
                             })}
                             <div className={styles.monthTotal}>{formatHours(data.monthlyHours[month], locale, unit)}</div>

@@ -78,3 +78,22 @@ export function buildHoursColors(days: ProjectCalendarDay[], shift: DifferentShi
     }
     return colors;
 }
+
+const LIGHT_TEXT = "#FFFFFF";
+const DARK_TEXT = "#323130";
+
+function relativeLuminance(color: string): number {
+    const [red, green, blue] = parseHex(color).map((channel) => {
+        const ratio = channel / 255;
+        return ratio <= 0.03928 ? ratio / 12.92 : Math.pow((ratio + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** White on dark backgrounds, dark grey on light ones (whichever gives the higher WCAG contrast). */
+export function readableTextColor(background: string): string {
+    const luminance = relativeLuminance(background);
+    const contrastWithWhite = 1.05 / (luminance + 0.05);
+    const contrastWithDark = (luminance + 0.05) / (relativeLuminance(DARK_TEXT) + 0.05);
+    return contrastWithWhite >= contrastWithDark ? LIGHT_TEXT : DARK_TEXT;
+}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Calcular EVM</title>
+<style>body{font:14px Segoe UI,sans-serif;margin:16px}label{display:block;margin-bottom:6px}button{margin-top:12px;padding:6px 16px}#msg{margin-top:14px;white-space:pre-wrap}.err{color:#a4262c}</style></head>
+<body>
+<label for="m">Mes de reporte</label>
+<input id="m" type="month">
+<div><button id="go">Calcular y guardar</button></div>
+<div id="msg"></div>
+<script>
+// Project id arrives in the "data" query parameter of the web resource. Source = 1 (Manual), SaveSnapshot = true, SkipIfExists = false.
+var projectId = decodeURIComponent((new URLSearchParams(location.search).get("data") || "")).replace(/[{}]/g, "");
+var now = new Date();
+document.getElementById("m").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+document.getElementById("go").onclick = function () {
+    var v = document.getElementById("m").value, msg = document.getElementById("msg");
+    if (!v) { msg.className = "err"; msg.textContent = "Indique un mes."; return; }
+    var btn = this; btn.disabled = true; msg.className = ""; msg.textContent = "Calculando...";
+    var request = {
+        entity: { entityType: "msdyn_project", id: projectId },
+        // noon UTC on day 1: the calendar day survives any time zone
+        ReportingMonth: v + "-01T12:00:00Z", SaveSnapshot: true, Source: 1, SkipIfExists: false,
+        getMetadata: function () {
+            return { boundParameter: "entity", operationType: 0, operationName: "axz_CalculateEVM",
+                parameterTypes: {
+                    entity: { typeName: "mscrm.msdyn_project", structuralProperty: 5 },
+                    ReportingMonth: { typeName: "Edm.DateTimeOffset", structuralProperty: 1 },
+                    SaveSnapshot: { typeName: "Edm.Boolean", structuralProperty: 1 },
+                    Source: { typeName: "Edm.Int32", structuralProperty: 1 },
+                    SkipIfExists: { typeName: "Edm.Boolean", structuralProperty: 1 } } };
+        }
+    };
+    var xrm = (window.parent && window.parent.Xrm) || window.Xrm;
+    xrm.WebApi.online.execute(request)
+        .then(function (r) { return r.ok ? r.json() : r.json().then(function (e) { throw new Error(e.error && e.error.message); }); })
+        .then(function (res) { msg.className = res.Status === "Error" ? "err" : ""; msg.textContent = res.Status + ": " + res.Message; btn.disabled = false; })
+        .catch(function (e) { msg.className = "err"; msg.textContent = e.message; btn.disabled = false; });
+};
+</script></body></html>

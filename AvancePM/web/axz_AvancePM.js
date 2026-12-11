@@ -71,5 +71,14 @@ Axazure.AvancePM = (function () {
             });
     }
 
-    return { onTaskLoad: onTaskLoad, onProjectLoad: onProjectLoad, recalculate: recalculate };
+    /** Command bar handler "Calcular EVM": opens the month dialog (axz_EvmDialog.html); the form is refreshed when the dialog is closed. */
+    function calculateEvm(formContext) {
+        var projectId = formContext.data.entity.getId().replace(/[{}]/g, "");
+        return Xrm.Navigation.navigateTo(
+            { pageType: "webresource", webresourceName: "axz_EvmDialog.html", data: projectId },
+            { target: 2, position: 1, width: { value: 440, unit: "px" }, height: { value: 300, unit: "px" }, title: "Calcular EVM" })
+            .then(function () { return formContext.data.refresh(false); });
+    }
+
+    return { onTaskLoad: onTaskLoad, onProjectLoad: onProjectLoad, recalculate: recalculate, calculateEvm: calculateEvm };
 })();

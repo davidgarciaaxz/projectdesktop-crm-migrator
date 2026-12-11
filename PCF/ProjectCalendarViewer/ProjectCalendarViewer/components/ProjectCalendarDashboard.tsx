@@ -91,7 +91,7 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
 
     if (!canLoad) {
         return (
-            <FluentProvider theme={theme}>
+            <FluentProvider theme={theme} style={{ width: "100%" }}>
                 <div className={styles.message}>{getString("saveProject")}</div>
             </FluentProvider>
         );
@@ -114,7 +114,7 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
             <>
                 <div className={styles.kpis}>
                     {kpis.map((kpi) => (
-                        <div key={kpi.label} className={styles.card}>
+                        <div key={kpi.label} className={`${styles.card} ${styles.kpiCard}`}>
                             <div className={styles.kpiLabel}>{kpi.label}</div>
                             <div
                                 className={[styles.kpiValue, kpi.alert ? styles.kpiAlert : "", kpi.small ? styles.kpiValueSmall : ""].join(" ").trim()}
@@ -164,7 +164,7 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
     };
 
     return (
-        <FluentProvider theme={theme}>
+        <FluentProvider theme={theme} style={{ width: "100%" }}>
             <div className={styles.root}>
                 <div className={styles.header}>
                     <div className={styles.headerSide}>

@@ -24,7 +24,6 @@ namespace Axazure.ProjectOps.AvancePM
         const int Completed = 2, Approved = 4, CostTransaction = 192350000;
         const int ClassTime = 192350000, ClassExpense = 192350001, ClassMaterial = 192350002;   // msdyn_transactionclassification
         const int SourceManual = 913640000, SourceAutomatic = 913640001;
-        const int Batch = 200;
         readonly string _zoneId;
 
         public CalculateEvmPlugin() : this(null) { }
@@ -84,7 +83,7 @@ namespace Axazure.ProjectOps.AvancePM
                 string json = Json(project.GetAttributeValue<string>("msdyn_subject"), month, header, res);
                 if (!save) { Out(ctx, "Solo cálculo", "Cálculo realizado; no se ha guardado snapshot.", null, json); return; }
 
-                Guid id = Save(svc, target, project, month, header, res, source, existing, today, DateTime.UtcNow);
+                Guid id = Save(trace, svc, target, project, month, header, res, source, existing, today, DateTime.UtcNow);
                 Out(ctx, "Creado", (existing == null ? "Snapshot creado: " : "Snapshot actualizado: ") + month.ToString("yyyy-MM") + ".", id, json);
             }
             catch (InvalidPluginExecutionException) { throw; }
@@ -324,7 +323,7 @@ namespace Axazure.ProjectOps.AvancePM
             return svc.RetrieveMultiple(q).Entities.FirstOrDefault();
         }
 
-        Guid Save(IOrganizationService svc, EntityReference project, Entity projectRow, DateTime month, Header header, EvmResult r, int source, Entity existing, DateTime today, DateTime nowUtc)
+        Guid Save(ITracingService trace, IOrganizationService svc, EntityReference project, Entity projectRow, DateTime month, Header header, EvmResult r, int source, Entity existing, DateTime today, DateTime nowUtc)
         {
             var snap = new Entity("axz_evmsnapshot");
             string name = (projectRow.GetAttributeValue<string>("msdyn_subject") ?? "EVM") + " " + month.ToString("yyyy-MM");
@@ -354,21 +353,31 @@ namespace Axazure.ProjectOps.AvancePM
             Set(snap, "axz_svhours", r.SvHours); Set(snap, "axz_spihours", r.SpiHours); Set(snap, "axz_cpihours", r.CpiHours);
             Set(snap, "axz_esdays", r.EsDays); Set(snap, "axz_atdays", r.AtDays); Set(snap, "axz_svtdays", r.SvtDays); Set(snap, "axz_spit", r.Spit);
 
-            Guid id;
-            if (existing == null) id = svc.Create(snap);
-            else { id = existing.Id; snap.Id = id; svc.Update(snap); }
+            // Order: delete old lines, header, new lines, project. Plain Delete/Create (no ExecuteMultiple inside plugins).
+            Guid id = existing == null ? Guid.Empty : existing.Id;
+            if (existing != null)
+            {
+                var q = new QueryExpression("axz_evmsnapshotline") { ColumnSet = new ColumnSet(false) };
+                q.Criteria.AddCondition("axz_evmsnapshotid", ConditionOperator.Equal, id);
+                var old = All(svc, q).ToList();
+                trace.Trace("EVM save: deleting {0} lines", old.Count);
+                foreach (var e in old) svc.Delete(e.LogicalName, e.Id);
+                trace.Trace("EVM save: lines deleted");
+            }
 
-            // Replace the lines.
-            var q = new QueryExpression("axz_evmsnapshotline") { ColumnSet = new ColumnSet(false) };
-            q.Criteria.AddCondition("axz_evmsnapshotid", ConditionOperator.Equal, id);
-            Run(svc, All(svc, q).Select(e => (OrganizationRequest)new DeleteRequest { Target = e.ToEntityReference() }));
-            Run(svc, r.Rows.Select(x => (OrganizationRequest)new CreateRequest { Target = Line(x, id, project) }));
+            if (existing == null) id = svc.Create(snap);
+            else { snap.Id = id; svc.Update(snap); }
+            trace.Trace("EVM save: header {0} {1}", existing == null ? "created" : "updated", id);
+
+            foreach (var x in r.Rows) svc.Create(Line(x, id, project));
+            trace.Trace("EVM save: {0} lines created", r.Rows.Count);
 
             // Project outputs.
             var p = new Entity("msdyn_project", project.Id);
             p["axz_lastspi"] = r.Spi; p["axz_lastcpi"] = r.Cpi; p["axz_lastcutoffdate"] = r.Cutoff;
             p["axz_lastevmsnapshotid"] = new EntityReference("axz_evmsnapshot", id);
             svc.Update(p);
+            trace.Trace("EVM save: project updated");
             return id;
         }
 
@@ -386,21 +395,6 @@ namespace Axazure.ProjectOps.AvancePM
             Set(l, "axz_spi", x.Spi); Set(l, "axz_cpi", x.Cpi); Set(l, "axz_percentcomplete", x.Percent);
             l["axz_bachours"] = x.BacHours; l["axz_pvhours"] = x.PvHours; l["axz_evhours"] = x.EvHours; l["axz_achours"] = x.AcHours;
             return l;
-        }
-
-        static void Run(IOrganizationService svc, IEnumerable<OrganizationRequest> requests)
-        {
-            var list = requests.ToList();
-            for (int i = 0; i < list.Count; i += Batch)
-            {
-                var req = new ExecuteMultipleRequest
-                {
-                    Settings = new ExecuteMultipleSettings { ContinueOnError = false, ReturnResponses = false },
-                    Requests = new OrganizationRequestCollection()
-                };
-                foreach (var r in list.Skip(i).Take(Batch)) req.Requests.Add(r);
-                svc.Execute(req);
-            }
         }
 
         static Money M(decimal v) { return new Money(Math.Round(v, 2)); }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
+using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
 
 namespace Axazure.ProjectOps.MultipleBaseLines
@@ -57,6 +58,7 @@ namespace Axazure.ProjectOps.MultipleBaseLines
 
         public void DeleteChildren(Guid baselineId)
         {
+            Delete("axz_projecttaskbaselineperiod", baselineId);
             Delete("axz_resourceassignmentbaseline", baselineId);
             Delete("axz_projecttaskdependencybaseline", baselineId);
             Delete("axz_projecttaskbaseline", baselineId);
@@ -179,6 +181,64 @@ namespace Axazure.ProjectOps.MultipleBaseLines
             }
             DataversePages.Execute(_service, requests);
             return requests.Count;
+        }
+
+        public int CreatePeriodSnapshots(
+            BaselineHeader header,
+            IReadOnlyList<ScheduleTask> tasks,
+            IReadOnlyList<TaskPeriod> periods,
+            IReadOnlyDictionary<Guid, Guid> snapshotByTask,
+            IReadOnlyDictionary<Guid, string> wbs,
+            ProjectCalendar calendar)
+        {
+            var currency = tasks.ToDictionary(task => task.Id, task => task.CurrencyId);
+            var names = tasks.ToDictionary(task => task.Id, task => task.Name);
+            var userLocal = IsUserLocal("axz_projecttaskbaselineperiod", "axz_periodstart");
+            var requests = new List<OrganizationRequest>();
+            foreach (var period in periods)
+            {
+                if (!snapshotByTask.TryGetValue(period.TaskId, out var snapshotId))
+                    continue;
+
+                var label = wbs.TryGetValue(period.TaskId, out var number) ? number : names[period.TaskId];
+                var name = label + " " + period.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+                var entity = Owned("axz_projecttaskbaselineperiod", Guid.NewGuid(), header);
+                entity["axz_name"] = name.Length > 100 ? name.Substring(0, 100) : name;
+                // Day 1 of the month; for a UserLocal column it is 00:00 local time expressed in UTC.
+                entity["axz_periodstart"] = userLocal ? calendar.ToUtc(period.Month) : period.Month;
+                entity["axz_effort"] = period.Effort;
+                Values.Money(entity, "axz_laborcost", period.Labor);
+                Values.Money(entity, "axz_materialcost", period.Material);
+                Values.Money(entity, "axz_expensecost", period.Expense);
+                Values.Money(entity, "axz_totalcost", period.Total);
+                Values.Lookup(entity, "transactioncurrencyid", "transactioncurrency", currency[period.TaskId]);
+                Values.Lookup(entity, "axz_projectid", "msdyn_project", header.ProjectId);
+                Values.Lookup(entity, "axz_projectbaselineid", "axz_projectbaseline", header.Id);
+                Values.Lookup(entity, "axz_projecttaskbaselineid", "axz_projecttaskbaseline", snapshotId);
+                requests.Add(new CreateRequest { Target = entity });
+            }
+            DataversePages.Execute(_service, requests);
+            return requests.Count;
+        }
+
+        private bool IsUserLocal(string table, string attribute)
+        {
+            try
+            {
+                var response = (RetrieveAttributeResponse)_service.Execute(new RetrieveAttributeRequest
+                {
+                    EntityLogicalName = table,
+                    LogicalName = attribute,
+                    RetrieveAsIfPublished = false
+                });
+                var metadata = response.AttributeMetadata as DateTimeAttributeMetadata;
+                return metadata == null || metadata.DateTimeBehavior == null || metadata.DateTimeBehavior.Value == "UserLocal";
+            }
+            catch (Exception exception)
+            {
+                _trace.Info("No se pudo leer el DateTimeBehavior de " + table + "." + attribute + "; se asume UserLocal. " + exception.Message);
+                return true;
+            }
         }
 
         public void Complete(Guid baselineId, ProjectFacts project, int taskCount, int dependencyCount, int assignmentCount, decimal costFromTasks)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Axazure.ProjectOps.MultipleBaseLines
@@ -53,6 +54,8 @@ namespace Axazure.ProjectOps.MultipleBaseLines
                 _repository.LinkParentSnapshots(tasks, snapshots);
                 var dependencyCount = _repository.CreateDependencySnapshots(header, dependencies, snapshots);
                 var assignmentCount = _repository.CreateAssignmentSnapshots(header, assignments, snapshots, team);
+                var periodCount = CreatePeriods(header, tasks, snapshots, wbs);
+                _trace.Info("Periodos mensuales creados=" + periodCount);
                 var costFromTasks = tasks.Aggregate(0m, (total, task) => total + (task.TotalCost ?? 0m));
                 _repository.Complete(header.Id, project, snapshots.Count, dependencyCount, assignmentCount, costFromTasks);
                 _trace.Info("Project Baseline completada. Tareas=" + snapshots.Count);
@@ -72,6 +75,32 @@ namespace Axazure.ProjectOps.MultipleBaseLines
                 }
                 return GenerationResult.Fail(message);
             }
+        }
+
+        private int CreatePeriods(
+            BaselineHeader header,
+            IReadOnlyList<ScheduleTask> tasks,
+            IReadOnlyDictionary<Guid, Guid> snapshots,
+            IReadOnlyDictionary<Guid, string> wbs)
+        {
+            var dated = tasks.Where(task => task.Start.HasValue && task.Finish.HasValue).ToList();
+            if (dated.Count == 0)
+                return 0;
+
+            var from = dated.Min(task => task.Start.GetValueOrDefault());
+            var to = dated.Max(task => task.Finish.GetValueOrDefault());
+            var calendar = _reader.ReadCalendar(header.ProjectId, from, to);
+            if (calendar.Warning != null)
+                _trace.Info(calendar.Warning);
+
+            var periods = new List<TaskPeriod>();
+            foreach (var task in tasks)
+            {
+                if (!task.Start.HasValue || !task.Finish.HasValue)
+                    _trace.Info("Tarea sin fechas, sin periodos: " + task.Id.ToString("D"));
+                periods.AddRange(PeriodSplitter.Split(task, calendar));
+            }
+            return _repository.CreatePeriodSnapshots(header, tasks, periods, snapshots, wbs, calendar);
         }
 
         private GenerationResult Fail(BaselineHeader header, string message)

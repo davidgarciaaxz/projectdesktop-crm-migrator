@@ -143,6 +143,9 @@ namespace Axazure.ProjectOps.MultipleBaseLines
         IReadOnlyList<ScheduleAssignment> ReadAssignments(Guid projectId);
 
         IReadOnlyDictionary<Guid, TeamMember> ReadTeamMembers(IReadOnlyCollection<Guid> teamMemberIds);
+
+        /// <summary>Working days of the project calendar (msdyn_calendarid) between two UTC instants; Monday-Friday with a warning when it cannot be read.</summary>
+        ProjectCalendar ReadCalendar(Guid projectId, DateTime fromUtc, DateTime toUtc);
     }
 
     public interface IProjectBaselineRepository
@@ -160,6 +163,8 @@ namespace Axazure.ProjectOps.MultipleBaseLines
         int CreateDependencySnapshots(BaselineHeader header, IReadOnlyList<ScheduleDependency> dependencies, IReadOnlyDictionary<Guid, Guid> snapshotByTask);
 
         int CreateAssignmentSnapshots(BaselineHeader header, IReadOnlyList<ScheduleAssignment> assignments, IReadOnlyDictionary<Guid, Guid> snapshotByTask, IReadOnlyDictionary<Guid, TeamMember> teamMembers);
+
+        int CreatePeriodSnapshots(BaselineHeader header, IReadOnlyList<ScheduleTask> tasks, IReadOnlyList<TaskPeriod> periods, IReadOnlyDictionary<Guid, Guid> snapshotByTask, IReadOnlyDictionary<Guid, string> wbs, ProjectCalendar calendar);
 
         void Complete(Guid baselineId, ProjectFacts project, int taskCount, int dependencyCount, int assignmentCount, decimal costFromTasks);
 

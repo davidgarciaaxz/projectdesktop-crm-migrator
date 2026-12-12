@@ -746,34 +746,23 @@ public sealed class ProjectImportOrchestrator
             Line("Status", "SUCCESS");
             foreach (var w in warnings) _out.WriteLine($"      WARNING     : {w}");
             _out.WriteLine();
-            if (_settings.ImportResources)
+            var optionalPhases = new (string Name, bool Run)[]
             {
-                var optionalPhases = new (string Name, bool Run)[]
-                {
-                    ("WorkWeeks", _settings.ApplyWorkWeeks), ("Dependencies", _settings.ImportDependencies), ("Work", _settings.ImportWork),
-                    ("Labor costs", _settings.ImportLaborCosts), ("PM progress", _settings.ImportPmProgress), ("EVM baseline", evmFile is not null),
-                    ("EVM opening", evmActuals is not null), ("Materials", _settings.ImportMaterials), ("Labor adjust", _settings.ImportLaborAdjust),
-                };
-                var phasesRun = string.Join(", ", optionalPhases.Where(p => p.Run).Select(p => p.Name));
-                var phasesSkipped = string.Join(", ", optionalPhases.Where(p => !p.Run).Select(p => p.Name));
-                _out.WriteLine($"Phases run: {(phasesRun.Length > 0 ? phasesRun : "(none)")}");
-                _out.WriteLine($"Phases skipped: {(phasesSkipped.Length > 0 ? phasesSkipped : "(none)")}");
-            }
-            else if (_settings.ImportDependencies)
+                ("Tasks", _settings.ImportTasks), ("Resources", _settings.ImportResources),
+                ("WorkWeeks", _settings.ApplyWorkWeeks), ("Dependencies", _settings.ImportDependencies), ("Work", _settings.ImportWork),
+                ("Labor costs", _settings.ImportLaborCosts), ("PM progress", _settings.ImportPmProgress), ("EVM baseline", evmFile is not null),
+                ("EVM opening", evmActuals is not null), ("Materials", _settings.ImportMaterials), ("Labor adjust", _settings.ImportLaborAdjust),
+            };
+            var phasesRun = string.Join(", ", optionalPhases.Where(p => p.Run).Select(p => p.Name));
+            var phasesSkipped = string.Join(", ", optionalPhases.Where(p => !p.Run).Select(p => p.Name));
+            _out.WriteLine($"Phases run: {(phasesRun.Length > 0 ? phasesRun : "(none)")}");
+            _out.WriteLine($"Phases skipped: {(phasesSkipped.Length > 0 ? phasesSkipped : "(none)")}");
+            var anyPostCalendarPhase = _settings.ImportTasks || _settings.ImportResources || optionalPhases.Any(p => p.Run && p.Name != "WorkWeeks");
+            if (!anyPostCalendarPhase)
             {
-                _out.WriteLine("Import stopped after the Dependencies phase.");
-                _out.WriteLine("No Resources, Assignments, Costs or Progress were imported.");
+                _out.WriteLine("Only the calendar phases ran. To import the rest, add the phase options (e.g. --tasks true --dependencies true --resources true --work true); see --help.");
             }
-            else if (_settings.ImportTasks)
-            {
-                _out.WriteLine("Import stopped after the Tasks phase.");
-                _out.WriteLine("No Dependencies, Resources, Assignments, Costs or Progress were imported.");
-            }
-            else if (_settings.StopAfterCalendar)
-            {
-                _out.WriteLine("Import stopped after project calendar configuration because CalendarImport.StopAfterCalendar=true.");
-                _out.WriteLine("No Tasks, Dependencies, Resources or Assignments were imported.");
-            }
+            if (_settings.StopAfterCalendar) _out.WriteLine("Stopped after the calendar because CalendarImport.StopAfterCalendar=true.");
             PrintTiming(timings, total.Elapsed, project, exceptionCount, resourceImporter, "SUCCESS");
             _out.WriteLine(bar);
 

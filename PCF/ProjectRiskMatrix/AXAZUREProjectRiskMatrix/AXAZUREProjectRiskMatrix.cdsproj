@@ -8,13 +8,12 @@
   <Import Project="$(PowerAppsTargetsPath)\Microsoft.PowerApps.VisualStudio.Solution.props" Condition="Exists('$(PowerAppsTargetsPath)\Microsoft.PowerApps.VisualStudio.Solution.props')" />
 
   <PropertyGroup>
-    <ProjectGuid>4638f4d5-63b0-4efb-92b7-8ab3fefe247a</ProjectGuid>
+    <ProjectGuid>c9bcf4ec-9a80-47b4-b2b8-00382ab42e87</ProjectGuid>
     <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
     <!--Remove TargetFramework when this is available in 16.1-->
     <TargetFramework>net462</TargetFramework>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
     <SolutionRootPath>src</SolutionRootPath>
-    <SolutionPackageZipFilePath>bin\$(Configuration)\ProjectRiskMatrix.zip</SolutionPackageZipFilePath>
   </PropertyGroup>
 
   <!-- 

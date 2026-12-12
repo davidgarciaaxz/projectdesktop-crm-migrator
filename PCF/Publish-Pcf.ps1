@@ -13,8 +13,19 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root     = Join-Path $PSScriptRoot $Pcf
 $solDir   = Join-Path $root "AXAZURE$Pcf"
-$manifest = Join-Path $root "$Pcf\ControlManifest.Input.xml"
 $solXml   = Join-Path $solDir 'src\Other\Solution.xml'
+
+# Localiza ControlManifest.Input.xml dentro de PCF\<Pcf> (recursivo), excluyendo carpetas de build/dependencias.
+# Debe haber exactamente uno; si no, se para sin tocar ningun fichero.
+if (-not (Test-Path -LiteralPath $root)) { throw "No existe la carpeta del PCF: '$root'" }
+$excluded  = '\\(node_modules|out|obj|bin|generated)\\'
+$manifests = @(Get-ChildItem -LiteralPath $root -Filter 'ControlManifest.Input.xml' -Recurse -File |
+    Where-Object { $_.FullName.Substring($root.Length) -notmatch $excluded })
+if ($manifests.Count -ne 1) {
+    $list = if ($manifests.Count -eq 0) { '(ninguno)' } else { ($manifests.FullName | ForEach-Object { "  - $_" }) -join "`n" }
+    throw "Se esperaba exactamente 1 ControlManifest.Input.xml en '$root' (excluidas node_modules, out, obj, bin, generated) y hay $($manifests.Count):`n$list"
+}
+$manifest = $manifests[0].FullName
 
 # Atributo version del elemento <control ...> (no el de <resources>, <code>, etc.)
 $controlPattern  = '(<control\s[^>]*?\sversion\s*=\s*")([^"]*)(")'

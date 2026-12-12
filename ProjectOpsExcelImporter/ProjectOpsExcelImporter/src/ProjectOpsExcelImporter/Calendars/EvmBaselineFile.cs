@@ -70,7 +70,7 @@ public sealed record EvmTask
 
 public sealed record EvmAssignment
 {
-    public int ResourceUniqueId { get; init; }
+    public int? ResourceUniqueId { get; init; }
     public string? ResourceName { get; init; }
     /// <summary>"Work", "Material" o "Cost".</summary>
     public string? ResourceType { get; init; }

@@ -2,6 +2,7 @@ import * as React from "react";
 import { GetString, ProjectCalendarDay, ProjectCalendarYear } from "../models";
 import { buildHoursColors, DifferentShift, dayColor, heatmapColors, readableTextColor } from "../services/heatmapPalette";
 import { formatHours, formatLongDate } from "../services/formatting";
+import { dateKeyOf } from "../services/TeamCalendarService";
 import { useCalendarStyles } from "./calendarStyles";
 
 export interface YearHeatmapProps {
@@ -9,6 +10,8 @@ export interface YearHeatmapProps {
     shift: DifferentShift | undefined;
     getString: GetString;
     locale: string;
+    /** Days (yyyy-MM-dd) drawn with an accent border. */
+    highlightedDates?: Set<string>;
 }
 
 const MONTH_INDEXES = Array.from({ length: 12 }, (_, month) => month);
@@ -44,7 +47,7 @@ function buildWeekdayLabels(locale: string): string[] {
     });
 }
 
-export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString, locale }) => {
+export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString, locale, highlightedDates }) => {
     const styles = useCalendarStyles();
     const unit = getString("hoursUnit");
     const monthNames = getString("monthsShort").split(",");
@@ -97,9 +100,10 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, shift, getString
                                 if (!day) return <div key={`${month}-${dayNumber}`} />;
                                 const tooltip = tooltipOf(day);
                                 const background = colorOf(day);
+                                const highlighted = highlightedDates?.has(dateKeyOf(day.date)) === true;
                                 return (
                                     <div
-                                        key={`${month}-${dayNumber}`} className={styles.cell} title={tooltip} aria-label={tooltip}
+                                        key={`${month}-${dayNumber}`} className={highlighted ? `${styles.cell} ${styles.cellHighlighted}` : styles.cell} title={tooltip} aria-label={tooltip}
                                         style={{ backgroundColor: background }}
                                     >
                                         {showLetter && (

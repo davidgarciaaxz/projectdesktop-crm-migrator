@@ -59,4 +59,28 @@
   <data name="weekendOnly" xml:space="preserve"><value>weekend</value></data>
   <data name="workingDayOne" xml:space="preserve"><value>{0} working day</value></data>
   <data name="workingDaysMany" xml:space="preserve"><value>{0} working days</value></data>
+  <data name="compareTeam" xml:space="preserve"><value>Compare team</value></data>
+  <data name="comparingTeam" xml:space="preserve"><value>Comparing {0} of {1} resources</value></data>
+  <data name="teamTitle" xml:space="preserve"><value>Team calendars vs project calendar</value></data>
+  <data name="kpiTeamDifferences" xml:space="preserve"><value>Resources with differences</value></data>
+  <data name="kpiTeamDifferencesValue" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="teamNoNominative" xml:space="preserve"><value>The project has no named resources</value></data>
+  <data name="teamAllMatch" xml:space="preserve"><value>The calendar of all named resources matches the project calendar</value></data>
+  <data name="teamTruncated" xml:space="preserve"><value>Only the first {0} of {1} named resources (by name) were compared</value></data>
+  <data name="teamResourceError" xml:space="preserve"><value>Could not be compared: {0}</value></data>
+  <data name="teamErrorMessage" xml:space="preserve"><value>The team comparison failed: {0}</value></data>
+  <data name="teamDaysTitle" xml:space="preserve"><value>Days with differences: {0}</value></data>
+  <data name="teamResourceMatches" xml:space="preserve"><value>This resource's calendar matches the project calendar</value></data>
+  <data name="colResource" xml:space="preserve"><value>Resource</value></data>
+  <data name="colDifferenceDays" xml:space="preserve"><value>Days with differences</value></data>
+  <data name="colDifferenceHours" xml:space="preserve"><value>Hours of difference</value></data>
+  <data name="colDate" xml:space="preserve"><value>Date</value></data>
+  <data name="colType" xml:space="preserve"><value>Type</value></data>
+  <data name="colProjectHours" xml:space="preserve"><value>Project hours</value></data>
+  <data name="colResourceHours" xml:space="preserve"><value>Resource hours</value></data>
+  <data name="colDifference" xml:space="preserve"><value>Difference</value></data>
+  <data name="diffNotWorking" xml:space="preserve"><value>Not working</value></data>
+  <data name="diffFewerHours" xml:space="preserve"><value>Fewer hours</value></data>
+  <data name="diffMoreHours" xml:space="preserve"><value>More hours</value></data>
+  <data name="diffWorksOnNonWorkingDay" xml:space="preserve"><value>Works on a project non-working day</value></data>
 </root>

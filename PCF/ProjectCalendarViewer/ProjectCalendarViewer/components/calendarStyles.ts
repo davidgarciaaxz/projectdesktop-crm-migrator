@@ -56,5 +56,23 @@ export const useCalendarStyles = makeStyles({
     holidayDate: { fontWeight: tokens.fontWeightSemibold, whiteSpace: "nowrap" },
     holidayName: { overflowWrap: "anywhere", flex: "1 1 auto" },
     holidayDetail: { color: tokens.colorNeutralForeground2, whiteSpace: "nowrap" },
-    team: { minHeight: 0 },
+    team: { minHeight: 0, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, width: "100%" },
+    cellHighlighted: { boxSizing: "border-box", border: `2px solid ${tokens.colorBrandForeground1}` },
+    teamTable: { width: "100%", borderCollapse: "collapse", fontSize: tokens.fontSizeBase200 },
+    teamHead: {
+        textAlign: "left", color: tokens.colorNeutralForeground2, fontWeight: tokens.fontWeightSemibold,
+        paddingTop: tokens.spacingVerticalXS, paddingBottom: tokens.spacingVerticalXS, paddingRight: tokens.spacingHorizontalM,
+        borderBottom: `1px solid ${BORDER}`,
+    },
+    teamNumber: { textAlign: "right" },
+    teamRow: {
+        cursor: "pointer", ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
+    },
+    teamRowSelected: { backgroundColor: tokens.colorBrandBackground2 },
+    teamCell: {
+        paddingTop: tokens.spacingVerticalXS, paddingBottom: tokens.spacingVerticalXS, paddingRight: tokens.spacingHorizontalM,
+        borderBottom: `1px solid ${BORDER}`, overflowWrap: "anywhere",
+    },
+    teamNote: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
+    teamBusy: { display: "flex", justifyContent: "flex-start" },
 });

@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest>
-  <control namespace="Axazure" constructor="ProjectCalendarViewer" version="0.1.7" display-name-key="controlName" description-key="controlDescription" control-type="virtual">
+  <control namespace="Axazure" constructor="ProjectCalendarViewer" version="0.1.8" display-name-key="controlName" description-key="controlDescription" control-type="virtual">
     <external-service-usage enabled="false">
     </external-service-usage>
     <!-- Bound to any text column of the project; its value is not used. -->

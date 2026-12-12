@@ -1,5 +1,5 @@
 import * as ExcelJS from "exceljs";
-import { ProjectCalendarDay, ProjectCalendarYear } from "../models";
+import { ProjectCalendarDay, ProjectCalendarYear, TeamComparison, TeamDifferenceType } from "../models";
 import { buildHoursColors, dayColor, detectDifferentShift, heatmapColors } from "./heatmapPalette";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -146,6 +146,33 @@ function buildDailySheet(workbook: ExcelJS.Workbook, data: ProjectCalendarYear):
     sheet.views = [{ state: "frozen", ySplit: 1 }];
 }
 
+const TEAM_TYPE_LABELS: Record<TeamDifferenceType, string> = {
+    notWorking: "Not working", fewerHours: "Fewer hours", moreHours: "More hours", workingOnProjectNonWorkingDay: "Works on a project non-working day",
+};
+
+function buildTeamSheet(workbook: ExcelJS.Workbook, comparison: TeamComparison): void {
+    const sheet = workbook.addWorksheet("Team");
+    sheet.columns = [
+        { header: "Resource", key: "resource", width: 32 },
+        { header: "Date", key: "date", width: 13, style: { numFmt: DATE_FORMAT } },
+        { header: "Type", key: "type", width: 34 },
+        { header: "Project hours", key: "project", width: 14, style: { numFmt: HOURS_FORMAT } },
+        { header: "Resource hours", key: "resourceHours", width: 15, style: { numFmt: HOURS_FORMAT } },
+        { header: "Difference", key: "difference", width: 12, style: { numFmt: HOURS_FORMAT } },
+    ];
+    for (const member of comparison.members) {
+        for (const item of member.differences) {
+            sheet.addRow({
+                resource: member.name, date: toExcelDate(item.date), type: TEAM_TYPE_LABELS[item.type], project: item.projectHours,
+                resourceHours: item.resourceHours, difference: item.difference,
+            });
+        }
+    }
+    sheet.getRow(1).font = { bold: true };
+    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 6 } };
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+}
+
 function download(buffer: ArrayBuffer, fileName: string): void {
     const url = URL.createObjectURL(new Blob([buffer], { type: XLSX_MIME }));
     const link = document.createElement("a");
@@ -157,11 +184,14 @@ function download(buffer: ArrayBuffer, fileName: string): void {
     URL.revokeObjectURL(url);
 }
 
-export async function exportCalendarYear(data: ProjectCalendarYear, projectName: string, templateName: string): Promise<void> {
+export async function exportCalendarYear(
+    data: ProjectCalendarYear, projectName: string, templateName: string, comparison?: TeamComparison,
+): Promise<void> {
     const workbook = new ExcelJS.Workbook();
     buildCalendarSheet(workbook, data, projectName, templateName);
     buildExceptionsSheet(workbook, data);
     buildDailySheet(workbook, data);
+    if (comparison && comparison.year === data.year) buildTeamSheet(workbook, comparison);
     const buffer = await workbook.xlsx.writeBuffer();
     download(buffer, `${sanitizeFileName(projectName) || "Project"} - Calendar ${data.year}.xlsx`);
 }

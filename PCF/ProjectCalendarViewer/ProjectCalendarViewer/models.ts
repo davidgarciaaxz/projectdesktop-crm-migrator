@@ -134,3 +134,37 @@ export interface ProjectCalendarYear {
     nonWorkingDays: number;
     exceptions: ProjectCalendarException[];
 }
+
+export type TeamDifferenceType = "notWorking" | "fewerHours" | "moreHours" | "workingOnProjectNonWorkingDay";
+
+export interface TeamDayDifference {
+    /** Local midnight of the day. */
+    date: Date;
+    /** Local date as yyyy-MM-dd. */
+    dateKey: string;
+    type: TeamDifferenceType;
+    projectHours: number;
+    resourceHours: number;
+    /** resourceHours - projectHours. */
+    difference: number;
+}
+
+export interface TeamMemberComparison {
+    bookableResourceId: string;
+    name: string;
+    /** Set when this resource could not be compared; the other fields are then empty. */
+    error?: string;
+    differences: TeamDayDifference[];
+    differenceDays: number;
+    /** Sum of the absolute differences, in hours. */
+    differenceHours: number;
+}
+
+export interface TeamComparison {
+    year: number;
+    /** Nominative resources found in the project team (before the cap). */
+    totalResources: number;
+    /** True when only the first resources by name were compared. */
+    truncated: boolean;
+    members: TeamMemberComparison[];
+}

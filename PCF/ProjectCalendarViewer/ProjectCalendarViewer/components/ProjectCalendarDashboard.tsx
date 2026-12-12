@@ -1,11 +1,13 @@
 import * as React from "react";
 import { Button, FluentProvider, Spinner, Theme } from "@fluentui/react-components";
-import { GetString, ProjectCalendarYear } from "../models";
+import { GetString, ProjectCalendarYear, TeamComparison } from "../models";
 import { ProjectCalendarService } from "../services/ProjectCalendarService";
 import { detectDifferentShift, heatmapColors } from "../services/heatmapPalette";
 import { fillTemplate, formatDayMonth, formatDayRange, formatHours, formatNumber } from "../services/formatting";
 import { exportCalendarYear } from "../services/excelExport";
 import { useCalendarStyles } from "./calendarStyles";
+import { TeamCalendarService } from "../services/TeamCalendarService";
+import { TeamComparisonPanel } from "./TeamComparisonPanel";
 import { YearHeatmap } from "./YearHeatmap";
 
 export interface ProjectCalendarDashboardProps {
@@ -58,7 +60,22 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
     const [projectName, setProjectName] = React.useState("");
     const [exporting, setExporting] = React.useState(false);
     const [exportError, setExportError] = React.useState("");
+    const [comparison, setComparison] = React.useState<TeamComparison | undefined>(undefined);
+    const [comparing, setComparing] = React.useState<{ done: number; total: number } | undefined>(undefined);
+    const [compareError, setCompareError] = React.useState("");
+    const [selectedResourceId, setSelectedResourceId] = React.useState<string | undefined>(undefined);
+    const compareRun = React.useRef(0);
+    const teamService = React.useMemo(() => new TeamCalendarService(service.webAPI, service.expansion), [service]);
     const canLoad = projectId !== "" && entityTypeName === "msdyn_project";
+
+    // A comparison belongs to the year it was made for: changing the year (or project) discards it.
+    React.useEffect(() => {
+        compareRun.current += 1;
+        setComparison(undefined);
+        setComparing(undefined);
+        setCompareError("");
+        setSelectedResourceId(undefined);
+    }, [projectId, year]);
 
     React.useEffect(() => {
         if (!canLoad) return undefined;
@@ -77,12 +94,34 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
     }, [canLoad, projectId, service, year]);
 
     const shift = React.useMemo(() => (state.status === "ready" ? detectDifferentShift(state.data.days) : undefined), [state]);
+    const handleCompare = (): void => {
+        if (state.status !== "ready") return;
+        const run = compareRun.current + 1;
+        compareRun.current = run;
+        setComparison(undefined);
+        setCompareError("");
+        setSelectedResourceId(undefined);
+        setComparing({ done: 0, total: 0 });
+        teamService.compare(projectId, state.data, (done, total) => {
+            if (compareRun.current === run) setComparing({ done, total });
+        }).then((result) => {
+            if (compareRun.current === run) setComparison(result);
+        }).catch((error: unknown) => {
+            if (compareRun.current === run) setCompareError(errorMessageOf(error));
+        }).then(() => {
+            if (compareRun.current === run) setComparing(undefined);
+        }, () => undefined);
+    };
+    const highlightedDates = React.useMemo(() => {
+        const member = comparison?.members.find((item) => item.bookableResourceId === selectedResourceId);
+        return member ? new Set(member.differences.map((item) => item.dateKey)) : undefined;
+    }, [comparison, selectedResourceId]);
     const handleExport = (): void => {
         if (state.status !== "ready") return;
         const data = state.data;
         setExporting(true);
         setExportError("");
-        exportCalendarYear(data, data.projectName || getString("unnamedProject"), data.calendarName || getString("unnamedCalendar"))
+        exportCalendarYear(data, data.projectName || getString("unnamedProject"), data.calendarName || getString("unnamedCalendar"), comparison)
             .catch((error: unknown) => setExportError(errorMessageOf(error)))
             .then(() => setExporting(false), () => setExporting(false));
     };
@@ -108,7 +147,13 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
             { label: fillTemplate(getString("kpiHours"), String(data.year)), value: formatHours(data.totalHours, locale, unit) },
             { label: getString("kpiWorkingDays"), value: formatNumber(data.workingDays, locale) },
             { label: getString("kpiHolidays"), value: formatNumber(data.nonWorkingDays, locale) },
-            { label: getString("kpiResources"), value: "—" },
+            comparison
+                ? {
+                    label: getString("kpiTeamDifferences"),
+                    value: fillTemplate(getString("kpiTeamDifferencesValue"), String(comparison.members.filter((item) => item.differenceDays > 0).length))
+                        .replace("{1}", String(comparison.members.length)),
+                }
+                : { label: getString("kpiResources"), value: "—" },
         ];
         return (
             <>
@@ -128,7 +173,7 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
                 </div>
                 <div className={isNarrow ? `${styles.body} ${styles.bodyNarrow}` : styles.body}>
                     <div className={`${styles.card} ${styles.heatmapCard}`}>
-                        <YearHeatmap data={data} shift={shift} getString={getString} locale={locale} />
+                        <YearHeatmap data={data} shift={shift} getString={getString} locale={locale} highlightedDates={highlightedDates} />
                     </div>
                     <div className={isNarrow ? `${styles.card} ${styles.sideCardNarrow}` : `${styles.card} ${styles.sideCard}`}>
                         <h3 className={styles.cardTitle}>{getString("holidaysTitle")}</h3>
@@ -158,7 +203,15 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
                         </ul>
                     </div>
                 </div>
-                <div className={styles.team} data-section="team-vs-project-calendar" />
+                <div className={styles.team} data-section="team-vs-project-calendar">
+                    {compareError !== "" && <div className={styles.error}>{fillTemplate(getString("teamErrorMessage"), compareError)}</div>}
+                    {comparison && (
+                        <TeamComparisonPanel
+                            comparison={comparison} selectedResourceId={selectedResourceId} onSelect={setSelectedResourceId}
+                            getString={getString} locale={locale}
+                        />
+                    )}
+                </div>
             </>
         );
     };
@@ -177,6 +230,16 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
                     </div>
                     <div className={`${styles.headerSide} ${styles.headerRight}`}>
                         <div className={styles.headerButtons}>
+                            {comparing ? (
+                                <Spinner
+                                    size="tiny"
+                                    label={getString("comparingTeam").replace("{0}", String(comparing.done)).replace("{1}", String(comparing.total))}
+                                />
+                            ) : (
+                                <Button appearance="secondary" disabled={state.status !== "ready"} onClick={handleCompare}>
+                                    {getString("compareTeam")}
+                                </Button>
+                            )}
                             <Button appearance="secondary" disabled={state.status !== "ready" || exporting} onClick={handleExport}>
                                 {getString("exportExcel")}
                             </Button>

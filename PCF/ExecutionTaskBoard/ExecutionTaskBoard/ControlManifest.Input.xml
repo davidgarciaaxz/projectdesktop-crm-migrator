@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axz" constructor="ExecutionTaskBoard" version="1.4.4" display-name-key="Control_Display" description-key="Control_Description" control-type="virtual">
+  <control namespace="Axazure" constructor="ExecutionTaskBoard" version="1.4.6" display-name-key="Execution Task Board" description-key="Tablero de ejecución de tareas del proyecto" control-type="virtual">
     <external-service-usage enabled="false">
     </external-service-usage>
     <data-set name="tasksDataset" display-name-key="Tasks_Dataset" cds-data-set-options="displayCommandBar:true;displayViewSelector:true;displayQuickFind:true">

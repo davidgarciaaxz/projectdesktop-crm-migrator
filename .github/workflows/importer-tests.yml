@@ -1,0 +1,39 @@
+name: Tests del importador
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ProjectOpsExcelImporter/**'
+      - '.github/workflows/importer-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ProjectOpsExcelImporter/**'
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Configuracion local desde la plantilla
+        shell: pwsh
+        run: |
+          $d = 'ProjectOpsExcelImporter/ProjectOpsExcelImporter'
+          if (-not (Test-Path "$d/appsettings.json")) { Copy-Item "$d/appsettings.example.json" "$d/appsettings.json" }
+
+      - name: Tests (284 esperados)
+        run: dotnet test ProjectOpsExcelImporter/ProjectOpsExcelImporter/tests/ProjectOpsExcelImporter.Tests/ProjectOpsExcelImporter.Tests.csproj --nologo --logger "trx;LogFileName=tests.trx" --results-directory TestResults
+
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-tests
+          path: TestResults

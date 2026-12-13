@@ -215,16 +215,17 @@ public class DependencyPlannerTests
         var withLag = DependencyEntityBuilder.Build(plan.Dependencies[0], projectId, settings);
         Assert.Equal(
             ["@odata.type", "msdyn_PredecessorTask@odata.bind", "msdyn_Project@odata.bind", "msdyn_SuccessorTask@odata.bind", "msdyn_linktype",
-             "msdyn_projecttaskdependencyid", "msdyn_projecttaskdependencylinklag"],
+             "msdyn_projecttaskdependencyid", "msdyn_projecttaskdependencylinklag", "msdyn_projecttaskdependencylinktype"],
             withLag.Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal));
         Assert.Equal(192350001, withLag["msdyn_linktype"]!.GetValue<int>());
+        Assert.Equal(3, withLag["msdyn_projecttaskdependencylinktype"]!.GetValue<int>());   // StartToStart en la enumeración MS Project
         Assert.Equal(57600L, withLag["msdyn_projecttaskdependencylinklag"]!.GetValue<long>());
         Assert.Equal($"/msdyn_projects({projectId:D})", withLag["msdyn_Project@odata.bind"]!.GetValue<string>());
 
         var noLag = DependencyEntityBuilder.Build(plan.Dependencies[1], projectId, settings);
         Assert.False(noLag.ContainsKey("msdyn_projecttaskdependencylinklag"));
         Assert.True(noLag.ContainsKey("msdyn_linktype"));                       // columna obligatoria para el servicio de planificación
-        foreach (var forbidden in new[] { "msdyn_description", "msdyn_projecttaskdependencylinktype", "msdyn_effort", "msdyn_progress" })
+        foreach (var forbidden in new[] { "msdyn_description", "msdyn_effort", "msdyn_progress" })
             Assert.False(noLag.ContainsKey(forbidden), forbidden);
     }
 }

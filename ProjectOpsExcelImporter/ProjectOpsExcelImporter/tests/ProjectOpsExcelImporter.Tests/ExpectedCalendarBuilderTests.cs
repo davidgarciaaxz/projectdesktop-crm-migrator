@@ -25,7 +25,7 @@ public class ExpectedCalendarBuilderTests
         Assert.Single(snapshot.Slices);
         var slice = snapshot.Slices[0];
         Assert.Equal(projectStart.ToDateTime(TimeOnly.MinValue), slice.StartTime);
-        Assert.Equal(projectEnd.AddDays(1).ToDateTime(TimeOnly.Parse("23:59:00")), slice.EffectiveIntervalEnd);
+        Assert.Equal(projectEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), slice.EffectiveIntervalEnd);
     }
 
     [Fact]
@@ -62,11 +62,11 @@ public class ExpectedCalendarBuilderTests
 
         // Slice 1: Base desde 2026-10-05 hasta 2027-05-31
         Assert.Equal(projectStart.ToDateTime(TimeOnly.MinValue), snapshot.Slices[0].StartTime);
-        Assert.Equal(intensivaStart.ToDateTime(TimeOnly.Parse("23:59:00")), snapshot.Slices[0].EffectiveIntervalEnd);
+        Assert.Equal(intensivaStart.ToDateTime(TimeOnly.MinValue), snapshot.Slices[0].EffectiveIntervalEnd);
 
         // Slice 2: Intensiva desde 2027-06-01 hasta 2027-09-30
         Assert.Equal(intensivaStart.ToDateTime(TimeOnly.MinValue), snapshot.Slices[1].StartTime);
-        Assert.Equal(intensivaEnd.AddDays(1).ToDateTime(TimeOnly.Parse("23:59:00")), snapshot.Slices[1].EffectiveIntervalEnd);
+        Assert.Equal(intensivaEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), snapshot.Slices[1].EffectiveIntervalEnd);
 
         // Slice 3: Base desde 2027-10-01 hasta fin del proyecto
         Assert.Equal(intensivaEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), snapshot.Slices[2].StartTime);

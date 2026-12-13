@@ -148,9 +148,9 @@ public class RecurrenceTests
     [Fact] // 16 (Expand)
     public void Expand_genera_fechas_concretas_solo_dentro_del_proyecto()
     {
-        var (p, c) = Yearly(); // proyecto 2024-01-01 .. 2026-12-31
+        var (p, c) = Yearly(); // ventana: 1 de enero del año de inicio (2024) hasta 31/12 del año de fin + 2 (2028)
         var items = MppExceptionNormalizer.Normalize(p, c, Settings("Expand"), []);
-        Assert.Equal(["2024-01-01", "2025-01-01", "2026-01-01"], items.Select(i => i.From.ToString("yyyy-MM-dd")));
+        Assert.Equal(["2024-01-01", "2025-01-01", "2026-01-01", "2027-01-01", "2028-01-01"], items.Select(i => i.From.ToString("yyyy-MM-dd")));
         Assert.All(items, i => { Assert.True(i.IsExpanded); Assert.Equal(1, i.CalendarUniqueId); Assert.Equal("Año Nuevo", i.SourceName); Assert.NotNull(i.RecurrenceRule); });
     }
 

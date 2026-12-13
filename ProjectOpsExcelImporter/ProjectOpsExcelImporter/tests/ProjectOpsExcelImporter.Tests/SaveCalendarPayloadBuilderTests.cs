@@ -108,10 +108,14 @@ public class SaveCalendarPayloadBuilderTests
         // Assert
         Assert.False(payload.IsVaried);  // Todos los días iguales
         var ruleGroup = payload.CalendarEventInfo.RulesAndRecurrences[0];
-        Assert.Equal(3, ruleGroup.Rules.Count);  // 3 reglas: trabajo, pausa, trabajo
+        // Dataverse suma la pausa al bloque de trabajo: el trabajo se envía 08:00-16:00 (17:00 menos 1 h de pausa) y la pausa 12:00-13:00
+        Assert.Equal(2, ruleGroup.Rules.Count);
         Assert.Equal(0, ruleGroup.Rules[0].WorkHourType);  // Trabajo
+        Assert.Equal("2027-06-01T08:00:00Z", ruleGroup.Rules[0].StartTime);
+        Assert.Equal("2027-06-01T16:00:00Z", ruleGroup.Rules[0].EndTime);
         Assert.Equal(1, ruleGroup.Rules[1].WorkHourType);  // Pausa
-        Assert.Equal(0, ruleGroup.Rules[2].WorkHourType);  // Trabajo
+        Assert.Equal("2027-06-01T12:00:00Z", ruleGroup.Rules[1].StartTime);
+        Assert.Equal("2027-06-01T13:00:00Z", ruleGroup.Rules[1].EndTime);
     }
 
     [Fact]

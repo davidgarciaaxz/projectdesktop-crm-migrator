@@ -183,7 +183,7 @@ public class TaskPlannerTests
 
         var leaf = TaskEntityBuilder.Build(plan.Tasks[1], project, bucket, 105);
         Assert.Equal("Tarea A", leaf["msdyn_subject"]!.GetValue<string>());
-        Assert.Equal("2026-11-16T09:00:00", leaf["msdyn_scheduledstart"]!.GetValue<string>());
+        Assert.Equal("2026-11-16T08:00:00Z", leaf["msdyn_scheduledstart"]!.GetValue<string>());   // 09:00 Madrid (UTC+1)
         Assert.Equal(3m, leaf["msdyn_duration"]!.GetValue<decimal>());
         Assert.Equal($"/msdyn_projects({project:D})", leaf["msdyn_project@odata.bind"]!.GetValue<string>());
         Assert.Equal($"/msdyn_projecttasks({plan.Tasks[0].TaskId:D})", leaf["msdyn_parenttask@odata.bind"]!.GetValue<string>());

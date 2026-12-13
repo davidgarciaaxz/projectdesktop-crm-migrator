@@ -345,7 +345,7 @@ public class ProjectActualStartTests
         var (output, projects) = await RunAsync(Json(withSummaryTask: true));
 
         var write = Assert.Single(projects.ActualStartWrites);
-        Assert.Equal(new DateTime(2026, 9, 28, 9, 0, 0), write.Start);                      // Comienzo de la tarea 0, no el StartDate del proyecto (05/10)
+        Assert.Equal(new DateTime(2026, 9, 28, 7, 0, 0, DateTimeKind.Utc), write.Start);    // 09:00 Madrid (UTC+2): comienzo de la tarea 0, no el StartDate del proyecto (05/10)
         Assert.Contains("Actual start", output);
         Assert.Contains("msdyn_actualstart: SET", output);
     }
@@ -374,7 +374,7 @@ public class ProjectActualStartTests
         var (output, _) = await RunAsync(Json(true), projects, statePath);
 
         Assert.Equal(2, projects.ActualStartWrites.Count);
-        Assert.Equal(new DateTime(2026, 9, 28, 9, 0, 0), projects.ActualStarts[projects.Existing.Single()]);
+        Assert.Equal(new DateTime(2026, 9, 28, 7, 0, 0, DateTimeKind.Utc), projects.ActualStarts[projects.Existing.Single()]);   // 09:00 Madrid (UTC+2)
         Assert.Contains("SET (before 2026-10-05 09:00)", output);
     }
 

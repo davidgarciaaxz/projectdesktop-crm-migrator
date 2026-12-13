@@ -1,0 +1,38 @@
+name: Compilacion de los PCF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PCF/**'
+      - '.github/workflows/pcf-build.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'PCF/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pcf:
+          - ExecutionTaskBoard
+          - ProgressBarsIndicators
+          - ProjectCalendarViewer
+          - ProjectRiskMatrix
+          - ResourceCalendarViewer
+    defaults:
+      run:
+        working-directory: PCF/${{ matrix.pcf }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Dependencias
+        run: npm ci
+      - name: Compilar
+        run: npm run build

@@ -32,7 +32,7 @@ public sealed class CalendarTemplateCreator(DataverseClient client, TextWriter o
         timeZoneCode ??= 105;  // Madrid por defecto
         rulesStartDate ??= new DateTime(2020, 1, 1);
 
-        // Mismo calendario que elige import (calendarImport.projectCalendarSource; por defecto DominantResourceBase).
+        // Mismo calendario que elige import (calendarImport.projectCalendarSource; por defecto ProjectCalendar).
         var warnings = new List<string>();
         var choice = ProjectCalendarSelector.Choose(mppProject, calendarImportSettings, warnings);
         var calendar = choice.Chosen;

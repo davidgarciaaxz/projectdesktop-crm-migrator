@@ -58,8 +58,8 @@ public sealed class CalendarImportSettings
     public bool ApplyCalendarExceptions { get; set; } = true;
     /// <summary>Si es true, tras las excepciones se crean las tareas básicas (nombre, jerarquía, comienzo, duración) y la importación termina ahí.</summary>
     public bool ImportTasks { get; set; }
-    /// <summary>Origen del calendario del proyecto: "ProjectCalendar" (el predeterminado del MPP) o "DominantResourceBase" (predeterminado: calendario efectivo dominante ponderado por horas, como el comando profile).</summary>
-    public string ProjectCalendarSource { get; set; } = Calendars.ProjectCalendarSource.DominantResourceBase;
+    /// <summary>Origen del calendario del proyecto: "ProjectCalendar" (predeterminado: el calendario del proyecto del MPP, fechas iguales a Project) o "DominantResourceBase" (calendario efectivo dominante ponderado por horas, como el comando profile).</summary>
+    public string ProjectCalendarSource { get; set; } = Calendars.ProjectCalendarSource.ProjectCalendar;
     /// <summary>Tarea hoja de más de 1250 días: "Stop" (predeterminado, termina con el listado sin crear nada) o "Split" (se crea como resumen con partes de ≤ 1250 días).</summary>
     public string LongLeafTaskPolicy { get; set; } = Calendars.LongLeafTaskPolicy.Stop;
     /// <summary>Tareas con más de 20 vínculos: "Stop" (predeterminado; la prevalidación para) o "Bridge" (hitos puente de 0 días bajo el mismo padre).</summary>

@@ -61,3 +61,22 @@ cd ..\projectdesktop-crm-migrator\ProjectOpsExcelImporter\ProjectOpsExcelImporte
 ---
 
 **Próxima acción:** Lee [md/INDEX.md](md/INDEX.md) 🚀
+
+## Puesta en marcha y rutinas (13/12/2026)
+
+### Configuración
+- `appsettings.json` es local y no se sube a git (el `.gitignore` ignora cualquier `appsettings*.json`).
+- Para crearlo, copiar `appsettings.example.json` a `appsettings.json` y rellenar la conexión.
+- Calendario del proyecto: por defecto `ProjectCalendar` (el del MPP; fechas iguales a Project). `DominantResourceBase` solo si se pide expresamente en `calendarImport.projectCalendarSource`.
+
+### Tests
+- Ejecutar después de cambiar código y antes de hacer commit (local, no toca Dataverse):
+  `dotnet test .\tests\ProjectOpsExcelImporter.Tests\ProjectOpsExcelImporter.Tests.csproj --nologo`
+- Estado de referencia: 284 de 284 correctos.
+- En los dobles de prueba, las fechas deben crearse con `DateTimeKind.Utc`; los ficheros de test, en UTF-8.
+
+### En cada migración
+1. `.\Set-ActualDatesPlugin.ps1 -Estado Off` (desactiva el plugin de fechas reales de AvancePM; afecta a todo el entorno).
+2. Lanzar el importador con un fichero de estado nuevo por carga limpia.
+3. `.\Set-ActualDatesPlugin.ps1 -Estado On` al terminar (`-Estado Ver` para consultar).
+4. Revisar en el registro la línea `Finish check` (fin MPP frente a PO; avisa si difieren más de 1 día) y el `Status`.

@@ -26,13 +26,13 @@ internal sealed class FakeResources : IProjectResourceService
     /// <summary>Miembros del equipo de ESTE proyecto que "existen" en Dataverse.</summary>
     public Dictionary<Guid, TeamMemberSnapshot> Team { get; } = [];
     public HashSet<Guid> ExistingAssignments { get; } = [];
-    /// <summary>Roles / registros configurados que no existen (la validaciÃ³n inicial falla).</summary>
+    /// <summary>Roles / registros configurados que no existen (la validación inicial falla).</summary>
     public HashSet<Guid> Missing { get; } = [];
     public List<IReadOnlyCollection<Guid>> ValidatedRoleIds { get; } = [];
     public List<(PlannedResource Resource, JsonObject Entity)> TeamCreates { get; } = [];
     public List<JsonObject> AssignmentEntities { get; } = [];
     private readonly CalendarImportSettings _settings;
-    /// <summary>Se invoca tras crear un lote de asignaciones; sirve para simular que Project Operations cambia la planificaciÃ³n.</summary>
+    /// <summary>Se invoca tras crear un lote de asignaciones; sirve para simular que Project Operations cambia la planificación.</summary>
     public Action? OnCreateAssignments { get; set; }
 
     public FakeResources(CalendarImportSettings? settings = null) => _settings = settings ?? ResourceConfig.Settings();
@@ -42,7 +42,7 @@ internal sealed class FakeResources : IProjectResourceService
         ValidatedRoleIds.Add(roleIds);
         foreach (var id in new[] { _settings.GenericBookableResourceId!.Value, _settings.DefaultResourcingUnitId!.Value }.Concat(roleIds))
             if (Missing.Contains(id)) throw new CalendarImportException(ImportExitCodes.Resources, ResourceImportPlanner.Stage, $"El registro {id:D} no existe en Dataverse.");
-        return Task.FromResult(new ResourceConfigCheck("Recurso genÃ©rico", "Unidad de prueba", roleIds.ToDictionary(r => r, r => $"Rol {r.ToString("D")[..4]}")));
+        return Task.FromResult(new ResourceConfigCheck("Recurso genérico", "Unidad de prueba", roleIds.ToDictionary(r => r, r => $"Rol {r.ToString("D")[..4]}")));
     }
 
     public Task<IReadOnlyList<TeamMemberSnapshot>> GetProjectTeamAsync(Guid projectId, CancellationToken ct)
@@ -66,7 +66,7 @@ internal sealed class FakeResources : IProjectResourceService
         return Task.CompletedTask;
     }
 
-    /// <summary>Actualizaciones de esfuerzo recibidas (tarea, horas) y acciÃ³n que simula el recÃ¡lculo de la plataforma.</summary>
+    /// <summary>Actualizaciones de esfuerzo recibidas (tarea, horas) y acción que simula el recálculo de la plataforma.</summary>
     public List<(Guid TaskId, decimal Hours)> EffortUpdates { get; } = [];
     public Action<Guid, decimal>? OnEffortUpdate { get; set; }
     public Task UpdateTaskEffortAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Hours)> updates, CancellationToken ct)
@@ -75,7 +75,7 @@ internal sealed class FakeResources : IProjectResourceService
         return Task.CompletedTask;
     }
 
-    /// <summary>Actualizaciones de avance recibidas (tarea, porcentaje 0-100) y acciÃ³n que simula la plataforma.</summary>
+    /// <summary>Actualizaciones de avance recibidas (tarea, porcentaje 0-100) y acción que simula la plataforma.</summary>
     public List<(Guid TaskId, decimal Percent)> ProgressUpdates { get; } = [];
     public Action<Guid, decimal>? OnProgressUpdate { get; set; }
     public Task UpdateTaskProgressAsync(Guid projectId, IReadOnlyList<(Guid TaskId, decimal Percent)> updates, CancellationToken ct)
@@ -114,7 +114,7 @@ public class ResourcePlannerTests
                 Resource(10, "Ingeniero A", id: 1),
                 Resource(11, "Ingeniero B", id: 2),
                 Resource(12, "Ingeniero C (sin uso)", id: 3),
-                Resource(20, "CÃ¡mara", "Material", id: 4)
+                Resource(20, "Cámara", "Material", id: 4)
             ],
             resourceAssignments: assignments));
 
@@ -155,7 +155,7 @@ public class ResourcePlannerTests
     {
         var plan = Plan([Assignment(1, 2, 10), Assignment(2, 3, null), Assignment(3, 4, 0, resourceMissing: true)]);
         Assert.Single(plan.Assignments);
-        Assert.Equal(2, plan.SkippedAssignments.Count(s => s.Reason == "asignaciÃ³n sin recurso"));
+        Assert.Equal(2, plan.SkippedAssignments.Count(s => s.Reason == "asignación sin recurso"));
         Assert.Single(plan.Resources);                                                    // no hay miembro "Unassigned"
     }
 
@@ -167,7 +167,7 @@ public class ResourcePlannerTests
         Assert.Single(one.Resources);
         Assert.Equal(3, one.Resources[0].AssignmentCount);
         Assert.Equal(3, one.Assignments.Count);
-        Assert.Equal(3, one.Assignments.Select(a => a.AssignmentId).Distinct().Count());                    // una asignaciÃ³n independiente por tarea
+        Assert.Equal(3, one.Assignments.Select(a => a.AssignmentId).Distinct().Count());                    // una asignación independiente por tarea
         Assert.Single(one.Assignments.Select(a => a.Resource.ProjectTeamMemberId).Distinct());               // todas con el mismo miembro
 
         var two = Plan([Assignment(1, 2, 10), Assignment(2, 2, 11)]);                                       // los dos en la tarea 2
@@ -203,7 +203,7 @@ public class ResourcePlannerTests
     [Fact]
     public void La_tarea_se_resuelve_por_su_UniqueId_y_el_recurso_por_su_UniqueId_no_por_el_nombre()
     {
-        // El nombre de la asignaciÃ³n no coincide con el del recurso: manda ResourceUniqueId.
+        // El nombre de la asignación no coincide con el del recurso: manda ResourceUniqueId.
         var plan = Plan([Assignment(1, 3, 11, resourceName: "NOMBRE ANTIGUO")]);
         var assignment = Assert.Single(plan.Assignments);
         Assert.Equal(3, assignment.Task.Source.UniqueId);
@@ -369,7 +369,7 @@ public class ProjectActualStartTests
         var projects = new FakeProjects();
         var statePath = Path.Combine(Files.TempDir(), "state.json");
         await RunAsync(Json(true), projects, statePath);
-        projects.ActualStarts[projects.Existing.Single()] = new DateTime(2026, 10, 5, 9, 0, 0);   // alguien lo cambiÃ³
+        projects.ActualStarts[projects.Existing.Single()] = new DateTime(2026, 10, 5, 9, 0, 0);   // alguien lo cambió
 
         var (output, _) = await RunAsync(Json(true), projects, statePath);
 
@@ -474,7 +474,7 @@ public class ResourceImporterTests
             Assert.Contains(label, text);
         Assert.Contains("default role (DefaultResourceRoleId)", text);
         Assert.Contains("Material resource skipped: UniqueID 20", text);
-        Assert.Contains("has no resource; skipped", text);
+        Assert.Contains("has no resource and no hours; skipped", text);
         Assert.Contains("Skipped (Material resources are not imported yet)", text);
         Assert.Contains("Bookable resources    : 0 created", text);
     }
@@ -523,7 +523,7 @@ public class ResourceImporterTests
         var ex = await Assert.ThrowsAsync<CalendarImportException>(() => NewImporter(resources, tasks, new StringWriter()).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None));
 
         Assert.Equal(ImportExitCodes.Resources, ex.ExitCode);
-        Assert.Contains("no al genÃ©rico configurado", ex.Message);
+        Assert.Contains("no al genérico configurado", ex.Message);
         Assert.Empty(resources.AssignmentEntities);
     }
 
@@ -603,7 +603,7 @@ public class ResourceImporterTests
         Assert.Equal(ImportExitCodes.Resources, ex.ExitCode);
         Assert.Empty(resources.TeamCreates);
         Assert.Empty(resources.AssignmentEntities);
-        Assert.Contains(ResourceConfig.DefaultRole, resources.ValidatedRoleIds.Single());  // el rol predeterminado se validÃ³
+        Assert.Contains(ResourceConfig.DefaultRole, resources.ValidatedRoleIds.Single());  // el rol predeterminado se validó
     }
 
     [Theory]
@@ -698,7 +698,7 @@ public class ResourceImporterTests
         Assert.Equal(1, summary.EffortSkipped);
         var update = Assert.Single(resources.EffortUpdates);
         Assert.Equal(2m, update.Hours);
-        Assert.Contains("alguna asignaciÃ³n no tiene Work en horas", writer.ToString());
+        Assert.Contains("alguna asignación no tiene Work en horas", writer.ToString());
     }
 
     [Fact]
@@ -809,7 +809,7 @@ public class ResourceImporterTests
         var resources = new FakeResources();
         var summary = await NewImporter(resources, new FakeTasks(), new StringWriter()).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);
         Assert.Equal(0, summary.AssignmentsCreated);
-        Assert.Empty(resources.TeamCreates);                                               // sin asignaciones utilizables no se crea ningÃºn miembro
+        Assert.Empty(resources.TeamCreates);                                               // sin asignaciones utilizables no se crea ningún miembro
     }
 
     [Fact]
@@ -841,9 +841,12 @@ public class ResourceImporterTests
         await orchestrator.RunAsync(new CalendarImportRequest("x.json", "x.schema.json", statePath, new string('A', 64), parsed), CancellationToken.None);
 
         var text = writer.ToString();
-        Assert.True(text.IndexOf("[Dependencies]", StringComparison.Ordinal) < text.IndexOf("[Resources]", StringComparison.Ordinal));
-        Assert.True(text.IndexOf("[Resources]", StringComparison.Ordinal) < text.IndexOf("[8/8] Result", StringComparison.Ordinal));
-        Assert.Contains("Import stopped after the Resources and Assignments phase.", text);
+        Assert.True(text.IndexOf("[Dependencies] Task dependencies", StringComparison.Ordinal) < text.IndexOf("[Resources] Generic project team members", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("[Resources] Generic project team members", StringComparison.Ordinal) < text.IndexOf("[8/8] Result", StringComparison.Ordinal));
+        var phasesRun = Assert.Single(text.Split('\n'), l => l.StartsWith("Phases run:", StringComparison.Ordinal));
+        Assert.Contains("Tasks", phasesRun);
+        Assert.Contains("Dependencies", phasesRun);
+        Assert.Contains("Resources", phasesRun);
         Assert.Single(resources.TeamCreates);
         Assert.Single(resources.AssignmentEntities);
         Assert.Equal("Resources", ImportState.Load(statePath)!.CompletedStages![^1]);

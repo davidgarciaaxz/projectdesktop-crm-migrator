@@ -370,7 +370,7 @@ public class TaskImporterTests
         var crossing = plan.Tasks.Single(t => t.Source.UniqueId == 3);
         // Project Operations calcula 2 días más porque el 8/12 no es laborable: Finish distinto al del MPP.
         service.Overrides[crossing.TaskId] = new TaskSnapshot(crossing.TaskId, "Cruza festivo",
-            new DateTime(2026, 12, 7, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 11, 9, 0, 0, DateTimeKind.Utc), 3m);
+            new DateTime(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 11, 8, 0, 0, DateTimeKind.Utc), 3m);
 
         var (importer, output) = NewImporter(service, Settings());
         var summary = await importer.RunAsync(ProjectId, project, Holiday, new ImportState(), () => { }, CancellationToken.None);
@@ -382,7 +382,7 @@ public class TaskImporterTests
         Assert.Contains("MPP UniqueID", text);
         Assert.Contains("Project Operations ID", text);
         Assert.Contains("Crosses exceptions", text);
-        Assert.Contains("DIFFERENCE (finish date)", text);
+        Assert.Contains("DIFFERENCE (finish date/time)", text);
         Assert.Contains("MPP Finish", text);
         Assert.Contains("comparison only; not sent", text);
         Assert.DoesNotContain(service.CreatedEntities, e => e.ContainsKey("msdyn_scheduledend"));
@@ -424,7 +424,10 @@ public class TaskImporterTests
         var text = writer.ToString();
         Assert.True(text.IndexOf("[7/8] Calendar exceptions", StringComparison.Ordinal) < text.IndexOf("[Tasks]", StringComparison.Ordinal));
         Assert.True(text.IndexOf("[Tasks]", StringComparison.Ordinal) < text.IndexOf("[8/8] Result", StringComparison.Ordinal));
-        Assert.Contains("Import stopped after the Tasks phase.", text);
+        var phasesRun = Assert.Single(text.Split('\n'), l => l.StartsWith("Phases run:", StringComparison.Ordinal));
+        Assert.Contains("Tasks", phasesRun);
+        Assert.DoesNotContain("Dependencies", phasesRun);
+        Assert.DoesNotContain("Resources", phasesRun);
         Assert.Equal(3, tasks.CreatedEntities.Count);
         Assert.Equal(["SchemaValidation", "CalendarResolution", "CalendarTemplateProvisioning", "ProjectCreation", "ProjectCalendarResolution", "WorkWeeks", "CalendarExceptions", "Tasks"],
             ImportState.Load(statePath)!.CompletedStages);

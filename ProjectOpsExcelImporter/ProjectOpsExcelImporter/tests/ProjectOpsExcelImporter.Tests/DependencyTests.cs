@@ -305,8 +305,8 @@ public class DependencyImporterTests
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
         var successor = plan.Tasks.Single(t => t.Source.UniqueId == 2);
         // Antes de las dependencias B coincide con el MPP (16/11); tras crearlas, Project Operations la mueve al día siguiente.
-        tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 16, 17, 0, 0, DateTimeKind.Utc), 1m);
-        deps.OnCreate =() => tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 17, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 17, 17, 0, 0, DateTimeKind.Utc), 1m);
+        tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 16, 8, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 16, 16, 0, 0, DateTimeKind.Utc), 1m);
+        deps.OnCreate =() => tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 17, 8, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 17, 16, 0, 0, DateTimeKind.Utc), 1m);
         var writer = new StringWriter();
 
         var summary = await NewImporter(deps, tasks, writer).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);
@@ -360,7 +360,10 @@ public class DependencyImporterTests
         var text = writer.ToString();
         Assert.True(text.IndexOf("[Tasks]", StringComparison.Ordinal) < text.IndexOf("[Dependencies]", StringComparison.Ordinal));
         Assert.True(text.IndexOf("[Dependencies]", StringComparison.Ordinal) < text.IndexOf("[8/8] Result", StringComparison.Ordinal));
-        Assert.Contains("Import stopped after the Dependencies phase.", text);
+        var phasesRun = Assert.Single(text.Split('\n'), l => l.StartsWith("Phases run:", StringComparison.Ordinal));
+        Assert.Contains("Tasks", phasesRun);
+        Assert.Contains("Dependencies", phasesRun);
+        Assert.DoesNotContain("Resources", phasesRun);
         Assert.Single(deps.CreatedEntities);
         Assert.Equal("Dependencies", ImportState.Load(statePath)!.CompletedStages![^1]);
     }

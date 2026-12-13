@@ -32,3 +32,6 @@ Thumbs.db
 # Node modules (if any frontend code)
 node_modules/
 package-lock.json
+
+appsettings*.json
+!appsettings.example.json

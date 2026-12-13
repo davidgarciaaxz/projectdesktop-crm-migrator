@@ -1,3 +1,5 @@
+[\![Tests del importador](https://github.com/davidgarciaaxz/projectdesktop-crm-migrator/actions/workflows/importer-tests.yml/badge.svg)](https://github.com/davidgarciaaxz/projectdesktop-crm-migrator/actions/workflows/importer-tests.yml) [\![Compilacion de los PCF](https://github.com/davidgarciaaxz/projectdesktop-crm-migrator/actions/workflows/pcf-build.yml/badge.svg)](https://github.com/davidgarciaaxz/projectdesktop-crm-migrator/actions/workflows/pcf-build.yml)
+
 # Project Desktop CRM Migrator
 
 ## 📦 Proyectos en este Repositorio

@@ -642,9 +642,9 @@ public class ResourceImporterTests
         var resources = new FakeResources();
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
         var taskA = plan.Tasks.Single(t => t.Source.UniqueId == 2);
-        tasks.Overrides[taskA.TaskId] = new TaskSnapshot(taskA.TaskId, "A", new DateTime(2026, 11, 16, 9, 0, 0), new DateTime(2026, 11, 16, 17, 0, 0), 1m, 8m);
+        tasks.Overrides[taskA.TaskId] = new TaskSnapshot(taskA.TaskId, "A", new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 16, 17, 0, 0, DateTimeKind.Utc), 1m, 8m);
         // Tras crear las asignaciones, Project Operations cambia el esfuerzo de la tarea A.
-        resources.OnCreateAssignments = () => tasks.Overrides[taskA.TaskId] = new TaskSnapshot(taskA.TaskId, "A", new DateTime(2026, 11, 16, 9, 0, 0), new DateTime(2026, 11, 16, 17, 0, 0), 1m, 16m);
+        resources.OnCreateAssignments = () => tasks.Overrides[taskA.TaskId] = new TaskSnapshot(taskA.TaskId, "A", new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 16, 17, 0, 0, DateTimeKind.Utc), 1m, 16m);
         var writer = new StringWriter();
 
         var summary = await NewImporter(resources, tasks, writer).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);

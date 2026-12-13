@@ -48,7 +48,7 @@ internal sealed class FakeTasks : IProjectTaskService
         {
             var id = Guid.Parse(e["msdyn_projecttaskid"]!.GetValue<string>());
             if (Overrides.TryGetValue(id, out var o)) { list.Add(o); continue; }
-            DateTime? start = e["msdyn_scheduledstart"] is { } s ? DateTime.Parse(s.GetValue<string>(), CultureInfo.InvariantCulture) : null;
+            DateTime? start = e["msdyn_scheduledstart"] is { } s ? DateTime.Parse(s.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal) : null;
             decimal? duration = e["msdyn_duration"] is { } d ? d.GetValue<decimal>() : null;
             list.Add(new TaskSnapshot(id, e["msdyn_subject"]!.GetValue<string>(), start, start?.AddDays((double)(duration ?? 0)), duration));
         }
@@ -366,11 +366,11 @@ public class TaskImporterTests
         var project = Parse(Tasks());
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
         var summaryTask = plan.Tasks.Single(t => t.Source.UniqueId == 1);
-        service.Overrides[summaryTask.TaskId] = new TaskSnapshot(summaryTask.TaskId, "Fase", new DateTime(2026, 11, 16, 9, 0, 0), new DateTime(2026, 12, 11, 9, 0, 0), null);   // la calcula PO
+        service.Overrides[summaryTask.TaskId] = new TaskSnapshot(summaryTask.TaskId, "Fase", new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 11, 9, 0, 0, DateTimeKind.Utc), null);   // la calcula PO
         var crossing = plan.Tasks.Single(t => t.Source.UniqueId == 3);
         // Project Operations calcula 2 días más porque el 8/12 no es laborable: Finish distinto al del MPP.
         service.Overrides[crossing.TaskId] = new TaskSnapshot(crossing.TaskId, "Cruza festivo",
-            new DateTime(2026, 12, 7, 9, 0, 0), new DateTime(2026, 12, 11, 9, 0, 0), 3m);
+            new DateTime(2026, 12, 7, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 11, 9, 0, 0, DateTimeKind.Utc), 3m);
 
         var (importer, output) = NewImporter(service, Settings());
         var summary = await importer.RunAsync(ProjectId, project, Holiday, new ImportState(), () => { }, CancellationToken.None);

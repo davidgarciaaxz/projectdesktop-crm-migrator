@@ -305,8 +305,8 @@ public class DependencyImporterTests
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
         var successor = plan.Tasks.Single(t => t.Source.UniqueId == 2);
         // Antes de las dependencias B coincide con el MPP (16/11); tras crearlas, Project Operations la mueve al día siguiente.
-        tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 16, 9, 0, 0), new DateTime(2026, 11, 16, 17, 0, 0), 1m);
-        deps.OnCreate =() => tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 17, 9, 0, 0), new DateTime(2026, 11, 17, 17, 0, 0), 1m);
+        tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 16, 17, 0, 0, DateTimeKind.Utc), 1m);
+        deps.OnCreate =() => tasks.Overrides[successor.TaskId] = new TaskSnapshot(successor.TaskId, "B", new DateTime(2026, 11, 17, 9, 0, 0, DateTimeKind.Utc), new DateTime(2026, 11, 17, 17, 0, 0, DateTimeKind.Utc), 1m);
         var writer = new StringWriter();
 
         var summary = await NewImporter(deps, tasks, writer).RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);

@@ -295,7 +295,8 @@ public class ProvisionerTests
 public class OrchestratorTests
 {
     private static string Json(object[]? exceptions = null, object[]? workWeeks = null)
-        => Build([Calendar(1, "TBT", Tbt(), workWeeks)], exceptions);
+        // El orquestador imprime los límites de PO sobre las tareas (Max(OutlineLevel)) y falla con 0 tareas; un MPP real siempre tiene al menos una.
+        => Build([Calendar(1, "TBT", Tbt(), workWeeks)], exceptions, tasks: [TaskRow(1, "Tarea 1", 1, 0, "2025-01-02T08:00:00", "2025-01-02T17:00:00")]);
 
     private const string TbtTemplateName = "MPP - Calendario 08-17 V08-13:30";
     private static readonly string TbtFingerprint = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(Project([Calendar(1, "TBT", Tbt())]))).Fingerprint;
@@ -352,8 +353,9 @@ public class OrchestratorTests
         Assert.Single(c.CreatedWorkWeeks);
         Assert.Equal(2, c.CreatedExceptions.Count);
         var text = w.ToString();
-        Assert.Contains("Import stopped after project calendar configuration because CalendarImport.StopAfterCalendar=true.", text);
-        Assert.Contains("No Tasks, Dependencies, Resources or Assignments were imported.", text);
+        Assert.Contains("Stopped after the calendar because CalendarImport.StopAfterCalendar=true.", text);
+        Assert.Contains("Only the calendar phases ran.", text);
+        Assert.Contains("Phases run: WorkWeeks", text);
         var saved = ImportState.Load(state)!;
         Assert.Equal(["SchemaValidation", "CalendarResolution", "CalendarTemplateProvisioning", "ProjectCreation", "ProjectCalendarResolution", "WorkWeeks", "CalendarExceptions"], saved.CompletedStages);
         Assert.True(saved.SchemaValidated);
@@ -486,7 +488,8 @@ public class OrchestratorTests
         var json = Json().Replace(Dump.SourceGuid, "no-es-un-guid");
         var (o, _, p, _, _, state) = Setup();
         var ex = await Assert.ThrowsAsync<CalendarImportException>(() => o.RunAsync(Request(json, state), CancellationToken.None));
-        Assert.Equal(ImportExitCodes.ProjectCreation, ex.ExitCode);
+        // PlatformLimits.Validate (prevalidación offline) construye el plan de tareas sin GUID y falla antes de [4/8] Project: sale con el código de Tasks, no el de ProjectCreation.
+        Assert.Equal(ImportExitCodes.Tasks, ex.ExitCode);
         Assert.Contains("GUID", ex.Message);
         Assert.Equal(0, p.CreateCalls);
     }
@@ -586,12 +589,12 @@ public class OrchestratorTests
         Assert.Equal(1, result.WorkWeeks.Created);
         // L-V deben tener horario de trabajo, S-D deben estar OFF (INHERIT, no con horario)
         // La clave contendrá todos los días, así que verificar que SA y SU NO tienen horario de trabajo
-        Assert.True(c.CreatedWorkWeeks.All(ww => !ww.Contains("SA=08:00-15:00") && !ww.Contains("SU=08:00-15:00")),
+        Assert.True(c.CreatedWorkWeeks.All(ww => !ww.Contains("SAT=08:00-15:00") && !ww.Contains("SUN=08:00-15:00")),
             "Sábado y Domingo no deben tener horario de trabajo en la clave");
         // Verificar que L-V SÍ tienen horario de trabajo
         var createdWw = c.CreatedWorkWeeks.Single();
-        Assert.Contains("MO=08:00-15:00", createdWw);
-        Assert.Contains("FR=08:00-15:00", createdWw);
+        Assert.Contains("MON=08:00-15:00", createdWw);
+        Assert.Contains("FRI=08:00-15:00", createdWw);
     }
 
     [Fact]
@@ -622,10 +625,10 @@ public class OrchestratorTests
         // Verificar que el payload solo contiene MO-TH (códigos de 2 letras)
         // La clave contendrá todos los días, así que verificar que MO, TU, WE, TH están con horario de trabajo
         var createdWw = c.CreatedWorkWeeks.Single();
-        Assert.Contains("MO=08:00-15:00", createdWw);
-        Assert.Contains("TH=08:00-15:00", createdWw);
-        // FR debe estar OFF (INHERIT, no con horario de trabajo)
-        Assert.DoesNotContain("FR=08:00-15:00", createdWw);
+        Assert.Contains("MON=08:00-15:00", createdWw);
+        Assert.Contains("THU=08:00-15:00", createdWw);
+        // FRI debe estar OFF (INHERIT, no con horario de trabajo)
+        Assert.DoesNotContain("FRI=08:00-15:00", createdWw);
     }
 
     [Fact]

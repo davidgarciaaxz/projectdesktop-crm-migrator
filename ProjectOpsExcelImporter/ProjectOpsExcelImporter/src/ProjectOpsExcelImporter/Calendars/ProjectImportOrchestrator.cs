@@ -745,6 +745,7 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[8/8] Result");
             Line("Status", "SUCCESS");
             foreach (var w in warnings) _out.WriteLine($"      WARNING     : {w}");
+            if (_settings.ImportTasks && !request.DryRun) await PrintFinishCheckAsync(proj.ProjectId.Value, project, template.Name, cancellationToken).ConfigureAwait(false);
             _out.WriteLine();
             var optionalPhases = new (string Name, bool Run)[]
             {
@@ -776,6 +777,33 @@ public sealed class ProjectImportOrchestrator
             Lap($"{stage} (failed here)");
             PrintTiming(timings, total.Elapsed, request.Project, exceptionCount, resourceImporter, "FAILED");
             throw Translate(stage, ex);
+        }
+    }
+
+    /// <summary>Compara el fin del proyecto en PO (msdyn_finish) con el del MPP y lo deja en el log. Informativo: nunca cambia el Status ni lanza.</summary>
+    private async Task PrintFinishCheckAsync(Guid projectId, MppProject project, string templateName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var poFinishUtc = await _projects.GetProjectFinishAsync(projectId, cancellationToken).ConfigureAwait(false);
+            if (poFinishUtc is not { } poUtc) { _out.WriteLine("Finish check: PO finish not available yet"); return; }
+            // Fin del MPP: fila resumen del proyecto o, si no existe, el máximo fin de las tareas (datos ya leídos por MppProjectReader).
+            var mppFinish = project.Tasks.FirstOrDefault(t => t.IsProjectSummaryTask)?.Finish ?? project.MaxTaskFinish;
+            if (mppFinish is not { } mpp) { _out.WriteLine("Finish check: not available (the MPP has no finish date)"); return; }
+            var poLocal = TimeZoneHelper.ConvertUtcToLocal(DateTime.SpecifyKind(poUtc, DateTimeKind.Utc), 105);
+            var mppDay = DateOnly.FromDateTime(mpp);
+            var poDay = DateOnly.FromDateTime(poLocal);
+            var diff = poDay.DayNumber - mppDay.DayNumber;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            _out.WriteLine($"Finish check: MPP {mppDay.ToString("yyyy-MM-dd", inv)} / PO {poDay.ToString("yyyy-MM-dd", inv)} / difference {diff} days");
+            if (Math.Abs(diff) > 1)
+                _out.WriteLine($"WARNING: la fecha de fin de PO difiere {Math.Abs(diff)} días del MPP; revisa calendarImport.projectCalendarSource (plantilla aplicada: {templateName})");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            var message = ex.Message.ReplaceLineEndings(" ");
+            _out.WriteLine($"Finish check: not available ({(message.Length > 120 ? message[..120] : message)})");
         }
     }
 

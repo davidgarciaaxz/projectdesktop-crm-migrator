@@ -217,4 +217,11 @@ public sealed class DataverseProjectOperationsProjectService : IProjectOperation
             throw new InvalidOperationException($"{attribute} del proyecto {projectId:D} quedó en {after?.ToString("yyyy-MM-dd HH:mm") ?? "(vacío)"} y se envió {target:yyyy-MM-dd HH:mm}.");
         return new ProjectActualStartResult(before, true);
     }
+
+    public async Task<DateTime?> GetProjectFinishAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var row = await _client.GetAsync($"msdyn_projects({projectId:D})?$select=msdyn_finish", cancellationToken).ConfigureAwait(false);
+        return row["msdyn_finish"]?.GetValue<string>() is { } text
+               && DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var value) ? value : null;
+    }
 }

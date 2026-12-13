@@ -84,6 +84,9 @@ public interface IProjectOperationsProjectService
     /// </summary>
     Task<ProjectSabanaOutcome> UpdateProjectSabanaAsync(Guid projectId, decimal? amount, CancellationToken cancellationToken)
         => Task.FromResult(ProjectSabanaOutcome.NotConfigured);
+    /// <summary>Solo lectura: msdyn_finish del proyecto en UTC, o null si la programación de Project Operations aún no lo ha calculado. La implementación por defecto no lo soporta.</summary>
+    Task<DateTime?> GetProjectFinishAsync(Guid projectId, CancellationToken cancellationToken)
+        => throw new NotSupportedException("This project service cannot read msdyn_finish.");
 }
 
 /// <summary>Qué hizo UpdateProjectSabanaAsync (solo para el log).</summary>

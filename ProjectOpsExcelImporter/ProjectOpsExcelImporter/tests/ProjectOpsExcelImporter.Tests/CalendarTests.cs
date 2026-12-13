@@ -488,8 +488,8 @@ public class OrchestratorTests
         var json = Json().Replace(Dump.SourceGuid, "no-es-un-guid");
         var (o, _, p, _, _, state) = Setup();
         var ex = await Assert.ThrowsAsync<CalendarImportException>(() => o.RunAsync(Request(json, state), CancellationToken.None));
-        // PlatformLimits.Validate (prevalidación offline) construye el plan de tareas sin GUID y falla antes de [4/8] Project: sale con el código de Tasks, no el de ProjectCreation.
-        Assert.Equal(ImportExitCodes.Tasks, ex.ExitCode);
+        // El orquestador comprueba el GUID al inicio, antes de PlatformLimits.Validate y de cualquier llamada a Dataverse: sale con el código de ProjectCreation.
+        Assert.Equal(ImportExitCodes.ProjectCreation, ex.ExitCode);
         Assert.Contains("GUID", ex.Message);
         Assert.Equal(0, p.CreateCalls);
     }

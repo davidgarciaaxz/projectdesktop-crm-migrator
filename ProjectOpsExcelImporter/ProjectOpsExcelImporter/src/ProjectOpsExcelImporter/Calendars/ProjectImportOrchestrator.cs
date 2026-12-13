@@ -123,6 +123,10 @@ public sealed class ProjectImportOrchestrator
         _delay = delay;
     }
 
+    private static Guid RequireProjectGuid(MppProject project) => project.ProjectGuid ?? throw new CalendarImportException(
+        ImportExitCodes.ProjectCreation, ImportStages.ProjectCreation,
+        $"El JSON no contiene un GUID de proyecto válido ({MppProjectReader.PropGuid}); no se puede localizar ni crear el proyecto.");
+
     public async Task<CalendarImportResult> RunAsync(CalendarImportRequest request, CancellationToken cancellationToken)
     {
         var bar = new string('=', 60);
@@ -156,6 +160,8 @@ public sealed class ProjectImportOrchestrator
 
             // Prevalidación offline de los límites de Project Operations (antes de crear plantilla ni proyecto).
             var project = request.Project;
+            // Sin GUID de proyecto no se puede continuar: se comprueba antes de cualquier otra validación o llamada a Dataverse.
+            RequireProjectGuid(project);
             var splitPolicy = _settings.LongLeafTaskPolicy;
             var linksPolicy = _settings.ManyLinksPolicy;
             // Tareas inactivas: no se importan ni sus vínculos ni sus asignaciones (antes de cualquier otro filtro).
@@ -406,8 +412,7 @@ public sealed class ProjectImportOrchestrator
             {
                 // El GUID de Project Desktop se guarda en un campo del proyecto (el msdyn_projectid es propio de Project Operations):
                 // si ya hay un proyecto con ese GUID se reutiliza, no se duplica. Un proyecto borrado ya no aparece, y se crea uno nuevo.
-                var mppGuid = project.ProjectGuid ?? throw new CalendarImportException(ImportExitCodes.ProjectCreation, stage,
-                    $"El JSON no contiene un GUID de proyecto válido ({MppProjectReader.PropGuid}); no se puede localizar ni crear el proyecto.");
+                var mppGuid = RequireProjectGuid(project);
                 if (await _projects.FindProjectBySourceGuidAsync(mppGuid, cancellationToken).ConfigureAwait(false) is { } foundId)
                 {
                     var linked = await _projects.GetLinkedTemplateIdAsync(foundId, cancellationToken).ConfigureAwait(false);

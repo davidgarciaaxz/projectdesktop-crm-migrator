@@ -141,7 +141,7 @@ internal sealed partial class SchemaSetup
                 DisplayName = L("closing.entity.name"),
                 DisplayCollectionName = L("closing.entity.collection"),
                 Description = L("closing.entity.description"),
-                OwnershipType = OwnershipTypes.OrganizationOwned,
+                OwnershipType = OwnershipTypes.UserOwned,
                 IsAuditEnabled = new BooleanManagedProperty(true)
             };
             _service.Execute(new CreateEntityRequest

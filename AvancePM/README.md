@@ -62,13 +62,13 @@ El id del proyecto llega en el parámetro `data` de la URL del web resource. Tex
 | --- | --- |
 | Created | `Snapshot created: yyyy-MM.` o `Snapshot updated: yyyy-MM.` |
 | Skipped | `A snapshot for yyyy-MM already exists for this project; it was not recalculated.` |
+| Skipped | `There is no current baseline (Completed or Approved)` |
 | Calculation only | `Calculation completed; no snapshot was saved.` |
-| Error | `There is no current baseline (Completed or Approved)` |
 | Error | `The project has no tasks` |
 
 Excepciones (también en rojo en el diálogo): `You do not have read access to the project: …`, `Time zone '…' was not found, nor 'Romance Standard Time' / 'Europe/Madrid'.`, `EVM calculation failed: …`.
 
-`Skipped` solo ocurre si `SaveSnapshot` y `SkipIfExists` son true y ya hay snapshot de ese mes. El diálogo manda `SkipIfExists` false, así que repetir el mes actualiza el snapshot y responde **Created**.
+`Skipped` sale en dos casos y el `Status` es el mismo en los dos: ya hay snapshot de ese mes (`SaveSnapshot` y `SkipIfExists` true), o no hay línea base vigente. El cierre sigue sin leer el mensaje. El diálogo manda `SkipIfExists` false, así que repetir el mes actualiza el snapshot y responde **Created**. Sin línea base, el diálogo muestra **Skipped**.
 
 ### Cómo comprobar que se ha guardado
 **Created** escribe. **Error** y **Skipped** no.

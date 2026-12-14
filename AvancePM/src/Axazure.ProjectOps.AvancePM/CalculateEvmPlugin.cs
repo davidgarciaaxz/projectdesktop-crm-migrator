@@ -15,6 +15,7 @@ namespace Axazure.ProjectOps.AvancePM
     /// Custom API axz_CalculateEVM (action bound to msdyn_project, synchronous, main stage = inside the DB transaction).
     /// In: ReportingMonth (Date), SaveSnapshot (Bool), Source (Int: 1 Manual, 2 Automatic), SkipIfExists (Bool), CutoffDate (Date, optional; if missing, today in the configured time zone).
     /// Out: Status (Created | Skipped | Calculation only | Error), Message, SnapshotId (Guid), ResultJson.
+    /// Skipped: snapshot already exists (SkipIfExists), or the project has no current baseline. The no-baseline case is Skipped, not Error, so callers branch on Status.
     /// Expected cases return Status + Message without throwing; unexpected errors throw InvalidPluginExecutionException (rolls back).
     /// Reads and writes with system rights AFTER checking that the calling user can read the project.
     /// Config (unsecure, optional): Windows time zone id, default "Romance Standard Time".
@@ -63,7 +64,7 @@ namespace Axazure.ProjectOps.AvancePM
                 }
 
                 var header = CurrentBaseline(svc, target.Id);
-                if (header == null) { Out(ctx, "Error", "There is no current baseline (Completed or Approved)", null, null); return; }
+                if (header == null) { Out(ctx, "Skipped", "There is no current baseline (Completed or Approved)", null, null); return; }
 
                 var tasks = Tasks(svc, target.Id);
                 if (tasks.Count == 0) { Out(ctx, "Error", "The project has no tasks", null, null); return; }

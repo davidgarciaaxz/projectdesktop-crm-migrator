@@ -115,7 +115,7 @@ internal static class Program
         List<BaselineHeader> current = headers.Where(h => IsCurrentStatus(h.Status)).ToList();
         if (current.Count == 0)
         {
-            how = $"No hay línea base vigente (Completed o Approved) para el proyecto {projectId:D}";
+            how = $"There is no current baseline (Completed or Approved) for project {projectId:D}";
             return null;
         }
         how = current.Count == 1 ? "the only current baseline" : $"highest baseline number among {current.Count} current baselines";

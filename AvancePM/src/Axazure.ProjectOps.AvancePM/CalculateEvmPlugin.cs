@@ -13,8 +13,8 @@ namespace Axazure.ProjectOps.AvancePM
 {
     /// <summary>
     /// Custom API axz_CalculateEVM (action bound to msdyn_project, synchronous, main stage = inside the DB transaction).
-    /// In: ReportingMonth (Date), SaveSnapshot (Bool), Source (Int: 1 Manual, 2 Automatic), SkipIfExists (Bool), CutoffDate (Date, optional, validation only).
-    /// Out: Status (Creado | Saltado | Solo cálculo | Error), Message, SnapshotId (Guid), ResultJson.
+    /// In: ReportingMonth (Date), SaveSnapshot (Bool), Source (Int: 1 Manual, 2 Automatic), SkipIfExists (Bool), CutoffDate (Date, optional; if missing, today in the configured time zone).
+    /// Out: Status (Created | Skipped | Calculation only | Error), Message, SnapshotId (Guid), ResultJson.
     /// Expected cases return Status + Message without throwing; unexpected errors throw InvalidPluginExecutionException (rolls back).
     /// Reads and writes with system rights AFTER checking that the calling user can read the project.
     /// Config (unsecure, optional): Windows time zone id, default "Romance Standard Time".
@@ -43,7 +43,7 @@ namespace Axazure.ProjectOps.AvancePM
                 // Access check as the caller, then everything else as SYSTEM.
                 Entity project;
                 try { project = factory.CreateOrganizationService(ctx.UserId).Retrieve("msdyn_project", target.Id, new ColumnSet(true)); }
-                catch (Exception ex) { throw new InvalidPluginExecutionException("No tiene acceso de lectura al proyecto: " + ex.Message, ex); }
+                catch (Exception ex) { throw new InvalidPluginExecutionException("You do not have read access to the project: " + ex.Message, ex); }
                 var svc = factory.CreateOrganizationService(null);
 
                 DateTime today = Today();
@@ -59,14 +59,14 @@ namespace Axazure.ProjectOps.AvancePM
                 {
                     existing = FindSnapshot(svc, target.Id, month);
                     if (existing != null && skip)
-                        { Out(ctx, "Saltado", "Ya existe un snapshot de " + month.ToString("yyyy-MM") + " para este proyecto; no se recalcula.", null, null); return; }
+                        { Out(ctx, "Skipped", "A snapshot for " + month.ToString("yyyy-MM") + " already exists for this project; it was not recalculated.", null, null); return; }
                 }
 
                 var header = CurrentBaseline(svc, target.Id);
-                if (header == null) { Out(ctx, "Error", "No hay línea base vigente (Completed o Approved)", null, null); return; }
+                if (header == null) { Out(ctx, "Error", "There is no current baseline (Completed or Approved)", null, null); return; }
 
                 var tasks = Tasks(svc, target.Id);
-                if (tasks.Count == 0) { Out(ctx, "Error", "El proyecto no tiene tareas", null, null); return; }
+                if (tasks.Count == 0) { Out(ctx, "Error", "The project has no tasks", null, null); return; }
 
                 var warnings = new List<string>();
                 var baseline = BaselineTasks(svc, header.Id);
@@ -81,10 +81,10 @@ namespace Axazure.ProjectOps.AvancePM
                 res.Warnings.AddRange(warnings);
 
                 string json = Json(project.GetAttributeValue<string>("msdyn_subject"), month, header, res);
-                if (!save) { Out(ctx, "Solo cálculo", "Cálculo realizado; no se ha guardado snapshot.", null, json); return; }
+                if (!save) { Out(ctx, "Calculation only", "Calculation completed; no snapshot was saved.", null, json); return; }
 
                 Guid id = Save(trace, svc, target, project, month, header, res, source, existing, today, DateTime.UtcNow);
-                Out(ctx, "Creado", (existing == null ? "Snapshot creado: " : "Snapshot actualizado: ") + month.ToString("yyyy-MM") + ".", id, json);
+                Out(ctx, "Created", (existing == null ? "Snapshot created: " : "Snapshot updated: ") + month.ToString("yyyy-MM") + ".", id, json);
             }
             catch (InvalidPluginExecutionException) { throw; }
             catch (Exception ex)
@@ -99,7 +99,8 @@ namespace Axazure.ProjectOps.AvancePM
         static T In<T>(IPluginExecutionContext c, string name) { object v; return c.InputParameters.TryGetValue(name, out v) && v is T ? (T)v : default(T); }
 
         /// <summary>Takes the calendar day as sent (the API gives UTC; callers should send noon UTC).</summary>
-        static DateTime? Date(DateTime? d) { return d.HasValue ? new DateTime(d.Value.Year, d.Value.Month, d.Value.Day) : (DateTime?)null; }
+        /// A parameter that was not sent can arrive as DateTime.MinValue (or a 1900-ish default): treated as "not provided".
+        static DateTime? Date(DateTime? d) { return d.HasValue && d.Value.Year > 1900 ? new DateTime(d.Value.Year, d.Value.Month, d.Value.Day) : (DateTime?)null; }
 
         static void Out(IPluginExecutionContext c, string status, string message, Guid? id, string json)
         {
@@ -118,7 +119,7 @@ namespace Axazure.ProjectOps.AvancePM
                 catch (TimeZoneNotFoundException) { }
                 catch (InvalidTimeZoneException) { }
             }
-            throw new InvalidPluginExecutionException("No se encontró la zona horaria '" + _zoneId + "' ni 'Romance Standard Time' / 'Europe/Madrid'.");
+            throw new InvalidPluginExecutionException("Time zone '" + _zoneId + "' was not found, nor 'Romance Standard Time' / 'Europe/Madrid'.");
         }
 
         DateTime Today() { return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone()).Date; }
@@ -252,7 +253,7 @@ namespace Axazure.ProjectOps.AvancePM
             }
             catch (Exception ex)
             {
-                warnings.Add("No se pudo leer el DateTimeBehavior de " + entity + "." + attribute + " (" + ex.Message + "): se asume UserLocal.");
+                warnings.Add("Could not read the DateTimeBehavior of " + entity + "." + attribute + " (" + ex.Message + "); assuming UserLocal.");
                 return true;
             }
         }
@@ -281,7 +282,7 @@ namespace Axazure.ProjectOps.AvancePM
             Guid calId;
             if (!Guid.TryParse((project.GetAttributeValue<string>("msdyn_calendarid") ?? "").Trim('{', '}', ' '), out calId))
             {
-                warnings.Add("Proyecto sin calendario: PV del mes de corte prorrateado con lunes-viernes.");
+                warnings.Add("Project has no calendar: cutoff-month PV is prorated with Monday-Friday.");
                 return monFri;
             }
             try
@@ -302,13 +303,13 @@ namespace Axazure.ProjectOps.AvancePM
                     DateTime e = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.End.Value, DateTimeKind.Utc), zone);
                     for (DateTime d = s.Date; d < e; d = d.AddDays(1)) days.Add(d);
                 }
-                if (days.Count == 0) { warnings.Add("El calendario del proyecto no tiene días laborables en el mes de corte: se usa lunes-viernes."); return monFri; }
+                if (days.Count == 0) { warnings.Add("The project calendar has no working days in the cutoff month: Monday-Friday is used."); return monFri; }
                 return d => days.Contains(d.Date);
             }
             catch (Exception ex)
             {
                 trace.Trace("ExpandCalendar failed: " + ex);
-                warnings.Add("No se pudo expandir el calendario del proyecto (" + ex.Message + "): se usa lunes-viernes.");
+                warnings.Add("The project calendar could not be expanded (" + ex.Message + "): Monday-Friday is used.");
                 return monFri;
             }
         }
@@ -353,7 +354,7 @@ namespace Axazure.ProjectOps.AvancePM
             Set(snap, "axz_svhours", r.SvHours); Set(snap, "axz_spihours", r.SpiHours); Set(snap, "axz_cpihours", r.CpiHours);
             Set(snap, "axz_esdays", r.EsDays); Set(snap, "axz_atdays", r.AtDays); Set(snap, "axz_svtdays", r.SvtDays); Set(snap, "axz_spit", r.Spit);
 
-            // Order: delete old lines, header, new lines, project. Plain Delete/Create (no ExecuteMultiple inside plugins).
+            // Order: delete old lines, header, new lines, project. Lines are created with CreateMultiple in batches of 100.
             Guid id = existing == null ? Guid.Empty : existing.Id;
             if (existing != null)
             {

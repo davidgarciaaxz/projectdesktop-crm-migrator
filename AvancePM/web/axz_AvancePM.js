@@ -76,7 +76,7 @@ Axazure.AvancePM = (function () {
         var projectId = formContext.data.entity.getId().replace(/[{}]/g, "");
         return Xrm.Navigation.navigateTo(
             { pageType: "webresource", webresourceName: "axz_EvmDialog.html", data: projectId },
-            { target: 2, position: 1, width: { value: 440, unit: "px" }, height: { value: 300, unit: "px" }, title: "Calcular EVM" })
+            { target: 2, position: 1, width: { value: 440, unit: "px" }, height: { value: 420, unit: "px" }, title: "Calculate EVM" })
             .then(function () { return formContext.data.refresh(false); });
     }
 

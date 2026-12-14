@@ -24,7 +24,8 @@ internal static class UiDefinitions
         SnapshotLine(),
         Snapshot(),
         OpeningBalance(),
-        Threshold()
+        Threshold(),
+        Closing()
     };
 
     private static UiSection One(string name, params string[] fields) => new(name, 1, fields);
@@ -106,6 +107,28 @@ internal static class UiDefinitions
                 Two("Actual cost at cutoff", "axz_actualcost", "axz_actuallaborcost", "axz_actualmaterialcost", "axz_actualfixedcost",
                     "axz_actualwork", "axz_percentcomplete"),
                 One("Origin", "axz_sourcefile", "axz_name", "ownerid")
+            })
+        });
+
+    private static UiTable Closing() => new(
+        "axz_evmclosing",
+        "Active EVM Monthly Closings",
+        "axz_reportingmonth",
+        true,
+        new[]
+        {
+            "axz_name", "axz_reportingmonth", "axz_closingdate", "axz_cutoffdate", "axz_status", "axz_executedon", "axz_okcount",
+            "axz_skippedcount", "axz_errorcount"
+        },
+        new[] { "axz_name" },
+        Array.Empty<string>(),
+        new[]
+        {
+            new UiTab("General", new[]
+            {
+                Two("General", "axz_name", "axz_reportingmonth", "axz_closingdate", "axz_cutoffdate", "axz_status"),
+                Two("Execution", "axz_executedon", "axz_projectcount", "axz_okcount", "axz_skippedcount", "axz_errorcount"),
+                One("Log", "axz_log")
             })
         });
 

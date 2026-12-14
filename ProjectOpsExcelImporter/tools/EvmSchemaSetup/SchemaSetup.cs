@@ -8,6 +8,7 @@ namespace EvmSchemaSetup;
 internal sealed partial class SchemaSetup
 {
     private const string Entity = "axz_evmopeningbalance";
+    private const string ClosingEntity = "axz_evmclosing";
     private const string ProjectEntity = "msdyn_project";
     private const string SnapshotEntity = "axz_evmsnapshot";
     private const string SnapshotLineEntity = "axz_evmsnapshotline";
@@ -35,6 +36,7 @@ internal sealed partial class SchemaSetup
 
     private bool _snapshotOk;
     private bool _snapshotLineOk;
+    private bool _closingExists;
     private int _widened;
 
     private readonly IOrganizationService _service;
@@ -70,6 +72,9 @@ internal sealed partial class SchemaSetup
         CreateLookups();
         CreateColumns(Entity, OpeningBalanceColumns());
         CreateKey();
+        CreateClosingTable();
+        CreateColumns(ClosingEntity, ClosingColumns());
+        CreateClosingKey();
         CreateColumns(ProjectEntity, ProjectColumns());
         CreateSnapshotColumns();
         WidenMoneyRanges();
@@ -109,6 +114,59 @@ internal sealed partial class SchemaSetup
                 PrimaryAttribute = primary,
                 HasNotes = false,
                 HasActivities = false,
+                SolutionUniqueName = _solution
+            });
+        });
+    }
+
+    private void CreateClosingTable()
+    {
+        _closingExists = EntityExists(ClosingEntity);
+        Step($"tabla {ClosingEntity}", () => _closingExists, () =>
+        {
+            StringAttributeMetadata primary = new()
+            {
+                SchemaName = "axz_name",
+                RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
+                MaxLength = 100,
+                FormatName = StringFormatName.Text,
+                DisplayName = L("axz_name")
+            };
+            EntityMetadata metadata = new()
+            {
+                SchemaName = ClosingEntity,
+                DisplayName = L("closing.entity.name"),
+                DisplayCollectionName = L("closing.entity.collection"),
+                Description = L("closing.entity.description"),
+                OwnershipType = OwnershipTypes.OrganizationOwned,
+                IsAuditEnabled = new BooleanManagedProperty(true)
+            };
+            _service.Execute(new CreateEntityRequest
+            {
+                Entity = metadata,
+                PrimaryAttribute = primary,
+                HasNotes = false,
+                HasActivities = false,
+                SolutionUniqueName = _solution
+            });
+            _closingExists = true;
+        });
+    }
+
+    private void CreateClosingKey()
+    {
+        const string keyName = "axz_reportingmonthkey";
+        Step($"clave {ClosingEntity}.{keyName}", () => _closingExists && KeyExists(ClosingEntity, keyName), () =>
+        {
+            _service.Execute(new CreateEntityKeyRequest
+            {
+                EntityName = ClosingEntity,
+                EntityKey = new EntityKeyMetadata
+                {
+                    SchemaName = keyName,
+                    DisplayName = L("closing.key.reportingmonth"),
+                    KeyAttributes = new[] { "axz_reportingmonth" }
+                },
                 SolutionUniqueName = _solution
             });
         });
@@ -161,7 +219,8 @@ internal sealed partial class SchemaSetup
         foreach (AttributeMetadata column in columns)
         {
             string name = column.SchemaName;
-            Step($"columna {entity}.{name}", () => AttributeExists(entity, name), () =>
+            bool tableMissing = entity == ClosingEntity && !_closingExists;
+            Step($"columna {entity}.{name}", () => !tableMissing && AttributeExists(entity, name), () =>
             {
                 _service.Execute(new CreateAttributeRequest
                 {
@@ -176,7 +235,7 @@ internal sealed partial class SchemaSetup
     private void CreateKey()
     {
         const string keyName = "axz_evmopeningbalance_project_task";
-        Step($"clave {Entity}.{keyName}", () => KeyExists(keyName), () =>
+        Step($"clave {Entity}.{keyName}", () => KeyExists(Entity, keyName), () =>
         {
             _service.Execute(new CreateEntityKeyRequest
             {
@@ -206,7 +265,7 @@ internal sealed partial class SchemaSetup
             string snapshotLine = _snapshotLineOk ? $"<entity>{SnapshotLineEntity}</entity>" : string.Empty;
             _service.Execute(new PublishXmlRequest
             {
-                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ProjectEntity}</entity>{snapshot}{snapshotLine}"
+                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ClosingEntity}</entity><entity>{ProjectEntity}</entity>{snapshot}{snapshotLine}"
                     + "</entities></importexportxml>"
             });
             Console.WriteLine("PUBLICADO");
@@ -426,6 +485,54 @@ internal sealed partial class SchemaSetup
         };
     }
 
+    private static List<AttributeMetadata> ClosingColumns()
+    {
+        const AttributeRequiredLevel required = AttributeRequiredLevel.ApplicationRequired;
+        const AttributeRequiredLevel optional = AttributeRequiredLevel.None;
+        const DateTimeFormat dateOnly = DateTimeFormat.DateOnly;
+        DateTimeBehavior dateOnlyBehavior = DateTimeBehavior.DateOnly;
+        return new List<AttributeMetadata>
+        {
+            Date("axz_reportingmonth", required, dateOnly, dateOnlyBehavior, "closing.axz_reportingmonth"),
+            Date("axz_closingdate", required, dateOnly, dateOnlyBehavior, "closing.axz_closingdate"),
+            Date("axz_cutoffdate", required, dateOnly, dateOnlyBehavior, "closing.axz_cutoffdate"),
+            ClosingStatus(),
+            Date("axz_executedon", optional, DateTimeFormat.DateAndTime, DateTimeBehavior.UserLocal, "closing.axz_executedon"),
+            Int("axz_projectcount", optional, "closing.axz_projectcount"),
+            Int("axz_okcount", optional, "closing.axz_okcount"),
+            Int("axz_skippedcount", optional, "closing.axz_skippedcount"),
+            Int("axz_errorcount", optional, "closing.axz_errorcount"),
+            new MemoAttributeMetadata
+            {
+                SchemaName = "axz_log",
+                DisplayName = L("closing.axz_log"),
+                RequiredLevel = Required(AttributeRequiredLevel.None),
+                Format = StringFormat.TextArea,
+                MaxLength = 100000
+            }
+        };
+    }
+
+    private static AttributeMetadata ClosingStatus() => new PicklistAttributeMetadata
+    {
+        SchemaName = "axz_status",
+        DisplayName = L("closing.axz_status"),
+        RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
+        DefaultFormValue = 913640000,
+        OptionSet = new OptionSetMetadata
+        {
+            IsGlobal = false,
+            OptionSetType = OptionSetType.Picklist,
+            Options =
+            {
+                new OptionMetadata(L("closing.axz_status.pending"), 913640000),
+                new OptionMetadata(L("closing.axz_status.inprogress"), 913640001),
+                new OptionMetadata(L("closing.axz_status.completed"), 913640002),
+                new OptionMetadata(L("closing.axz_status.completederrors"), 913640003)
+            }
+        }
+    };
+
     private static List<AttributeMetadata> ProjectColumns()
     {
         return new List<AttributeMetadata>
@@ -467,10 +574,10 @@ internal sealed partial class SchemaSetup
         FormatName = StringFormatName.Text
     };
 
-    private static AttributeMetadata Int(string name, AttributeRequiredLevel level) => new IntegerAttributeMetadata
+    private static AttributeMetadata Int(string name, AttributeRequiredLevel level, string? labelKey = null) => new IntegerAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(name),
+        DisplayName = L(labelKey ?? name),
         RequiredLevel = Required(level),
         Format = IntegerFormat.None,
         MinValue = 0,
@@ -499,10 +606,10 @@ internal sealed partial class SchemaSetup
     };
 
     private static AttributeMetadata Date(string name, AttributeRequiredLevel level, DateTimeFormat format,
-        DateTimeBehavior behavior) => new DateTimeAttributeMetadata
+        DateTimeBehavior behavior, string? labelKey = null) => new DateTimeAttributeMetadata
     {
         SchemaName = name,
-        DisplayName = L(name),
+        DisplayName = L(labelKey ?? name),
         RequiredLevel = Required(level),
         Format = format,
         DateTimeBehavior = behavior
@@ -578,13 +685,13 @@ internal sealed partial class SchemaSetup
         }
     }
 
-    private bool KeyExists(string keyName)
+    private bool KeyExists(string entity, string keyName)
     {
         try
         {
             _service.Execute(new RetrieveEntityKeyRequest
             {
-                EntityLogicalName = Entity,
+                EntityLogicalName = entity,
                 LogicalName = keyName,
                 RetrieveAsIfPublished = true
             });

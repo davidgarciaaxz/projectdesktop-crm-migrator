@@ -46,7 +46,26 @@ internal static class Labels
         ["snapshot.axz_source.desc"] = ("Whether the snapshot was created from the form button or by an automated flow.",
             "Indica si el snapshot se creó con el botón del formulario o con un flujo automático."),
         ["snapshot.axz_source.first"] = ("Manual", "Manual"),
-        ["snapshot.axz_source.second"] = ("Automatic", "Automático")
+        ["snapshot.axz_source.second"] = ("Automatic", "Automático"),
+        ["closing.entity.name"] = ("EVM Monthly Closing", "Cierre mensual EVM"),
+        ["closing.entity.collection"] = ("EVM Monthly Closings", "Cierres mensuales EVM"),
+        ["closing.entity.description"] = ("Monthly EVM closing dates maintained by the PMO and used by the closing flow",
+            "Fechas de cierre mensual EVM mantenidas por la PMO y usadas por el flujo de cierre"),
+        ["closing.key.reportingmonth"] = ("Reporting month", "Mes de reporte"),
+        ["closing.axz_reportingmonth"] = ("Reporting month", "Mes de reporte"),
+        ["closing.axz_closingdate"] = ("Closing date", "Fecha de cierre"),
+        ["closing.axz_cutoffdate"] = ("Cutoff date", "Fecha de corte"),
+        ["closing.axz_status"] = ("Status", "Estado"),
+        ["closing.axz_status.pending"] = ("Pending", "Pendiente"),
+        ["closing.axz_status.inprogress"] = ("In progress", "En curso"),
+        ["closing.axz_status.completed"] = ("Completed", "Completado"),
+        ["closing.axz_status.completederrors"] = ("Completed with errors", "Completado con errores"),
+        ["closing.axz_executedon"] = ("Executed on", "Ejecutado el"),
+        ["closing.axz_projectcount"] = ("Projects", "Proyectos"),
+        ["closing.axz_okcount"] = ("OK", "Correctos"),
+        ["closing.axz_skippedcount"] = ("Skipped", "Saltados"),
+        ["closing.axz_errorcount"] = ("Errors", "Con error"),
+        ["closing.axz_log"] = ("Log", "Registro")
     };
 
     public static bool SpanishEnabled { get; private set; }

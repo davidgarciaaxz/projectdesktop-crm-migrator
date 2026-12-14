@@ -1,38 +1,125 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>Calcular EVM</title>
-<style>body{font:14px Segoe UI,sans-serif;margin:16px}label{display:block;margin-bottom:6px}button{margin-top:12px;padding:6px 16px}#msg{margin-top:14px;white-space:pre-wrap}.err{color:#a4262c}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>Calculate EVM</title>
+<style>
+html,body{height:100%;margin:0;background:#fff;color:#323130;color-scheme:light;font:14px/20px "Segoe UI","Segoe UI Web (West European)",-apple-system,sans-serif}
+.shell{height:100%;display:flex;flex-direction:column}
+.content{flex:1;padding:16px 24px;overflow:auto}
+label{display:block;margin:0 0 4px;font-weight:600}
+.date{position:relative;width:220px}
+.date-input{box-sizing:border-box;width:100%;height:32px;padding:0 0 0 8px;display:flex;align-items:center;justify-content:space-between;border:1px solid #605e5c;border-radius:2px;background:#fff;color:#323130;font:inherit;font-weight:400;cursor:pointer}
+.date-input:hover{border-color:#323130}
+.date-input:focus,.date-input[aria-expanded="true"]{border-color:#0078d4;outline:1px solid #0078d4}
+.cal{width:32px;height:30px;display:flex;align-items:center;justify-content:center;border-left:1px solid #edebe9;color:#323130}
+.callout{position:absolute;z-index:2;top:36px;left:0;width:248px;padding:8px;background:#fff;border:1px solid #edebe9;border-radius:2px;box-shadow:0 6.4px 14.4px rgba(0,0,0,.13),0 1.2px 3.6px rgba(0,0,0,.11)}
+.nav{display:flex;align-items:center;height:32px}
+.nav button{width:28px;height:28px;padding:0;border:0;border-radius:2px;background:transparent;color:#323130;font:14px/20px "Segoe UI",sans-serif;cursor:pointer}
+.nav .label{flex:1;width:auto;font-weight:600}
+.nav button:hover{background:#f3f2f1}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:4px}
+.grid.years{grid-template-columns:repeat(4,1fr)}
+.grid button{height:32px;padding:0;border:0;border-radius:2px;background:transparent;color:#323130;font:14px/20px "Segoe UI",sans-serif;cursor:pointer}
+.grid button:hover{background:#f3f2f1}
+.grid button.today{color:#0078d4;font-weight:600}
+.grid button.on{background:#0078d4;color:#fff;font-weight:600}
+.grid button.on:hover{background:#106ebe}
+.footer{display:flex;justify-content:flex-end;padding:16px 24px;border-top:1px solid #edebe9}
+#go{height:32px;padding:0 16px;border:1px solid transparent;border-radius:2px;background:#0078d4;color:#fff;font:600 14px/20px "Segoe UI","Segoe UI Web (West European)",sans-serif;cursor:pointer}
+#go:hover{background:#106ebe}
+#go:active{background:#005a9e}
+#go:focus-visible{outline:1px solid #fff;outline-offset:-3px;box-shadow:0 0 0 1px #0078d4}
+#go:disabled{background:#f3f2f1;color:#a19f9d;cursor:default}
+#msg{margin-top:12px;white-space:pre-wrap}
+#msg:empty{display:none}
+#msg:not(:empty){padding:8px 12px;background:#f3f2f1;border-radius:2px}
+.err{background:#fde7e9 !important;color:#a4262c}
+</style></head>
 <body>
-<label for="m">Mes de reporte</label>
-<input id="m" type="month">
-<div><button id="go">Calcular y guardar</button></div>
+<div class="shell">
+<div class="content">
+<label id="mlab" for="mbtn">Reporting month</label>
+<div class="date" id="picker">
+<button type="button" class="date-input" id="mbtn" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="mlab">
+<span id="mlabel"></span>
+<span class="cal" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11.5 2H13a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h1.5V1h1v1h5V1h1v1zM13 6H3v7h10V6zM4 2v1h1V2H4zm7 0v1h1V2h-1z"/></svg></span>
+</button>
+<div class="callout" id="callout" hidden role="dialog" aria-label="Choose month">
+<div class="nav">
+<button type="button" id="prev" aria-label="Previous">‹</button>
+<button type="button" class="label" id="head"></button>
+<button type="button" id="next" aria-label="Next">›</button>
+</div>
+<div class="grid" id="grid"></div>
+</div>
+</div>
 <div id="msg"></div>
+</div>
+<div class="footer"><button id="go" type="button">Calculate and save</button></div>
+</div>
 <script>
 // Project id arrives in the "data" query parameter of the web resource. Source = 1 (Manual), SaveSnapshot = true, SkipIfExists = false.
+// Called with XMLHttpRequest, not parent.Xrm.WebApi.execute: from this dialog the client sends a body stream the server cannot read ("Stream was not readable").
+var SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 var projectId = decodeURIComponent((new URLSearchParams(location.search).get("data") || "")).replace(/[{}]/g, "");
-var now = new Date();
-document.getElementById("m").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+var now = new Date(), selY = now.getFullYear(), selM = now.getMonth(), viewY = selY, mode = "month", page = selY - selY % 12;
+var field = document.getElementById("mbtn"), callout = document.getElementById("callout"), label = document.getElementById("mlabel");
+function monthValue() { return selY + "-" + String(selM + 1).padStart(2, "0"); }
+function paintLabel() { label.textContent = LONG[selM] + " " + selY; }
+function render() {
+    var head = document.getElementById("head"), grid = document.getElementById("grid"), html = "", i, y;
+    grid.className = "grid" + (mode === "year" ? " years" : "");
+    if (mode === "month") {
+        head.textContent = String(viewY);
+        for (i = 0; i < 12; i++) html += "<button type=\"button\" data-m=\"" + i + "\" class=\"" + (viewY === selY && i === selM ? "on" : viewY === now.getFullYear() && i === now.getMonth() ? "today" : "") + "\">" + SHORT[i] + "</button>";
+    } else {
+        head.textContent = page + " - " + (page + 11);
+        for (y = page; y < page + 12; y++) html += "<button type=\"button\" data-y=\"" + y + "\" class=\"" + (y === viewY ? "on" : y === now.getFullYear() ? "today" : "") + "\">" + y + "</button>";
+    }
+    grid.innerHTML = html;
+}
+function setOpen(open) {
+    callout.hidden = !open;
+    field.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { mode = "month"; viewY = selY; render(); }
+}
+paintLabel();
+field.onclick = function () { setOpen(callout.hidden); };
+document.getElementById("prev").onclick = function () { if (mode === "month") viewY--; else page -= 12; render(); };
+document.getElementById("next").onclick = function () { if (mode === "month") viewY++; else page += 12; render(); };
+document.getElementById("head").onclick = function () { if (mode === "month") { mode = "year"; page = viewY - viewY % 12; } else mode = "month"; render(); };
+document.getElementById("grid").onclick = function (e) {
+    var t = e.target.closest("button"); if (!t) return;
+    if (t.getAttribute("data-m") != null) { selM = +t.getAttribute("data-m"); selY = viewY; paintLabel(); setOpen(false); }
+    else if (t.getAttribute("data-y") != null) { viewY = +t.getAttribute("data-y"); mode = "month"; render(); }
+};
+document.addEventListener("mousedown", function (e) { if (!document.getElementById("picker").contains(e.target)) setOpen(false); });
 document.getElementById("go").onclick = function () {
-    var v = document.getElementById("m").value, msg = document.getElementById("msg");
-    if (!v) { msg.className = "err"; msg.textContent = "Indique un mes."; return; }
-    var btn = this; btn.disabled = true; msg.className = ""; msg.textContent = "Calculando...";
-    var request = {
-        entity: { entityType: "msdyn_project", id: projectId },
-        // noon UTC on day 1: the calendar day survives any time zone
-        ReportingMonth: v + "-01T12:00:00Z", SaveSnapshot: true, Source: 1, SkipIfExists: false,
-        getMetadata: function () {
-            return { boundParameter: "entity", operationType: 0, operationName: "axz_CalculateEVM",
-                parameterTypes: {
-                    entity: { typeName: "mscrm.msdyn_project", structuralProperty: 5 },
-                    ReportingMonth: { typeName: "Edm.DateTimeOffset", structuralProperty: 1 },
-                    SaveSnapshot: { typeName: "Edm.Boolean", structuralProperty: 1 },
-                    Source: { typeName: "Edm.Int32", structuralProperty: 1 },
-                    SkipIfExists: { typeName: "Edm.Boolean", structuralProperty: 1 } } };
-        }
-    };
+    var v = monthValue(), msg = document.getElementById("msg");
+    if (!v) { msg.className = "err"; msg.textContent = "Enter a month."; return; }
+    if (!/^[0-9a-fA-F-]{36}$/.test(projectId)) { msg.className = "err"; msg.textContent = "Project was not found."; return; }
+    var btn = this; btn.disabled = true; msg.className = ""; msg.textContent = "Calculating...";
     var xrm = (window.parent && window.parent.Xrm) || window.Xrm;
-    xrm.WebApi.online.execute(request)
-        .then(function (r) { return r.ok ? r.json() : r.json().then(function (e) { throw new Error(e.error && e.error.message); }); })
-        .then(function (res) { msg.className = res.Status === "Error" ? "err" : ""; msg.textContent = res.Status + ": " + res.Message; btn.disabled = false; })
-        .catch(function (e) { msg.className = "err"; msg.textContent = e.message; btn.disabled = false; });
+    var req = new XMLHttpRequest();
+    req.open("POST", xrm.Utility.getGlobalContext().getClientUrl() + "/api/data/v9.2/msdyn_projects(" + projectId + ")/Microsoft.Dynamics.CRM.axz_CalculateEVM", true);
+    req.setRequestHeader("OData-MaxVersion", "4.0");
+    req.setRequestHeader("OData-Version", "4.0");
+    req.setRequestHeader("Accept", "application/json");
+    req.setRequestHeader("Content-Type", "application/json; charset=utf-8");
+    req.onreadystatechange = function () {
+        if (req.readyState !== 4) return;
+        req.onreadystatechange = null;
+        btn.disabled = false;
+        var body = {};
+        try { body = req.responseText ? JSON.parse(req.responseText) : {}; } catch (e) { body = {}; }
+        if (req.status === 200 || req.status === 204) {
+            msg.className = body.Status === "Error" ? "err" : "";
+            msg.textContent = (body.Status || "Done") + (body.Message ? ": " + body.Message : "");
+            return;
+        }
+        msg.className = "err";
+        msg.textContent = (body.error && body.error.message) || req.responseText || ("Request failed (" + req.status + ")");
+    };
+    // noon UTC on day 1: the calendar day survives any time zone
+    req.send(JSON.stringify({ ReportingMonth: v + "-01T12:00:00Z", SaveSnapshot: true, Source: 1, SkipIfExists: false }));
 };
 </script></body></html>

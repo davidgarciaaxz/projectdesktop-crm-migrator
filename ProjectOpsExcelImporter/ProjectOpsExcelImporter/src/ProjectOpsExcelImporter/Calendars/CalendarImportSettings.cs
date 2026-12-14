@@ -66,6 +66,12 @@ public sealed class CalendarImportSettings
     public string ManyLinksPolicy { get; set; } = Calendars.ManyLinksPolicy.Stop;
     /// <summary>Vínculos que no se cumplen por fechas en el MPP: "Keep" (predeterminado) o "SkipIfSuccessorCompleted" (no se crea el vínculo si la sucesora está al 100 %).</summary>
     public string UnmetLinkPolicy { get; set; } = Calendars.UnmetLinkPolicy.Keep;
+    /// <summary>Duración de las tareas hoja: "Off" (predeterminado; se envía la del MPP) o "Adjust" (si no es coherente con el tiempo laborable del calendario del proyecto entre Start y Finish, se envía la calculada con las fechas).</summary>
+    public string DurationByDatesPolicy { get; set; } = Calendars.DurationByDatesPolicy.Off;
+    /// <summary>Con DurationByDatesPolicy = Adjust: diferencia mínima en días (la diferencia debe ser MAYOR) entre la duración del MPP y la calculada por fechas. Predeterminado 1.</summary>
+    public decimal DurationByDatesMinDiffDays { get; set; } = 1m;
+    /// <summary>Con DurationByDatesPolicy = Adjust: diferencia mínima en % de la duración del MPP (debe ser MAYOR). Predeterminado 2.</summary>
+    public decimal DurationByDatesMinDiffPercent { get; set; } = 2m;
     /// <summary>Limita la fase de tareas a las N primeras tareas del fichero (más sus ancestros). Vacío = todas.</summary>
     public int? TaskMaxCount { get; set; }
     /// <summary>Limita la fase de tareas a estos UniqueIds del MPP (más sus ancestros). Tiene prioridad sobre TaskMaxCount.</summary>
@@ -189,6 +195,10 @@ public sealed class CalendarImportSettings
             throw new InvalidOperationException($"CalendarImport.ManyLinksPolicy '{ManyLinksPolicy}' no válido. Valores: Stop, Bridge.");
         if (!new[] { Calendars.ProjectCalendarSource.ProjectCalendar, Calendars.ProjectCalendarSource.DominantResourceBase }.Contains(ProjectCalendarSource, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.ProjectCalendarSource '{ProjectCalendarSource}' no válido. Valores: ProjectCalendar, DominantResourceBase.");
+        if (!new[] { Calendars.DurationByDatesPolicy.Off, Calendars.DurationByDatesPolicy.Adjust }.Contains(DurationByDatesPolicy, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.DurationByDatesPolicy '{DurationByDatesPolicy}' no válido. Valores: Off, Adjust.");
+        if (DurationByDatesMinDiffDays < 0) throw new InvalidOperationException("CalendarImport.DurationByDatesMinDiffDays debe ser >= 0.");
+        if (DurationByDatesMinDiffPercent < 0) throw new InvalidOperationException("CalendarImport.DurationByDatesMinDiffPercent debe ser >= 0.");
         if (TaskMaxCount is < 1) throw new InvalidOperationException("CalendarImport.TaskMaxCount debe ser >= 1.");
         if (DependencyMaxCount is < 1) throw new InvalidOperationException("CalendarImport.DependencyMaxCount debe ser >= 1.");
         if (OperationTimeoutSeconds < 10) throw new InvalidOperationException("CalendarImport.OperationTimeoutSeconds debe ser >= 10.");

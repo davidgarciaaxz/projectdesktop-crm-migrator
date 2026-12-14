@@ -212,6 +212,15 @@ public sealed class ProjectImportOrchestrator
                     }
                 foreach (var u in unresolved) Line("Bridge not possible", $"UniqueId {u.UniqueId} \"{u.Name}\": {u.Reason}");
             }
+            // Duración por fechas: antes de partir las tareas largas, para que la división, la prevalidación y el envío usen la misma duración.
+            var durationByDatesPolicy = _settings.DurationByDatesPolicy;
+            DurationByDatesResult? byDates = null;
+            if (_settings.ImportTasks && string.Equals(durationByDatesPolicy, DurationByDatesPolicy.Adjust, StringComparison.OrdinalIgnoreCase))
+            {
+                byDates = DurationByDatesAdjuster.Apply(project, _settings, DurationByDatesAdjuster.BuildWorkingTime(project, _settings));
+                project = byDates.Project;
+                foreach (var a in byDates.Adjusted) Line("Duration by dates", a.Describe());
+            }
             if (_settings.ImportTasks && string.Equals(splitPolicy, LongLeafTaskPolicy.Split, StringComparison.OrdinalIgnoreCase))
             {
                 var (splitProject, splits) = LongLeafTaskSplitter.Apply(project, _settings.DurationRules);
@@ -225,6 +234,8 @@ public sealed class ProjectImportOrchestrator
             _out.WriteLine("[1/8] Project Operations limits (offline)");
             Line("Long leaf task policy", splitPolicy);
             Line("Many links policy", linksPolicy);
+            Line("Duration by dates", byDates is not null ? byDates.Summary
+                : string.Equals(durationByDatesPolicy, DurationByDatesPolicy.Adjust, StringComparison.OrdinalIgnoreCase) ? "Adjust (not applied: tasks are not imported)" : "Off");
             var countedTasks = project.Tasks.Where(t => !t.IsNull && !t.IsProjectSummaryTask).ToList();
             Line("Tasks (after Split and bridges)", $"{countedTasks.Count} (leaf {countedTasks.Count(t => !t.IsSummary)}; limit {PlatformLimits.MaxTasks})");
             Line("Max outline level", $"{countedTasks.Max(t => t.OutlineLevel)} (limit {PlatformLimits.MaxOutlineLevels})");
@@ -628,7 +639,8 @@ public sealed class ProjectImportOrchestrator
                 _out.WriteLine();
                 _out.WriteLine("[Tasks] Basic task structure (name, hierarchy, start, duration; no dependencies, resources, assignments, costs or progress)");
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Tasks, cancellationToken).ConfigureAwait(false);
-                var taskImporter = new ProjectTaskImporter(taskService, _settings, _out, _delay, taskCalendarPlan, taskCalendars);
+                var adjustedDurations = byDates?.Adjusted.ToDictionary(a => a.UniqueId);
+                var taskImporter = new ProjectTaskImporter(taskService, _settings, _out, _delay, taskCalendarPlan, taskCalendars, adjustedDurations);
                 await taskImporter.RunAsync(proj.ProjectId.Value, project, exceptions, state, Save, cancellationToken).ConfigureAwait(false);
                 Lap("Tasks (create + notes + read-back)");
                 ImportStateService.MarkStage(state, stage);

@@ -116,6 +116,106 @@ public static class TaskDurations
     public static decimal Truncate(decimal days) => Math.Floor(days * 100m) / 100m;
 }
 
+/// <summary>Valores de calendarImport.durationByDatesPolicy.</summary>
+public static class DurationByDatesPolicy
+{
+    public const string Off = "Off";
+    public const string Adjust = "Adjust";
+}
+
+/// <summary>Una tarea hoja cuya duración se sustituye por la calculada con las fechas: valor y unidad originales del MPP y días enviados.</summary>
+public sealed record DurationByDatesAdjustment(int UniqueId, string Name, decimal MppValue, string? MppUnits, decimal MppDays, decimal DatesDays)
+{
+    public string Describe()
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var percent = (DatesDays - MppDays) / MppDays * 100m;
+        return $"UniqueId {UniqueId} \"{Name}\": MPP {MppDays.ToString("0.##", inv)} days -> {DatesDays.ToString("0.##", inv)} days "
+            + $"(project working time between Start and Finish; {percent.ToString("+0.0;-0.0", inv)} %)";
+    }
+}
+
+public sealed record DurationByDatesResult(
+    MppProject Project, IReadOnlyList<DurationByDatesAdjustment> Adjusted, int Evaluated, int SkippedSplit, int SkippedTaskCalendar, int SkippedElapsed)
+{
+    public int Skipped => SkippedSplit + SkippedTaskCalendar + SkippedElapsed;
+
+    public string Summary => $"{Adjusted.Count} adjusted / {Evaluated} evaluated / {Skipped} skipped "
+        + $"(split {SkippedSplit}, task calendar {SkippedTaskCalendar}, elapsed {SkippedElapsed})";
+}
+
+/// <summary>
+/// durationByDatesPolicy = Adjust: cuando la duración de una tarea hoja del MPP no es coherente con el tiempo laborable del calendario del proyecto entre su
+/// Start y su Finish (p. ej. el MPP la programó con más horas por día que las de la jornada con la que se expresan los "días"), se envía a Project Operations
+/// la duración calculada con las fechas: minutos laborables entre Start y Finish / minutos por día, truncada a 2 decimales (TaskDurations). Se aplica sobre el
+/// modelo antes de partir las tareas largas, así que la división por límite, la prevalidación y el envío ven la misma duración.
+/// Solo tareas hoja con duración > 0, Start y Finish, sin calendario propio, sin tramos (IsSplit) y sin unidades elapsed.
+/// </summary>
+public static class DurationByDatesAdjuster
+{
+    /// <summary>
+    /// Unidades elapsed del MPP. MppReader vuelca TimeUnit.ToString() de MPXJ en Duration.Units, es decir ElapsedMinutes, ElapsedHours, ElapsedDays,
+    /// ElapsedWeeks, ElapsedMonths, ElapsedYears o ElapsedPercent (el prefijo "Elapsed" es lo que se comprueba).
+    /// </summary>
+    public static bool IsElapsed(string? units) => units is not null && units.StartsWith("Elapsed", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tiempo laborable del calendario del proyecto tal como se aplica en Project Operations: calendario elegido por projectCalendarSource, sus WorkWeeks
+    /// (si ApplyWorkWeeks) y las excepciones normalizadas (si ApplyCalendarExceptions), con las recurrentes ya expandidas.
+    /// </summary>
+    public static ProjectWorkingTime BuildWorkingTime(MppProject project, CalendarImportSettings settings)
+    {
+        var choice = ProjectCalendarSelector.Choose(project, settings, []);
+        var exceptions = settings.ApplyCalendarExceptions
+            ? MppExceptionNormalizer.Normalize(project with { Exceptions = choice.Exceptions }, choice.Chosen, settings, [])
+            : [];
+        var mapped = exceptions.Select(e => ToMppException(choice.Chosen.UniqueId, e)).ToList();
+        var chosen = choice.Chosen with { WorkWeeks = settings.ApplyWorkWeeks ? choice.Chosen.WorkWeeks : [] };
+        return new ProjectWorkingTime(choice with { Chosen = chosen, Exceptions = mapped });
+    }
+
+    public static DurationByDatesResult Apply(MppProject project, CalendarImportSettings settings, ProjectWorkingTime workingTime)
+    {
+        var rules = settings.DurationRules;
+        var minutesPerDay = rules.HoursPerDay * 60m;
+        var adjusted = new List<DurationByDatesAdjustment>();
+        var tasks = new List<MppTask>(project.Tasks.Count);
+        int evaluated = 0, skippedSplit = 0, skippedCalendar = 0, skippedElapsed = 0;
+        foreach (var t in project.Tasks)
+        {
+            tasks.Add(t);
+            var candidate = !t.IsNull && !t.IsProjectSummaryTask && !t.IsSummary && !t.IsMilestone && t.DurationValue is > 0m
+                && t.Start is { } start && t.Finish is { } finish && finish > start;
+            if (!candidate) continue;
+            if (IsElapsed(t.DurationUnits)) { skippedElapsed++; continue; }
+            if (t.IsSplit) { skippedSplit++; continue; }
+            if (t.CalendarUniqueId is not null) { skippedCalendar++; continue; }
+            decimal? mppDays;
+            try { mppDays = TaskImportPlanner.ToDays(t, rules); }
+            catch (CalendarImportException) { continue; }        // unidad no soportada: se deja como está; falla donde ya fallaba
+            if (mppDays is not > 0m) continue;
+
+            evaluated++;
+            var datesDays = TaskDurations.Truncate(workingTime.WorkingMinutes(t.Start!.Value, t.Finish!.Value) / minutesPerDay);
+            var diff = Math.Abs(datesDays - mppDays.Value);
+            if (datesDays <= 0m || diff <= settings.DurationByDatesMinDiffDays || diff / mppDays.Value * 100m <= settings.DurationByDatesMinDiffPercent) continue;
+            adjusted.Add(new DurationByDatesAdjustment(t.UniqueId, t.Name, t.DurationValue!.Value, t.DurationUnits, mppDays.Value, datesDays));
+            tasks[^1] = t with { DurationValue = datesDays, DurationUnits = "Days" };
+        }
+        return new DurationByDatesResult(project with { Tasks = tasks }, adjusted, evaluated, skippedSplit, skippedCalendar, skippedElapsed);
+    }
+
+    private static MppException ToMppException(int calendarUniqueId, NormalizedCalendarException e)
+    {
+        static string Hm(int minute) => $"{Math.Min(minute, 1439) / 60:00}:{Math.Min(minute, 1439) % 60:00}";
+        var periods = e.Working ? e.Periods.Select(p => $"{Hm(Convert.ToInt32(p.StartMinute))}-{Hm(Convert.ToInt32(p.EndMinute))}").ToList() : [];
+        return new MppException(
+            CalendarUniqueId: calendarUniqueId, CalendarName: null, Name: e.SourceName, From: e.From, To: e.To, Working: e.Working, Periods: periods,
+            IsRecurring: false, RecurrenceType: null, Frequency: null, Occurrences: null, UseEndDate: false, RecurrenceStart: null, RecurrenceFinish: null,
+            Relative: false, DayOfWeek: null, DayNumber: null, MonthNumber: null, WeeklyDays: [], RecurrenceDescription: null, ExpandedOccurrenceCount: null);
+    }
+}
+
 /// <summary>Notas de la tarea del MPP -> msdyn_descriptionplaintext. Un único criterio de normalización para enviar y para comparar.</summary>
 public static class TaskNotes
 {
@@ -352,12 +452,15 @@ public sealed class ProjectTaskImporter
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly TaskCalendarPlan? _calendarPlan;
     private readonly TaskCalendarResolution? _calendars;
+    private readonly IReadOnlyDictionary<int, DurationByDatesAdjustment> _durationsByDates;
     private bool _calendarOnCreate = true;
 
     public ProjectTaskImporter(
         IProjectTaskService service, CalendarImportSettings settings, TextWriter output, Func<TimeSpan, CancellationToken, Task>? delay = null,
-        TaskCalendarPlan? calendarPlan = null, TaskCalendarResolution? calendars = null)
+        TaskCalendarPlan? calendarPlan = null, TaskCalendarResolution? calendars = null,
+        IReadOnlyDictionary<int, DurationByDatesAdjustment>? durationsByDates = null)
     {
+        _durationsByDates = durationsByDates ?? new Dictionary<int, DurationByDatesAdjustment>();
         _calendarPlan = calendarPlan;
         _calendars = calendars;
         _service = service;
@@ -571,7 +674,14 @@ public sealed class ProjectTaskImporter
             Line("Kind", s.IsSummary ? "summary" : task.DurationDays == 0 ? "milestone" : "task");
             Line("MPP Start", Fmt(s.Start));
             Line("MPP Finish", Fmt(s.Finish) + "   (comparison only; not sent)");
-            Line("MPP Duration", s.DurationValue is { } dv ? $"{dv.ToString(CultureInfo.InvariantCulture)} {s.DurationUnits}" + (task.DurationDays is { } d && s.DurationUnits != "Days" ? $"  (= {d.ToString(CultureInfo.InvariantCulture)} days sent)" : string.Empty) : "-");
+            if (_durationsByDates.TryGetValue(s.UniqueId, out var byDates))
+            {
+                var original = $"{byDates.MppValue.ToString(CultureInfo.InvariantCulture)} {byDates.MppUnits}";
+                var datesText = byDates.DatesDays.ToString(CultureInfo.InvariantCulture);
+                var sent = s.IsSummary ? $"by dates: {datesText} Days, sent in parts" : $"sent: {datesText} Days, by dates";
+                Line("MPP Duration", $"{original} ({sent})");
+            }
+            else Line("MPP Duration", s.DurationValue is { } dv ? $"{dv.ToString(CultureInfo.InvariantCulture)} {s.DurationUnits}" + (task.DurationDays is { } d && s.DurationUnits != "Days" ? $"  (= {d.ToString(CultureInfo.InvariantCulture)} days sent)" : string.Empty) : "-");
             Line("Project Operations ID", task.TaskId.ToString("D"));
             Line("PO Start", po?.Start is { } ps ? $"{Fmt(TimeZoneHelper.ConvertUtcToLocal(ps, timeZoneCode))} ({Fmt(ps)})" : "-");
             Line("PO Finish", po?.End is { } pe ? $"{Fmt(TimeZoneHelper.ConvertUtcToLocal(pe, timeZoneCode))} ({Fmt(pe)})" : "-");

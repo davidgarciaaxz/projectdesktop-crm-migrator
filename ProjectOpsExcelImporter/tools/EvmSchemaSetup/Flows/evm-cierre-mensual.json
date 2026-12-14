@@ -148,33 +148,28 @@
                 "Evaluar_resultado": {
                   "type": "If",
                   "runAfter": { "Calcular_EVM": [ "Succeeded" ] },
-                  "expression": { "equals": [ "@body('Calcular_EVM')?['Status']", "Error" ] },
+                  "expression": { "equals": [ "@toLower(string(body('Calcular_EVM')?['Status']))", "skipped" ] },
                   "actions": {
-                    "Es_sin_linea_base": {
-                      "type": "If",
+                    "Incrementar_SkippedCount": {
+                      "type": "IncrementVariable",
                       "runAfter": {},
-                      "expression": {
-                        "or": [
-                          { "contains": [ "@toLower(string(body('Calcular_EVM')?['Message']))", "no hay línea base" ] },
-                          { "contains": [ "@toLower(string(body('Calcular_EVM')?['Message']))", "no current baseline" ] }
-                        ]
-                      },
-                      "actions": {
-                        "Incrementar_SkippedCount": {
-                          "type": "IncrementVariable",
-                          "runAfter": {},
-                          "inputs": { "name": "SkippedCount", "value": 1 }
-                        },
-                        "Anadir_log_sin_linea_base": {
-                          "type": "AppendToStringVariable",
-                          "runAfter": { "Incrementar_SkippedCount": [ "Succeeded" ] },
-                          "inputs": {
-                            "name": "Log",
-                            "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', body('Calcular_EVM')?['Message'], decodeUriComponent('%0A'))"
-                          }
-                        }
-                      },
-                      "else": {
+                      "inputs": { "name": "SkippedCount", "value": 1 }
+                    },
+                    "Anadir_log_sin_linea_base": {
+                      "type": "AppendToStringVariable",
+                      "runAfter": { "Incrementar_SkippedCount": [ "Succeeded" ] },
+                      "inputs": {
+                        "name": "Log",
+                        "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', body('Calcular_EVM')?['Message'], decodeUriComponent('%0A'))"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Es_error_resultado": {
+                        "type": "If",
+                        "runAfter": {},
+                        "expression": { "equals": [ "@toLower(string(body('Calcular_EVM')?['Status']))", "error" ] },
                         "actions": {
                           "Incrementar_ErrorCount_resultado": {
                             "type": "IncrementVariable",
@@ -189,16 +184,16 @@
                               "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', body('Calcular_EVM')?['Message'], decodeUriComponent('%0A'))"
                             }
                           }
+                        },
+                        "else": {
+                          "actions": {
+                            "Incrementar_OkCount": {
+                              "type": "IncrementVariable",
+                              "runAfter": {},
+                              "inputs": { "name": "OkCount", "value": 1 }
+                            }
+                          }
                         }
-                      }
-                    }
-                  },
-                  "else": {
-                    "actions": {
-                      "Incrementar_OkCount": {
-                        "type": "IncrementVariable",
-                        "runAfter": {},
-                        "inputs": { "name": "OkCount", "value": 1 }
                       }
                     }
                   }
@@ -209,17 +204,46 @@
               "type": "Scope",
               "runAfter": { "Intentar": [ "Failed", "TimedOut" ] },
               "actions": {
-                "Incrementar_ErrorCount_fallo": {
-                  "type": "IncrementVariable",
+                "Es_sin_linea_base_fallo": {
+                  "type": "If",
                   "runAfter": {},
-                  "inputs": { "name": "ErrorCount", "value": 1 }
-                },
-                "Anadir_log_fallo": {
-                  "type": "AppendToStringVariable",
-                  "runAfter": { "Incrementar_ErrorCount_fallo": [ "Succeeded" ] },
-                  "inputs": {
-                    "name": "Log",
-                    "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], 'Error desconocido'), decodeUriComponent('%0A'))"
+                  "expression": {
+                    "or": [
+                      { "contains": [ "@toLower(string(coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], '')))", "no hay línea base" ] },
+                      { "contains": [ "@toLower(string(coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], '')))", "no current baseline" ] }
+                    ]
+                  },
+                  "actions": {
+                    "Incrementar_SkippedCount_fallo": {
+                      "type": "IncrementVariable",
+                      "runAfter": {},
+                      "inputs": { "name": "SkippedCount", "value": 1 }
+                    },
+                    "Anadir_log_sin_linea_base_fallo": {
+                      "type": "AppendToStringVariable",
+                      "runAfter": { "Incrementar_SkippedCount_fallo": [ "Succeeded" ] },
+                      "inputs": {
+                        "name": "Log",
+                        "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], 'Error desconocido'), decodeUriComponent('%0A'))"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Incrementar_ErrorCount_fallo": {
+                        "type": "IncrementVariable",
+                        "runAfter": {},
+                        "inputs": { "name": "ErrorCount", "value": 1 }
+                      },
+                      "Anadir_log_fallo": {
+                        "type": "AppendToStringVariable",
+                        "runAfter": { "Incrementar_ErrorCount_fallo": [ "Succeeded" ] },
+                        "inputs": {
+                          "name": "Log",
+                          "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], 'Error desconocido'), decodeUriComponent('%0A'))"
+                        }
+                      }
+                    }
                   }
                 }
               }

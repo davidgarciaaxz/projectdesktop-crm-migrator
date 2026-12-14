@@ -6,13 +6,14 @@ internal sealed record BaselineHeader(Guid Id, string Name, int? Number, int? Mp
 
 internal sealed record TaskBaselineRecord(Guid Id, Guid? PoTaskId, int? MppUniqueId, string Name, decimal Bac);
 
-internal sealed record PeriodRecord(Guid TaskBaselineId, DateOnly Month, decimal TotalCost);
+internal sealed record PeriodRecord(Guid TaskBaselineId, DateOnly Month, decimal TotalCost, decimal Effort);
 
 internal sealed record PoTask(Guid Id, string Subject, decimal? PercentComplete);
 
-internal sealed record OpeningRecord(int? MppUniqueId, Guid? PoTaskId, decimal ActualCost);
+internal sealed record OpeningRecord(int? MppUniqueId, Guid? PoTaskId, decimal ActualCost, decimal ActualWork);
 
-internal sealed record ActualRecord(Guid? TaskId, decimal Amount, DateOnly Day);
+/// <summary>Quantity is msdyn_quantity; IsHourUnit tells whether msdyn_unit is an hour unit (only those count for hours).</summary>
+internal sealed record ActualRecord(Guid? TaskId, decimal Amount, DateOnly Day, decimal Quantity, bool IsHourUnit);
 
 internal sealed class TaskRow
 {
@@ -28,6 +29,10 @@ internal sealed class TaskRow
 
     public decimal AcOpening { get; set; }
     public decimal AcPo { get; set; }
+    public decimal BaselineHours { get; set; }
+    public decimal ActualHoursOpening { get; set; }
+    public decimal ActualHoursPo { get; set; }
+    public decimal ActualHours => ActualHoursOpening + ActualHoursPo;
     public decimal Ev => Bac * Percent / 100m;
     public decimal Ac => AcOpening + AcPo;
 }
@@ -38,6 +43,18 @@ internal sealed class EvmResult
     public List<string> Warnings { get; } = [];
     public int BaselineTaskCount { get; set; }
     public int TasksWithOpening { get; set; }
+    public int PoActualsNonHour { get; set; }
+    public decimal PoActualsNonHourAmount { get; set; }
+
+    /// <summary>Sum of axz_effort of all the periods of the baseline (including periods whose task baseline is not in the list).</summary>
+    public decimal BacHours { get; set; }
+
+    public decimal AcHoursOpening => Rows.Sum(r => r.ActualHoursOpening);
+    public decimal AcHoursPo => Rows.Sum(r => r.ActualHoursPo);
+    public decimal AcHours => AcHoursOpening + AcHoursPo;
+    public decimal? PctHours => Div(AcHours, BacHours);
+    public decimal? PctEv => Div(Ev, Bac);
+    public decimal? PctDiffPoints => PctHours is { } h && PctEv is { } e ? (h - e) * 100m : null;
     public decimal Bac => Rows.Sum(r => r.Bac);
     public decimal Pv => Rows.Sum(r => r.Pv);
     public decimal Ev => Rows.Sum(r => r.Ev);
@@ -77,6 +94,11 @@ internal static class EvmCalculator
             .GroupBy(p => p.TaskBaselineId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.TotalCost));
 
+        Dictionary<Guid, decimal> hoursByBaselineTask = periods
+            .GroupBy(p => p.TaskBaselineId)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Effort));
+        result.BacHours = periods.Sum(p => p.Effort);
+
         foreach (TaskBaselineRecord bt in baselineTasks)
         {
             TaskRow row = new()
@@ -86,7 +108,8 @@ internal static class EvmCalculator
                 Name = bt.Name,
                 HasBaseline = true,
                 Bac = bt.Bac,
-                Pv = pvByBaselineTask.GetValueOrDefault(bt.Id)
+                Pv = pvByBaselineTask.GetValueOrDefault(bt.Id),
+                BaselineHours = hoursByBaselineTask.GetValueOrDefault(bt.Id)
             };
             if (bt.PoTaskId is { } poId && poById.TryGetValue(poId, out PoTask? po))
             {
@@ -102,6 +125,11 @@ internal static class EvmCalculator
             if (bt.MppUniqueId is { } uid) byMpp.TryAdd(uid, row);
         }
         result.BaselineTaskCount = baselineTasks.Count;
+        decimal mappedHours = result.Rows.Sum(r => r.BaselineHours);
+        if (mappedHours != result.BacHours)
+        {
+            result.Warnings.Add($"Baseline period hours not linked to a baseline task: {(result.BacHours - mappedHours).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} (counted in BAC hours, not in the per-task CSV).");
+        }
 
         HashSet<TaskRow> withOpening = [];
         foreach (OpeningRecord o in openings)
@@ -119,6 +147,7 @@ internal static class EvmCalculator
             }
             row.MppUniqueId ??= o.MppUniqueId;
             row.AcOpening += o.ActualCost;
+            row.ActualHoursOpening += o.ActualWork;
             withOpening.Add(row);
         }
         result.TasksWithOpening = withOpening.Count;
@@ -148,6 +177,12 @@ internal static class EvmCalculator
                 row = noTaskRow;
             }
             row.AcPo += a.Amount;
+            if (a.IsHourUnit) row.ActualHoursPo += a.Quantity;
+            else
+            {
+                result.PoActualsNonHour++;
+                result.PoActualsNonHourAmount += a.Amount;
+            }
         }
         return result;
     }

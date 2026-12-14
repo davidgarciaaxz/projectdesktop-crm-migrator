@@ -143,9 +143,20 @@ internal static class Program
             ("Baseline tasks", r.BaselineTaskCount.ToString(Es)),
             ("Tasks with opening bal.", r.TasksWithOpening.ToString(Es)),
             ("PO actuals read/included", $"{actualsRead.ToString(Es)} / {actualsIncluded.ToString(Es)}"),
-            ("Warnings", warningCount.ToString(Es))
+            ("Warnings", warningCount.ToString(Es)),
+            ("BAC hours", Hours(r.BacHours)),
+            ("AC hours", Hours(r.AcHours)),
+            ("  opening balance", Hours(r.AcHoursOpening)),
+            ("  PO actuals", Hours(r.AcHoursPo)),
+            ("% hours", Pct(r.PctHours)),
+            ("% EV", Pct(r.PctEv)),
+            ("% hours - % EV (pts)", Points(r.PctDiffPoints))
         ];
         foreach ((string label, string value) in lines) Console.WriteLine($"{label,-26}{value,18}");
+        if (r.PoActualsNonHour > 0)
+        {
+            Console.WriteLine($"Hours note: {r.PoActualsNonHour.ToString(Es)} PO actuals (amount {Money(r.PoActualsNonHourAmount)}) have no hour unit and are not counted in AC hours.");
+        }
     }
 
     private static void PrintWarnings(List<string> warnings)
@@ -160,7 +171,7 @@ internal static class Program
     private static void WriteCsv(string path, List<TaskRow> rows)
     {
         StringBuilder sb = new();
-        sb.AppendLine("mppUniqueId;taskId;nombre;bac;pct;pv;ev;acOpening;acPo;ac");
+        sb.AppendLine("mppUniqueId;taskId;nombre;bac;pct;pv;ev;acOpening;acPo;ac;baselineHours;actualHours");
         IEnumerable<TaskRow> ordered = rows.OrderBy(r => r.MppUniqueId ?? int.MaxValue).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
         foreach (TaskRow r in ordered)
         {
@@ -169,7 +180,7 @@ internal static class Program
                 r.MppUniqueId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 r.TaskId?.ToString("D") ?? string.Empty,
                 Escape(r.Name),
-                Csv(r.Bac), Csv(r.Percent), Csv(r.Pv), Csv(r.Ev), Csv(r.AcOpening), Csv(r.AcPo), Csv(r.Ac)
+                Csv(r.Bac), Csv(r.Percent), Csv(r.Pv), Csv(r.Ev), Csv(r.AcOpening), Csv(r.AcPo), Csv(r.Ac), Csv(r.BaselineHours), Csv(r.ActualHours)
             ];
             sb.AppendLine(string.Join(';', fields));
         }
@@ -182,6 +193,9 @@ internal static class Program
     private static string Csv(decimal value) => value.ToString("0.00", Es);
     private static string Money(decimal value) => value.ToString("N2", Es);
     private static string Money(decimal? value) => value is { } v ? Money(v) : "n/d";
+    private static string Hours(decimal value) => value.ToString("N2", Es);
+    private static string Pct(decimal? value) => value is { } v ? (v * 100m).ToString("N2", Es) + " %" : "n/d";
+    private static string Points(decimal? value) => value is { } v ? v.ToString("N2", Es) : "n/d";
     private static string Ratio(decimal? value) => value is { } v ? v.ToString("N2", Es) : "n/d";
 
     private static bool TryParse(string[] args, out Options? options, out string? error)

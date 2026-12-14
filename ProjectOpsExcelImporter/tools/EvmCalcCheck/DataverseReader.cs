@@ -68,7 +68,7 @@ internal sealed class DataverseReader
         string behavior = BehaviorOf("axz_projecttaskbaselineperiod", "axz_periodstart");
         QueryExpression query = new("axz_projecttaskbaselineperiod")
         {
-            ColumnSet = new ColumnSet("axz_projecttaskbaselineid", "axz_periodstart", "axz_totalcost")
+            ColumnSet = new ColumnSet("axz_projecttaskbaselineid", "axz_periodstart", "axz_totalcost", "axz_effort")
         };
         query.Criteria.AddCondition("axz_projectbaselineid", ConditionOperator.Equal, baselineId);
         List<PeriodRecord> periods = [];
@@ -77,7 +77,7 @@ internal sealed class DataverseReader
             EntityReference? taskBaseline = e.GetAttributeValue<EntityReference>("axz_projecttaskbaselineid");
             DateTime? start = e.GetAttributeValue<DateTime?>("axz_periodstart");
             if (taskBaseline is null || start is null) continue;
-            periods.Add(new PeriodRecord(taskBaseline.Id, ToDay(start.Value, behavior), Dec(e, "axz_totalcost")));
+            periods.Add(new PeriodRecord(taskBaseline.Id, ToDay(start.Value, behavior), Dec(e, "axz_totalcost"), Dec(e, "axz_effort")));
         }
         return periods;
     }
@@ -95,14 +95,15 @@ internal sealed class DataverseReader
     {
         QueryExpression query = new("axz_evmopeningbalance")
         {
-            ColumnSet = new ColumnSet("axz_mpptaskuniqueid", "axz_projecttaskid", "axz_actualcost")
+            ColumnSet = new ColumnSet("axz_mpptaskuniqueid", "axz_projecttaskid", "axz_actualcost", "axz_actualwork")
         };
         query.Criteria.AddCondition("axz_projectid", ConditionOperator.Equal, projectId);
         return RetrieveAll(query)
             .Select(e => new OpeningRecord(
                 e.GetAttributeValue<int?>("axz_mpptaskuniqueid"),
                 e.GetAttributeValue<EntityReference>("axz_projecttaskid")?.Id,
-                Dec(e, "axz_actualcost")))
+                Dec(e, "axz_actualcost"),
+                Dec(e, "axz_actualwork")))
             .ToList();
     }
 
@@ -112,7 +113,7 @@ internal sealed class DataverseReader
         string behavior = BehaviorOf("msdyn_actual", "msdyn_transactiondate");
         QueryExpression query = new("msdyn_actual")
         {
-            ColumnSet = new ColumnSet("msdyn_amount", "msdyn_task", "msdyn_transactiondate", "createdon")
+            ColumnSet = new ColumnSet("msdyn_amount", "msdyn_task", "msdyn_transactiondate", "createdon", "msdyn_quantity", "msdyn_unit")
         };
         query.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
         query.Criteria.AddCondition("msdyn_transactiontypecode", ConditionOperator.Equal, TransactionTypeCost);
@@ -121,6 +122,7 @@ internal sealed class DataverseReader
         query.Criteria.AddCondition("msdyn_transactiondate", ConditionOperator.LessThan, cutoff.AddDays(2).ToDateTime(TimeOnly.MinValue));
         if (ignoreCreatedUntil is { } until) query.Criteria.AddCondition("createdon", ConditionOperator.GreaterThan, until);
 
+        HashSet<Guid> hourUnits = ReadHourUnitIds();
         List<Entity> rows = RetrieveAll(query);
         List<ActualRecord> included = [];
         foreach (Entity e in rows)
@@ -129,9 +131,22 @@ internal sealed class DataverseReader
             if (date is null) continue;
             DateOnly day = ToDay(date.Value, behavior);
             if (day > cutoff) continue;
-            included.Add(new ActualRecord(e.GetAttributeValue<EntityReference>("msdyn_task")?.Id, Dec(e, "msdyn_amount"), day));
+            Guid? unitId = e.GetAttributeValue<EntityReference>("msdyn_unit")?.Id;
+            bool isHour = unitId is { } u && hourUnits.Contains(u);
+            included.Add(new ActualRecord(e.GetAttributeValue<EntityReference>("msdyn_task")?.Id, Dec(e, "msdyn_amount"), day, Dec(e, "msdyn_quantity"), isHour));
         }
         return (included, rows.Count);
+    }
+
+    /// <summary>Ids of the units of measure (uom) whose name is an hour unit (hour, hours, hora, horas).</summary>
+    private HashSet<Guid> ReadHourUnitIds()
+    {
+        string[] hourNames = ["hour", "hours", "hora", "horas"];
+        QueryExpression query = new("uom") { ColumnSet = new ColumnSet("name") };
+        return RetrieveAll(query)
+            .Where(e => hourNames.Contains((e.GetAttributeValue<string>("name") ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase))
+            .Select(e => e.Id)
+            .ToHashSet();
     }
 
     private List<Entity> RetrieveAll(QueryExpression query)

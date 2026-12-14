@@ -1,0 +1,256 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "axz_evmdataverse" },
+        "api": { "name": "shared_commondataserviceforapps" }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" }
+      },
+      "triggers": {
+        "Recurrence": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "Romance Standard Time",
+            "schedule": { "hours": [ "6" ], "minutes": [ 0 ] }
+          }
+        }
+      },
+      "actions": {
+        "Buscar_cierre": {
+          "type": "OpenApiConnection",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "axz_evmclosings",
+              "$filter": "@concat('axz_closingdate eq ', formatDateTime(convertTimeZone(utcNow(), 'UTC', 'Romance Standard Time'), 'yyyy-MM-dd'), ' and axz_status eq 913640000')",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Comprobar_si_hay_cierre": {
+          "type": "If",
+          "runAfter": { "Buscar_cierre": [ "Succeeded" ] },
+          "expression": { "equals": [ "@length(outputs('Buscar_cierre')?['body/value'])", 0 ] },
+          "actions": {
+            "Terminar_sin_cierre": {
+              "type": "Terminate",
+              "runAfter": {},
+              "inputs": { "runStatus": "Succeeded" }
+            }
+          },
+          "else": { "actions": {} }
+        },
+        "Inicializar_OkCount": {
+          "type": "InitializeVariable",
+          "runAfter": { "Comprobar_si_hay_cierre": [ "Succeeded" ] },
+          "inputs": { "variables": [ { "name": "OkCount", "type": "integer", "value": 0 } ] }
+        },
+        "Inicializar_SkippedCount": {
+          "type": "InitializeVariable",
+          "runAfter": { "Inicializar_OkCount": [ "Succeeded" ] },
+          "inputs": { "variables": [ { "name": "SkippedCount", "type": "integer", "value": 0 } ] }
+        },
+        "Inicializar_ErrorCount": {
+          "type": "InitializeVariable",
+          "runAfter": { "Inicializar_SkippedCount": [ "Succeeded" ] },
+          "inputs": { "variables": [ { "name": "ErrorCount", "type": "integer", "value": 0 } ] }
+        },
+        "Inicializar_Log": {
+          "type": "InitializeVariable",
+          "runAfter": { "Inicializar_ErrorCount": [ "Succeeded" ] },
+          "inputs": { "variables": [ { "name": "Log", "type": "string", "value": "" } ] }
+        },
+        "Marcar_en_curso": {
+          "type": "OpenApiConnection",
+          "runAfter": { "Inicializar_Log": [ "Succeeded" ] },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "axz_evmclosings",
+              "recordId": "@first(outputs('Buscar_cierre')?['body/value'])?['axz_evmclosingid']",
+              "item/axz_status": 913640001,
+              "item/axz_executedon": "@utcNow()"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Listar_proyectos": {
+          "type": "OpenApiConnection",
+          "runAfter": { "Marcar_en_curso": [ "Succeeded" ] },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "msdyn_projects",
+              "$select": "msdyn_projectid,msdyn_subject",
+              "$filter": "statecode eq 0"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Para_cada_proyecto": {
+          "type": "Foreach",
+          "foreach": "@outputs('Listar_proyectos')?['body/value']",
+          "runAfter": { "Listar_proyectos": [ "Succeeded" ] },
+          "runtimeConfiguration": {
+            "concurrency": { "repetitions": 5 }
+          },
+          "actions": {
+            "Intentar": {
+              "type": "Scope",
+              "runAfter": {},
+              "actions": {
+                "Calcular_EVM": {
+                  "type": "OpenApiConnection",
+                  "runAfter": {},
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "PerformBoundAction",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "msdyn_projects",
+                      "actionName": "Microsoft.Dynamics.CRM.axz_CalculateEVM",
+                      "recordId": "@items('Para_cada_proyecto')?['msdyn_projectid']",
+                      "item/ReportingMonth": "@first(outputs('Buscar_cierre')?['body/value'])?['axz_reportingmonth']",
+                      "item/CutoffDate": "@first(outputs('Buscar_cierre')?['body/value'])?['axz_cutoffdate']",
+                      "item/SaveSnapshot": true,
+                      "item/Source": 2,
+                      "item/SkipIfExists": false
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Evaluar_resultado": {
+                  "type": "If",
+                  "runAfter": { "Calcular_EVM": [ "Succeeded" ] },
+                  "expression": { "equals": [ "@body('Calcular_EVM')?['Status']", "Error" ] },
+                  "actions": {
+                    "Es_sin_linea_base": {
+                      "type": "If",
+                      "runAfter": {},
+                      "expression": {
+                        "or": [
+                          { "contains": [ "@toLower(string(body('Calcular_EVM')?['Message']))", "no hay línea base" ] },
+                          { "contains": [ "@toLower(string(body('Calcular_EVM')?['Message']))", "no current baseline" ] }
+                        ]
+                      },
+                      "actions": {
+                        "Incrementar_SkippedCount": {
+                          "type": "IncrementVariable",
+                          "runAfter": {},
+                          "inputs": { "name": "SkippedCount", "value": 1 }
+                        },
+                        "Anadir_log_sin_linea_base": {
+                          "type": "AppendToStringVariable",
+                          "runAfter": { "Incrementar_SkippedCount": [ "Succeeded" ] },
+                          "inputs": {
+                            "name": "Log",
+                            "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', body('Calcular_EVM')?['Message'], decodeUriComponent('%0A'))"
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Incrementar_ErrorCount_resultado": {
+                            "type": "IncrementVariable",
+                            "runAfter": {},
+                            "inputs": { "name": "ErrorCount", "value": 1 }
+                          },
+                          "Anadir_log_error_resultado": {
+                            "type": "AppendToStringVariable",
+                            "runAfter": { "Incrementar_ErrorCount_resultado": [ "Succeeded" ] },
+                            "inputs": {
+                              "name": "Log",
+                              "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', body('Calcular_EVM')?['Message'], decodeUriComponent('%0A'))"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Incrementar_OkCount": {
+                        "type": "IncrementVariable",
+                        "runAfter": {},
+                        "inputs": { "name": "OkCount", "value": 1 }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Capturar": {
+              "type": "Scope",
+              "runAfter": { "Intentar": [ "Failed", "TimedOut" ] },
+              "actions": {
+                "Incrementar_ErrorCount_fallo": {
+                  "type": "IncrementVariable",
+                  "runAfter": {},
+                  "inputs": { "name": "ErrorCount", "value": 1 }
+                },
+                "Anadir_log_fallo": {
+                  "type": "AppendToStringVariable",
+                  "runAfter": { "Incrementar_ErrorCount_fallo": [ "Succeeded" ] },
+                  "inputs": {
+                    "name": "Log",
+                    "value": "@concat(items('Para_cada_proyecto')?['msdyn_subject'], ': ', coalesce(actions('Calcular_EVM')?['error']?['message'], body('Calcular_EVM')?['error']?['message'], 'Error desconocido'), decodeUriComponent('%0A'))"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Cerrar_cierre": {
+          "type": "OpenApiConnection",
+          "runAfter": { "Para_cada_proyecto": [ "Succeeded", "Failed", "TimedOut" ] },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "axz_evmclosings",
+              "recordId": "@first(outputs('Buscar_cierre')?['body/value'])?['axz_evmclosingid']",
+              "item/axz_status": "@if(equals(variables('ErrorCount'), 0), 913640002, 913640003)",
+              "item/axz_projectcount": "@length(outputs('Listar_proyectos')?['body/value'])",
+              "item/axz_okcount": "@variables('OkCount')",
+              "item/axz_skippedcount": "@variables('SkippedCount')",
+              "item/axz_errorcount": "@variables('ErrorCount')",
+              "item/axz_log": "@variables('Log')"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "outputs": {}
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

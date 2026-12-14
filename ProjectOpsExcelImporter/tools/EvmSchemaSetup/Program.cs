@@ -15,12 +15,14 @@ internal static class Program
         bool dryRun = false;
         bool fixLabels = false;
         bool ui = false;
+        bool flow = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--solution" && i + 1 < args.Length) solution = args[++i];
             else if (args[i] == "--dry-run") dryRun = true;
             else if (args[i] == "--ui") ui = true;
             else if (args[i] == "--fix-labels") fixLabels = true;
+            else if (args[i] == "--flow") flow = true;
         }
 
         if (string.IsNullOrWhiteSpace(solution))
@@ -45,6 +47,7 @@ internal static class Program
                 return 1;
             }
 
+            if (flow) return new FlowSetup(client, solution, dryRun).Run();
             if (ui) return new UiSetup(client, solution, dryRun).Run();
 
             Labels.Init(client);

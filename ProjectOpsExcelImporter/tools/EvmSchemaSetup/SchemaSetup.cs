@@ -38,6 +38,7 @@ internal sealed partial class SchemaSetup
     private bool _snapshotLineOk;
     private bool _closingExists;
     private int _widened;
+    private int _described;
 
     private readonly IOrganizationService _service;
     private readonly string _solution;
@@ -75,12 +76,13 @@ internal sealed partial class SchemaSetup
         CreateClosingTable();
         CreateColumns(ClosingEntity, ClosingColumns());
         CreateClosingKey();
+        DescribeClosing();
         CreateColumns(ProjectEntity, ProjectColumns());
         CreateSnapshotColumns();
         WidenMoneyRanges();
         Publish();
 
-        Console.WriteLine($"RESUMEN: creados={_created}, omitidos={_skipped}, ampliados={_widened}, sin cambios={_unchanged}, "
+        Console.WriteLine($"RESUMEN: creados={_created}, omitidos={_skipped}, ampliados={_widened}, descripciones actualizadas={_described}, sin cambios={_unchanged}, "
             + $"dry-run={_planned}, avisos={_warnings}, errores={_errors}");
         return _errors > 0 ? 1 : 0;
     }
@@ -130,7 +132,8 @@ internal sealed partial class SchemaSetup
                 RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
                 MaxLength = 100,
                 FormatName = StringFormatName.Text,
-                DisplayName = L("axz_name")
+                DisplayName = L("axz_name"),
+                Description = L("closing.axz_name.desc")
             };
             EntityMetadata metadata = new()
             {
@@ -275,6 +278,92 @@ internal sealed partial class SchemaSetup
             _errors++;
             Console.WriteLine($"ERROR: publicación: {Flatten(ex)}");
         }
+    }
+
+    // ---------- Descripciones de axz_evmclosing (tabla y columnas ya existentes) ----------
+
+    private static readonly string[] ClosingDescribedColumns =
+    {
+        "axz_name", "axz_reportingmonth", "axz_closingdate", "axz_cutoffdate", "axz_status", "axz_executedon", "axz_projectcount",
+        "axz_okcount", "axz_skippedcount", "axz_errorcount", "axz_log"
+    };
+
+    /// <summary>Updates only the Description of the table and its columns when it is empty or different.</summary>
+    private void DescribeClosing()
+    {
+        if (!_closingExists) return;
+
+        DescribeItem($"descripción tabla {ClosingEntity}", "closing.entity.description", () =>
+        {
+            EntityMetadata metadata = RetrieveEntity(ClosingEntity);
+            return Labels.Differs(metadata.Description, "closing.entity.description") ? () =>
+            {
+                metadata.Description = L("closing.entity.description");
+                _service.Execute(new UpdateEntityRequest { Entity = metadata, SolutionUniqueName = _solution, MergeLabels = true });
+            } : null;
+        });
+
+        foreach (string name in ClosingDescribedColumns)
+        {
+            string key = $"closing.{name}.desc";
+            DescribeItem($"descripción columna {ClosingEntity}.{name}", key, () =>
+            {
+                AttributeMetadata attribute = RetrieveAttribute(ClosingEntity, name);
+                return Labels.Differs(attribute.Description, key) ? () =>
+                {
+                    attribute.Description = L(key);
+                    _service.Execute(new UpdateAttributeRequest
+                    {
+                        EntityName = ClosingEntity,
+                        Attribute = attribute,
+                        SolutionUniqueName = _solution,
+                        MergeLabels = true
+                    });
+                } : null;
+            });
+        }
+    }
+
+    /// <summary>Runs the check; if it returns an action the description differs (ACTUALIZADO / DRY-RUN), otherwise SIN CAMBIOS.</summary>
+    private void DescribeItem(string description, string key, Func<Action?> check)
+    {
+        try
+        {
+            Action? update = check();
+            if (update == null)
+            {
+                _unchanged++;
+                Console.WriteLine($"SIN CAMBIOS: {description}");
+                return;
+            }
+
+            if (_dryRun)
+            {
+                _planned++;
+                Console.WriteLine($"DRY-RUN: se actualizaría {description}");
+                return;
+            }
+
+            update();
+            _described++;
+            Console.WriteLine($"ACTUALIZADO: {description}");
+        }
+        catch (Exception ex)
+        {
+            _errors++;
+            Console.WriteLine($"ERROR: {description}: {Flatten(ex)}");
+        }
+    }
+
+    private EntityMetadata RetrieveEntity(string logicalName)
+    {
+        RetrieveEntityResponse response = (RetrieveEntityResponse)_service.Execute(new RetrieveEntityRequest
+        {
+            LogicalName = logicalName,
+            EntityFilters = EntityFilters.Entity,
+            RetrieveAsIfPublished = true
+        });
+        return response.EntityMetadata;
     }
 
     // ---------- axz_evmsnapshot / axz_evmsnapshotline (tablas existentes) ----------
@@ -493,19 +582,20 @@ internal sealed partial class SchemaSetup
         DateTimeBehavior dateOnlyBehavior = DateTimeBehavior.DateOnly;
         return new List<AttributeMetadata>
         {
-            Date("axz_reportingmonth", required, dateOnly, dateOnlyBehavior, "closing.axz_reportingmonth"),
-            Date("axz_closingdate", required, dateOnly, dateOnlyBehavior, "closing.axz_closingdate"),
-            Date("axz_cutoffdate", required, dateOnly, dateOnlyBehavior, "closing.axz_cutoffdate"),
+            Described(Date("axz_reportingmonth", required, dateOnly, dateOnlyBehavior, "closing.axz_reportingmonth")),
+            Described(Date("axz_closingdate", required, dateOnly, dateOnlyBehavior, "closing.axz_closingdate")),
+            Described(Date("axz_cutoffdate", required, dateOnly, dateOnlyBehavior, "closing.axz_cutoffdate")),
             ClosingStatus(),
-            Date("axz_executedon", optional, DateTimeFormat.DateAndTime, DateTimeBehavior.UserLocal, "closing.axz_executedon"),
-            Int("axz_projectcount", optional, "closing.axz_projectcount"),
-            Int("axz_okcount", optional, "closing.axz_okcount"),
-            Int("axz_skippedcount", optional, "closing.axz_skippedcount"),
-            Int("axz_errorcount", optional, "closing.axz_errorcount"),
+            Described(Date("axz_executedon", optional, DateTimeFormat.DateAndTime, DateTimeBehavior.UserLocal, "closing.axz_executedon")),
+            Described(Int("axz_projectcount", optional, "closing.axz_projectcount")),
+            Described(Int("axz_okcount", optional, "closing.axz_okcount")),
+            Described(Int("axz_skippedcount", optional, "closing.axz_skippedcount")),
+            Described(Int("axz_errorcount", optional, "closing.axz_errorcount")),
             new MemoAttributeMetadata
             {
                 SchemaName = "axz_log",
                 DisplayName = L("closing.axz_log"),
+                Description = L("closing.axz_log.desc"),
                 RequiredLevel = Required(AttributeRequiredLevel.None),
                 Format = StringFormat.TextArea,
                 MaxLength = 100000
@@ -517,6 +607,7 @@ internal sealed partial class SchemaSetup
     {
         SchemaName = "axz_status",
         DisplayName = L("closing.axz_status"),
+        Description = L("closing.axz_status.desc"),
         RequiredLevel = Required(AttributeRequiredLevel.ApplicationRequired),
         DefaultFormValue = 913640000,
         OptionSet = new OptionSetMetadata
@@ -563,6 +654,13 @@ internal sealed partial class SchemaSetup
                 }
             }
         };
+    }
+
+    /// <summary>Sets the description of a closing column from its "closing.<name>.desc" label.</summary>
+    private static AttributeMetadata Described(AttributeMetadata column)
+    {
+        column.Description = L($"closing.{column.SchemaName}.desc");
+        return column;
     }
 
     private static AttributeMetadata Str(string name, int maxLength) => new StringAttributeMetadata

@@ -80,3 +80,10 @@ cd ..\projectdesktop-crm-migrator\ProjectOpsExcelImporter\ProjectOpsExcelImporte
 2. Lanzar el importador con un fichero de estado nuevo por carga limpia.
 3. `.\Set-ActualDatesPlugin.ps1 -Estado On` al terminar (`-Estado Ver` para consultar).
 4. Revisar en el registro la línea `Finish check` (fin MPP frente a PO; avisa si difieren más de 1 día) y el `Status`.
+
+### Tildes y eñes en consola y registros
+PowerShell interpreta por defecto la salida del importador con la página de códigos 850 y el registro guarda "├│" en lugar de "ó". Configurarlo una sola vez añadiendo esta línea al perfil de PowerShell (`notepad $PROFILE`):
+
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+Cerrar y abrir PowerShell: `[Console]::OutputEncoding.WebName` debe devolver `utf-8`. Lanzar siempre las cargas desde una ventana abierta después del cambio.

@@ -24,7 +24,8 @@ internal static class UiDefinitions
     {
         ReadOnlyExcept(SnapshotLine()),
         ReadOnlyExcept(Snapshot(), "axz_comment", "axz_eacmanual"),
-        OpeningBalance(),
+        ReadOnlyExcept(OpeningBalance()),
+        ReadOnlyExcept(TaskBaselinePeriod()),
         Threshold(),
         Closing() with { ReadOnlyFields = new[] { "axz_executedon", "axz_projectcount", "axz_okcount", "axz_skippedcount", "axz_errorcount", "axz_log" } }
     };
@@ -115,6 +116,27 @@ internal static class UiDefinitions
                 Two("Actual cost at cutoff", "axz_actualcost", "axz_actuallaborcost", "axz_actualmaterialcost", "axz_actualfixedcost",
                     "axz_actualwork", "axz_percentcomplete"),
                 One("Origin", "axz_sourcefile", "axz_name", "ownerid")
+            })
+        });
+
+    private static UiTable TaskBaselinePeriod() => new(
+        "axz_projecttaskbaselineperiod",
+        "Active Task Baseline Periods",
+        "axz_periodstart",
+        false,
+        new[]
+        {
+            "axz_name", "axz_projecttaskbaselineid", "axz_periodstart", "axz_laborcost", "axz_materialcost", "axz_expensecost",
+            "axz_fixedcost", "axz_totalcost", "axz_effort"
+        },
+        new[] { "axz_name" },
+        new[] { "axz_projectid", "axz_projectbaselineid", "axz_periodstart" },
+        new[]
+        {
+            new UiTab("General", new[]
+            {
+                Two("Period", "axz_name", "axz_projecttaskbaselineid", "axz_periodstart", "axz_effort"),
+                Two("Cost", "axz_laborcost", "axz_materialcost", "axz_expensecost", "axz_fixedcost", "axz_residualcost", "axz_totalcost")
             })
         });
 

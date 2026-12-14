@@ -404,7 +404,7 @@ internal sealed class UiSetup
             cells.Add(new XElement("cell", new XAttribute("id", StableId(ctx.Name, $"{scope}/cell_{name}")), new XAttribute("showlabel", "true"),
                 TextLabels(ctx.Label(attribute)),
                 new XElement("control", new XAttribute("id", name), new XAttribute("classid", classId), new XAttribute("datafieldname", name),
-                    new XAttribute("disabled", "false"))));
+                    new XAttribute("disabled", ctx.Def.ReadOnlyFields?.Contains(name) == true ? "true" : "false"))));
         }
 
         return cells;

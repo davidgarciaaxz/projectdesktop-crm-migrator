@@ -14,19 +14,27 @@ internal sealed record UiTable(
     string[] ViewColumns,
     string[] SearchColumns,
     string[] HeaderFields,
-    UiTab[] Tabs);
+    UiTab[] Tabs,
+    string[]? ReadOnlyFields = null);
 
 /// <summary>To cover another table, add a UiTable to All. Tables referenced by a subgrid must come before the table that hosts it.</summary>
 internal static class UiDefinitions
 {
     public static readonly UiTable[] All =
     {
-        SnapshotLine(),
-        Snapshot(),
+        ReadOnlyExcept(SnapshotLine()),
+        ReadOnlyExcept(Snapshot(), "axz_comment", "axz_eacmanual"),
         OpeningBalance(),
         Threshold(),
-        Closing()
+        Closing() with { ReadOnlyFields = new[] { "axz_executedon", "axz_projectcount", "axz_okcount", "axz_skippedcount", "axz_errorcount", "axz_log" } }
     };
+
+    /// <summary>Marks every field of the form (tabs and header, not subgrids) as read-only except the listed editable ones.</summary>
+    private static UiTable ReadOnlyExcept(UiTable table, params string[] editable)
+    {
+        string[] fields = table.Tabs.SelectMany(t => t.Sections).SelectMany(s => s.Fields).Concat(table.HeaderFields).Distinct().ToArray();
+        return table with { ReadOnlyFields = fields.Except(editable).ToArray() };
+    }
 
     private static UiSection One(string name, params string[] fields) => new(name, 1, fields);
 

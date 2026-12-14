@@ -2,6 +2,7 @@ using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Query;
 
 namespace EvmSchemaSetup;
 
@@ -10,6 +11,7 @@ internal sealed partial class SchemaSetup
     private const string Entity = "axz_evmopeningbalance";
     private const string ClosingEntity = "axz_evmclosing";
     private const string ProjectEntity = "msdyn_project";
+    private const string ProjectFieldsSolution = "AXAZUREProjectFields";
     private const string SnapshotEntity = "axz_evmsnapshot";
     private const string SnapshotLineEntity = "axz_evmsnapshotline";
     private const string TaskEntity = "msdyn_projecttask";
@@ -40,6 +42,7 @@ internal sealed partial class SchemaSetup
     private bool _snapshotOk;
     private bool _snapshotLineOk;
     private bool _closingExists;
+    private bool _projectSolutionOk;
     private int _widened;
     private int _described;
 
@@ -70,6 +73,13 @@ internal sealed partial class SchemaSetup
         {
             FixSnapshotLabels();
             return RunFixLabels();
+        }
+
+        _projectSolutionOk = SolutionExists(ProjectFieldsSolution);
+        if (!_projectSolutionOk)
+        {
+            _errors++;
+            Console.WriteLine($"ERROR: no existe la solución {ProjectFieldsSolution}");
         }
 
         CreateTable();
@@ -222,8 +232,14 @@ internal sealed partial class SchemaSetup
         });
     }
 
+    /// <summary>msdyn_project columns always go to ProjectFieldsSolution (skipped if it does not exist); the other tables use --solution.</summary>
     private void CreateColumns(string entity, List<AttributeMetadata> columns)
     {
+        bool isProject = entity == ProjectEntity;
+        if (isProject && !_projectSolutionOk) return;
+
+        string solution = SolutionFor(entity);
+        string createdSuffix = isProject ? $" ({ProjectFieldsSolution})" : string.Empty;
         foreach (AttributeMetadata column in columns)
         {
             string name = column.SchemaName;
@@ -234,10 +250,19 @@ internal sealed partial class SchemaSetup
                 {
                     EntityName = entity,
                     Attribute = column,
-                    SolutionUniqueName = _solution
+                    SolutionUniqueName = solution
                 });
-            });
+            }, createdSuffix: createdSuffix);
         }
+    }
+
+    private string SolutionFor(string entityLogicalName) => entityLogicalName == ProjectEntity ? ProjectFieldsSolution : _solution;
+
+    private bool SolutionExists(string uniqueName)
+    {
+        QueryExpression query = new("solution") { ColumnSet = new ColumnSet("uniquename"), TopCount = 1 };
+        query.Criteria.AddCondition("uniquename", ConditionOperator.Equal, uniqueName);
+        return _service.RetrieveMultiple(query).Entities.Count > 0;
     }
 
     private void CreateKey()
@@ -660,6 +685,7 @@ internal sealed partial class SchemaSetup
         {
             string name = column.SchemaName;
             string descriptionKey = $"{key}.desc";
+            if (entity == ProjectEntity && !_projectSolutionOk) continue;
             if (!AttributeExists(entity, name)) continue;
 
             DescribeItem($"descripción columna {entity}.{name}", descriptionKey, () =>
@@ -672,7 +698,7 @@ internal sealed partial class SchemaSetup
                     {
                         EntityName = entity,
                         Attribute = attribute,
-                        SolutionUniqueName = _solution,
+                        SolutionUniqueName = SolutionFor(entity),
                         MergeLabels = true
                     });
                 } : null;
@@ -824,7 +850,8 @@ internal sealed partial class SchemaSetup
 
     private static AttributeRequiredLevelManagedProperty Required(AttributeRequiredLevel level) => new(level);
 
-    private void Step(string description, Func<bool> exists, Action create, string existsLabel = "OMITIDO (ya existe)")
+    private void Step(string description, Func<bool> exists, Action create, string existsLabel = "OMITIDO (ya existe)",
+        string createdSuffix = "")
     {
         try
         {
@@ -843,7 +870,7 @@ internal sealed partial class SchemaSetup
 
             create();
             _created++;
-            Console.WriteLine($"CREADO: {description}");
+            Console.WriteLine($"CREADO: {description}{createdSuffix}");
         }
         catch (Exception ex)
         {

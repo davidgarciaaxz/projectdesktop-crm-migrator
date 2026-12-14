@@ -85,7 +85,7 @@ internal sealed partial class SchemaSetup
                 metadata.DisplayName = Labels.Make("entity.name");
                 metadata.DisplayCollectionName = Labels.Make("entity.collection");
                 metadata.Description = Labels.Make("entity.description");
-                _service.Execute(new UpdateEntityRequest { Entity = metadata, SolutionUniqueName = _solution, MergeLabels = true });
+                _service.Execute(new UpdateEntityRequest { Entity = metadata, SolutionUniqueName = SolutionFor(metadata.LogicalName), MergeLabels = true });
             };
         });
     }
@@ -104,7 +104,7 @@ internal sealed partial class SchemaSetup
                 {
                     EntityName = entity,
                     Attribute = attribute,
-                    SolutionUniqueName = _solution,
+                    SolutionUniqueName = SolutionFor(entity),
                     MergeLabels = true
                 });
             };
@@ -133,7 +133,7 @@ internal sealed partial class SchemaSetup
                 AttributeLogicalName = "axz_source",
                 Value = value,
                 Label = Labels.Make(key),
-                SolutionUniqueName = _solution,
+                SolutionUniqueName = SolutionFor(Entity),
                 MergeLabels = true
             });
         });

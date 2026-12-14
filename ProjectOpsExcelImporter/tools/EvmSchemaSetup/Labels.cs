@@ -80,7 +80,26 @@ internal static class Labels
         ["closing.axz_okcount"] = ("OK", "Correctos"),
         ["closing.axz_skippedcount"] = ("Skipped", "Saltados"),
         ["closing.axz_errorcount"] = ("Errors", "Con error"),
-        ["closing.axz_log"] = ("Log", "Registro")
+        ["closing.axz_log"] = ("Log", "Registro"),
+        ["project.axz_contractprice"] = ("Contract price", "Precio contractual"),
+        ["project.axz_contractprice.desc"] = ("Contract sale price of the project. Used by the EVM dashboard to calculate the margin at completion (contract price minus EAC).",
+            "Precio de venta del contrato del proyecto. El panel EVM lo usa para calcular el margen a cierre (precio contractual menos EAC)."),
+        ["project.axz_reserve"] = ("Reserve", "Reserva"),
+        ["project.axz_reserve.desc"] = ("Contingency or management reserve of the project, not included in the baseline (BAC). Shown in the EVM dashboard.",
+            "Reserva de contingencia o de gestión del proyecto, no incluida en la línea base (BAC). Se muestra en el panel EVM."),
+        ["project.axz_contractnumber"] = ("Contract number", "Número de contrato"),
+        ["project.axz_contractnumber.desc"] = ("Customer contract reference shown in the project summary header.",
+            "Referencia del contrato con el cliente que aparece en la cabecera del resumen del proyecto."),
+        ["project.axz_contractsigndate"] = ("Contract signing date", "Fecha de firma del contrato"),
+        ["project.axz_contractsigndate.desc"] = ("Date the customer contract was signed.", "Fecha en que se firmó el contrato con el cliente."),
+        ["risk.axz_isshowstopper"] = ("Showstopper", "Bloqueante (showstopper)"),
+        ["risk.axz_isshowstopper.desc"] = ("Marks a risk that blocks the project and must be escalated to the steering committee. Shown as Showstopper in the EVM dashboard.",
+            "Marca un riesgo que bloquea el proyecto y debe escalarse al comité. Se muestra como Showstopper en el panel EVM."),
+        ["risk.axz_isshowstopper.yes"] = ("Yes", "Sí"),
+        ["risk.axz_isshowstopper.no"] = ("No", "No"),
+        ["task.axz_contractualdate"] = ("Contractual date", "Fecha contractual"),
+        ["task.axz_contractualdate.desc"] = ("Contractual due date of the milestone, compared with the baseline and current finish dates in the EVM dashboard.",
+            "Fecha contractual de vencimiento del hito, que el panel EVM compara con la fecha de línea base y la fecha de fin actual.")
     };
 
     public static bool SpanishEnabled { get; private set; }

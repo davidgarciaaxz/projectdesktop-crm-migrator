@@ -12,6 +12,9 @@ internal sealed partial class SchemaSetup
     private const string ProjectEntity = "msdyn_project";
     private const string SnapshotEntity = "axz_evmsnapshot";
     private const string SnapshotLineEntity = "axz_evmsnapshotline";
+    private const string TaskEntity = "msdyn_projecttask";
+    private const string RiskEntity = "msdyn_projectrisk";
+    private const double ContractMoneyMax = 100000000000;
     private const double MoneyMin = -1000000000;
     private const double MoneyMax = 1000000000;
     private const int SnapshotSourceManual = 913640000;
@@ -78,6 +81,8 @@ internal sealed partial class SchemaSetup
         CreateClosingKey();
         DescribeClosing();
         CreateColumns(ProjectEntity, ProjectColumns());
+        CreateDashboardColumns();
+        DescribeDashboardColumns();
         CreateSnapshotColumns();
         WidenMoneyRanges();
         Publish();
@@ -266,9 +271,10 @@ internal sealed partial class SchemaSetup
         {
             string snapshot = _snapshotOk ? $"<entity>{SnapshotEntity}</entity>" : string.Empty;
             string snapshotLine = _snapshotLineOk ? $"<entity>{SnapshotLineEntity}</entity>" : string.Empty;
+            string dashboard = $"<entity>{TaskEntity}</entity><entity>{RiskEntity}</entity>";
             _service.Execute(new PublishXmlRequest
             {
-                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ClosingEntity}</entity><entity>{ProjectEntity}</entity>{snapshot}{snapshotLine}"
+                ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ClosingEntity}</entity><entity>{ProjectEntity}</entity>{dashboard}{snapshot}{snapshotLine}"
                     + "</entities></importexportxml>"
             });
             Console.WriteLine("PUBLICADO");
@@ -631,6 +637,105 @@ internal sealed partial class SchemaSetup
             Date("axz_evmopeningdate", AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly),
             Date("axz_evmignoreactualsuntil", AttributeRequiredLevel.None, DateTimeFormat.DateAndTime, DateTimeBehavior.TimeZoneIndependent),
             Money("axz_evmopeningactualcost", AttributeRequiredLevel.None)
+        };
+    }
+
+    // ---------- Columnas del PCF EVM Dashboard (tablas existentes de Project Operations) ----------
+
+    /// <summary>Creates the dashboard columns in msdyn_project, msdyn_projectrisk and msdyn_projecttask (skips the ones that already exist).</summary>
+    private void CreateDashboardColumns()
+    {
+        foreach (IGrouping<string, (string Entity, string Key, AttributeMetadata Column)> group in DashboardColumns().GroupBy(c => c.Entity))
+        {
+            if (!RequireTable(group.Key)) continue;
+
+            CreateColumns(group.Key, group.Select(c => c.Column).ToList());
+        }
+    }
+
+    /// <summary>Updates only the Description of the dashboard columns that already exist when it is empty or different.</summary>
+    private void DescribeDashboardColumns()
+    {
+        foreach ((string entity, string key, AttributeMetadata column) in DashboardColumns())
+        {
+            string name = column.SchemaName;
+            string descriptionKey = $"{key}.desc";
+            if (!AttributeExists(entity, name)) continue;
+
+            DescribeItem($"descripción columna {entity}.{name}", descriptionKey, () =>
+            {
+                AttributeMetadata attribute = RetrieveAttribute(entity, name);
+                return Labels.Differs(attribute.Description, descriptionKey) ? () =>
+                {
+                    attribute.Description = L(descriptionKey);
+                    _service.Execute(new UpdateAttributeRequest
+                    {
+                        EntityName = entity,
+                        Attribute = attribute,
+                        SolutionUniqueName = _solution,
+                        MergeLabels = true
+                    });
+                } : null;
+            });
+        }
+    }
+
+    private static List<(string Entity, string Key, AttributeMetadata Column)> DashboardColumns()
+    {
+        return new List<(string Entity, string Key, AttributeMetadata Column)>
+        {
+            (ProjectEntity, "project.axz_contractprice", DashboardMoney("axz_contractprice", "project.axz_contractprice")),
+            (ProjectEntity, "project.axz_reserve", DashboardMoney("axz_reserve", "project.axz_reserve")),
+            (ProjectEntity, "project.axz_contractnumber", DashboardText("axz_contractnumber", "project.axz_contractnumber", 100)),
+            (ProjectEntity, "project.axz_contractsigndate", DashboardDate("axz_contractsigndate", "project.axz_contractsigndate")),
+            (RiskEntity, "risk.axz_isshowstopper", DashboardShowstopper()),
+            (TaskEntity, "task.axz_contractualdate", DashboardDate("axz_contractualdate", "task.axz_contractualdate"))
+        };
+    }
+
+    private static AttributeMetadata DashboardMoney(string name, string key) => new MoneyAttributeMetadata
+    {
+        SchemaName = name,
+        DisplayName = L(key),
+        Description = L($"{key}.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        MinValue = 0,
+        MaxValue = ContractMoneyMax,
+        Precision = 2,
+        PrecisionSource = 0
+    };
+
+    private static AttributeMetadata DashboardText(string name, string key, int maxLength) => new StringAttributeMetadata
+    {
+        SchemaName = name,
+        DisplayName = L(key),
+        Description = L($"{key}.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        MaxLength = maxLength,
+        FormatName = StringFormatName.Text
+    };
+
+    private static AttributeMetadata DashboardDate(string name, string key) => new DateTimeAttributeMetadata
+    {
+        SchemaName = name,
+        DisplayName = L(key),
+        Description = L($"{key}.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        Format = DateTimeFormat.DateOnly,
+        DateTimeBehavior = DateTimeBehavior.DateOnly
+    };
+
+    private static AttributeMetadata DashboardShowstopper()
+    {
+        const string key = "risk.axz_isshowstopper";
+        return new BooleanAttributeMetadata
+        {
+            SchemaName = "axz_isshowstopper",
+            DisplayName = L(key),
+            Description = L($"{key}.desc"),
+            RequiredLevel = Required(AttributeRequiredLevel.None),
+            DefaultValue = false,
+            OptionSet = new BooleanOptionSetMetadata(new OptionMetadata(L($"{key}.yes"), 1), new OptionMetadata(L($"{key}.no"), 0))
         };
     }
 

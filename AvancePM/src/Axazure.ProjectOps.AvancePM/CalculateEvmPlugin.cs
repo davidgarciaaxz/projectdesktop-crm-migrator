@@ -15,7 +15,7 @@ namespace Axazure.ProjectOps.AvancePM
     /// Custom API axz_CalculateEVM (action bound to msdyn_project, synchronous, main stage = inside the DB transaction).
     /// In: ReportingMonth (Date), SaveSnapshot (Bool), Source (Int: 1 Manual, 2 Automatic), SkipIfExists (Bool), CutoffDate (Date, optional; if missing, today in the configured time zone).
     /// Out: Status (Created | Skipped | Calculation only | Error), Message, SnapshotId (Guid), ResultJson.
-    /// Skipped: snapshot already exists (SkipIfExists), or the project has no current baseline. The no-baseline case is Skipped, not Error, so callers branch on Status.
+    /// Skipped: snapshot already exists (SkipIfExists), or the project has no current baseline or its BAC is 0. The no-baseline case is Skipped, not Error, so callers branch on Status.
     /// Expected cases return Status + Message without throwing; unexpected errors throw InvalidPluginExecutionException (rolls back).
     /// Reads and writes with system rights AFTER checking that the calling user can read the project.
     /// Config (unsecure, optional): Windows time zone id, default "Romance Standard Time".
@@ -71,6 +71,7 @@ namespace Axazure.ProjectOps.AvancePM
 
                 var warnings = new List<string>();
                 var baseline = BaselineTasks(svc, header.Id);
+                if (baseline.Sum(b => b.Bac) == 0m) { Out(ctx, "Skipped", "The current baseline (" + header.Name + ") has BAC 0; no snapshot was calculated.", null, null); return; }
                 var periods = Periods(svc, header.Id, warnings);
                 var openings = Openings(svc, target.Id);
                 var actuals = Actuals(svc, target.Id, cutoff, project.GetAttributeValue<DateTime?>("axz_evmignoreactualsuntil"), warnings);

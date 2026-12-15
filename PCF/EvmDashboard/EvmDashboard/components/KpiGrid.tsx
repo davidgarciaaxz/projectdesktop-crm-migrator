@@ -57,6 +57,10 @@ const useStyles = makeStyles({
         fontSize: "20px",
         fontWeight: 600,
         lineHeight: "1.2",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        minWidth: 0,
     },
     hint: {
         margin: "4px 0 0",
@@ -65,6 +69,15 @@ const useStyles = makeStyles({
         lineHeight: "1.3",
     },
 });
+
+const VALUE_FONT_PX = 20;
+
+const valueFontSize = (value: string): string => {
+    const length = value.length;
+    if (length >= 14) return `${VALUE_FONT_PX * 0.75}px`;
+    if (length >= 12) return `${VALUE_FONT_PX * 0.85}px`;
+    return `${VALUE_FONT_PX}px`;
+};
 
 export const HelpIcon: React.FC<{ help: string; label: string }> = ({ help, label }) => {
     const styles = useStyles();
@@ -87,7 +100,7 @@ export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean; helpLabel?:
                             <p className={styles.label}>{item.label}</p>
                             {item.help ? <HelpIcon help={item.help} label={helpLabel ?? item.label} /> : null}
                         </div>
-                        <p className={styles.value} style={valueColor ? { color: valueColor } : undefined}>{item.value}</p>
+                        <p className={styles.value} style={{ fontSize: valueFontSize(item.value), ...(valueColor ? { color: valueColor } : {}) }} title={item.value}>{item.value}</p>
                         {item.hint ? <p className={styles.hint}>{item.hint}</p> : null}
                     </article>
                 );

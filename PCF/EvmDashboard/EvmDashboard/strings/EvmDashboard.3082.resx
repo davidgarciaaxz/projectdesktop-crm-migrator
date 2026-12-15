@@ -80,6 +80,7 @@
   <data name="SeriesEv" xml:space="preserve"><value>EV</value></data>
   <data name="SeriesAc" xml:space="preserve"><value>AC</value></data>
   <data name="SeriesBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="CutoffShort" xml:space="preserve"><value>Corte</value></data>
   <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Descripción</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impacto</value></data>

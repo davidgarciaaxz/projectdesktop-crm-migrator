@@ -6,6 +6,12 @@ export interface ChartSeries {
     label: string;
     color: string;
     dashed?: boolean;
+    /** Draws the point circles (default true). When false only the line is drawn. */
+    showDots?: boolean;
+    /** Point shape; when set the point is 50% larger than the default. */
+    marker?: "circle" | "diamond";
+    /** When set, the legend shows "<label> <legendValue>" with the value in bold. */
+    legendValue?: string;
     /** When this series' single-point label would overlap another series' label, it is drawn below the point. */
     labelBelowOnOverlap?: boolean;
     values: (number | null)[];
@@ -19,6 +25,10 @@ interface LineChartProps {
     minZero?: boolean;
     empty: string;
     label: string;
+    /** Hides the value labels drawn over single points. */
+    hidePointLabels?: boolean;
+    /** Vertical dashed line at the given category index, with a text at its top right. */
+    cutoff?: { index: number; label: string };
 }
 
 const useStyles = makeStyles({
@@ -29,7 +39,7 @@ const useStyles = makeStyles({
     swatch: { width: "16px", height: "3px", borderRadius: "2px" },
 });
 
-export const LineChart: React.FC<LineChartProps> = ({ categories, series, formatY, minZero, empty, label }) => {
+export const LineChart: React.FC<LineChartProps> = ({ categories, series, formatY, minZero, empty, label, hidePointLabels, cutoff }) => {
     const styles = useStyles();
     const values = series.flatMap((item) => item.values.filter((value): value is number => value !== null && Number.isFinite(value)));
     if (categories.length === 0 || values.length === 0) return <p className={styles.empty}>{empty}</p>;
@@ -54,6 +64,27 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
         return found.length === 1 ? found[0] : null;
     });
 
+    const cutoffX = cutoff && Number.isInteger(cutoff.index) && cutoff.index >= 0 && cutoff.index < categories.length ? xAt(cutoff.index) : null;
+
+    const prepared = series.map((item, seriesIndex) => {
+        const dots: { x: number; y: number; value: number }[] = [];
+        let open = false;
+        const commands: string[] = [];
+        item.values.forEach((value, index) => {
+            if (value === null || !Number.isFinite(value)) { open = false; return; }
+            const x = xAt(index);
+            const y = yAt(value);
+            commands.push(`${open ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`);
+            open = true;
+            dots.push({ x, y, value });
+        });
+        const single = dots.length === 1 ? dots[0] : null;
+        const below = !!single && !!item.labelBelowOnOverlap
+            && singles.some((other, otherIndex) => otherIndex !== seriesIndex && !!other
+                && Math.abs(other.x - single.x) < 1 && Math.abs(other.y - single.y) < labelHeight);
+        return { item, dots, commands, single, below };
+    });
+
     return (
         <div>
             <svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
@@ -63,34 +94,55 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                         <text x={pad.left - 6} y={yAt(tick) + 4} textAnchor="end" fontSize="10" fill={palette.muted}>{formatY(tick)}</text>
                     </g>
                 ))}
-                {series.map((item, seriesIndex) => {
-                    const dots: { x: number; y: number; value: number }[] = [];
-                    let open = false;
-                    const commands: string[] = [];
-                    item.values.forEach((value, index) => {
-                        if (value === null || !Number.isFinite(value)) { open = false; return; }
-                        const x = xAt(index);
-                        const y = yAt(value);
-                        commands.push(`${open ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`);
-                        open = true;
-                        dots.push({ x, y, value });
-                    });
-                    const single = dots.length === 1 ? dots[0] : null;
-                    const below = !!single && !!item.labelBelowOnOverlap
-                        && singles.some((other, otherIndex) => otherIndex !== seriesIndex && !!other
-                            && Math.abs(other.x - single.x) < 1 && Math.abs(other.y - single.y) < labelHeight);
-                    return (
-                        <g key={item.label}>
-                            {commands.length > 0 ? <path d={commands.join(" ")} fill="none" stroke={item.color} strokeWidth="2" strokeDasharray={item.dashed ? "5 4" : undefined} /> : null}
-                            {dots.map((dot) => <circle key={`${item.label}-${dot.x}`} cx={dot.x} cy={dot.y} r="3.5" fill={item.color} />)}
-                            {single ? (
-                                <text x={single.x} y={below ? single.y + 16 : single.y - 8} textAnchor={single.x > width - pad.right - 40 ? "end" : "middle"} fontSize="10" fill={item.color}>
-                                    {formatY(single.value)}
-                                </text>
-                            ) : null}
-                        </g>
-                    );
-                })}
+                {prepared.map(({ item, dots, commands }) => (
+                    <g key={item.label}>
+                        {commands.length > 0 ? (
+                            <path d={commands.join(" ")} fill="none" stroke={item.color} strokeWidth={item.dashed ? 1.5 : 2} strokeDasharray={item.dashed ? "6 4" : undefined} />
+                        ) : null}
+                        {item.showDots === false ? null : dots.map((dot) => {
+                            const radius = item.marker ? 5.25 : 3.5;
+                            if (item.marker === "diamond") {
+                                const points = `${dot.x},${dot.y - radius} ${dot.x + radius},${dot.y} ${dot.x},${dot.y + radius} ${dot.x - radius},${dot.y}`;
+                                return <polygon key={`${item.label}-${dot.x}`} points={points} fill={item.color} />;
+                            }
+                            return <circle key={`${item.label}-${dot.x}`} cx={dot.x} cy={dot.y} r={radius} fill={item.color} />;
+                        })}
+                    </g>
+                ))}
+                {cutoffX === null || !cutoff ? null : (
+                    <g>
+                        <line x1={cutoffX} x2={cutoffX} y1={pad.top} y2={pad.top + innerH} stroke={palette.textMuted} strokeWidth="1" strokeDasharray="4 3" />
+                        <text
+                            x={cutoffX > width - pad.right - 90 ? cutoffX - 4 : cutoffX + 4}
+                            y={pad.top - 8}
+                            textAnchor={cutoffX > width - pad.right - 90 ? "end" : "start"}
+                            fontSize="9"
+                            fill={palette.textMuted}
+                            paintOrder="stroke"
+                            stroke={palette.card}
+                            strokeWidth={3}
+                            strokeLinejoin="round"
+                        >
+                            {cutoff.label}
+                        </text>
+                    </g>
+                )}
+                {prepared.map(({ item, single, below }) => (single && !hidePointLabels ? (
+                    <text
+                        key={`${item.label}-value`}
+                        x={single.x}
+                        y={Math.min(Math.max(below ? single.y + 16 : single.y - 8, pad.top + 10), pad.top + innerH - 4)}
+                        textAnchor={single.x > width - pad.right - 40 ? "end" : "middle"}
+                        fontSize="10"
+                        fill={item.color}
+                        paintOrder="stroke"
+                        stroke={palette.card}
+                        strokeWidth={3}
+                        strokeLinejoin="round"
+                    >
+                        {formatY(single.value)}
+                    </text>
+                ) : null))}
                 {categories.map((category, index) => {
                     const last = categories.length - 1;
                     const visible = index === last || (index % step === 0 && last - index >= step);
@@ -105,6 +157,7 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                     <span key={item.label} className={styles.item}>
                         <span className={styles.swatch} style={{ backgroundColor: item.color }} />
                         {item.label}
+                        {item.legendValue ? <strong>{item.legendValue}</strong> : null}
                     </span>
                 ))}
             </div>

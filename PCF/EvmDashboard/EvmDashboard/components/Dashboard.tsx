@@ -190,6 +190,14 @@ function todayKey(): string {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+const CLOSING_GRACE_DAYS = 5;
+
+export function isPastReportingMonth(month: Date, today: Date): boolean {
+    const monthsBack = (today.getFullYear() - month.getFullYear()) * 12 + today.getMonth() - month.getMonth();
+    if (monthsBack > 1) return true;
+    return monthsBack === 1 && today.getDate() > CLOSING_GRACE_DAYS;
+}
+
 function clip(value: string): string {
     const clean = value.replace(/\s+/g, " ").trim();
     return clean.length > 180 ? `${clean.slice(0, 179)}…` : clean;
@@ -292,6 +300,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     const run = async (save: boolean, reportingMonth: string) => {
         if (save) {
+            const monthIndex = monthNumber(reportingMonth);
+            const chosen = monthIndex === null ? null : new Date(Math.floor(monthIndex / 12), monthIndex % 12, 1);
+            if (chosen && isPastReportingMonth(chosen, new Date())) {
+                if (!window.confirm(fill(getString("ConfirmPastMonth"), formatMonth(reportingMonth, locale)))) return;
+            }
             const existing = bundle?.snapshots.find((row) => row.header.reportingMonth === reportingMonth);
             if (existing) {
                 const question = fill(getString("ConfirmOverwriteSnapshot"), formatMonth(reportingMonth, locale), formatDay(locale, existing.header.cutoffDate, dash));

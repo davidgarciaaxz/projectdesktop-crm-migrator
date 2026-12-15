@@ -158,6 +158,7 @@
   <data name="PopupBlocked" xml:space="preserve"><value>Permite las ventanas emergentes para generar el informe</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Informe EVM del proyecto</value></data>
   <data name="ReportGenerated" xml:space="preserve"><value>Generado</value></data>
+  <data name="ConfirmPastMonth" xml:space="preserve"><value>{0} ya está cerrado. El avance (% completado) no tiene histórico: el EV se calculará con el avance de hoy y puede quedar inflado, mientras que el AC se calcula hasta la fecha de corte. ¿Guardar de todos modos?</value></data>
   <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>Ya existe un snapshot de {0} (corte {1}). ¿Sobrescribirlo con el cálculo de hoy?</value></data>
   <data name="PreviewNotSaved" xml:space="preserve"><value>Calculado el {0} (no guardado)</value></data>
   <data name="HelpEvPct" xml:space="preserve"><value>Avance ganado: EV / BAC.</value></data>

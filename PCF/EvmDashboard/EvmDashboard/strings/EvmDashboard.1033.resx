@@ -158,6 +158,7 @@
   <data name="PopupBlocked" xml:space="preserve"><value>Allow pop-ups to generate the report</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Project EVM report</value></data>
   <data name="ReportGenerated" xml:space="preserve"><value>Generated</value></data>
+  <data name="ConfirmPastMonth" xml:space="preserve"><value>{0} is already closed. Progress (% complete) has no history, so EV will be calculated with today's progress and may be overstated, while AC is calculated up to the cutoff date. Save anyway?</value></data>
   <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>A snapshot for {0} already exists (cutoff {1}). Overwrite it with today's calculation?</value></data>
   <data name="PreviewNotSaved" xml:space="preserve"><value>Calculated on {0} (not saved)</value></data>
   <data name="HelpEvPct" xml:space="preserve"><value>Earned progress: EV / BAC.</value></data>

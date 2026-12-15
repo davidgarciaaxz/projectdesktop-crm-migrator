@@ -142,7 +142,11 @@
   <data name="Phase2Team" xml:space="preserve"><value>Team and subcontractors</value></data>
   <data name="Phase2Decisions" xml:space="preserve"><value>Decisions / support required</value></data>
   <data name="Phase2DecisionHint" xml:space="preserve"><value>Decision or escalation for the committee</value></data>
-  <data name="Exposure" xml:space="preserve"><value>Exposure {0}</value></data>
+  <data name="RiskScore" xml:space="preserve"><value>Score</value></data>
+  <data name="Severity_Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Severity_Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Severity_High" xml:space="preserve"><value>High</value></data>
+  <data name="Severity_Critical" xml:space="preserve"><value>Critical</value></data>
   <data name="SnapshotsHint" xml:space="preserve"><value>Click a month to see its indicators</value></data>
   <data name="BackToLatest" xml:space="preserve"><value>Back to latest</value></data>
   <data name="OpenSnapshot" xml:space="preserve"><value>Open</value></data>
@@ -152,4 +156,30 @@
   <data name="ReportGenerated" xml:space="preserve"><value>Generated</value></data>
   <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>A snapshot for {0} already exists (cutoff {1}). Overwrite it with today's calculation?</value></data>
   <data name="PreviewNotSaved" xml:space="preserve"><value>Calculated on {0} (not saved)</value></data>
+  <data name="HelpEvPct" xml:space="preserve"><value>Earned progress: EV / BAC.</value></data>
+  <data name="HelpCpi" xml:space="preserve"><value>Cost efficiency: EV / AC. Above 1 = spending less than planned for the work done.</value></data>
+  <data name="HelpSpi" xml:space="preserve"><value>Schedule efficiency: EV / PV. Above 1 = ahead of plan.</value></data>
+  <data name="HelpEac" xml:space="preserve"><value>Estimate at completion, using the project's EAC method (default BAC / CPI). Below: deviation in % vs BAC.</value></data>
+  <data name="HelpMargin" xml:space="preserve"><value>Contract price − EAC. n/d if the project has no contract price.</value></data>
+  <data name="HelpCollection" xml:space="preserve"><value>Amount pending collection. n/d until the SAP integration is available.</value></data>
+  <data name="HelpBac" xml:space="preserve"><value>Total budget of the current baseline.</value></data>
+  <data name="HelpPv" xml:space="preserve"><value>Planned value: baseline cost planned up to the cutoff date (full months plus the share of the cutoff month by working days).</value></data>
+  <data name="HelpEv" xml:space="preserve"><value>Earned value: BAC × project manager's % complete.</value></data>
+  <data name="HelpAc" xml:space="preserve"><value>Actual cost: migrated opening balance + Project Operations actual costs up to the cutoff date.</value></data>
+  <data name="HelpEtc" xml:space="preserve"><value>Estimate to complete: EAC − AC.</value></data>
+  <data name="HelpVac" xml:space="preserve"><value>Variance at completion: BAC − EAC. Negative = expected overrun.</value></data>
+  <data name="HelpTcpi" xml:space="preserve"><value>Efficiency needed on the remaining work to finish on budget: (BAC − EV) / (BAC − AC).</value></data>
+  <data name="HelpHoursPct" xml:space="preserve"><value>Hours consumed / baseline hours. Below: difference in points vs % EV (positive = more effort than progress).</value></data>
+  <data name="HelpReserve" xml:space="preserve"><value>Contract contingency reserve. n/d if not filled in.</value></data>
+  <data name="HelpTrend" xml:space="preserve"><value>Change in CPI and SPI vs the previous month's snapshot.</value></data>
+  <data name="HelpHoursSuffix" xml:space="preserve"><value> In Hours mode, the same indicator in hours instead of amounts.</value></data>
+  <data name="HowCalculated" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="LegendIndices" xml:space="preserve"><value>Indices are calculated on project totals, never as an average of tasks. If the divisor is 0, the index is left empty.</value></data>
+  <data name="LegendColors" xml:space="preserve"><value>Colours: green, amber and red according to the configured EVM thresholds. Grey = no threshold configured for that indicator.</value></data>
+  <data name="LegendCalcSave" xml:space="preserve"><value>Calculate EVM: calculates as of today without saving. Save snapshot: calculates as of today and stores it in the reporting month (asks for confirmation if it already exists).</value></data>
+  <data name="LegendCutoff" xml:space="preserve"><value>Review date = cutoff date of the snapshot shown. Progress (% complete) has no history: save the snapshot at each month-end close.</value></data>
+  <data name="LegendVariances" xml:space="preserve"><value>Task variances: CV = EV − AC, SV = EV − PV. Negative = worse than plan.</value></data>
+  <data name="LegendRiskScore" xml:space="preserve"><value>Risks: Score = probability level × impact level (1-25), same scale as the risk matrix. Severity: 1-4 Low, 5-9 Medium, 10-16 High, 17-25 Critical. Showstoppers are listed first.</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="ColIndicator" xml:space="preserve"><value>Indicator</value></data>
 </root>

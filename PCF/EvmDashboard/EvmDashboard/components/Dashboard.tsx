@@ -26,7 +26,6 @@ import {
     UnitMode,
     currentMonth,
     eacDeviation,
-    exposure,
     fill,
     indexThresholds,
     marginAtCompletion,
@@ -44,12 +43,13 @@ import {
     trendPct,
 } from "../metrics";
 import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, formatSigned } from "./format";
-import { KpiGrid, KpiItem } from "./KpiGrid";
+import { HelpIcon, KpiGrid, KpiItem } from "./KpiGrid";
 import { LineChart } from "./LineChart";
 import { Phase2Blocks } from "./Phase2";
+import { riskScore } from "../risk";
 import { palette } from "./palette";
 import { formatGenerated, openPrintReport } from "./print";
-import { BoardTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
+import { BoardLine, BoardTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
 
 export interface DashboardProps {
     projectId: string;
@@ -115,7 +115,42 @@ const useStyles = makeStyles({
     month: { border: `1px solid ${palette.border}`, borderRadius: "4px", padding: "6px 8px", font: "inherit" },
     noPrint: { "@media print": { display: "none" } },
     stack: { display: "flex", flexDirection: "column", gap: "8px" },
+    helpSurface: { maxWidth: "760px" },
+    helpBody: { display: "flex", flexDirection: "column", gap: "8px", maxHeight: "60vh", overflowY: "auto" },
+    helpTable: { width: "100%", borderCollapse: "collapse", fontSize: "13px", color: palette.text },
+    helpTh: {
+        textAlign: "left",
+        padding: "6px 8px",
+        backgroundColor: palette.headerBg,
+        borderBottom: `1px solid ${palette.border}`,
+        fontWeight: 600,
+    },
+    helpTd: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top" },
+    helpName: { fontWeight: 600, whiteSpace: "nowrap" },
 });
+
+const HELP_ROWS: [string, string][] = [
+    ["KpiEv", "HelpEvPct"],
+    ["KpiCpi", "HelpCpi"],
+    ["KpiSpi", "HelpSpi"],
+    ["KpiEac", "HelpEac"],
+    ["KpiMargin", "HelpMargin"],
+    ["KpiCollection", "HelpCollection"],
+    ["KpiBac", "HelpBac"],
+    ["KpiPv", "HelpPv"],
+    ["KpiEvAmount", "HelpEv"],
+    ["KpiAc", "HelpAc"],
+    ["KpiEtc", "HelpEtc"],
+    ["KpiVac", "HelpVac"],
+    ["KpiTcpi", "HelpTcpi"],
+    ["KpiHours", "HelpHoursPct"],
+    ["KpiReserve", "HelpReserve"],
+    ["Trend", "HelpTrend"],
+];
+
+function helpText(text: (key: string) => string, key: string, hoursMode = false): string {
+    return hoursMode ? `${text(key)}${text("HelpHoursSuffix")}` : text(key);
+}
 
 function shown(value: string | null | undefined, fallback: string): string {
     if (!value) return fallback;
@@ -162,6 +197,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [banner, setBanner] = React.useState<Banner | null>(null);
     const [busy, setBusy] = React.useState<"calc" | "save" | null>(null);
     const [saveOpen, setSaveOpen] = React.useState(false);
+    const [helpOpen, setHelpOpen] = React.useState(false);
     const [month, setMonth] = React.useState(currentMonth());
     const pendingMonth = React.useRef<string | null>(null);
     const rootRef = React.useRef<HTMLDivElement>(null);
@@ -312,7 +348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
         header.reportingMonth,
     ) : null;
-    const board = boardRows(tasks ?? [], bundle?.risks ?? [], getString, money, index);
+    const board = boardRows(tasks ?? [], bundle?.risks ?? [], getString, money);
     const chartMonths = monthlyPoints((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{
         month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
         evHours: row.header.evHours, acHours: row.header.acHours,
@@ -324,7 +360,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const noPreviousText = previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
 
     return (
-        <FluentProvider ref={rootRef} theme={theme} className={styles.page}>
+        <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
+        <div ref={rootRef} className={styles.page}>
             <style>{`@page { size: A4 landscape; margin: 8mm; }`}</style>
             <p className={styles.meta} data-print-hide="">
                 {getString("Project")}: {shown(bundle?.projectName, dash)}
@@ -354,6 +391,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <Button appearance="secondary" disabled={loading || !header || busy !== null} onClick={printReport}>
                         {getString("PrintReport")}
                     </Button>
+                    <Button data-noprint appearance="secondary" onClick={() => setHelpOpen(true)}>
+                        {getString("HowCalculated")}
+                    </Button>
                 </div>
             </div>
 
@@ -375,16 +415,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 <Button appearance={unit === "hours" ? "primary" : "secondary"} onClick={() => setUnit("hours")}>{getString("Hours")}</Button>
                             </div>
                         </div>
-                        <KpiGrid items={primary} />
+                        <KpiGrid items={primary} helpLabel={getString("HowCalculated")} />
                         <div className={styles.trend}>
-                            <span>{getString("Trend")}</span>
+                            <span>{getString("Trend")}<HelpIcon help={getString("HelpTrend")} label={getString("HowCalculated")} /></span>
                             <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendPct(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={noPreviousText} />
                             <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendPct(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={noPreviousText} />
                         </div>
                     </section>
                     <section className={styles.section}>
                         <h2 className={styles.label}>{getString("SectionDetail")}</h2>
-                        <KpiGrid items={secondary} detail />
+                        <KpiGrid items={secondary} detail helpLabel={getString("HowCalculated")} />
                     </section>
                 </>
             ) : null}
@@ -500,6 +540,42 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </DialogBody>
                 </DialogSurface>
             </Dialog>
+
+            <Dialog open={helpOpen} onOpenChange={(_, data) => setHelpOpen(data.open)}>
+                <DialogSurface className={styles.helpSurface}>
+                    <DialogBody>
+                        <DialogTitle>{getString("HowCalculated")}</DialogTitle>
+                        <DialogContent className={styles.helpBody}>
+                            <table className={styles.helpTable}>
+                                <thead>
+                                    <tr>
+                                        <th className={styles.helpTh}>{getString("ColIndicator")}</th>
+                                        <th className={styles.helpTh}>{getString("HowCalculated")}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {HELP_ROWS.map(([label, help]) => (
+                                        <tr key={label}>
+                                            <td className={`${styles.helpTd} ${styles.helpName}`}>{getString(label)}</td>
+                                            <td className={styles.helpTd}>{getString(help)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            <p className={styles.baseline}>{getString("LegendIndices")}</p>
+                            <p className={styles.baseline}>{getString("LegendColors")}</p>
+                            <p className={styles.baseline}>{getString("LegendCalcSave")}</p>
+                            <p className={styles.baseline}>{getString("LegendCutoff")}</p>
+                            <p className={styles.baseline}>{getString("LegendVariances")}</p>
+                            <p className={styles.baseline}>{getString("LegendRiskScore")}</p>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button appearance="secondary" onClick={() => setHelpOpen(false)}>{getString("Close")}</Button>
+                        </DialogActions>
+                    </DialogBody>
+                </DialogSurface>
+            </Dialog>
+        </div>
         </FluentProvider>
     );
 };
@@ -525,23 +601,29 @@ function kpiPrimary(
     const hoursPct = percentHours(header.acHours, header.bacHours);
     const deviation = eacDeviation(header.eac, header.bac);
     const margin = marginAtCompletion(contractPrice, header.eac);
-    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0 };
-    const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral" };
+    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0, help: helpText(text, "HelpMargin") };
+    const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpCollection") };
     if (unit === "hours") {
         return [
-            { label: text("KpiHours"), value: percent(hoursPct), hint: pointsGap(hoursPct, header.percentComplete) === null ? undefined : fill(text("PointsVsEv"), signed(pointsGap(hoursPct, header.percentComplete))), tone: tone("hours", hoursPct) },
-            { label: text("KpiCpiHours"), value: index(header.cpiHours), tone: tone("cpiHours", header.cpiHours) },
-            { label: text("KpiSpiHours"), value: index(header.spiHours), tone: tone("spiHours", header.spiHours) },
-            { label: text("KpiEac"), value: text("NotApplicable"), tone: "neutral" },
-            { label: text("KpiMargin"), value: text("NotAvailable"), tone: "neutral" },
+            { label: text("KpiHours"), value: percent(hoursPct), hint: pointsGap(hoursPct, header.percentComplete) === null ? undefined : fill(text("PointsVsEv"), signed(pointsGap(hoursPct, header.percentComplete))), tone: tone("hours", hoursPct), help: helpText(text, "HelpHoursPct") },
+            { label: text("KpiCpiHours"), value: index(header.cpiHours), tone: tone("cpiHours", header.cpiHours), help: helpText(text, "HelpCpi", true) },
+            { label: text("KpiSpiHours"), value: index(header.spiHours), tone: tone("spiHours", header.spiHours), help: helpText(text, "HelpSpi", true) },
+            { label: text("KpiEac"), value: text("NotApplicable"), tone: "neutral", help: helpText(text, "HelpEac") },
+            { label: text("KpiMargin"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpMargin") },
             collection,
         ];
     }
     return [
-        { label: text("KpiEv"), value: percent(header.percentComplete), tone: tone("ev", header.percentComplete) },
-        { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi) },
-        { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi) },
-        { label: text("KpiEac"), value: money(header.eac), hint: deviation === null ? undefined : fill(text("VsBac"), `${signed(deviation)} %`), tone: tone("eac", deviation) },
+        { label: text("KpiEv"), value: percent(header.percentComplete), tone: tone("ev", header.percentComplete), help: helpText(text, "HelpEvPct") },
+        { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi), help: helpText(text, "HelpCpi") },
+        { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi), help: helpText(text, "HelpSpi") },
+        {
+            label: text("KpiEac"),
+            value: money(header.eac),
+            hint: deviation === null ? undefined : fill(text("VsBac"), `${signed(deviation)} %`),
+            tone: tone("eac", deviation),
+            help: helpText(text, "HelpEac"),
+        },
         marginCard,
         collection,
     ];
@@ -560,20 +642,21 @@ function kpiDetail(
     tone: (key: "hours" | "tcpi", value: number | null) => Rag,
 ): KpiItem[] {
     const hoursPct = percentHours(header.acHours, header.bacHours);
-    const reserve: KpiItem = { label: text("KpiReserve"), value: reserveAmount === null ? text("NotAvailable") : money(reserveAmount), tone: "neutral" };
+    const reserve: KpiItem = { label: text("KpiReserve"), value: reserveAmount === null ? text("NotAvailable") : money(reserveAmount), tone: "neutral", help: helpText(text, "HelpReserve") };
     const gap = pointsGap(hoursPct, header.percentComplete);
     const hoursCard: KpiItem = {
         label: text("KpiHours"),
         value: percent(hoursPct),
         hint: gap === null ? undefined : fill(text("PointsVsEv"), signed(gap)),
         tone: tone("hours", hoursPct),
+        help: helpText(text, "HelpHoursPct"),
     };
     if (unit === "hours") {
         return [
-            { label: text("KpiBac"), value: hours(header.bacHours), tone: "neutral" },
-            { label: text("KpiPv"), value: hours(header.pvHours), tone: "neutral" },
-            { label: text("KpiEvAmount"), value: hours(header.evHours), tone: "neutral" },
-            { label: text("KpiAc"), value: hours(header.acHours), tone: "neutral" },
+            { label: text("KpiBac"), value: hours(header.bacHours), tone: "neutral", help: helpText(text, "HelpBac", true) },
+            { label: text("KpiPv"), value: hours(header.pvHours), tone: "neutral", help: helpText(text, "HelpPv", true) },
+            { label: text("KpiEvAmount"), value: hours(header.evHours), tone: "neutral", help: helpText(text, "HelpEv", true) },
+            { label: text("KpiAc"), value: hours(header.acHours), tone: "neutral", help: helpText(text, "HelpAc", true) },
             hoursCard,
             reserve,
         ];
@@ -582,13 +665,19 @@ function kpiDetail(
         ? undefined
         : fill(text("OpeningPlusPo"), money(header.acOpening ?? 0), money(header.acProjectOps ?? 0));
     return [
-        { label: text("KpiBac"), value: money(header.bac), tone: "neutral" },
-        { label: text("KpiPv"), value: money(header.pv), tone: "neutral" },
-        { label: text("KpiEvAmount"), value: money(header.ev), tone: "neutral" },
-        { label: text("KpiAc"), value: money(header.ac), hint: opening, tone: "neutral" },
-        { label: text("KpiEtc"), value: money(header.etc), tone: "neutral" },
-        { label: text("KpiVac"), value: money(header.vac), tone: "neutral", negative: header.vac !== null && header.vac < 0 },
-        { label: text("KpiTcpi"), value: index(header.tcpi), tone: tone("tcpi", header.tcpi) },
+        { label: text("KpiBac"), value: money(header.bac), tone: "neutral", help: helpText(text, "HelpBac") },
+        { label: text("KpiPv"), value: money(header.pv), tone: "neutral", help: helpText(text, "HelpPv") },
+        { label: text("KpiEvAmount"), value: money(header.ev), tone: "neutral", help: helpText(text, "HelpEv") },
+        { label: text("KpiAc"), value: money(header.ac), hint: opening, tone: "neutral", help: helpText(text, "HelpAc") },
+        { label: text("KpiEtc"), value: money(header.etc), tone: "neutral", help: helpText(text, "HelpEtc") },
+        {
+            label: text("KpiVac"),
+            value: money(header.vac),
+            tone: "neutral",
+            negative: header.vac !== null && header.vac < 0,
+            help: helpText(text, "HelpVac"),
+        },
+        { label: text("KpiTcpi"), value: index(header.tcpi), tone: tone("tcpi", header.tcpi), help: helpText(text, "HelpTcpi") },
         hoursCard,
         reserve,
     ];
@@ -599,18 +688,17 @@ function boardRows(
     risks: DashboardBundle["risks"],
     text: (key: string) => string,
     money: (value: number | null) => string,
-    index: (value: number | null) => string,
-): string[][] {
+): BoardLine[] {
     const deviations = topDeviations(tasks).map((task) => {
         const cv = taskCv(task);
         const sv = taskSv(task);
         const impact = Math.abs(cv ?? 0) >= Math.abs(sv ?? 0) ? fill(text("CvImpact"), money(cv)) : fill(text("SvImpact"), money(sv));
         const name = task.wbs ? `${task.wbs} ${task.name}` : task.name;
-        return [text("TypeDeviation"), shown(name, text("Dash")), impact, text("Dash"), text("Dash")];
+        return { cells: [text("TypeDeviation"), shown(name, text("Dash")), impact, text("Dash"), text("Dash")] };
     });
     const flagged = risks.filter((risk) => risk.showstopper);
-    const riskRows = topRisks(risks.filter((risk) => !risk.showstopper)).map((risk) => riskLine(risk, text("TypeRisk"), text, index));
-    const blockers = topRisks(flagged, flagged.length).map((risk) => riskLine(risk, text("TypeShowstopper"), text, index));
+    const riskRows = topRisks(risks.filter((risk) => !risk.showstopper)).map((risk) => riskLine(risk, text("TypeRisk"), text));
+    const blockers = topRisks(flagged, flagged.length).map((risk) => riskLine(risk, text("TypeShowstopper"), text));
     return [...blockers, ...riskRows, ...deviations];
 }
 
@@ -618,9 +706,8 @@ function riskLine(
     risk: DashboardBundle["risks"][number],
     kind: string,
     text: (key: string) => string,
-    index: (value: number | null) => string,
-): string[] {
-    const score = exposure(risk.probability, risk.impactLabel);
-    const impact = score === null ? shown(risk.impactLabel, text("Dash")) : fill(text("Exposure"), index(score));
-    return [kind, shown(risk.subject, text("Dash")), impact, shown(clip(risk.action), text("Dash")), shown(risk.owner, text("Dash"))];
+): BoardLine {
+    const { score, severity } = riskScore(risk.probability, risk.impactLabel);
+    const impact = score === null || severity === null ? text("Dash") : `${text("RiskScore")} ${score} · ${text(`Severity_${severity}`)}`;
+    return { cells: [kind, shown(risk.subject, text("Dash")), impact, shown(clip(risk.action), text("Dash")), shown(risk.owner, text("Dash"))], severity };
 }

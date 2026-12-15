@@ -1,6 +1,7 @@
 import * as React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
+import { RiskSeverity } from "../risk";
 import { palette } from "./palette";
 
 const useStyles = makeStyles({
@@ -18,6 +19,9 @@ const useStyles = makeStyles({
     fit: { width: "1%", whiteSpace: "nowrap" },
     td: { padding: "6px 8px", borderBottomWidth: "1px", borderBottomStyle: "solid", borderBottomColor: palette.border, verticalAlign: "top" },
     negative: { color: palette.bad },
+    severityLow: { color: palette.good },
+    severityMedium: { color: palette.warning },
+    severityHigh: { color: palette.bad, fontWeight: 600 },
     num: { textAlign: "right", whiteSpace: "nowrap" },
     row: { cursor: "pointer", ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover } },
     selected: { backgroundColor: palette.soft, ":hover": { backgroundColor: palette.soft } },
@@ -41,7 +45,9 @@ interface Column {
     fit?: boolean;
 }
 
-function Grid({ columns, rows, negative }: { columns: Column[]; rows: string[][]; negative?: boolean[][] }): JSX.Element {
+function Grid(
+    { columns, rows, negative, extraClass }: { columns: Column[]; rows: string[][]; negative?: boolean[][]; extraClass?: (row: number, cell: number) => string },
+): JSX.Element {
     const styles = useStyles();
     const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
     const cellClass = (column: Column): string => [styles.td, column.numeric ? styles.num : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
@@ -57,7 +63,7 @@ function Grid({ columns, rows, negative }: { columns: Column[]; rows: string[][]
                             {row.map((cell, cellIndex) => (
                                 <td
                                     key={columns[cellIndex].key}
-                                    className={negative?.[index]?.[cellIndex] ? `${cellClass(columns[cellIndex])} ${styles.negative}` : cellClass(columns[cellIndex])}
+                                    className={[cellClass(columns[cellIndex]), negative?.[index]?.[cellIndex] ? styles.negative : "", extraClass?.(index, cellIndex) ?? ""].join(" ").trim()}
                                 >
                                     {cell}
                                 </td>
@@ -70,10 +76,28 @@ function Grid({ columns, rows, negative }: { columns: Column[]; rows: string[][]
     );
 }
 
-export const BoardTable: React.FC<{ rows: string[][]; columns: string[]; empty: string }> = ({ rows, columns, empty }) => {
+export interface BoardLine {
+    cells: string[];
+    severity?: RiskSeverity | null;
+}
+
+export const BoardTable: React.FC<{ rows: BoardLine[]; columns: string[]; empty: string }> = ({ rows, columns, empty }) => {
     const styles = useStyles();
     if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
-    return <Grid columns={columns.map((label, index) => ({ key: label, label, numeric: index === 2, fit: index === 0 || index === 4 }))} rows={rows} />;
+    const severityClass = (row: number, cell: number): string => {
+        const severity = rows[row]?.severity;
+        if (cell !== 2 || !severity) return "";
+        if (severity === "Low") return styles.severityLow;
+        if (severity === "Medium") return styles.severityMedium;
+        return styles.severityHigh;
+    };
+    return (
+        <Grid
+            columns={columns.map((label, index) => ({ key: label, label, numeric: index === 2, fit: index === 0 || index === 4 }))}
+            rows={rows.map((row) => row.cells)}
+            extraClass={severityClass}
+        />
+    );
 };
 
 interface SnapshotTableProps {

@@ -1,4 +1,6 @@
-export type Rag = "green" | "amber" | "red" | "neutral";
+import { riskScore } from "./risk";
+
+export type Rag ="green" | "amber" | "red" | "neutral";
 export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours";
 export type NoticeCode = "noBaseline" | "exists" | "noTasks" | "saved" | "calculated" | "raw";
 export type UnitMode = "cost" | "hours";
@@ -84,6 +86,7 @@ export interface BoardRow {
     impact: string;
     action: string;
     owner: string;
+    severity?: "Low" | "Medium" | "High" | "Critical" | null;
 }
 
 export interface ChartPoint {
@@ -267,22 +270,9 @@ export function topDeviations(tasks: EvmTask[], limit = 5): EvmTask[] {
         .map((item) => item.task);
 }
 
-const impactLevels: Record<string, number> = {
-    "very low": 1, low: 2, medium: 3, high: 4, "very high": 5,
-    "muy bajo": 1, bajo: 2, medio: 3, alto: 4, "muy alto": 5,
-    "muy baja": 1, baja: 2, media: 3, alta: 4, "muy alta": 5,
-};
-
-export function exposure(probability: number | null, impactLabel: string): number | null {
-    if (probability === null || probability < 0 || probability > 100) return null;
-    const band = probability <= 20 ? 1 : probability <= 40 ? 2 : probability <= 60 ? 3 : probability <= 80 ? 4 : 5;
-    const impact = impactLevels[impactLabel.trim().toLowerCase()];
-    return impact === undefined ? probability : band * impact;
-}
-
 export function topRisks(risks: RiskInput[], limit = 5): RiskInput[] {
     return [...risks]
-        .map((risk) => ({ risk, score: exposure(risk.probability, risk.impactLabel) }))
+        .map((risk) => ({ risk, score: riskScore(risk.probability, risk.impactLabel).score }))
         .sort((a, b) => {
             if (a.score === null && b.score === null) return a.risk.subject.localeCompare(b.risk.subject);
             if (a.score === null) return 1;
@@ -530,7 +520,13 @@ export function selfCheck(): string[] {
     const top = topDeviations(tasks, 1);
     assert(top.length === 1 && top[0].name === "B", "top deviation", failures);
     assert(compareWbs("1.2.2", "1.2.10") < 0, "wbs order", failures);
-    assert(exposure(50, "Alto") === 12, "exposure", failures);
+    const mid = riskScore(50, "Alto");
+    assert(mid.score === 12 && mid.severity === "High", "risk score 50 / Alto", failures);
+    const high = riskScore(70, "Alto");
+    assert(high.score === 16 && high.severity === "High", "risk score 70 / Alto", failures);
+    const low = riskScore(20, "Bajo");
+    assert(low.score === 2 && low.severity === "Low", "risk score 20 / Bajo", failures);
+    assert(riskScore(null, "Alto").score === null && riskScore(50, "?").severity === null, "risk score empty", failures);
     assert(classifyStatus("Skipped", "There is no current baseline (Completed or Approved)").code === "noBaseline", "no baseline", failures);
     assert(classifyStatus("Skipped", "A snapshot for 2026-10 already exists for this project; it was not recalculated.").code === "exists", "exists", failures);
     assert(classifyStatus("Error", "The project has no tasks").code === "noTasks", "no tasks", failures);

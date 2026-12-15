@@ -1,5 +1,5 @@
 import * as React from "react";
-import { makeStyles } from "@fluentui/react-components";
+import { Button, Tooltip, makeStyles } from "@fluentui/react-components";
 import { Rag } from "../metrics";
 import { palette, toneColor } from "./palette";
 
@@ -9,6 +9,7 @@ export interface KpiItem {
     hint?: string;
     tone: Rag;
     negative?: boolean;
+    help?: string;
 }
 
 const useStyles = makeStyles({
@@ -31,6 +32,16 @@ const useStyles = makeStyles({
         borderRadius: "8px",
         padding: "8px 10px 10px",
         minWidth: 0,
+    },
+    labelRow: { display: "flex", alignItems: "center", gap: "2px" },
+    helpIcon: {
+        minWidth: "20px",
+        height: "20px",
+        padding: 0,
+        color: palette.textMuted,
+        fontSize: "13px",
+        lineHeight: "1",
+        "@media print": { display: "none" },
     },
     label: {
         margin: 0,
@@ -55,7 +66,16 @@ const useStyles = makeStyles({
     },
 });
 
-export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean }> = ({ items, detail }) => {
+export const HelpIcon: React.FC<{ help: string; label: string }> = ({ help, label }) => {
+    const styles = useStyles();
+    return (
+        <Tooltip content={help} relationship="description">
+            <Button data-noprint className={styles.helpIcon} appearance="transparent" size="small" aria-label={label}>ⓘ</Button>
+        </Tooltip>
+    );
+};
+
+export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean; helpLabel?: string }> = ({ items, detail, helpLabel }) => {
     const styles = useStyles();
     return (
         <div className={detail ? styles.detail : styles.grid}>
@@ -63,7 +83,10 @@ export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean }> = ({ item
                 const valueColor = item.tone !== "neutral" ? toneColor(item.tone) : item.negative ? palette.bad : undefined;
                 return (
                     <article key={item.label} className={styles.card} style={{ borderLeftColor: toneColor(item.tone) }}>
-                        <p className={styles.label}>{item.label}</p>
+                        <div className={styles.labelRow}>
+                            <p className={styles.label}>{item.label}</p>
+                            {item.help ? <HelpIcon help={item.help} label={helpLabel ?? item.label} /> : null}
+                        </div>
                         <p className={styles.value} style={valueColor ? { color: valueColor } : undefined}>{item.value}</p>
                         {item.hint ? <p className={styles.hint}>{item.hint}</p> : null}
                     </article>

@@ -1,0 +1,414 @@
+import {
+    DashboardBundle,
+    ExecuteResponse,
+    PlanPoint,
+    RiskInput,
+    SnapshotHeader,
+    ThresholdInput,
+    EvmTask,
+    EvmHeader,
+    LiveResult,
+    CalculateOutcome,
+} from "./models";
+import {
+    classifyStatus,
+    dayKey,
+    monthKey,
+    num,
+    parseResultJson,
+    reportingMonthIso,
+    text,
+} from "./metrics";
+
+const SOURCE_MANUAL = 913640000;
+const SOURCE_AUTOMATIC = 913640001;
+const BASELINE_COMPLETED = 2;
+const BASELINE_APPROVED = 4;
+const PAGE_CAP = 40;
+
+const SNAPSHOT_SELECT = [
+    "axz_name", "axz_periodstart", "axz_cutoffdate", "axz_bac", "axz_pv", "axz_ev", "axz_ac",
+    "axz_acopening", "axz_acprojectops", "axz_spi", "axz_cpi", "axz_eac", "axz_etc", "axz_vac",
+    "axz_tcpi", "axz_percentcomplete", "axz_bachours", "axz_pvhours", "axz_evhours", "axz_achours",
+    "axz_spihours", "axz_cpihours", "axz_source", "_axz_projectbaselineid_value",
+].join(",");
+
+const LINE_SELECT = [
+    "axz_name", "axz_wbs", "axz_bac", "axz_pv", "axz_ev", "axz_ac", "axz_sv", "axz_cv",
+    "axz_percentcomplete", "axz_bachours", "axz_pvhours", "axz_evhours", "axz_achours",
+    "_axz_projecttaskbaselineid_value",
+].join(",");
+
+interface XrmHost {
+    Xrm?: {
+        Utility?: { getGlobalContext?: () => { getClientUrl?: () => string } };
+        WebApi?: { online?: { execute?: (request: ExecuteRequest) => Promise<ExecuteResponse> } };
+        Navigation?: { navigateTo?: (page: unknown, options?: { target?: number }) => Promise<unknown> };
+    };
+}
+
+interface ExecuteRequest {
+    getMetadata(): {
+        boundParameter: string;
+        operationName: string;
+        operationType: number;
+        parameterTypes: Record<string, { typeName: string; structuralProperty: number }>;
+    };
+}
+
+export interface CalculateRequest {
+    save: boolean;
+    month: string;
+}
+
+function record(value: unknown): Record<string, unknown> {
+    return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function formatted(row: Record<string, unknown>, attribute: string): string {
+    const lookup = row[`_${attribute}_value@OData.Community.Display.V1.FormattedValue`];
+    const direct = row[`${attribute}@OData.Community.Display.V1.FormattedValue`];
+    return text(lookup) || text(direct);
+}
+
+function guid(value: unknown): string {
+    return text(value).replace(/[{}]/g, "").toLowerCase();
+}
+
+async function allRecords(webAPI: ComponentFramework.WebApi, entity: string, query: string): Promise<Record<string, unknown>[]> {
+    const rows: Record<string, unknown>[] = [];
+    let next = query;
+    for (let page = 0; page < PAGE_CAP && next; page++) {
+        const result = await webAPI.retrieveMultipleRecords(entity, next);
+        rows.push(...result.entities.map(record));
+        const link = result.nextLink ?? "";
+        const mark = link.indexOf("?");
+        next = mark >= 0 ? link.slice(mark) : "";
+    }
+    return rows;
+}
+
+function headerFromSnapshot(row: Record<string, unknown>): EvmHeader {
+    return {
+        reportingMonth: monthKey(row.axz_periodstart),
+        cutoffDate: dayKey(row.axz_cutoffdate),
+        baselineName: formatted(row, "axz_projectbaselineid"),
+        bac: num(row.axz_bac),
+        pv: num(row.axz_pv),
+        ev: num(row.axz_ev),
+        ac: num(row.axz_ac),
+        acOpening: num(row.axz_acopening),
+        acProjectOps: num(row.axz_acprojectops),
+        etc: num(row.axz_etc),
+        eac: num(row.axz_eac),
+        vac: num(row.axz_vac),
+        tcpi: num(row.axz_tcpi),
+        spi: num(row.axz_spi),
+        cpi: num(row.axz_cpi),
+        percentComplete: num(row.axz_percentcomplete),
+        bacHours: num(row.axz_bachours),
+        pvHours: num(row.axz_pvhours),
+        evHours: num(row.axz_evhours),
+        acHours: num(row.axz_achours),
+        spiHours: num(row.axz_spihours),
+        cpiHours: num(row.axz_cpihours),
+        warnings: [],
+    };
+}
+
+function sourceOf(row: Record<string, unknown>): { source: SnapshotHeader["source"]; label: string } {
+    const label = formatted(row, "axz_source");
+    const value = num(row.axz_source);
+    if (value === SOURCE_AUTOMATIC) return { source: "automatic", label };
+    if (value === SOURCE_MANUAL) return { source: "manual", label };
+    return { source: "other", label };
+}
+
+async function projectInfo(webAPI: ComponentFramework.WebApi, projectId: string): Promise<{ name: string; contract: string; contractPrice: number | null; reserve: number | null; contractSigned: string | null }> {
+    const selects = [
+        "msdyn_subject,axz_contractnumber,axz_contractprice,axz_reserve,axz_contractsigndate",
+        "msdyn_subject,axz_contractnumber",
+        "msdyn_subject",
+    ];
+    for (const select of selects) {
+        try {
+            const row = record(await webAPI.retrieveRecord("msdyn_project", projectId, `?$select=${select}`));
+            return {
+                name: text(row.msdyn_subject),
+                contract: text(row.axz_contractnumber),
+                contractPrice: num(row.axz_contractprice),
+                reserve: num(row.axz_reserve),
+                contractSigned: dayKey(row.axz_contractsigndate),
+            };
+        } catch {
+            // Older environments lack the 14/12 contract columns.
+        }
+    }
+    return { name: "", contract: "", contractPrice: null, reserve: null, contractSigned: null };
+}
+
+async function thresholds(webAPI: ComponentFramework.WebApi): Promise<ThresholdInput[]> {
+    try {
+        const rows = await allRecords(webAPI, "axz_evmthreshold", "?$select=axz_name,axz_metric,axz_direction,axz_amberlimit,axz_redlimit&$filter=statecode eq 0");
+        return rows.map((row) => ({
+            name: text(row.axz_name),
+            metricLabel: formatted(row, "axz_metric") || text(row.axz_name),
+            directionLabel: formatted(row, "axz_direction"),
+            amber: num(row.axz_amberlimit),
+            red: num(row.axz_redlimit),
+        }));
+    } catch {
+        return [];
+    }
+}
+
+async function risks(webAPI: ComponentFramework.WebApi, projectId: string): Promise<RiskInput[]> {
+    const filter = `_msdyn_project_value eq ${projectId} and statecode eq 0`;
+    const selects = [
+        "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,axz_impact,axz_isshowstopper,_ownerid_value",
+        "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,axz_impact,_ownerid_value",
+        "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,_ownerid_value",
+    ];
+    let rows: Record<string, unknown>[] | undefined;
+    for (const select of selects) {
+        try {
+            rows = await allRecords(webAPI, "msdyn_projectrisk", `?$select=${select}&$filter=${filter}`);
+            break;
+        } catch {
+            rows = undefined;
+        }
+    }
+    if (!rows) return [];
+    return rows.map((row) => ({
+        id: guid(row.msdyn_projectriskid),
+        subject: text(row.msdyn_subject),
+        action: text(row.msdyn_mitigationplan),
+        owner: formatted(row, "ownerid"),
+        probability: num(row.msdyn_riskprobability),
+        impactLabel: formatted(row, "axz_impact"),
+        showstopper: row.axz_isshowstopper === true,
+    }));
+}
+
+async function currentBaseline(webAPI: ComponentFramework.WebApi, projectId: string): Promise<{ id: string; name: string } | null> {
+    try {
+        const rows = await allRecords(
+            webAPI,
+            "axz_projectbaseline",
+            `?$select=axz_name,axz_baselinenumber,axz_mppbaselinenumber,axz_status&$filter=_axz_projectid_value eq ${projectId}`,
+        );
+        const approved = rows.filter((row) => {
+            const status = num(row.axz_status);
+            return status === BASELINE_COMPLETED || status === BASELINE_APPROVED;
+        });
+        approved.sort((a, b) => {
+            const number = (num(b.axz_baselinenumber) ?? -1) - (num(a.axz_baselinenumber) ?? -1);
+            if (number !== 0) return number;
+            return (num(b.axz_mppbaselinenumber) ?? -1) - (num(a.axz_mppbaselinenumber) ?? -1);
+        });
+        const best = approved[0];
+        if (!best) return null;
+        return { id: guid(best.axz_projectbaselineid), name: text(best.axz_name) };
+    } catch {
+        return null;
+    }
+}
+
+async function plan(webAPI: ComponentFramework.WebApi, baselineId: string): Promise<PlanPoint[]> {
+    try {
+        const rows = await allRecords(
+            webAPI,
+            "axz_projecttaskbaselineperiod",
+            `?$select=axz_periodstart,axz_totalcost&$filter=_axz_projectbaselineid_value eq ${baselineId}`,
+        );
+        return rows.flatMap((row) => {
+            const month = monthKey(row.axz_periodstart);
+            const value = num(row.axz_totalcost);
+            return month && value !== null ? [{ month, value }] : [];
+        });
+    } catch {
+        return [];
+    }
+}
+
+async function readSnapshots(webAPI: ComponentFramework.WebApi, projectId: string, select: string): Promise<SnapshotHeader[]> {
+    const rows = await allRecords(
+        webAPI,
+        "axz_evmsnapshot",
+        `?$select=${select}&$filter=_axz_projectid_value eq ${projectId} and statecode eq 0&$orderby=axz_periodstart desc`,
+    );
+    return rows.map((row) => {
+        const source = sourceOf(row);
+        return {
+            id: guid(row.axz_evmsnapshotid),
+            source: source.source,
+            sourceLabel: source.label,
+            header: headerFromSnapshot(row),
+        };
+    }).filter((row) => row.id !== "");
+}
+
+async function snapshots(webAPI: ComponentFramework.WebApi, projectId: string): Promise<SnapshotHeader[]> {
+    try {
+        return await readSnapshots(webAPI, projectId, SNAPSHOT_SELECT);
+    } catch {
+        return readSnapshots(webAPI, projectId, "axz_periodstart,axz_cutoffdate,axz_bac,axz_pv,axz_ev,axz_ac,axz_spi,axz_cpi,axz_percentcomplete,axz_source,_axz_projectbaselineid_value");
+    }
+}
+
+export async function loadDashboard(webAPI: ComponentFramework.WebApi, projectId: string): Promise<DashboardBundle> {
+    const [project, limits, riskRows, baseline, snapshotRows] = await Promise.all([
+        projectInfo(webAPI, projectId),
+        thresholds(webAPI),
+        risks(webAPI, projectId),
+        currentBaseline(webAPI, projectId),
+        snapshots(webAPI, projectId),
+    ]);
+    return {
+        projectName: project.name,
+        contract: project.contract,
+        contractPrice: project.contractPrice,
+        reserve: project.reserve,
+        contractSigned: project.contractSigned,
+        baselineName: baseline?.name ?? "",
+        baselineId: baseline?.id ?? null,
+        plan: baseline ? await plan(webAPI, baseline.id) : [],
+        snapshots: snapshotRows,
+        risks: riskRows,
+        thresholds: limits,
+    };
+}
+
+export async function loadLines(webAPI: ComponentFramework.WebApi, snapshotId: string): Promise<EvmTask[]> {
+    const rows = await allRecords(
+        webAPI,
+        "axz_evmsnapshotline",
+        `?$select=${LINE_SELECT}&$filter=_axz_evmsnapshotid_value eq ${snapshotId}`,
+    );
+    return rows.map((row) => {
+        const bac = num(row.axz_bac);
+        const pv = num(row.axz_pv);
+        const ev = num(row.axz_ev);
+        const ac = num(row.axz_ac);
+        const baselineId = guid(row._axz_projecttaskbaselineid_value);
+        return {
+            wbs: text(row.axz_wbs),
+            name: text(row.axz_name),
+            outsideBaseline: baselineId === "",
+            bac, pv, ev, ac,
+            cv: num(row.axz_cv),
+            sv: num(row.axz_sv),
+            percent: num(row.axz_percentcomplete),
+            bacHours: num(row.axz_bachours),
+            pvHours: num(row.axz_pvhours),
+            evHours: num(row.axz_evhours),
+            acHours: num(row.axz_achours),
+        };
+    });
+}
+
+class CalculateEvmRequest implements ExecuteRequest {
+    public readonly entity: { entityType: string; id: string };
+    public readonly ReportingMonth: string;
+    public readonly SaveSnapshot: boolean;
+    public readonly Source: number;
+    public readonly SkipIfExists: boolean;
+
+    public constructor(projectId: string, input: CalculateRequest) {
+        this.entity = { entityType: "msdyn_project", id: projectId };
+        this.ReportingMonth = reportingMonthIso(input.month);
+        this.SaveSnapshot = input.save;
+        this.Source = 1;
+        // ponytail: skip keeps one snapshot per month. Overwrite needs SkipIfExists false.
+        this.SkipIfExists = input.save;
+    }
+
+    public getMetadata(): ReturnType<ExecuteRequest["getMetadata"]> {
+        return {
+            boundParameter: "entity",
+            operationName: "axz_CalculateEVM",
+            operationType: 0,
+            parameterTypes: {
+                entity: { typeName: "mscrm.msdyn_project", structuralProperty: 5 },
+                ReportingMonth: { typeName: "Edm.DateTimeOffset", structuralProperty: 1 },
+                SaveSnapshot: { typeName: "Edm.Boolean", structuralProperty: 1 },
+                Source: { typeName: "Edm.Int32", structuralProperty: 1 },
+                SkipIfExists: { typeName: "Edm.Boolean", structuralProperty: 1 },
+            },
+        };
+    }
+}
+
+function pick(body: Record<string, unknown>, name: string): unknown {
+    if (name in body) return body[name];
+    const key = Object.keys(body).find((item) => item.toLowerCase() === name.toLowerCase());
+    return key ? body[key] : undefined;
+}
+
+async function errorText(response: ExecuteResponse): Promise<string> {
+    try {
+        const body = await response.json();
+        const row = record(body);
+        const error = record(row.error);
+        return text(error.message) || text(row.message) || `HTTP ${response.status}`;
+    } catch {
+        return `HTTP ${response.status}`;
+    }
+}
+
+export async function calculateEvm(projectId: string, input: CalculateRequest): Promise<CalculateOutcome> {
+    const online = (globalThis as unknown as XrmHost).Xrm?.WebApi?.online;
+    if (!online?.execute) throw new Error("axz_CalculateEVM requires a model-driven app");
+    const response = await online.execute(new CalculateEvmRequest(projectId, input));
+    if (!response.ok) throw new Error(await errorText(response));
+    const body = record(await response.json());
+    const status = text(pick(body, "Status"));
+    const message = text(pick(body, "Message"));
+    const notice = classifyStatus(status, message);
+    const json = text(pick(body, "ResultJson"));
+    const parsed = json ? parseResultJson(json) : null;
+    const live: LiveResult | null = parsed;
+    if (notice.code === "calculated" && !live) return { notice: { code: "raw", text: message || status }, live: null };
+    return { notice, live };
+}
+
+export async function openSnapshotList(projectId: string): Promise<void> {
+    const xrm = (globalThis as unknown as XrmHost).Xrm;
+    const navigate = xrm?.Navigation?.navigateTo;
+    if (!navigate) throw new Error("Navigation is not available");
+    let relationship: string | undefined;
+    try {
+        const url = xrm.Utility?.getGlobalContext?.().getClientUrl?.();
+        if (url) {
+            const response = await fetch(
+                `${url}/api/data/v9.2/EntityDefinitions(LogicalName='axz_evmsnapshot')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute&$filter=ReferencingAttribute eq 'axz_projectid'`,
+                { headers: { Accept: "application/json", "OData-MaxVersion": "4.0", "OData-Version": "4.0" }, credentials: "same-origin" },
+            );
+            if (response.ok) {
+                const body = record(await response.json());
+                const values = Array.isArray(body.value) ? body.value : [];
+                const first = record(values[0]);
+                relationship = text(first.SchemaName) || undefined;
+            }
+        }
+    } catch {
+        relationship = undefined;
+    }
+    const filtered = {
+        pageType: "entitylist",
+        entityName: "axz_evmsnapshot",
+        relationship: relationship ? {
+            attributeName: "axz_projectid",
+            name: relationship,
+            navigationPropertyName: relationship,
+            relationshipType: 0,
+            roleType: 1,
+        } : undefined,
+        parentRecord: relationship ? { id: projectId, entityType: "msdyn_project" } : undefined,
+    };
+    try {
+        await navigate(filtered, { target: 1 });
+    } catch {
+        await navigate({ pageType: "entitylist", entityName: "axz_evmsnapshot" }, { target: 1 });
+    }
+}

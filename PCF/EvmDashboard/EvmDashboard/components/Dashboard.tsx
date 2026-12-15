@@ -1,0 +1,553 @@
+import * as React from "react";
+import {
+    Button,
+    Dialog,
+    DialogActions,
+    DialogBody,
+    DialogContent,
+    DialogSurface,
+    DialogTitle,
+    FluentProvider,
+    MessageBar,
+    MessageBarBody,
+    Spinner,
+    Tab,
+    TabList,
+    Theme,
+    makeStyles,
+} from "@fluentui/react-components";
+import { calculateEvm, loadDashboard, loadLines, openSnapshotList } from "../api";
+import { DashboardBundle, LiveResult } from "../models";
+import {
+    EvmHeader,
+    EvmTask,
+    Notice,
+    Rag,
+    UnitMode,
+    currentMonth,
+    eacDeviation,
+    exposure,
+    fill,
+    indexThresholds,
+    marginAtCompletion,
+    monthlyPoints,
+    percentHours,
+    pointsGap,
+    previousByMonth,
+    rag,
+    ruleFor,
+    sCurve,
+    taskCv,
+    taskSv,
+    topDeviations,
+    topRisks,
+    trendPct,
+} from "../metrics";
+import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, formatSigned } from "./format";
+import { KpiGrid, KpiItem } from "./KpiGrid";
+import { LineChart } from "./LineChart";
+import { Phase2Blocks } from "./Phase2";
+import { palette } from "./palette";
+import { BoardTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
+
+export interface DashboardProps {
+    projectId: string;
+    entityName: string;
+    webAPI: ComponentFramework.WebApi;
+    formatting: ComponentFramework.Formatting;
+    getString: (key: string) => string;
+    canSave: boolean;
+    disabled: boolean;
+    locale: string;
+    theme: Theme;
+}
+
+interface LineEntry {
+    rows?: EvmTask[];
+    error?: boolean;
+}
+
+interface Banner {
+    intent: "error" | "warning" | "success";
+    text: string;
+}
+
+const useStyles = makeStyles({
+    page: {
+        boxSizing: "border-box",
+        width: "100%",
+        minHeight: "640px",
+        padding: "16px",
+        backgroundColor: palette.paper,
+        color: palette.ink,
+        "@media print": { backgroundColor: "#fff", padding: "0" },
+    },
+    meta: { margin: 0, color: palette.muted, fontSize: "13px" },
+    chip: { margin: "6px 0 0", color: palette.purple, fontWeight: 700, fontSize: "13px" },
+    bar: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: "12px",
+        alignItems: "center",
+        flexWrap: "wrap",
+        margin: "12px 0",
+        padding: "10px 12px",
+        backgroundColor: palette.card,
+        borderRadius: "8px",
+        border: `1px solid ${palette.line}`,
+    },
+    baseline: { margin: 0, color: palette.navy, fontSize: "13px" },
+    actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
+    section: { marginTop: "14px" },
+    labelRow: { display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center", marginBottom: "8px" },
+    label: { margin: 0, color: palette.teal, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
+    split: {
+        display: "grid",
+        gridTemplateColumns: "minmax(0, 1.25fr) minmax(280px, 0.9fr)",
+        gap: "12px",
+        "@media (max-width: 1100px)": { gridTemplateColumns: "1fr" },
+        "@media print": { gridTemplateColumns: "minmax(0, 1.25fr) minmax(280px, 0.9fr)" },
+    },
+    panel: { backgroundColor: palette.card, border: `1px solid ${palette.line}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
+    trend: { display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", color: palette.navy, fontSize: "13px" },
+    switch: { display: "flex", gap: "4px" },
+    month: { border: `1px solid ${palette.line}`, borderRadius: "4px", padding: "6px 8px", font: "inherit" },
+    noPrint: { "@media print": { display: "none" } },
+    stack: { display: "flex", flexDirection: "column", gap: "8px" },
+});
+
+function shown(value: string | null | undefined, fallback: string): string {
+    if (!value) return fallback;
+    return value;
+}
+
+function noticeBanner(notice: Notice, text: (key: string) => string): Banner | null {
+    if (notice.code === "calculated") return null;
+    const message = notice.code === "noBaseline" ? text("Msg_NoBaseline")
+        : notice.code === "exists" ? text("Msg_SnapshotExists")
+            : notice.code === "noTasks" ? text("Msg_NoTasks")
+                : notice.code === "saved" ? text("Msg_Saved")
+                    : notice.text;
+    const intent = notice.code === "saved" ? "success" : notice.code === "exists" ? "warning" : "error";
+    return { intent, text: message };
+}
+
+function clip(value: string): string {
+    const clean = value.replace(/\s+/g, " ").trim();
+    return clean.length > 180 ? `${clean.slice(0, 179)}…` : clean;
+}
+
+export const Dashboard: React.FC<DashboardProps> = ({
+    projectId, entityName, webAPI, formatting, getString, canSave, disabled, locale, theme,
+}) => {
+    const styles = useStyles();
+    const [bundle, setBundle] = React.useState<DashboardBundle | null>(null);
+    const [loading, setLoading] = React.useState(true);
+    const [error, setError] = React.useState<string | null>(null);
+    const [reloadToken, setReloadToken] = React.useState(0);
+    const [selectedId, setSelectedId] = React.useState<string | null>(null);
+    const [mode, setMode] = React.useState<"snapshot" | "live">("snapshot");
+    const [live, setLive] = React.useState<LiveResult | null>(null);
+    const [lines, setLines] = React.useState<Record<string, LineEntry>>({});
+    const [linesLoading, setLinesLoading] = React.useState(false);
+    const [unit, setUnit] = React.useState<UnitMode>("cost");
+    const [tab, setTab] = React.useState<"trend" | "scurve">("trend");
+    const [detail, setDetail] = React.useState(false);
+    const [banner, setBanner] = React.useState<Banner | null>(null);
+    const [busy, setBusy] = React.useState<"calc" | "save" | null>(null);
+    const [saveOpen, setSaveOpen] = React.useState(false);
+    const [month, setMonth] = React.useState(currentMonth());
+    const pendingMonth = React.useRef<string | null>(null);
+    const linesRef = React.useRef(lines);
+    linesRef.current = lines;
+    const dash = getString("Dash");
+    const blocked = entityName !== "" && entityName !== "msdyn_project";
+
+    React.useEffect(() => {
+        if (!projectId || blocked) { setLoading(false); return; }
+        let cancel = false;
+        setLoading(true);
+        setError(null);
+        linesRef.current = {};
+        setLines({});
+        const load = async (): Promise<void> => {
+            try {
+                const data = await loadDashboard(webAPI, projectId);
+                if (cancel) return;
+                const wanted = pendingMonth.current;
+                pendingMonth.current = null;
+                const match = wanted ? data.snapshots.find((row) => row.header.reportingMonth === wanted) : undefined;
+                setBundle(data);
+                setSelectedId((match ?? data.snapshots[0])?.id ?? null);
+                setMode("snapshot");
+                setLive(null);
+                setLoading(false);
+            } catch (reason: unknown) {
+                if (cancel) return;
+                setError(reason instanceof Error ? reason.message : getString("LoadError"));
+                setLoading(false);
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [projectId, blocked, reloadToken]);
+
+    React.useEffect(() => {
+        if (mode !== "snapshot" || !selectedId || linesRef.current[selectedId]) return;
+        let cancel = false;
+        setLinesLoading(true);
+        const load = async (): Promise<void> => {
+            try {
+                const rows = await loadLines(webAPI, selectedId);
+                if (cancel) return;
+                setLines((prev) => ({ ...prev, [selectedId]: { rows } }));
+                setLinesLoading(false);
+            } catch {
+                if (cancel) return;
+                setLines((prev) => ({ ...prev, [selectedId]: { error: true } }));
+                setLinesLoading(false);
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [selectedId, mode, reloadToken]);
+
+    const money = React.useCallback((value: number | null) => formatMoney(formatting, value, dash), [formatting, dash]);
+    const percent = React.useCallback((value: number | null) => formatPercent(formatting, value, dash), [formatting, dash]);
+    const index = React.useCallback((value: number | null) => formatNumber(formatting, value, 2, dash), [formatting, dash]);
+    const signed = React.useCallback((value: number | null) => formatSigned(formatting, value, 2, dash), [formatting, dash]);
+    const hours = React.useCallback((value: number | null) => value === null ? dash : `${formatNumber(formatting, value, 2, dash)} h`, [formatting, dash]);
+    const monthLabel = React.useCallback((value: string | null) => value ? formatMonth(value, locale) : dash, [locale, dash]);
+
+    const snapshot = bundle?.snapshots.find((row) => row.id === selectedId) ?? null;
+    const header: EvmHeader | null = mode === "live" && live ? live.header : snapshot?.header ?? null;
+    const tasks = mode === "live" && live ? live.tasks : selectedId ? lines[selectedId]?.rows ?? null : null;
+    const tasksError = mode === "snapshot" && !!selectedId && lines[selectedId]?.error === true;
+    const rules = indexThresholds(bundle?.thresholds ?? []);
+    const tone = (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours", value: number | null): Rag => rag(value, ruleFor(rules, key));
+
+    const run = async (save: boolean, reportingMonth: string) => {
+        setBusy(save ? "save" : "calc");
+        setBanner(null);
+        try {
+            const outcome = await calculateEvm(projectId, { save, month: reportingMonth });
+            const next = noticeBanner(outcome.notice, getString);
+            if (outcome.notice.code === "calculated" && outcome.live) {
+                setLive(outcome.live);
+                setMode("live");
+                setDetail(false);
+            } else if (outcome.notice.code === "saved") {
+                pendingMonth.current = reportingMonth;
+                setSaveOpen(false);
+                setReloadToken((value) => value + 1);
+            }
+            setBanner(next);
+        } catch (reason: unknown) {
+            setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") });
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, signed, tone) : [];
+    const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone) : [];
+    const previous = header ? previousByMonth(
+        (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
+        header.reportingMonth,
+    ) : null;
+    const board = boardRows(tasks ?? [], bundle?.risks ?? [], getString, money, index);
+    const chartMonths = monthlyPoints((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{
+        month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
+    }] : []));
+    const curve = sCurve(bundle?.plan ?? [], chartMonths, header?.bac ?? null);
+
+    return (
+        <FluentProvider theme={theme} className={styles.page}>
+            <style>{`@page { size: A4 landscape; margin: 8mm; }`}</style>
+            <p className={styles.meta}>
+                {getString("Project")}: {shown(bundle?.projectName, dash)}
+                {" · "}{getString("Contract")}: {shown(bundle?.contract, dash)}
+                {" · "}{getString("ReviewDate")}: {formatDay(formatting, header?.cutoffDate ?? null, dash)}
+            </p>
+            <p className={styles.chip}>{mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}</p>
+            <div className={styles.bar}>
+                <div>
+                    <p className={styles.baseline}>{getString("Baseline")}: {shown(bundle?.baselineName, dash)}</p>
+                    {header && (header.acOpening ?? 0) !== 0 && header.acOpening !== null
+                        ? <p className={styles.baseline}>{fill(getString("OpeningAc"), money(header.acOpening))}</p> : null}
+                </div>
+                <div className={`${styles.actions} ${styles.noPrint}`}>
+                    <Button appearance="primary" disabled={disabled || !projectId || blocked || busy !== null} onClick={() => { void run(false, currentMonth()); }}>
+                        {busy === "calc" ? getString("Calculating") : getString("Calculate")}
+                    </Button>
+                    <span title={canSave ? undefined : getString("SaveDisabled")}>
+                        <Button appearance="secondary" disabled={disabled || !canSave || !projectId || blocked || busy !== null} onClick={() => { setMonth(currentMonth()); setSaveOpen(true); }}>
+                            {busy === "save" ? getString("Saving") : getString("Save")}
+                        </Button>
+                    </span>
+                </div>
+            </div>
+
+            {loading ? <Spinner label={getString("Loading")} /> : null}
+            {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
+            {!loading && !blocked && !projectId ? <MessageBar intent="info"><MessageBarBody>{getString("NoProject")}</MessageBarBody></MessageBar> : null}
+            {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
+            {banner ? <MessageBar intent={banner.intent}><MessageBarBody>{banner.text}</MessageBarBody></MessageBar> : null}
+            {header?.warnings.length ? <MessageBar intent="warning"><MessageBarBody>{header.warnings.join(" ")}</MessageBarBody></MessageBar> : null}
+
+            {!loading && bundle && !header ? <p className={styles.baseline}>{getString("EmptySnapshots")}</p> : null}
+            {header ? (
+                <>
+                    <section className={styles.section}>
+                        <div className={styles.labelRow}>
+                            <h2 className={styles.label}>{getString("SectionKpi")}</h2>
+                            <div className={`${styles.switch} ${styles.noPrint}`}>
+                                <Button appearance={unit === "cost" ? "primary" : "secondary"} onClick={() => setUnit("cost")}>{getString("Cost")}</Button>
+                                <Button appearance={unit === "hours" ? "primary" : "secondary"} onClick={() => setUnit("hours")}>{getString("Hours")}</Button>
+                            </div>
+                        </div>
+                        <KpiGrid items={primary} />
+                        <div className={styles.trend}>
+                            <span>{getString("Trend")}</span>
+                            <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendPct(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={getString("NoPrevious")} />
+                            <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendPct(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={getString("NoPrevious")} />
+                        </div>
+                    </section>
+                    <section className={styles.section}>
+                        <h2 className={styles.label}>{getString("SectionDetail")}</h2>
+                        <KpiGrid items={secondary} detail />
+                    </section>
+                </>
+            ) : null}
+
+            <section className={styles.section}>
+                <div className={styles.split}>
+                    <div className={styles.panel}>
+                        <div className={styles.labelRow}>
+                            <h2 className={styles.label}>{getString("SectionVariance")}</h2>
+                            {tasks && tasks.length > 0 ? <span className={styles.noPrint}><TextButton label={detail ? getString("HideDetail") : getString("ViewDetail")} onClick={() => setDetail((value) => !value)} /></span> : null}
+                        </div>
+                        {linesLoading && mode === "snapshot" ? <Spinner size="tiny" /> : null}
+                        {tasksError ? <MessageBar intent="error"><MessageBarBody>{getString("LinesError")}</MessageBarBody></MessageBar> : null}
+                        <BoardTable rows={board} columns={[getString("ColType"), getString("ColDescription"), getString("ColImpact"), getString("ColAction"), getString("ColOwner")]} empty={getString("EmptyRows")} />
+                        {detail && tasks ? (
+                            <TaskDetail
+                                tasks={tasks}
+                                unit={unit}
+                                title={getString("DetailTitle")}
+                                outsideTitle={getString("OutsideBaseline")}
+                                outsideNone={getString("OutsideNone")}
+                                columns={{ wbs: getString("ColWbs"), task: getString("ColTask"), bac: getString("KpiBac"), percent: getString("ColPercent"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), cv: getString("ColCv"), sv: getString("ColSv") }}
+                                money={money}
+                                hours={hours}
+                                percent={percent}
+                            />
+                        ) : null}
+                    </div>
+                    <div className={styles.panel}>
+                        <div className={`${styles.labelRow} ${styles.noPrint}`}>
+                            <TabList selectedValue={tab} onTabSelect={(_, data) => setTab(data.value === "scurve" ? "scurve" : "trend")}>
+                                <Tab value="trend">{getString("TabTrend")}</Tab>
+                                <Tab value="scurve">{getString("TabScurve")}</Tab>
+                            </TabList>
+                        </div>
+                        <h2 className={styles.label}>{tab === "scurve" ? getString("ChartS") : getString("ChartCpiSpi")}</h2>
+                        {tab === "trend" ? (
+                            <LineChart
+                                label={getString("ChartCpiSpi")}
+                                empty={getString("NoChart")}
+                                categories={chartMonths.map((point) => formatMonth(point.month, locale))}
+                                formatY={(value) => formatNumber(formatting, value, 2, dash)}
+                                series={[
+                                    { label: getString("KpiCpi"), color: palette.teal, values: chartMonths.map((point) => point.cpi) },
+                                    { label: getString("KpiSpi"), color: palette.purple, values: chartMonths.map((point) => point.spi) },
+                                ]}
+                            />
+                        ) : (
+                            <LineChart
+                                label={getString("ChartS")}
+                                empty={getString("NoChart")}
+                                categories={curve.months.map((item) => formatMonth(item, locale))}
+                                formatY={(value) => formatMoney(formatting, value, dash)}
+                                series={[
+                                    { label: getString("SeriesPv"), color: palette.teal, values: curve.pv },
+                                    { label: getString("SeriesEv"), color: palette.purple, values: curve.ev },
+                                    { label: getString("SeriesAc"), color: palette.navy, values: curve.ac },
+                                    { label: getString("SeriesBac"), color: palette.neutral, dashed: true, values: curve.bac },
+                                ]}
+                            />
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            {bundle && bundle.snapshots.length > 0 ? (
+                <section className={styles.section}>
+                    <div className={styles.labelRow}>
+                        <h2 className={styles.label}>{getString("SectionSnapshots")}</h2>
+                        <span className={styles.noPrint}><TextButton label={getString("ViewAll")} onClick={() => { void openSnapshotList(projectId).catch((reason: unknown) => setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") })); }} /></span>
+                    </div>
+                    <SnapshotTable
+                        rows={bundle.snapshots}
+                        selectedId={mode === "snapshot" ? selectedId : null}
+                        labels={{ month: getString("ColMonth"), cutoff: getString("ColCutoff"), baseline: getString("ColBaseline"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), spi: getString("KpiSpi"), cpi: getString("KpiCpi"), source: getString("ColSource") }}
+                        month={monthLabel}
+                        day={(value) => formatDay(formatting, value, dash)}
+                        money={money}
+                        index={index}
+                        source={(row) => shown(row.sourceLabel, row.source === "automatic" ? getString("SourceAutomatic") : getString("SourceManual"))}
+                        onSelect={(id) => { setMode("snapshot"); setSelectedId(id); setDetail(false); }}
+                    />
+                </section>
+            ) : null}
+
+            <Phase2Blocks
+                visible={false}
+                text={getString}
+                schedule={header ? tone("spi", header.spi) : "neutral"}
+                financial={header ? tone("cpi", header.cpi) : "neutral"}
+                signed={formatDay(formatting, bundle?.contractSigned ?? null, getString("NotAvailable"))}
+            />
+
+            <Dialog open={saveOpen} onOpenChange={(_, data) => { if (!data.open && busy !== "save") setSaveOpen(false); }}>
+                <DialogSurface>
+                    <DialogBody>
+                        <DialogTitle>{getString("SaveTitle")}</DialogTitle>
+                        <DialogContent className={styles.stack}>
+                            <p className={styles.baseline}>{getString("SaveHelp")}</p>
+                            <label className={styles.baseline}>
+                                {getString("SaveMonth")}
+                                <input className={styles.month} type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+                            </label>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button appearance="secondary" onClick={() => setSaveOpen(false)}>{getString("Cancel")}</Button>
+                            <Button appearance="primary" disabled={!month || busy !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
+                        </DialogActions>
+                    </DialogBody>
+                </DialogSurface>
+            </Dialog>
+        </FluentProvider>
+    );
+};
+
+function Trend({ label, value, text, none }: { label: string; value: number | null; text: (value: number | null) => string; none: string }) {
+    if (value === null) return <span>{label} {none}</span>;
+    const arrow = value > 0 ? "▲" : value < 0 ? "▼" : "–";
+    const color = value > 0 ? palette.green : value < 0 ? palette.red : palette.neutral;
+    return <span>{label} <strong style={{ color }}>{arrow} {text(value)} %</strong></span>;
+}
+
+function kpiPrimary(
+    header: EvmHeader,
+    unit: UnitMode,
+    contractPrice: number | null,
+    text: (key: string) => string,
+    money: (value: number | null) => string,
+    percent: (value: number | null) => string,
+    index: (value: number | null) => string,
+    signed: (value: number | null) => string,
+    tone: (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "cpiHours" | "spiHours", value: number | null) => Rag,
+): KpiItem[] {
+    const hoursPct = percentHours(header.acHours, header.bacHours);
+    const deviation = eacDeviation(header.eac, header.bac);
+    const margin = marginAtCompletion(contractPrice, header.eac);
+    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral" };
+    const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral" };
+    if (unit === "hours") {
+        return [
+            { label: text("KpiHours"), value: percent(hoursPct), hint: pointsGap(hoursPct, header.percentComplete) === null ? undefined : fill(text("PointsVsEv"), signed(pointsGap(hoursPct, header.percentComplete))), tone: tone("hours", hoursPct) },
+            { label: text("KpiCpiHours"), value: index(header.cpiHours), tone: tone("cpiHours", header.cpiHours) },
+            { label: text("KpiSpiHours"), value: index(header.spiHours), tone: tone("spiHours", header.spiHours) },
+            { label: text("KpiEac"), value: text("NotApplicable"), tone: "neutral" },
+            { label: text("KpiMargin"), value: text("NotAvailable"), tone: "neutral" },
+            collection,
+        ];
+    }
+    return [
+        { label: text("KpiEv"), value: percent(header.percentComplete), tone: tone("ev", header.percentComplete) },
+        { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi) },
+        { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi) },
+        { label: text("KpiEac"), value: money(header.eac), hint: deviation === null ? undefined : fill(text("VsBac"), `${signed(deviation)} %`), tone: tone("eac", deviation) },
+        marginCard,
+        collection,
+    ];
+}
+
+function kpiDetail(
+    header: EvmHeader,
+    unit: UnitMode,
+    reserveAmount: number | null,
+    text: (key: string) => string,
+    money: (value: number | null) => string,
+    percent: (value: number | null) => string,
+    index: (value: number | null) => string,
+    hours: (value: number | null) => string,
+    signed: (value: number | null) => string,
+    tone: (key: "hours" | "tcpi", value: number | null) => Rag,
+): KpiItem[] {
+    const hoursPct = percentHours(header.acHours, header.bacHours);
+    const reserve: KpiItem = { label: text("KpiReserve"), value: reserveAmount === null ? text("NotAvailable") : money(reserveAmount), tone: "neutral" };
+    const gap = pointsGap(hoursPct, header.percentComplete);
+    const hoursCard: KpiItem = {
+        label: text("KpiHours"),
+        value: percent(hoursPct),
+        hint: gap === null ? undefined : fill(text("PointsVsEv"), signed(gap)),
+        tone: tone("hours", hoursPct),
+    };
+    if (unit === "hours") {
+        return [
+            { label: text("KpiBac"), value: hours(header.bacHours), tone: "neutral" },
+            { label: text("KpiPv"), value: hours(header.pvHours), tone: "neutral" },
+            { label: text("KpiEvAmount"), value: hours(header.evHours), tone: "neutral" },
+            { label: text("KpiAc"), value: hours(header.acHours), tone: "neutral" },
+            hoursCard,
+            reserve,
+        ];
+    }
+    const opening = header.acOpening === null && header.acProjectOps === null
+        ? undefined
+        : fill(text("OpeningPlusPo"), money(header.acOpening ?? 0), money(header.acProjectOps ?? 0));
+    return [
+        { label: text("KpiBac"), value: money(header.bac), tone: "neutral" },
+        { label: text("KpiPv"), value: money(header.pv), tone: "neutral" },
+        { label: text("KpiEvAmount"), value: money(header.ev), tone: "neutral" },
+        { label: text("KpiAc"), value: money(header.ac), hint: opening, tone: "neutral" },
+        { label: text("KpiEtc"), value: money(header.etc), tone: "neutral" },
+        { label: text("KpiVac"), value: money(header.vac), tone: "neutral" },
+        { label: text("KpiTcpi"), value: index(header.tcpi), tone: tone("tcpi", header.tcpi) },
+        hoursCard,
+        reserve,
+    ];
+}
+
+function boardRows(
+    tasks: EvmTask[],
+    risks: DashboardBundle["risks"],
+    text: (key: string) => string,
+    money: (value: number | null) => string,
+    index: (value: number | null) => string,
+): string[][] {
+    const deviations = topDeviations(tasks).map((task) => {
+        const cv = taskCv(task);
+        const sv = taskSv(task);
+        const impact = Math.abs(cv ?? 0) >= Math.abs(sv ?? 0) ? fill(text("CvImpact"), money(cv)) : fill(text("SvImpact"), money(sv));
+        const name = task.wbs ? `${task.wbs} ${task.name}` : task.name;
+        return [text("TypeDeviation"), shown(name, text("Dash")), impact, text("Dash"), text("Dash")];
+    });
+    const flagged = risks.filter((risk) => risk.showstopper);
+    const riskRows = topRisks(risks.filter((risk) => !risk.showstopper)).map((risk) => riskLine(risk, text("TypeRisk"), text, index));
+    const blockers = flagged.map((risk) => riskLine(risk, text("TypeShowstopper"), text, index));
+    return [...deviations, ...riskRows, ...blockers];
+}
+
+function riskLine(
+    risk: DashboardBundle["risks"][number],
+    kind: string,
+    text: (key: string) => string,
+    index: (value: number | null) => string,
+): string[] {
+    const score = exposure(risk.probability, risk.impactLabel);
+    const impact = score === null ? shown(risk.impactLabel, text("Dash")) : fill(text("Exposure"), index(score));
+    return [kind, shown(risk.subject, text("Dash")), impact, shown(clip(risk.action), text("Dash")), shown(risk.owner, text("Dash"))];
+}

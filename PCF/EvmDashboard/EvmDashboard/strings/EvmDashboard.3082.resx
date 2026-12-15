@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Cuadro de mandos EVM</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Resumen del proyecto y cuadro de mandos EVM para el comité de dirección</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Columna de anclaje</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Columna usada solo para colocar el control en el formulario del proyecto. Propuesta: axz_lastspi. Su valor no se usa.</value></data>
+  <data name="Project" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="Contract" xml:space="preserve"><value>Contrato</value></data>
+  <data name="ReviewDate" xml:space="preserve"><value>Fecha de revisión</value></data>
+  <data name="Baseline" xml:space="preserve"><value>Línea base vigente</value></data>
+  <data name="OpeningAc" xml:space="preserve"><value>Saldo inicial AC: {0}</value></data>
+  <data name="Calculate" xml:space="preserve"><value>Calcular EVM</value></data>
+  <data name="Save" xml:space="preserve"><value>Guardar snapshot</value></data>
+  <data name="Calculating" xml:space="preserve"><value>Calculando…</value></data>
+  <data name="Saving" xml:space="preserve"><value>Guardando…</value></data>
+  <data name="CalculatedNow" xml:space="preserve"><value>Calculado ahora</value></data>
+  <data name="SnapshotOf" xml:space="preserve"><value>Snapshot de {0}</value></data>
+  <data name="Cost" xml:space="preserve"><value>Coste</value></data>
+  <data name="Hours" xml:space="preserve"><value>Horas</value></data>
+  <data name="SectionKpi" xml:space="preserve"><value>Indicadores clave</value></data>
+  <data name="SectionDetail" xml:space="preserve"><value>Detalle</value></data>
+  <data name="SectionVariance" xml:space="preserve"><value>Principales desviaciones y riesgos</value></data>
+  <data name="SectionSnapshots" xml:space="preserve"><value>Snapshots</value></data>
+  <data name="KpiEv" xml:space="preserve"><value>% EV</value></data>
+  <data name="KpiCpi" xml:space="preserve"><value>CPI</value></data>
+  <data name="KpiSpi" xml:space="preserve"><value>SPI</value></data>
+  <data name="KpiEac" xml:space="preserve"><value>EAC vs BAC</value></data>
+  <data name="KpiMargin" xml:space="preserve"><value>Margen a cierre</value></data>
+  <data name="KpiCollection" xml:space="preserve"><value>Pendiente de cobro</value></data>
+  <data name="KpiBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="KpiPv" xml:space="preserve"><value>PV</value></data>
+  <data name="KpiEvAmount" xml:space="preserve"><value>EV</value></data>
+  <data name="KpiAc" xml:space="preserve"><value>AC</value></data>
+  <data name="KpiEtc" xml:space="preserve"><value>ETC</value></data>
+  <data name="KpiVac" xml:space="preserve"><value>VAC</value></data>
+  <data name="KpiTcpi" xml:space="preserve"><value>TCPI</value></data>
+  <data name="KpiHours" xml:space="preserve"><value>% horas</value></data>
+  <data name="KpiReserve" xml:space="preserve"><value>Reserva</value></data>
+  <data name="KpiCpiHours" xml:space="preserve"><value>CPI (horas)</value></data>
+  <data name="KpiSpiHours" xml:space="preserve"><value>SPI (horas)</value></data>
+  <data name="NotAvailable" xml:space="preserve"><value>n/d</value></data>
+  <data name="NotApplicable" xml:space="preserve"><value>n/a</value></data>
+  <data name="VsBac" xml:space="preserve"><value>{0} vs BAC</value></data>
+  <data name="OpeningPlusPo" xml:space="preserve"><value>{0} saldo inicial + {1} Project Operations</value></data>
+  <data name="PointsVsEv" xml:space="preserve"><value>{0} pts vs % EV</value></data>
+  <data name="Trend" xml:space="preserve"><value>Tendencia frente al mes anterior</value></data>
+  <data name="NoPrevious" xml:space="preserve"><value>Sin snapshot anterior</value></data>
+  <data name="ChartCpiSpi" xml:space="preserve"><value>Evolución CPI / SPI</value></data>
+  <data name="ChartS" xml:space="preserve"><value>Curva S</value></data>
+  <data name="TabTrend" xml:space="preserve"><value>CPI / SPI</value></data>
+  <data name="TabScurve" xml:space="preserve"><value>Curva S</value></data>
+  <data name="NoChart" xml:space="preserve"><value>Todavía no hay snapshots mensuales</value></data>
+  <data name="SeriesPv" xml:space="preserve"><value>PV (plan)</value></data>
+  <data name="SeriesEv" xml:space="preserve"><value>EV</value></data>
+  <data name="SeriesAc" xml:space="preserve"><value>AC</value></data>
+  <data name="SeriesBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="ColDescription" xml:space="preserve"><value>Descripción</value></data>
+  <data name="ColImpact" xml:space="preserve"><value>Impacto</value></data>
+  <data name="ColAction" xml:space="preserve"><value>Acción</value></data>
+  <data name="ColOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="TypeDeviation" xml:space="preserve"><value>Desviación</value></data>
+  <data name="TypeRisk" xml:space="preserve"><value>Riesgo</value></data>
+  <data name="TypeShowstopper" xml:space="preserve"><value>Showstopper</value></data>
+  <data name="ViewDetail" xml:space="preserve"><value>Ver detalle</value></data>
+  <data name="HideDetail" xml:space="preserve"><value>Ocultar detalle</value></data>
+  <data name="DetailTitle" xml:space="preserve"><value>Detalle por tarea</value></data>
+  <data name="OutsideBaseline" xml:space="preserve"><value>Coste fuera de línea base</value></data>
+  <data name="OutsideNone" xml:space="preserve"><value>No hay coste fuera de línea base</value></data>
+  <data name="ColWbs" xml:space="preserve"><value>WBS</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="ColPercent" xml:space="preserve"><value>% PM</value></data>
+  <data name="ColCv" xml:space="preserve"><value>CV</value></data>
+  <data name="ColSv" xml:space="preserve"><value>SV</value></data>
+  <data name="ColMonth" xml:space="preserve"><value>Mes de reporte</value></data>
+  <data name="ColCutoff" xml:space="preserve"><value>Fecha de corte</value></data>
+  <data name="ColBaseline" xml:space="preserve"><value>Línea base</value></data>
+  <data name="ColSource" xml:space="preserve"><value>Origen</value></data>
+  <data name="ViewAll" xml:space="preserve"><value>Ver todos</value></data>
+  <data name="SourceManual" xml:space="preserve"><value>Manual</value></data>
+  <data name="SourceAutomatic" xml:space="preserve"><value>Automático</value></data>
+  <data name="EmptySnapshots" xml:space="preserve"><value>Todavía no hay snapshot. Pulsa Calcular EVM.</value></data>
+  <data name="EmptyRows" xml:space="preserve"><value>No hay desviaciones ni riesgos que mostrar</value></data>
+  <data name="Loading" xml:space="preserve"><value>Cargando…</value></data>
+  <data name="NoProject" xml:space="preserve"><value>Abre un proyecto para ver el cuadro de mandos.</value></data>
+  <data name="WrongEntity" xml:space="preserve"><value>Este control solo funciona en el formulario del proyecto.</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se ha podido cargar el cuadro de mandos.</value></data>
+  <data name="Msg_NoBaseline" xml:space="preserve"><value>El proyecto no tiene línea base vigente</value></data>
+  <data name="Msg_SnapshotExists" xml:space="preserve"><value>Ya existe un snapshot de este mes</value></data>
+  <data name="Msg_NoTasks" xml:space="preserve"><value>El proyecto no tiene tareas</value></data>
+  <data name="Msg_Saved" xml:space="preserve"><value>Snapshot guardado</value></data>
+  <data name="SaveTitle" xml:space="preserve"><value>Guardar snapshot</value></data>
+  <data name="SaveHelp" xml:space="preserve"><value>Las cifras se calculan a fecha de hoy y se guardan en el mes de reporte. Si ese mes ya existe, no se sobrescribe.</value></data>
+  <data name="SaveMonth" xml:space="preserve"><value>Mes de reporte</value></data>
+  <data name="SaveConfirm" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="SaveDisabled" xml:space="preserve"><value>No tienes permiso de escritura en los snapshots EVM</value></data>
+  <data name="LinesError" xml:space="preserve"><value>No se han podido cargar las líneas del snapshot.</value></data>
+  <data name="CvImpact" xml:space="preserve"><value>CV {0}</value></data>
+  <data name="SvImpact" xml:space="preserve"><value>SV {0}</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Phase2Status" xml:space="preserve"><value>Estado global</value></data>
+  <data name="Phase2Technical" xml:space="preserve"><value>Técnico</value></data>
+  <data name="Phase2Schedule" xml:space="preserve"><value>Programático</value></data>
+  <data name="Phase2Contractual" xml:space="preserve"><value>Contractual</value></data>
+  <data name="Phase2Financial" xml:space="preserve"><value>Financiero</value></data>
+  <data name="Phase2Client" xml:space="preserve"><value>Relación cliente</value></data>
+  <data name="Phase2Card" xml:space="preserve"><value>Ficha del proyecto</value></data>
+  <data name="Phase2ClientName" xml:space="preserve"><value>Cliente / cliente final</value></data>
+  <data name="Phase2Signed" xml:space="preserve"><value>Contrato firmado el</value></data>
+  <data name="Phase2Object" xml:space="preserve"><value>Objeto</value></data>
+  <data name="Phase2Scope" xml:space="preserve"><value>Alcance</value></data>
+  <data name="Phase2Exclusions" xml:space="preserve"><value>Exclusiones</value></data>
+  <data name="Phase2Milestones" xml:space="preserve"><value>Hitos contractuales clave</value></data>
+  <data name="Phase2Assumptions" xml:space="preserve"><value>Supuestos críticos</value></data>
+  <data name="Phase2Team" xml:space="preserve"><value>Equipo y subcontratistas</value></data>
+  <data name="Phase2Decisions" xml:space="preserve"><value>Decisiones / apoyo requerido</value></data>
+  <data name="Phase2DecisionHint" xml:space="preserve"><value>Decisión o escalado necesario del comité</value></data>
+  <data name="Exposure" xml:space="preserve"><value>Exposición {0}</value></data>
+</root>

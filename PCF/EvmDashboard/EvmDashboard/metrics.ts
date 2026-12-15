@@ -1,0 +1,514 @@
+export type Rag = "green" | "amber" | "red" | "neutral";
+export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours";
+export type NoticeCode = "noBaseline" | "exists" | "noTasks" | "saved" | "calculated" | "raw";
+export type UnitMode = "cost" | "hours";
+export type RowKind = "deviation" | "risk" | "showstopper";
+
+export interface ThresholdRule {
+    amber: number;
+    red: number;
+    higherIsBetter: boolean;
+}
+
+export interface ThresholdInput {
+    name: string;
+    metricLabel: string;
+    directionLabel: string;
+    amber: number | null;
+    red: number | null;
+}
+
+export interface EvmHeader {
+    reportingMonth: string | null;
+    cutoffDate: string | null;
+    baselineName: string;
+    bac: number | null;
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    acOpening: number | null;
+    acProjectOps: number | null;
+    etc: number | null;
+    eac: number | null;
+    vac: number | null;
+    tcpi: number | null;
+    spi: number | null;
+    cpi: number | null;
+    percentComplete: number | null;
+    bacHours: number | null;
+    pvHours: number | null;
+    evHours: number | null;
+    acHours: number | null;
+    spiHours: number | null;
+    cpiHours: number | null;
+    warnings: string[];
+}
+
+export interface EvmTask {
+    wbs: string;
+    name: string;
+    outsideBaseline: boolean;
+    bac: number | null;
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    cv: number | null;
+    sv: number | null;
+    percent: number | null;
+    bacHours: number | null;
+    pvHours: number | null;
+    evHours: number | null;
+    acHours: number | null;
+}
+
+export interface SnapshotHeader {
+    id: string;
+    source: "manual" | "automatic" | "other";
+    sourceLabel: string;
+    header: EvmHeader;
+}
+
+export interface RiskInput {
+    id: string;
+    subject: string;
+    action: string;
+    owner: string;
+    probability: number | null;
+    impactLabel: string;
+    showstopper: boolean;
+}
+
+export interface BoardRow {
+    kind: RowKind;
+    description: string;
+    impact: string;
+    action: string;
+    owner: string;
+}
+
+export interface ChartPoint {
+    x: string;
+    y: number | null;
+}
+
+export interface Notice {
+    code: NoticeCode;
+    text: string;
+}
+
+export function num(value: unknown): number | null {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && value.trim() !== "") {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+}
+
+export function text(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+}
+
+export function monthKey(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    const match = /^(\d{4})-(\d{2})/.exec(value);
+    return match ? `${match[1]}-${match[2]}` : null;
+}
+
+export function dayKey(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+    return match ? match[1] : null;
+}
+
+export function currentMonth(now = new Date()): string {
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function reportingMonthIso(month: string): string {
+    return `${month}-01T12:00:00Z`;
+}
+
+export function fill(template: string, ...args: string[]): string {
+    return template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)] ?? "");
+}
+
+export function percentHours(acHours: number | null, bacHours: number | null): number | null {
+    if (acHours === null || bacHours === null || bacHours === 0) return null;
+    return (acHours / bacHours) * 100;
+}
+
+export function eacDeviation(eac: number | null, bac: number | null): number | null {
+    if (eac === null || bac === null || bac === 0) return null;
+    return ((eac - bac) / bac) * 100;
+}
+
+/** Contract price minus EAC. Empty price or empty EAC stays empty, shown as n/d. */
+export function marginAtCompletion(contractPrice: number | null, eac: number | null): number | null {
+    if (contractPrice === null || eac === null) return null;
+    return contractPrice - eac;
+}
+
+export function pointsGap(hoursPct: number | null, evPct: number | null): number | null {
+    if (hoursPct === null || evPct === null) return null;
+    return hoursPct - evPct;
+}
+
+/** Relative change, in percent, of an index against the previous snapshot. */
+export function trendPct(current: number | null, previous: number | null): number | null {
+    if (current === null || previous === null || previous === 0) return null;
+    return ((current - previous) / previous) * 100;
+}
+
+export function previousByMonth<T extends { month: string }>(items: T[], month: string | null): T | null {
+    if (!month) return null;
+    const older = items.filter((item) => item.month < month).sort((a, b) => (a.month < b.month ? 1 : -1));
+    return older[0] ?? null;
+}
+
+export function rag(value: number | null, rule: ThresholdRule | undefined): Rag {
+    if (value === null || !rule || !Number.isFinite(rule.amber) || !Number.isFinite(rule.red)) return "neutral";
+    const hi = Math.max(rule.amber, rule.red);
+    const lo = Math.min(rule.amber, rule.red);
+    if (rule.higherIsBetter) {
+        if (value >= hi) return "green";
+        if (value >= lo) return "amber";
+        return "red";
+    }
+    if (value <= lo) return "green";
+    if (value <= hi) return "amber";
+    return "red";
+}
+
+function fold(value: string): string {
+    return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+export function metricKey(label: string): MetricKey | null {
+    const value = fold(label);
+    if (value.includes("tcpi")) return "tcpi";
+    if (value.includes("cpi") && (value.includes("hora") || value.includes("hour"))) return "cpiHours";
+    if (value.includes("spi") && (value.includes("hora") || value.includes("hour"))) return "spiHours";
+    if (value.includes("cpi")) return "cpi";
+    if (value.includes("spi")) return "spi";
+    if (value.includes("eac") || value.includes("desvi")) return "eac";
+    if (value.includes("hora") || value.includes("hour")) return "hours";
+    if (value.includes("ev") || value.includes("avance") || value.includes("percent")) return "ev";
+    return null;
+}
+
+export function higherIsBetter(metric: MetricKey, directionLabel: string): boolean {
+    const value = fold(directionLabel);
+    if (/(lower|menor|below|inferior)/.test(value)) return false;
+    if (/(higher|mayor|above|superior)/.test(value)) return true;
+    return metric !== "eac";
+}
+
+export function indexThresholds(rows: ThresholdInput[]): Partial<Record<MetricKey, ThresholdRule>> {
+    const rules: Partial<Record<MetricKey, ThresholdRule>> = {};
+    for (const row of rows) {
+        const key = metricKey(`${row.name} ${row.metricLabel}`);
+        if (!key || row.amber === null || row.red === null) continue;
+        rules[key] = { amber: row.amber, red: row.red, higherIsBetter: higherIsBetter(key, row.directionLabel) };
+    }
+    return rules;
+}
+
+export function ruleFor(rules: Partial<Record<MetricKey, ThresholdRule>>, key: MetricKey): ThresholdRule | undefined {
+    if (key === "cpiHours") return rules.cpiHours ?? rules.cpi;
+    if (key === "spiHours") return rules.spiHours ?? rules.spi;
+    return rules[key];
+}
+
+export function compareWbs(left: string, right: string): number {
+    const a = left.split(".");
+    const b = right.split(".");
+    const length = Math.max(a.length, b.length);
+    for (let i = 0; i < length; i++) {
+        const av = a[i] ?? "";
+        const bv = b[i] ?? "";
+        const an = /^\d+$/.test(av) ? Number(av) : Number.NaN;
+        const bn = /^\d+$/.test(bv) ? Number(bv) : Number.NaN;
+        if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
+        if (av !== bv) return av < bv ? -1 : 1;
+    }
+    return 0;
+}
+
+export function taskCv(task: EvmTask): number | null {
+    if (task.cv !== null) return task.cv;
+    if (task.ev === null || task.ac === null) return null;
+    return task.ev - task.ac;
+}
+
+export function taskSv(task: EvmTask): number | null {
+    if (task.sv !== null) return task.sv;
+    if (task.ev === null || task.pv === null) return null;
+    return task.ev - task.pv;
+}
+
+export function taskSvHours(task: EvmTask): number | null {
+    if (task.evHours === null || task.pvHours === null) return null;
+    return task.evHours - task.pvHours;
+}
+
+export function topDeviations(tasks: EvmTask[], limit = 5): EvmTask[] {
+    return tasks
+        .filter((task) => !task.outsideBaseline)
+        .map((task) => ({ task, score: Math.max(Math.abs(taskCv(task) ?? 0), Math.abs(taskSv(task) ?? 0)) }))
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || compareWbs(a.task.wbs, b.task.wbs))
+        .slice(0, limit)
+        .map((item) => item.task);
+}
+
+const impactLevels: Record<string, number> = {
+    "very low": 1, low: 2, medium: 3, high: 4, "very high": 5,
+    "muy bajo": 1, bajo: 2, medio: 3, alto: 4, "muy alto": 5,
+    "muy baja": 1, baja: 2, media: 3, alta: 4, "muy alta": 5,
+};
+
+export function exposure(probability: number | null, impactLabel: string): number | null {
+    if (probability === null || probability < 0 || probability > 100) return null;
+    const band = probability <= 20 ? 1 : probability <= 40 ? 2 : probability <= 60 ? 3 : probability <= 80 ? 4 : 5;
+    const impact = impactLevels[impactLabel.trim().toLowerCase()];
+    return impact === undefined ? probability : band * impact;
+}
+
+export function topRisks(risks: RiskInput[], limit = 5): RiskInput[] {
+    return [...risks]
+        .map((risk) => ({ risk, score: exposure(risk.probability, risk.impactLabel) }))
+        .sort((a, b) => {
+            if (a.score === null && b.score === null) return a.risk.subject.localeCompare(b.risk.subject);
+            if (a.score === null) return 1;
+            if (b.score === null) return -1;
+            return b.score - a.score || a.risk.subject.localeCompare(b.risk.subject);
+        })
+        .slice(0, limit)
+        .map((item) => item.risk);
+}
+
+export interface MonthPoint {
+    month: string;
+    cpi: number | null;
+    spi: number | null;
+    ev: number | null;
+    ac: number | null;
+}
+
+/** One point per reporting month. A later row for the same month replaces the earlier one. */
+export function monthlyPoints(rows: MonthPoint[]): MonthPoint[] {
+    const map = new Map<string, MonthPoint>();
+    const sorted = [...rows].sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+    for (const row of sorted) map.set(row.month, row);
+    return [...map.values()];
+}
+
+export function sumByMonth(rows: { month: string; value: number }[]): { month: string; value: number }[] {
+    const map = new Map<string, number>();
+    for (const row of rows) map.set(row.month, (map.get(row.month) ?? 0) + row.value);
+    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([month, value]) => ({ month, value }));
+}
+
+export function cumulative(rows: { month: string; value: number }[]): { month: string; value: number }[] {
+    let total = 0;
+    return rows.map((row) => ({ month: row.month, value: (total += row.value) }));
+}
+
+export interface Curve {
+    months: string[];
+    pv: (number | null)[];
+    ev: (number | null)[];
+    ac: (number | null)[];
+    bac: (number | null)[];
+}
+
+/** PV is the full plan, carried forward. EV and AC are snapshot totals, only on snapshot months. */
+export function sCurve(plan: { month: string; value: number }[], snapshots: { month: string; ev: number | null; ac: number | null }[], bac: number | null): Curve {
+    const cum = cumulative(sumByMonth(plan));
+    const months = [...new Set([...cum.map((point) => point.month), ...snapshots.map((point) => point.month)])].sort();
+    const planned = new Map(cum.map((point) => [point.month, point.value]));
+    let last: number | null = null;
+    const pv = months.map((month) => {
+        if (planned.has(month)) last = planned.get(month) ?? null;
+        return last;
+    });
+    const actual = new Map(snapshots.map((point) => [point.month, point]));
+    return {
+        months,
+        pv,
+        ev: months.map((month) => actual.get(month)?.ev ?? null),
+        ac: months.map((month) => actual.get(month)?.ac ?? null),
+        bac: months.map(() => bac),
+    };
+}
+
+export function classifyStatus(status: string, message: string): Notice {
+    const value = message.toLowerCase();
+    if (value.includes("no current baseline")) return { code: "noBaseline", text: message };
+    if (value.includes("already exists")) return { code: "exists", text: message };
+    if (value.includes("no tasks")) return { code: "noTasks", text: message };
+    if (status === "Created") return { code: "saved", text: message };
+    if (status === "Calculation only") return { code: "calculated", text: message };
+    const text = status && message ? `${status}: ${message}` : status || message;
+    return { code: "raw", text };
+}
+
+function emptyHeader(): EvmHeader {
+    return {
+        reportingMonth: null, cutoffDate: null, baselineName: "",
+        bac: null, pv: null, ev: null, ac: null, acOpening: null, acProjectOps: null,
+        etc: null, eac: null, vac: null, tcpi: null, spi: null, cpi: null, percentComplete: null,
+        bacHours: null, pvHours: null, evHours: null, acHours: null, spiHours: null, cpiHours: null,
+        warnings: [],
+    };
+}
+
+/** ponytail: ResultJson has no baseline id. Zero BAC/PV/EV with a non-zero AC is treated as outside the baseline. */
+export function outsideFromTotals(bac: number | null, pv: number | null, ev: number | null, ac: number | null): boolean {
+    return (bac ?? 0) === 0 && (pv ?? 0) === 0 && (ev ?? 0) === 0 && (ac ?? 0) !== 0;
+}
+
+export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTask[] } | null {
+    let raw: unknown;
+    try { raw = JSON.parse(json); } catch { return null; }
+    if (!raw || typeof raw !== "object") return null;
+    const body = raw as Record<string, unknown>;
+    const header = emptyHeader();
+    header.reportingMonth = monthKey(body.reportingMonth);
+    header.cutoffDate = dayKey(body.cutoffDate);
+    header.baselineName = text(body.baseline);
+    header.bac = num(body.bac);
+    header.pv = num(body.pv);
+    header.ev = num(body.ev);
+    header.ac = num(body.ac);
+    header.acOpening = num(body.acOpening);
+    header.acProjectOps = num(body.acProjectOps);
+    header.etc = num(body.etc);
+    header.eac = num(body.eac);
+    header.vac = num(body.vac);
+    header.tcpi = num(body.tcpi);
+    header.spi = num(body.spi);
+    header.cpi = num(body.cpi);
+    header.percentComplete = num(body.percentComplete);
+    header.bacHours = num(body.bacHours);
+    header.pvHours = num(body.pvHours);
+    header.evHours = num(body.evHours);
+    header.acHours = num(body.acHours);
+    header.spiHours = num(body.spiHours);
+    header.cpiHours = num(body.cpiHours);
+    header.warnings = Array.isArray(body.warnings) ? body.warnings.filter((item): item is string => typeof item === "string") : [];
+    const tasks = Array.isArray(body.tasks) ? body.tasks.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const row = item as Record<string, unknown>;
+        const bac = num(row.bac);
+        const pv = num(row.pv);
+        const ev = num(row.ev);
+        const ac = num(row.ac);
+        return [{
+            wbs: text(row.wbs),
+            name: text(row.name),
+            outsideBaseline: outsideFromTotals(bac, pv, ev, ac),
+            bac, pv, ev, ac,
+            cv: num(row.cv),
+            sv: num(row.sv),
+            percent: num(row.percent),
+            bacHours: num(row.bacHours),
+            pvHours: num(row.pvHours),
+            evHours: num(row.evHours),
+            acHours: num(row.acHours),
+        }];
+    }) : [];
+    return { header, tasks };
+}
+
+export function canMaintainSnapshots(hasPrivilege: ((entity: string, type: number, depth: number) => boolean) | undefined): boolean {
+    if (typeof hasPrivilege !== "function") return true;
+    // Depth 0 is Basic. hasEntityPrivilege matches one depth, so each level is checked. Write = 3.
+    return [0, 1, 2, 3].some((depth) => {
+        try { return hasPrivilege("axz_evmsnapshot", 3, depth); } catch { return false; }
+    });
+}
+
+function assert(condition: boolean, message: string, failures: string[]): void {
+    if (!condition) failures.push(message);
+}
+
+export function selfCheck(): string[] {
+    const failures: string[] = [];
+    const hours = percentHours(102.52, 100);
+    assert(hours !== null && Math.abs(hours - 102.52) < 0.001, "hours percent", failures);
+    const gap = pointsGap(hours, 97.09);
+    assert(gap !== null && Math.abs(gap - 5.43) < 0.001, "hours vs ev points", failures);
+    assert(percentHours(1, 0) === null, "hours divide by zero", failures);
+    assert(eacDeviation(110, 100) === 10, "eac deviation", failures);
+    assert(eacDeviation(100, 0) === null, "eac divide by zero", failures);
+    assert(marginAtCompletion(300, 110) === 190, "margin", failures);
+    assert(marginAtCompletion(null, 110) === null, "margin empty", failures);
+    const trend = trendPct(1.1, 1);
+    assert(trend !== null && Math.abs(trend - 10) < 0.001, "trend", failures);
+    assert(trendPct(1, 0) === null, "trend divide by zero", failures);
+
+    const better: ThresholdRule = { amber: 0.95, red: 0.9, higherIsBetter: true };
+    assert(rag(1, better) === "green" && rag(0.92, better) === "amber" && rag(0.5, better) === "red", "rag higher", failures);
+    assert(rag(1, { amber: 0.9, red: 0.95, higherIsBetter: true }) === "green", "rag swapped limits", failures);
+    const worse: ThresholdRule = { amber: 5, red: 10, higherIsBetter: false };
+    assert(rag(3, worse) === "green" && rag(7, worse) === "amber" && rag(12, worse) === "red", "rag lower", failures);
+    assert(rag(1, undefined) === "neutral" && rag(null, better) === "neutral", "rag neutral", failures);
+
+    const rules = indexThresholds([
+        { name: "CPI", metricLabel: "CPI", directionLabel: "Higher is better", amber: 0.95, red: 0.9 },
+        { name: "EAC", metricLabel: "EAC deviation", directionLabel: "", amber: 5, red: 10 },
+    ]);
+    assert(rules.cpi?.higherIsBetter === true && rules.eac?.higherIsBetter === false, "threshold direction", failures);
+    assert(indexThresholds([]).cpi === undefined, "no thresholds", failures);
+
+    const previous = previousByMonth([{ month: "2026-08" }, { month: "2026-09" }, { month: "2026-10" }], "2026-10");
+    assert(previous?.month === "2026-09", "previous month", failures);
+    assert(previousByMonth([{ month: "2026-10" }], "2026-10") === null, "no previous", failures);
+
+    const points = monthlyPoints([
+        { month: "2026-08", cpi: 1, spi: 1, ev: 1, ac: 1 },
+        { month: "2026-09", cpi: 0.9, spi: 0.9, ev: 2, ac: 2 },
+        { month: "2026-09", cpi: 0.8, spi: 0.7, ev: 3, ac: 4 },
+    ]);
+    assert(points.length === 2 && points[1].cpi === 0.8, "one point per month", failures);
+
+    const curve = cumulative(sumByMonth([{ month: "2026-01", value: 10 }, { month: "2026-01", value: 5 }, { month: "2026-02", value: 5 }]));
+    assert(curve.length === 2 && curve[0].value === 15 && curve[1].value === 20, "cumulative pv", failures);
+    const shaped = sCurve(
+        [{ month: "2026-01", value: 10 }, { month: "2026-02", value: 10 }],
+        [{ month: "2026-02", ev: 8, ac: 9 }],
+        20,
+    );
+    assert(shaped.months.length === 2 && shaped.pv[1] === 20 && shaped.ev[0] === null && shaped.ev[1] === 8 && shaped.bac[0] === 20, "s curve", failures);
+
+    const tasks: EvmTask[] = [
+        { wbs: "1.2", name: "A", outsideBaseline: false, bac: 10, pv: 10, ev: 8, ac: 12, cv: -4, sv: -2, percent: 80, bacHours: 1, pvHours: 1, evHours: 1, acHours: 1 },
+        { wbs: "1.10", name: "B", outsideBaseline: false, bac: 10, pv: 10, ev: 1, ac: 20, cv: -19, sv: -9, percent: 10, bacHours: 1, pvHours: 1, evHours: 1, acHours: 1 },
+        { wbs: "9", name: "Out", outsideBaseline: true, bac: 0, pv: 0, ev: 0, ac: 50, cv: null, sv: null, percent: null, bacHours: 0, pvHours: 0, evHours: 0, acHours: 0 },
+    ];
+    const top = topDeviations(tasks, 1);
+    assert(top.length === 1 && top[0].name === "B", "top deviation", failures);
+    assert(compareWbs("1.2.2", "1.2.10") < 0, "wbs order", failures);
+    assert(exposure(50, "Alto") === 12, "exposure", failures);
+    assert(classifyStatus("Skipped", "There is no current baseline (Completed or Approved)").code === "noBaseline", "no baseline", failures);
+    assert(classifyStatus("Skipped", "A snapshot for 2026-10 already exists for this project; it was not recalculated.").code === "exists", "exists", failures);
+    assert(classifyStatus("Error", "The project has no tasks").code === "noTasks", "no tasks", failures);
+
+    const parsed = parseResultJson(JSON.stringify({
+        baseline: "BL", reportingMonth: "2026-10-01", cutoffDate: "2026-10-31",
+        bac: 100, ev: 97.09, ac: 100, bacHours: 100, acHours: 102.52, percentComplete: 97.09,
+        warnings: ["Monday-Friday is used."],
+        tasks: [
+            { wbs: "1", name: "A", bac: 100, pv: 90, ev: 97, ac: 80, cv: 17, sv: 7, percent: 50 },
+            { wbs: "", name: "(actuals without task)", bac: 0, pv: 0, ev: 0, ac: 5 },
+        ],
+    }));
+    assert(parsed?.header.percentComplete === 97.09 && parsed.header.warnings.length === 1, "parse header", failures);
+    assert(parsed?.tasks[1].outsideBaseline === true && parsed.tasks[0].outsideBaseline === false, "outside baseline", failures);
+    const parsedHours = percentHours(parsed?.header.acHours ?? null, parsed?.header.bacHours ?? null);
+    assert(pointsGap(parsedHours, parsed?.header.percentComplete ?? null) !== null
+        && Math.abs((pointsGap(parsedHours, parsed?.header.percentComplete ?? null) ?? 0) - 5.43) < 0.001, "reference gap", failures);
+    return failures;
+}

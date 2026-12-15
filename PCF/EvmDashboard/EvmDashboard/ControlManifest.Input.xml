@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="Axazure" constructor="EvmDashboard" version="0.1.2" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+    <external-service-usage enabled="false" />
+    <!-- Anchor column. Its value is not read. Bind a lookup or any other column of the project. -->
+    <type-group name="host">
+      <type>Lookup.Simple</type>
+      <type>SingleLine.Text</type>
+      <type>Multiple</type>
+      <type>Decimal</type>
+      <type>FP</type>
+      <type>Whole.None</type>
+      <type>Currency</type>
+      <type>DateAndTime.DateOnly</type>
+      <type>DateAndTime.DateAndTime</type>
+      <type>TwoOptions</type>
+      <type>OptionSet</type>
+    </type-group>
+    <property name="host" display-name-key="Host_Display" description-key="Host_Desc" of-type-group="host" usage="bound" required="true" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.46.2" />
+      <resx path="strings/EvmDashboard.1033.resx" version="1.0.0" />
+      <resx path="strings/EvmDashboard.3082.resx" version="1.0.0" />
+    </resources>
+    <feature-usage>
+      <uses-feature name="Utility" required="true" />
+      <uses-feature name="WebAPI" required="true" />
+    </feature-usage>
+  </control>
+</manifest>

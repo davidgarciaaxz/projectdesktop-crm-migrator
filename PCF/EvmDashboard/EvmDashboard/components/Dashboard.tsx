@@ -16,7 +16,7 @@ import {
     Theme,
     makeStyles,
 } from "@fluentui/react-components";
-import { calculateEvm, loadDashboard, loadLines, openSnapshotList } from "../api";
+import { calculateEvm, loadDashboard, loadLines, openSnapshot, openSnapshotList } from "../api";
 import { DEFAULT_CURRENCY, DashboardBundle, LiveResult } from "../models";
 import {
     EvmHeader,
@@ -48,6 +48,7 @@ import { KpiGrid, KpiItem } from "./KpiGrid";
 import { LineChart } from "./LineChart";
 import { Phase2Blocks } from "./Phase2";
 import { palette } from "./palette";
+import { formatGenerated, openPrintReport } from "./print";
 import { BoardTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
 
 export interface DashboardProps {
@@ -78,11 +79,12 @@ const useStyles = makeStyles({
         minHeight: "640px",
         padding: "16px",
         backgroundColor: palette.paper,
-        color: palette.ink,
-        "@media print": { backgroundColor: "#fff", padding: "0" },
+        color: palette.text,
+        "@media print": { backgroundColor: palette.card, padding: "0" },
     },
-    meta: { margin: 0, color: palette.muted, fontSize: "13px" },
+    meta: { margin: 0, color: palette.textMuted, fontSize: "13px" },
     chip: { margin: "6px 0 0", color: palette.purple, fontWeight: 700, fontSize: "13px" },
+    hint: { margin: "2px 0 0", color: palette.textMuted, fontSize: "11px" },
     bar: {
         display: "flex",
         justifyContent: "space-between",
@@ -93,13 +95,13 @@ const useStyles = makeStyles({
         padding: "10px 12px",
         backgroundColor: palette.card,
         borderRadius: "8px",
-        border: `1px solid ${palette.line}`,
+        border: `1px solid ${palette.border}`,
     },
-    baseline: { margin: 0, color: palette.navy, fontSize: "13px" },
+    baseline: { margin: 0, color: palette.text, fontSize: "13px" },
     actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
     section: { marginTop: "14px" },
     labelRow: { display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center", marginBottom: "8px" },
-    label: { margin: 0, color: palette.teal, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
+    label: { margin: 0, color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
     split: {
         display: "grid",
         gridTemplateColumns: "minmax(0, 1.25fr) minmax(280px, 0.9fr)",
@@ -107,10 +109,10 @@ const useStyles = makeStyles({
         "@media (max-width: 1100px)": { gridTemplateColumns: "1fr" },
         "@media print": { gridTemplateColumns: "minmax(0, 1.25fr) minmax(280px, 0.9fr)" },
     },
-    panel: { backgroundColor: palette.card, border: `1px solid ${palette.line}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
-    trend: { display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", color: palette.navy, fontSize: "13px" },
+    panel: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
+    trend: { display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", color: palette.text, fontSize: "13px" },
     switch: { display: "flex", gap: "4px" },
-    month: { border: `1px solid ${palette.line}`, borderRadius: "4px", padding: "6px 8px", font: "inherit" },
+    month: { border: `1px solid ${palette.border}`, borderRadius: "4px", padding: "6px 8px", font: "inherit" },
     noPrint: { "@media print": { display: "none" } },
     stack: { display: "flex", flexDirection: "column", gap: "8px" },
 });
@@ -157,6 +159,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [saveOpen, setSaveOpen] = React.useState(false);
     const [month, setMonth] = React.useState(currentMonth());
     const pendingMonth = React.useRef<string | null>(null);
+    const rootRef = React.useRef<HTMLDivElement>(null);
     const linesRef = React.useRef(lines);
     linesRef.current = lines;
     const dash = getString("Dash");
@@ -220,6 +223,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const monthLabel = React.useCallback((value: string | null) => value ? formatMonth(value, locale) : dash, [locale, dash]);
 
     const snapshot = bundle?.snapshots.find((row) => row.id === selectedId) ?? null;
+    const latestId = bundle?.snapshots[0]?.id ?? null;
+    const notLatest = mode === "snapshot" && selectedId !== null && latestId !== null && selectedId !== latestId;
     const header: EvmHeader | null = mode === "live" && live ? live.header : snapshot?.header ?? null;
     const tasks = mode === "live" && live ? live.tasks : selectedId ? lines[selectedId]?.rows ?? null : null;
     const tasksError = mode === "snapshot" && !!selectedId && lines[selectedId]?.error === true;
@@ -250,6 +255,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
     };
 
+    const printReport = (): void => {
+        const root = rootRef.current;
+        if (!root) return;
+        const projectName = shown(bundle?.projectName, dash);
+        const monthText = mode === "live" ? getString("CalculatedNow") : monthLabel(header?.reportingMonth ?? null);
+        const generated = formatGenerated(locale, new Date());
+        const opened = openPrintReport(root, {
+            title: getString("ReportTitle"),
+            windowTitle: `${projectName} - ${monthText}`,
+            details: [
+                `${getString("Project")}: ${projectName}`,
+                `${getString("Contract")}: ${shown(bundle?.contract, dash)}`,
+                monthText,
+                `${getString("ReportGenerated")}: ${generated}`,
+            ],
+            hiddenColumns: [getString("OpenSnapshot")],
+        });
+        if (!opened) setBanner({ intent: "error", text: getString("PopupBlocked") });
+    };
+
+    const taskPercent = React.useCallback((value: number | null) => {
+        if (value === null) return dash;
+        const formattedValue = percent(value);
+        return value === 0 && formattedValue === dash ? `${new Intl.NumberFormat(locale).format(0)} %` : formattedValue;
+    }, [locale, dash, percent]);
+
+    const openRecord = async (id: string): Promise<void> => {
+        const keepMonth = mode === "snapshot" ? snapshot?.header.reportingMonth ?? null : null;
+        try {
+            await openSnapshot(id);
+        } catch (reason: unknown) {
+            setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") });
+            return;
+        }
+        pendingMonth.current = keepMonth;
+        setReloadToken((value) => value + 1);
+    };
+
     const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, signed, tone) : [];
     const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone) : [];
     const previous = header ? previousByMonth(
@@ -261,23 +304,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
         month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
     }] : []));
     const curve = sCurve(bundle?.plan ?? [], chartMonths, header?.bac ?? null);
+    const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, row.header.pv] as const] : []));
+    const pvSeries = curve.months.map((month, position) => snapshotPv.get(month) ?? curve.pv[position] ?? null);
+    const noPreviousText = previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
 
     return (
-        <FluentProvider theme={theme} className={styles.page}>
+        <FluentProvider ref={rootRef} theme={theme} className={styles.page}>
             <style>{`@page { size: A4 landscape; margin: 8mm; }`}</style>
             <p className={styles.meta}>
                 {getString("Project")}: {shown(bundle?.projectName, dash)}
                 {" · "}{getString("Contract")}: {shown(bundle?.contract, dash)}
                 {" · "}{getString("ReviewDate")}: {formatDay(locale, header?.cutoffDate ?? null, dash)}
             </p>
-            <p className={styles.chip}>{mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}</p>
+            <p className={styles.chip}>
+                {mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}
+                {notLatest ? <span data-noprint className={styles.noPrint}>{" · "}<TextButton label={getString("BackToLatest")} onClick={() => setSelectedId(latestId)} /></span> : null}
+            </p>
             <div className={styles.bar}>
                 <div>
                     <p className={styles.baseline}>{getString("Baseline")}: {shown(bundle?.baselineName, dash)}</p>
                     {header && (header.acOpening ?? 0) !== 0 && header.acOpening !== null
                         ? <p className={styles.baseline}>{fill(getString("OpeningAc"), money(header.acOpening))}</p> : null}
                 </div>
-                <div className={`${styles.actions} ${styles.noPrint}`}>
+                <div data-noprint className={`${styles.actions} ${styles.noPrint}`}>
                     <Button appearance="primary" disabled={disabled || !projectId || blocked || busy !== null} onClick={() => { void run(false, currentMonth()); }}>
                         {busy === "calc" ? getString("Calculating") : getString("Calculate")}
                     </Button>
@@ -286,6 +335,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             {busy === "save" ? getString("Saving") : getString("Save")}
                         </Button>
                     </span>
+                    <Button appearance="secondary" disabled={loading || !header || busy !== null} onClick={printReport}>
+                        {getString("PrintReport")}
+                    </Button>
                 </div>
             </div>
 
@@ -293,7 +345,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
             {!loading && !blocked && !projectId ? <MessageBar intent="info"><MessageBarBody>{getString("NoProject")}</MessageBarBody></MessageBar> : null}
             {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
-            {banner ? <MessageBar intent={banner.intent}><MessageBarBody>{banner.text}</MessageBarBody></MessageBar> : null}
+            {banner ? <div data-noprint><MessageBar intent={banner.intent}><MessageBarBody>{banner.text}</MessageBarBody></MessageBar></div> : null}
             {header?.warnings.length ? <MessageBar intent="warning"><MessageBarBody>{header.warnings.join(" ")}</MessageBarBody></MessageBar> : null}
 
             {!loading && bundle && !header ? <p className={styles.baseline}>{getString("EmptySnapshots")}</p> : null}
@@ -302,7 +354,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <section className={styles.section}>
                         <div className={styles.labelRow}>
                             <h2 className={styles.label}>{getString("SectionKpi")}</h2>
-                            <div className={`${styles.switch} ${styles.noPrint}`}>
+                            <div data-noprint className={`${styles.switch} ${styles.noPrint}`}>
                                 <Button appearance={unit === "cost" ? "primary" : "secondary"} onClick={() => setUnit("cost")}>{getString("Cost")}</Button>
                                 <Button appearance={unit === "hours" ? "primary" : "secondary"} onClick={() => setUnit("hours")}>{getString("Hours")}</Button>
                             </div>
@@ -310,8 +362,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <KpiGrid items={primary} />
                         <div className={styles.trend}>
                             <span>{getString("Trend")}</span>
-                            <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendPct(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={getString("NoPrevious")} />
-                            <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendPct(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={getString("NoPrevious")} />
+                            <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendPct(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={noPreviousText} />
+                            <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendPct(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={noPreviousText} />
                         </div>
                     </section>
                     <section className={styles.section}>
@@ -322,11 +374,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
             ) : null}
 
             <section className={styles.section}>
-                <div className={styles.split}>
+                <div data-print-split className={styles.split}>
                     <div className={styles.panel}>
                         <div className={styles.labelRow}>
                             <h2 className={styles.label}>{getString("SectionVariance")}</h2>
-                            {tasks && tasks.length > 0 ? <span className={styles.noPrint}><TextButton label={detail ? getString("HideDetail") : getString("ViewDetail")} onClick={() => setDetail((value) => !value)} /></span> : null}
+                            {tasks && tasks.length > 0 ? <span data-noprint className={styles.noPrint}><TextButton label={detail ? getString("HideDetail") : getString("ViewDetail")} onClick={() => setDetail((value) => !value)} /></span> : null}
                         </div>
                         {linesLoading && mode === "snapshot" ? <Spinner size="tiny" /> : null}
                         {tasksError ? <MessageBar intent="error"><MessageBarBody>{getString("LinesError")}</MessageBarBody></MessageBar> : null}
@@ -341,12 +393,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 columns={{ wbs: getString("ColWbs"), task: getString("ColTask"), bac: getString("KpiBac"), percent: getString("ColPercent"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), cv: getString("ColCv"), sv: getString("ColSv") }}
                                 money={money}
                                 hours={hours}
-                                percent={percent}
+                                percent={taskPercent}
                             />
                         ) : null}
                     </div>
                     <div className={styles.panel}>
-                        <div className={`${styles.labelRow} ${styles.noPrint}`}>
+                        <div data-noprint className={`${styles.labelRow} ${styles.noPrint}`}>
                             <TabList selectedValue={tab} onTabSelect={(_, data) => setTab(data.value === "scurve" ? "scurve" : "trend")}>
                                 <Tab value="trend">{getString("TabTrend")}</Tab>
                                 <Tab value="scurve">{getString("TabScurve")}</Tab>
@@ -371,7 +423,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 categories={curve.months.map((item) => formatMonth(item, locale))}
                                 formatY={(value) => formatMoney(locale, currency, value, dash)}
                                 series={[
-                                    { label: getString("SeriesPv"), color: palette.teal, values: curve.pv },
+                                    { label: getString("SeriesPv"), color: palette.teal, values: pvSeries },
                                     { label: getString("SeriesEv"), color: palette.purple, values: curve.ev },
                                     { label: getString("SeriesAc"), color: palette.navy, values: curve.ac },
                                     { label: getString("SeriesBac"), color: palette.neutral, dashed: true, values: curve.bac },
@@ -385,19 +437,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {bundle && bundle.snapshots.length > 0 ? (
                 <section className={styles.section}>
                     <div className={styles.labelRow}>
-                        <h2 className={styles.label}>{getString("SectionSnapshots")}</h2>
-                        <span className={styles.noPrint}><TextButton label={getString("ViewAll")} onClick={() => { void openSnapshotList(projectId).catch((reason: unknown) => setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") })); }} /></span>
+                        <div>
+                            <h2 className={styles.label}>{getString("SectionSnapshots")}</h2>
+                            <p data-noprint className={`${styles.hint} ${styles.noPrint}`}>{getString("SnapshotsHint")}</p>
+                        </div>
+                        <span data-noprint className={styles.noPrint}><TextButton label={getString("ViewAll")} onClick={() => { void openSnapshotList(projectId).catch((reason: unknown) => setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") })); }} /></span>
                     </div>
                     <SnapshotTable
                         rows={bundle.snapshots}
                         selectedId={mode === "snapshot" ? selectedId : null}
-                        labels={{ month: getString("ColMonth"), cutoff: getString("ColCutoff"), baseline: getString("ColBaseline"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), spi: getString("KpiSpi"), cpi: getString("KpiCpi"), source: getString("ColSource") }}
+                        labels={{ month: getString("ColMonth"), cutoff: getString("ColCutoff"), baseline: getString("ColBaseline"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), spi: getString("KpiSpi"), cpi: getString("KpiCpi"), source: getString("ColSource"), open: getString("OpenSnapshot") }}
                         month={monthLabel}
                         day={(value) => formatDay(locale, value, dash)}
                         money={money}
                         index={index}
                         source={(row) => shown(row.sourceLabel, row.source === "automatic" ? getString("SourceAutomatic") : getString("SourceManual"))}
                         onSelect={(id) => { setMode("snapshot"); setSelectedId(id); setDetail(false); }}
+                        onOpen={(id) => { void openRecord(id); }}
                     />
                 </section>
             ) : null}
@@ -435,7 +491,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 function Trend({ label, value, text, none }: { label: string; value: number | null; text: (value: number | null) => string; none: string }) {
     if (value === null) return <span>{label} {none}</span>;
     const arrow = value > 0 ? "▲" : value < 0 ? "▼" : "–";
-    const color = value > 0 ? palette.green : value < 0 ? palette.red : palette.neutral;
+    const color = value > 0 ? palette.good : value < 0 ? palette.bad : palette.textMuted;
     return <span>{label} <strong style={{ color }}>{arrow} {text(value)} %</strong></span>;
 }
 
@@ -453,7 +509,7 @@ function kpiPrimary(
     const hoursPct = percentHours(header.acHours, header.bacHours);
     const deviation = eacDeviation(header.eac, header.bac);
     const margin = marginAtCompletion(contractPrice, header.eac);
-    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral" };
+    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0 };
     const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral" };
     if (unit === "hours") {
         return [
@@ -515,7 +571,7 @@ function kpiDetail(
         { label: text("KpiEvAmount"), value: money(header.ev), tone: "neutral" },
         { label: text("KpiAc"), value: money(header.ac), hint: opening, tone: "neutral" },
         { label: text("KpiEtc"), value: money(header.etc), tone: "neutral" },
-        { label: text("KpiVac"), value: money(header.vac), tone: "neutral" },
+        { label: text("KpiVac"), value: money(header.vac), tone: "neutral", negative: header.vac !== null && header.vac < 0 },
         { label: text("KpiTcpi"), value: index(header.tcpi), tone: tone("tcpi", header.tcpi) },
         hoursCard,
         reserve,
@@ -538,8 +594,8 @@ function boardRows(
     });
     const flagged = risks.filter((risk) => risk.showstopper);
     const riskRows = topRisks(risks.filter((risk) => !risk.showstopper)).map((risk) => riskLine(risk, text("TypeRisk"), text, index));
-    const blockers = flagged.map((risk) => riskLine(risk, text("TypeShowstopper"), text, index));
-    return [...deviations, ...riskRows, ...blockers];
+    const blockers = topRisks(flagged, flagged.length).map((risk) => riskLine(risk, text("TypeShowstopper"), text, index));
+    return [...blockers, ...riskRows, ...deviations];
 }
 
 function riskLine(

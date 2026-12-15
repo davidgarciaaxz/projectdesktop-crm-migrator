@@ -70,6 +70,7 @@
   <data name="PointsVsEv" xml:space="preserve"><value>{0} pts vs % EV</value></data>
   <data name="Trend" xml:space="preserve"><value>Tendencia frente al mes anterior</value></data>
   <data name="NoPrevious" xml:space="preserve"><value>Sin snapshot anterior</value></data>
+  <data name="TrendNoPreviousValue" xml:space="preserve"><value>Sin valor el mes anterior</value></data>
   <data name="ChartCpiSpi" xml:space="preserve"><value>Evolución CPI / SPI</value></data>
   <data name="ChartS" xml:space="preserve"><value>Curva S</value></data>
   <data name="TabTrend" xml:space="preserve"><value>CPI / SPI</value></data>
@@ -142,4 +143,11 @@
   <data name="Phase2Decisions" xml:space="preserve"><value>Decisiones / apoyo requerido</value></data>
   <data name="Phase2DecisionHint" xml:space="preserve"><value>Decisión o escalado necesario del comité</value></data>
   <data name="Exposure" xml:space="preserve"><value>Exposición {0}</value></data>
+  <data name="SnapshotsHint" xml:space="preserve"><value>Pulsa un mes para ver sus indicadores</value></data>
+  <data name="BackToLatest" xml:space="preserve"><value>Volver al último</value></data>
+  <data name="OpenSnapshot" xml:space="preserve"><value>Abrir</value></data>
+  <data name="PrintReport" xml:space="preserve"><value>Informe (PDF)</value></data>
+  <data name="PopupBlocked" xml:space="preserve"><value>Permite las ventanas emergentes para generar el informe</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Informe EVM del proyecto</value></data>
+  <data name="ReportGenerated" xml:space="preserve"><value>Generado</value></data>
 </root>

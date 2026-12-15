@@ -413,3 +413,12 @@ export async function openSnapshotList(projectId: string): Promise<void> {
         await navigation.navigateTo({ pageType: "entitylist", entityName: "axz_evmsnapshot" }, { target: 2, position: 1, width: { value: 80, unit: "%" }, height: { value: 80, unit: "%" } });
     }
 }
+
+export async function openSnapshot(snapshotId: string): Promise<void> {
+    const navigation = (globalThis as unknown as XrmHost).Xrm?.Navigation;
+    if (!navigation?.navigateTo) throw new Error("Navigation is not available");
+    await navigation.navigateTo(
+        { pageType: "entityrecord", entityName: "axz_evmsnapshot", entityId: snapshotId },
+        { target: 2, position: 1, width: { value: 80, unit: "%" }, height: { value: 80, unit: "%" } },
+    );
+}

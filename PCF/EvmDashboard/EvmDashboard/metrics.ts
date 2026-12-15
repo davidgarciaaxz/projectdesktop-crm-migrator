@@ -247,6 +247,11 @@ export function taskSv(task: EvmTask): number | null {
     return task.ev - task.pv;
 }
 
+export function taskCvHours(task: EvmTask): number | null {
+    if (task.evHours === null || task.acHours === null) return null;
+    return task.evHours - task.acHours;
+}
+
 export function taskSvHours(task: EvmTask): number | null {
     if (task.evHours === null || task.pvHours === null) return null;
     return task.evHours - task.pvHours;

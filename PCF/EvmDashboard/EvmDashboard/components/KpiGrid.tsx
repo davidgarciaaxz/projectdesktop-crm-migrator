@@ -8,6 +8,7 @@ export interface KpiItem {
     value: string;
     hint?: string;
     tone: Rag;
+    negative?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -25,38 +26,30 @@ const useStyles = makeStyles({
     },
     card: {
         backgroundColor: palette.card,
-        borderTopWidth: "3px",
-        borderTopStyle: "solid",
-        borderRightWidth: "1px",
-        borderRightStyle: "solid",
-        borderBottomWidth: "1px",
-        borderBottomStyle: "solid",
-        borderLeftWidth: "1px",
-        borderLeftStyle: "solid",
-        borderRightColor: palette.line,
-        borderBottomColor: palette.line,
-        borderLeftColor: palette.line,
+        border: `1px solid ${palette.border}`,
+        borderLeftWidth: "4px",
         borderRadius: "8px",
         padding: "8px 10px 10px",
         minWidth: 0,
     },
     label: {
         margin: 0,
-        color: palette.muted,
+        color: palette.textMuted,
         fontSize: "11px",
-        fontWeight: 700,
+        fontWeight: 600,
         letterSpacing: "0.04em",
         textTransform: "uppercase",
     },
     value: {
         margin: "4px 0 0",
+        color: palette.text,
         fontSize: "20px",
-        fontWeight: 700,
+        fontWeight: 600,
         lineHeight: "1.2",
     },
     hint: {
         margin: "4px 0 0",
-        color: palette.muted,
+        color: palette.textMuted,
         fontSize: "11px",
         lineHeight: "1.3",
     },
@@ -66,13 +59,16 @@ export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean }> = ({ item
     const styles = useStyles();
     return (
         <div className={detail ? styles.detail : styles.grid}>
-            {items.map((item) => (
-                <article key={item.label} className={styles.card} style={{ borderTopColor: toneColor(item.tone) }}>
-                    <p className={styles.label}>{item.label}</p>
-                    <p className={styles.value} style={{ color: toneColor(item.tone) }}>{item.value}</p>
-                    {item.hint ? <p className={styles.hint}>{item.hint}</p> : null}
-                </article>
-            ))}
+            {items.map((item) => {
+                const valueColor = item.tone !== "neutral" ? toneColor(item.tone) : item.negative ? palette.bad : undefined;
+                return (
+                    <article key={item.label} className={styles.card} style={{ borderLeftColor: toneColor(item.tone) }}>
+                        <p className={styles.label}>{item.label}</p>
+                        <p className={styles.value} style={valueColor ? { color: valueColor } : undefined}>{item.value}</p>
+                        {item.hint ? <p className={styles.hint}>{item.hint}</p> : null}
+                    </article>
+                );
+            })}
         </div>
     );
 };

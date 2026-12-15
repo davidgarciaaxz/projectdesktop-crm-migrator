@@ -1,41 +1,66 @@
 import * as React from "react";
-import { makeStyles } from "@fluentui/react-components";
-import { EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskSv, taskSvHours } from "../metrics";
+import { makeStyles, tokens } from "@fluentui/react-components";
+import { EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
 import { palette } from "./palette";
 
 const useStyles = makeStyles({
     wrap: { width: "100%", overflowX: "auto" },
-    table: { width: "100%", borderCollapse: "collapse", fontSize: "12px" },
-    head: { backgroundColor: palette.navy, color: "#fff", textAlign: "left" },
-    th: { padding: "7px 8px", fontWeight: 600, whiteSpace: "nowrap" },
-    td: { padding: "6px 8px", borderBottomWidth: "1px", borderBottomStyle: "solid", borderBottomColor: palette.line, verticalAlign: "top" },
+    table: { width: "100%", borderCollapse: "collapse", fontSize: "12px", tableLayout: "auto" },
+    head: { backgroundColor: palette.headerBg, color: palette.text },
+    th: {
+        padding: "7px 8px",
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+        textAlign: "left",
+        borderBottom: `1px solid ${palette.border}`,
+    },
+    thNum: { textAlign: "right" },
+    fit: { width: "1%", whiteSpace: "nowrap" },
+    td: { padding: "6px 8px", borderBottomWidth: "1px", borderBottomStyle: "solid", borderBottomColor: palette.border, verticalAlign: "top" },
+    negative: { color: palette.bad },
     num: { textAlign: "right", whiteSpace: "nowrap" },
-    row: { cursor: "pointer" },
-    selected: { backgroundColor: palette.soft },
-    empty: { color: palette.muted, fontSize: "13px", margin: "8px 0" },
-    title: { margin: "12px 0 6px", color: palette.navy, fontSize: "13px", fontWeight: 700 },
-    link: { background: "none", border: "none", color: palette.teal, cursor: "pointer", fontWeight: 700, padding: 0 },
+    row: { cursor: "pointer", ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover } },
+    selected: { backgroundColor: palette.soft, ":hover": { backgroundColor: palette.soft } },
+    selectedFirst: { boxShadow: `inset 3px 0 0 ${palette.teal}` },
+    empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
+    title: {
+        margin: "12px 0 6px",
+        color: palette.tealText,
+        fontSize: "11px",
+        fontWeight: 700,
+        letterSpacing: "0.06em",
+        textTransform: "uppercase",
+    },
+    link: { background: "none", border: "none", color: palette.tealText, cursor: "pointer", fontWeight: 700, padding: 0 },
 });
 
 interface Column {
     key: string;
     label: string;
     numeric?: boolean;
+    fit?: boolean;
 }
 
-function Grid({ columns, rows }: { columns: Column[]; rows: string[][] }): JSX.Element {
+function Grid({ columns, rows, negative }: { columns: Column[]; rows: string[][]; negative?: boolean[][] }): JSX.Element {
     const styles = useStyles();
+    const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
+    const cellClass = (column: Column): string => [styles.td, column.numeric ? styles.num : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
     return (
         <div className={styles.wrap}>
             <table className={styles.table}>
                 <thead className={styles.head}>
-                    <tr>{columns.map((column) => <th key={column.key} className={styles.th}>{column.label}</th>)}</tr>
+                    <tr>{columns.map((column) => <th key={column.key} className={headClass(column)}>{column.label}</th>)}</tr>
                 </thead>
                 <tbody>
                     {rows.map((row, index) => (
                         <tr key={index}>
                             {row.map((cell, cellIndex) => (
-                                <td key={columns[cellIndex].key} className={columns[cellIndex].numeric ? `${styles.td} ${styles.num}` : styles.td}>{cell}</td>
+                                <td
+                                    key={columns[cellIndex].key}
+                                    className={negative?.[index]?.[cellIndex] ? `${cellClass(columns[cellIndex])} ${styles.negative}` : cellClass(columns[cellIndex])}
+                                >
+                                    {cell}
+                                </td>
                             ))}
                         </tr>
                     ))}
@@ -48,50 +73,75 @@ function Grid({ columns, rows }: { columns: Column[]; rows: string[][] }): JSX.E
 export const BoardTable: React.FC<{ rows: string[][]; columns: string[]; empty: string }> = ({ rows, columns, empty }) => {
     const styles = useStyles();
     if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
-    return <Grid columns={columns.map((label, index) => ({ key: label, label, numeric: index === 2 }))} rows={rows} />;
+    return <Grid columns={columns.map((label, index) => ({ key: label, label, numeric: index === 2, fit: index === 0 || index === 4 }))} rows={rows} />;
 };
 
 interface SnapshotTableProps {
     rows: SnapshotHeader[];
     selectedId: string | null;
-    labels: { month: string; cutoff: string; baseline: string; pv: string; ev: string; ac: string; spi: string; cpi: string; source: string };
+    labels: { month: string; cutoff: string; baseline: string; pv: string; ev: string; ac: string; spi: string; cpi: string; source: string; open: string };
     month: (value: string | null) => string;
     day: (value: string | null) => string;
     money: (value: number | null) => string;
     index: (value: number | null) => string;
     source: (row: SnapshotHeader) => string;
     onSelect: (id: string) => void;
+    onOpen: (id: string) => void;
 }
 
-export const SnapshotTable: React.FC<SnapshotTableProps> = ({ rows, selectedId, labels, month, day, money, index, source, onSelect }) => {
+export const SnapshotTable: React.FC<SnapshotTableProps> = ({ rows, selectedId, labels, month, day, money, index, source, onSelect, onOpen }) => {
     const styles = useStyles();
-    const columns = [labels.month, labels.cutoff, labels.baseline, labels.pv, labels.ev, labels.ac, labels.spi, labels.cpi, labels.source];
+    const columns: Column[] = [
+        { key: "month", label: labels.month, fit: true },
+        { key: "cutoff", label: labels.cutoff, fit: true },
+        { key: "baseline", label: labels.baseline },
+        { key: "pv", label: labels.pv, numeric: true },
+        { key: "ev", label: labels.ev, numeric: true },
+        { key: "ac", label: labels.ac, numeric: true },
+        { key: "spi", label: labels.spi, numeric: true },
+        { key: "cpi", label: labels.cpi, numeric: true },
+        { key: "source", label: labels.source, fit: true },
+        { key: "open", label: "", fit: true },
+    ];
+    const fit = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
     return (
         <div className={styles.wrap}>
             <table className={styles.table}>
                 <thead className={styles.head}>
-                    <tr>{columns.map((label) => <th key={label} className={styles.th}>{label}</th>)}</tr>
+                    <tr>{columns.map((column) => <th key={column.key} className={fit(column)}>{column.label}</th>)}</tr>
                 </thead>
                 <tbody>
-                    {rows.map((row) => (
-                        <tr
-                            key={row.id}
-                            className={row.id === selectedId ? `${styles.row} ${styles.selected}` : styles.row}
-                            onClick={() => onSelect(row.id)}
-                            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(row.id); } }}
-                            tabIndex={0}
-                        >
-                            <td className={styles.td}>{month(row.header.reportingMonth)}</td>
-                            <td className={styles.td}>{day(row.header.cutoffDate)}</td>
-                            <td className={styles.td}>{row.header.baselineName || "—"}</td>
-                            <td className={`${styles.td} ${styles.num}`}>{money(row.header.pv)}</td>
-                            <td className={`${styles.td} ${styles.num}`}>{money(row.header.ev)}</td>
-                            <td className={`${styles.td} ${styles.num}`}>{money(row.header.ac)}</td>
-                            <td className={`${styles.td} ${styles.num}`}>{index(row.header.spi)}</td>
-                            <td className={`${styles.td} ${styles.num}`}>{index(row.header.cpi)}</td>
-                            <td className={styles.td}>{source(row)}</td>
-                        </tr>
-                    ))}
+                    {rows.map((row) => {
+                        const selected = row.id === selectedId;
+                        const first = selected ? `${styles.td} ${styles.fit} ${styles.selectedFirst}` : `${styles.td} ${styles.fit}`;
+                        const numeric = `${styles.td} ${styles.num} ${styles.fit}`;
+                        const text = `${styles.td} ${styles.fit}`;
+                        return (
+                            <tr
+                                key={row.id}
+                                className={selected ? `${styles.row} ${styles.selected}` : styles.row}
+                                onClick={() => onSelect(row.id)}
+                                onKeyDown={(event) => {
+                                    if (event.target !== event.currentTarget) return;
+                                    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(row.id); }
+                                }}
+                                tabIndex={0}
+                            >
+                                <td className={first}>{month(row.header.reportingMonth)}</td>
+                                <td className={text}>{day(row.header.cutoffDate)}</td>
+                                <td className={styles.td}>{row.header.baselineName || "—"}</td>
+                                <td className={numeric}>{money(row.header.pv)}</td>
+                                <td className={numeric}>{money(row.header.ev)}</td>
+                                <td className={numeric}>{money(row.header.ac)}</td>
+                                <td className={numeric}>{index(row.header.spi)}</td>
+                                <td className={numeric}>{index(row.header.cpi)}</td>
+                                <td className={text}>{source(row)}</td>
+                                <td className={text}>
+                                    <button type="button" className={styles.link} onClick={(event) => { event.stopPropagation(); onOpen(row.id); }}>{labels.open}</button>
+                                </td>
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
@@ -117,15 +167,20 @@ export const TaskDetail: React.FC<TaskDetailProps> = ({ tasks, unit, title, outs
     const outside = tasks.filter((task) => task.outsideBaseline);
     const outsideTotal = outside.reduce((sum, task) => sum + (task.ac ?? 0), 0);
     const headers = unit === "hours"
-        ? [columns.wbs, columns.task, columns.bac, columns.percent, columns.pv, columns.ev, columns.ac, columns.sv]
+        ? [columns.wbs, columns.task, columns.bac, columns.percent, columns.pv, columns.ev, columns.ac, columns.cv, columns.sv]
         : [columns.wbs, columns.task, columns.bac, columns.percent, columns.pv, columns.ev, columns.ac, columns.cv, columns.sv];
+    const negatives = ordered.map((task) => {
+        const cv = unit === "hours" ? taskCvHours(task) : taskCv(task);
+        const sv = unit === "hours" ? taskSvHours(task) : taskSv(task);
+        return [false, false, false, false, false, false, false, cv !== null && cv < 0, sv !== null && sv < 0];
+    });
     const body = ordered.map((task) => unit === "hours"
-        ? [task.wbs || "—", task.name || "—", amount(task.bacHours), percent(task.percent), amount(task.pvHours), amount(task.evHours), amount(task.acHours), hours(taskSvHours(task))]
+        ? [task.wbs || "—", task.name || "—", amount(task.bacHours), percent(task.percent), amount(task.pvHours), amount(task.evHours), amount(task.acHours), hours(taskCvHours(task)), hours(taskSvHours(task))]
         : [task.wbs || "—", task.name || "—", amount(task.bac), percent(task.percent), amount(task.pv), amount(task.ev), amount(task.ac), money(taskCv(task)), money(taskSv(task))]);
     return (
         <div>
             <h3 className={styles.title}>{title}</h3>
-            {body.length === 0 ? <p className={styles.empty}>—</p> : <Grid columns={headers.map((label) => ({ key: label, label, numeric: label !== columns.wbs && label !== columns.task }))} rows={body} />}
+            {body.length === 0 ? <p className={styles.empty}>—</p> : <Grid columns={headers.map((label) => ({ key: label, label, numeric: label !== columns.wbs && label !== columns.task, fit: label === columns.wbs }))} rows={body} negative={negatives} />}
             <h3 className={styles.title}>{outsideTitle}</h3>
             {outside.length === 0 ? <p className={styles.empty}>{outsideNone}</p> : (
                 <Grid

@@ -32,7 +32,7 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
 
     const width = 640;
     const height = 220;
-    const pad = { left: 52, right: 12, top: 12, bottom: 32 };
+    const pad = { left: 76, right: 16, top: 22, bottom: 32 };
     const low = Math.min(...values);
     const high = Math.max(...values);
     const padValue = low === high ? (Math.abs(low) * 0.1 || 1) : 0;
@@ -55,7 +55,7 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                     </g>
                 ))}
                 {series.map((item) => {
-                    const dots: { x: number; y: number }[] = [];
+                    const dots: { x: number; y: number; value: number }[] = [];
                     let open = false;
                     const commands: string[] = [];
                     item.values.forEach((value, index) => {
@@ -64,18 +64,29 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                         const y = yAt(value);
                         commands.push(`${open ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`);
                         open = true;
-                        dots.push({ x, y });
+                        dots.push({ x, y, value });
                     });
+                    const single = dots.length === 1 ? dots[0] : null;
                     return (
                         <g key={item.label}>
                             {commands.length > 0 ? <path d={commands.join(" ")} fill="none" stroke={item.color} strokeWidth="2" strokeDasharray={item.dashed ? "5 4" : undefined} /> : null}
                             {dots.map((dot) => <circle key={`${item.label}-${dot.x}`} cx={dot.x} cy={dot.y} r="3.5" fill={item.color} />)}
+                            {single ? (
+                                <text x={single.x} y={single.y - 8} textAnchor={single.x > width - pad.right - 40 ? "end" : "middle"} fontSize="10" fill={item.color}>
+                                    {formatY(single.value)}
+                                </text>
+                            ) : null}
                         </g>
                     );
                 })}
-                {categories.map((category, index) => index % step === 0 || index === categories.length - 1 ? (
-                    <text key={category} x={xAt(index)} y={height - 8} textAnchor="middle" fontSize="10" fill={palette.muted}>{category}</text>
-                ) : null)}
+                {categories.map((category, index) => {
+                    const last = categories.length - 1;
+                    const visible = index === last || (index % step === 0 && last - index >= step);
+                    if (!visible) return null;
+                    return (
+                        <text key={`${category}-${index}`} x={xAt(index)} y={height - 8} textAnchor={index === last && last > 0 ? "end" : "middle"} fontSize="10" fill={palette.muted}>{category}</text>
+                    );
+                })}
             </svg>
             <div className={styles.legend}>
                 {series.map((item) => (

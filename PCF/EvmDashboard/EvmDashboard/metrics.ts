@@ -209,9 +209,9 @@ export function metricKey(label: string): MetricKey | null {
 
 export function higherIsBetter(metric: MetricKey, directionLabel: string): boolean {
     const value = fold(directionLabel);
-    if (/(lower|menor|below|inferior)/.test(value)) return false;
-    if (/(higher|mayor|above|superior)/.test(value)) return true;
-    return metric !== "eac";
+    if (value.includes("lower is worse") || value.includes("menor es peor")) return true;
+    if (value.includes("higher is worse") || value.includes("mayor es peor")) return false;
+    return metric !== "tcpi" && metric !== "eac" && metric !== "hours";
 }
 
 export function indexThresholds(rows: ThresholdInput[]): Partial<Record<MetricKey, ThresholdRule>> {
@@ -492,10 +492,17 @@ export function selfCheck(): string[] {
     assert(rag(1, undefined) === "neutral" && rag(null, better) === "neutral", "rag neutral", failures);
 
     const rules = indexThresholds([
-        { name: "CPI", metricLabel: "CPI", directionLabel: "Higher is better", amber: 0.95, red: 0.9 },
+        { name: "CPI", metricLabel: "CPI", directionLabel: "Lower is worse", amber: 0.95, red: 0.9 },
+        { name: "TCPI", metricLabel: "TCPI", directionLabel: "Higher is worse", amber: 1.05, red: 1.1 },
         { name: "EAC", metricLabel: "EAC deviation", directionLabel: "", amber: 5, red: 10 },
     ]);
     assert(rules.cpi?.higherIsBetter === true && rules.eac?.higherIsBetter === false, "threshold direction", failures);
+    assert(rules.tcpi?.higherIsBetter === false, "tcpi direction", failures);
+    assert(rag(1.01, rules.cpi) === "green" && rag(0.48, rules.cpi) === "red" && rag(0.92, rules.cpi) === "amber", "cpi rag", failures);
+    assert(rag(0.78, rules.tcpi) === "green" && rag(1.07, rules.tcpi) === "amber" && rag(1.2, rules.tcpi) === "red", "tcpi rag", failures);
+    const spanish = indexThresholds([{ name: "CPI", metricLabel: "CPI", directionLabel: "Menor es peor", amber: 0.95, red: 0.9 }]);
+    assert(rag(1.01, spanish.cpi) === "green", "cpi spanish label", failures);
+    assert(rag(0.97, ruleFor(rules, "cpiHours")) === "green", "cpiHours falls back to cpi", failures);
     assert(indexThresholds([]).cpi === undefined, "no thresholds", failures);
 
     const previous = previousByMonth([{ month: "2026-08" }, { month: "2026-09" }, { month: "2026-10" }], "2026-10");

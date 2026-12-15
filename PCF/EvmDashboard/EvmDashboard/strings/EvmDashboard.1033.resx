@@ -42,6 +42,9 @@
   <data name="SnapshotOf" xml:space="preserve"><value>Snapshot of {0}</value></data>
   <data name="Cost" xml:space="preserve"><value>Cost</value></data>
   <data name="Hours" xml:space="preserve"><value>Hours</value></data>
+  <data name="ZoomAll" xml:space="preserve"><value>All</value></data>
+  <data name="Zoom1y" xml:space="preserve"><value>±1 year</value></data>
+  <data name="Zoom6m" xml:space="preserve"><value>±6 months</value></data>
   <data name="SectionKpi" xml:space="preserve"><value>Key indicators</value></data>
   <data name="SectionDetail" xml:space="preserve"><value>Detail</value></data>
   <data name="SectionVariance" xml:space="preserve"><value>Main variances and risks</value></data>

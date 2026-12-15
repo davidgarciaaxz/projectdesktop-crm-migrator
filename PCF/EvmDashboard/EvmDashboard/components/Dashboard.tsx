@@ -113,6 +113,7 @@ const useStyles = makeStyles({
     panel: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
     trend: { display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", color: palette.text, fontSize: "13px" },
     switch: { display: "flex", gap: "4px" },
+    zoomRow: { display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" },
     month: { border: `1px solid ${palette.border}`, borderRadius: "4px", padding: "6px 8px", font: "inherit" },
     noPrint: { "@media print": { display: "none" } },
     stack: { display: "flex", flexDirection: "column", gap: "8px" },
@@ -151,6 +152,21 @@ const HELP_ROWS: [string, string][] = [
 
 function helpText(text: (key: string) => string, key: string, hoursMode = false): string {
     return hoursMode ? `${text(key)}${text("HelpHoursSuffix")}` : text(key);
+}
+
+type ZoomMode = "all" | "1y" | "6m";
+
+const ZOOM_OPTIONS: { value: ZoomMode; label: string; months: number }[] = [
+    { value: "all", label: "ZoomAll", months: 0 },
+    { value: "1y", label: "Zoom1y", months: 12 },
+    { value: "6m", label: "Zoom6m", months: 6 },
+];
+
+const ZOOM_MIN_SPAN_MONTHS = 24;
+
+function monthNumber(value: string | null | undefined): number | null {
+    const match = /^(\d{4})-(\d{2})/.exec(value ?? "");
+    return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null;
 }
 
 function shown(value: string | null | undefined, fallback: string): string {
@@ -194,6 +210,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [linesLoading, setLinesLoading] = React.useState(false);
     const [unit, setUnit] = React.useState<UnitMode>("cost");
     const [tab, setTab] = React.useState<"trend" | "scurve">("trend");
+    const [zoom, setZoom] = React.useState<ZoomMode>("all");
     const [detail, setDetail] = React.useState(false);
     const [banner, setBanner] = React.useState<Banner | null>(null);
     const [busy, setBusy] = React.useState<"calc" | "save" | null>(null);
@@ -358,7 +375,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, unit === "hours" ? row.header.pvHours : row.header.pv] as const] : []));
     const hasPlan = (bundle?.plan.length ?? 0) > 0;
     const pvSeries = hasPlan ? curve.pv : curve.months.map((month) => snapshotPv.get(month) ?? null);
-    const cutoffIndex = header?.reportingMonth ? curve.months.indexOf(header.reportingMonth) : -1;
+    const monthNumbers = curve.months.map((item) => monthNumber(item));
+    const firstMonth = monthNumbers.length > 0 ? monthNumbers[0] : null;
+    const lastMonth = monthNumbers.length > 0 ? monthNumbers[monthNumbers.length - 1] : null;
+    const showZoom = firstMonth !== null && lastMonth !== null && lastMonth - firstMonth > ZOOM_MIN_SPAN_MONTHS;
+    const zoomMonths = ZOOM_OPTIONS.find((option) => option.value === zoom)?.months ?? 0;
+    const cutoffMonth = monthNumber(header?.cutoffDate) ?? monthNumber(header?.reportingMonth);
+    const windowKeep = monthNumbers.map((value) => value !== null && cutoffMonth !== null && value >= cutoffMonth - zoomMonths && value <= cutoffMonth + zoomMonths);
+    const zoomActive = showZoom && zoomMonths > 0 && cutoffMonth !== null && windowKeep.some(Boolean);
+    const inZoom = <T,>(items: T[]): T[] => (zoomActive ? items.filter((_, position) => windowKeep[position]) : items);
+    const visibleMonths = inZoom(curve.months);
+    const cutoffIndex = header?.reportingMonth ? visibleMonths.indexOf(header.reportingMonth) : -1;
     const cutoffValue = (hoursValue: number | null | undefined, costValue: number | null | undefined): string | undefined => (
         header ? (unit === "hours" ? hours(hoursValue ?? null) : money(costValue ?? null)) : undefined
     );
@@ -472,7 +499,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 <Tab value="scurve">{getString("TabScurve")}</Tab>
                             </TabList>
                         </div>
-                        <h2 className={styles.label}>{tab === "scurve" ? getString("ChartS") : getString("ChartCpiSpi")}</h2>
+                        <div className={styles.zoomRow}>
+                            <h2 className={styles.label}>{tab === "scurve" ? getString("ChartS") : getString("ChartCpiSpi")}</h2>
+                            {tab === "scurve" && showZoom ? (
+                                <div data-noprint className={`${styles.switch} ${styles.noPrint}`}>
+                                    {ZOOM_OPTIONS.map((option) => (
+                                        <Button key={option.value} size="small" appearance={zoom === option.value ? "primary" : "secondary"} onClick={() => setZoom(option.value)}>
+                                            {getString(option.label)}
+                                        </Button>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
                         {tab === "trend" ? (
                             <LineChart
                                 label={getString("ChartCpiSpi")}
@@ -502,17 +540,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <LineChart
                                 label={getString("ChartS")}
                                 empty={getString("NoChart")}
-                                categories={curve.months.map((item) => formatMonth(item, locale))}
+                                categories={visibleMonths.map((item) => formatMonth(item, locale))}
                                 formatY={(value) => (unit === "hours" ? hours(value) : money(value))}
                                 minZero
                                 hoverTooltip
                                 hidePointLabels
                                 cutoff={cutoffIndex >= 0 ? { index: cutoffIndex, label: `${getString("CutoffShort")} ${formatDay(locale, header?.cutoffDate ?? null, dash)}` } : undefined}
                                 series={[
-                                    { label: getString("SeriesPv"), color: palette.teal, showDots: false, legendValue: cutoffValue(header?.pvHours, header?.pv), values: pvSeries },
-                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", markerLastOnly: true, legendValue: cutoffValue(header?.evHours, header?.ev), values: curve.ev },
-                                    { label: getString("SeriesAc"), color: palette.navy, marker: "circle", markerLastOnly: true, labelBelowOnOverlap: true, legendValue: cutoffValue(header?.acHours, header?.ac), values: curve.ac },
-                                    { label: getString("SeriesBac"), color: palette.neutral, showDots: false, dashed: true, legendValue: cutoffValue(header?.bacHours, header?.bac), values: curve.bac },
+                                    { label: getString("SeriesPv"), color: palette.teal, showDots: false, legendValue: cutoffValue(header?.pvHours, header?.pv), values: inZoom(pvSeries) },
+                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", markerLastOnly: true, legendValue: cutoffValue(header?.evHours, header?.ev), values: inZoom(curve.ev) },
+                                    { label: getString("SeriesAc"), color: palette.navy, marker: "circle", markerLastOnly: true, labelBelowOnOverlap: true, legendValue: cutoffValue(header?.acHours, header?.ac), values: inZoom(curve.ac) },
+                                    { label: getString("SeriesBac"), color: palette.neutral, showDots: false, dashed: true, legendValue: cutoffValue(header?.bacHours, header?.bac), values: inZoom(curve.bac) },
                                 ]}
                             />
                         )}

@@ -10,6 +10,8 @@ export interface ChartSeries {
     showDots?: boolean;
     /** Point shape; when set the point is 50% larger than the default. */
     marker?: "circle" | "diamond";
+    /** With a marker, draws it only on the last point of the series (the line is drawn as usual). */
+    markerLastOnly?: boolean;
     /** When set, the legend shows "<label> <legendValue>" with the value in bold. */
     legendValue?: string;
     /** When this series' single-point label would overlap another series' label, it is drawn below the point. */
@@ -29,6 +31,12 @@ interface LineChartProps {
     hidePointLabels?: boolean;
     /** Vertical dashed line at the given category index, with a text at its top right. */
     cutoff?: { index: number; label: string };
+    /** The vertical axis always includes this lower value (widened if the data go beyond it; data are never clipped). */
+    yMin?: number;
+    /** The vertical axis always includes this upper value (widened if the data go beyond it; data are never clipped). */
+    yMax?: number;
+    /** Thin dashed horizontal line at the given value, with an optional small label at its right end. */
+    refLine?: { value: number; label?: string };
 }
 
 const useStyles = makeStyles({
@@ -39,7 +47,7 @@ const useStyles = makeStyles({
     swatch: { width: "16px", height: "3px", borderRadius: "2px" },
 });
 
-export const LineChart: React.FC<LineChartProps> = ({ categories, series, formatY, minZero, empty, label, hidePointLabels, cutoff }) => {
+export const LineChart: React.FC<LineChartProps> = ({ categories, series, formatY, minZero, empty, label, hidePointLabels, cutoff, yMin, yMax, refLine }) => {
     const styles = useStyles();
     const values = series.flatMap((item) => item.values.filter((value): value is number => value !== null && Number.isFinite(value)));
     if (categories.length === 0 || values.length === 0) return <p className={styles.empty}>{empty}</p>;
@@ -50,8 +58,10 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
     const low = Math.min(...values);
     const high = Math.max(...values);
     const padValue = low === high ? (Math.abs(low) * 0.1 || 1) : 0;
-    const min = minZero ? Math.min(0, low - padValue) : low - padValue;
-    const max = high + padValue;
+    const baseMin = minZero ? Math.min(0, low - padValue) : low - padValue;
+    const min = yMin !== undefined && Number.isFinite(yMin) ? Math.min(baseMin, yMin) : baseMin;
+    const baseMax = high + padValue;
+    const max = yMax !== undefined && Number.isFinite(yMax) ? Math.max(baseMax, yMax) : baseMax;
     const span = max - min || 1;
     const innerW = width - pad.left - pad.right;
     const innerH = height - pad.top - pad.bottom;
@@ -63,6 +73,10 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
         const found = item.values.flatMap((value, index) => (value !== null && Number.isFinite(value) ? [{ x: xAt(index), y: yAt(value) }] : []));
         return found.length === 1 ? found[0] : null;
     });
+
+    const tickSets = [[min, min + span / 2, max], [min, max]];
+    const ticks = tickSets.find((set) => new Set(set.map((tick) => formatY(tick))).size === set.length) ?? [max];
+    const refY = refLine && Number.isFinite(refLine.value) && refLine.value >= min && refLine.value <= max ? yAt(refLine.value) : null;
 
     const cutoffX = cutoff && Number.isInteger(cutoff.index) && cutoff.index >= 0 && cutoff.index < categories.length ? xAt(cutoff.index) : null;
 
@@ -88,18 +102,26 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
     return (
         <div>
             <svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-                {[min, min + span / 2, max].map((tick) => (
+                {ticks.map((tick) => (
                     <g key={tick}>
                         <line x1={pad.left} x2={width - pad.right} y1={yAt(tick)} y2={yAt(tick)} stroke={palette.line} />
                         <text x={pad.left - 6} y={yAt(tick) + 4} textAnchor="end" fontSize="10" fill={palette.muted}>{formatY(tick)}</text>
                     </g>
                 ))}
+                {refY === null || !refLine ? null : (
+                    <g>
+                        <line x1={pad.left} x2={width - pad.right} y1={refY} y2={refY} stroke={palette.neutral} strokeWidth="1" strokeDasharray="4 3" />
+                        {refLine.label ? (
+                            <text x={width - pad.right - 2} y={refY - 3} textAnchor="end" fontSize="9" fill={palette.neutral}>{refLine.label}</text>
+                        ) : null}
+                    </g>
+                )}
                 {prepared.map(({ item, dots, commands }) => (
                     <g key={item.label}>
                         {commands.length > 0 ? (
                             <path d={commands.join(" ")} fill="none" stroke={item.color} strokeWidth={item.dashed ? 1.5 : 2} strokeDasharray={item.dashed ? "6 4" : undefined} />
                         ) : null}
-                        {item.showDots === false ? null : dots.map((dot) => {
+                        {item.showDots === false ? null : (item.marker && item.markerLastOnly ? dots.slice(-1) : dots).map((dot) => {
                             const radius = item.marker ? 5.25 : 3.5;
                             if (item.marker === "diamond") {
                                 const points = `${dot.x},${dot.y - radius} ${dot.x + radius},${dot.y} ${dot.x},${dot.y + radius} ${dot.x - radius},${dot.y}`;

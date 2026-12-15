@@ -361,7 +361,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const cutoffValue = (hoursValue: number | null | undefined, costValue: number | null | undefined): string | undefined => (
         header ? (unit === "hours" ? hours(hoursValue ?? null) : money(costValue ?? null)) : undefined
     );
-    const noPreviousText = previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
+    const headerByMonth = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, row.header] as const] : []));
+    const trendValue = (month: string, key: "cpi" | "spi"): number | null => {
+        const source = headerByMonth.get(month);
+        if (!source) return null;
+        const value = unit === "hours" ? (key === "cpi" ? source.cpiHours : source.spiHours) : source[key];
+        return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
+    };
+    const noPreviousText =previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
 
     return (
         <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
@@ -471,9 +478,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 empty={getString("NoChart")}
                                 categories={chartMonths.map((point) => formatMonth(point.month, locale))}
                                 formatY={(value) => formatNumber(locale, value, 2, dash)}
+                                yMin={0.8}
+                                yMax={1.2}
+                                refLine={{ value: 1 }}
+                                hidePointLabels
                                 series={[
-                                    { label: getString("KpiCpi"), color: palette.teal, values: chartMonths.map((point) => point.cpi) },
-                                    { label: getString("KpiSpi"), color: palette.purple, values: chartMonths.map((point) => point.spi) },
+                                    {
+                                        label: unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi"),
+                                        color: palette.teal,
+                                        legendValue: unit === "hours" ? index(header?.cpiHours ?? null) : index(header?.cpi ?? null),
+                                        values: chartMonths.map((point) => trendValue(point.month, "cpi")),
+                                    },
+                                    {
+                                        label: unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi"),
+                                        color: palette.purple,
+                                        legendValue: unit === "hours" ? index(header?.spiHours ?? null) : index(header?.spi ?? null),
+                                        values: chartMonths.map((point) => trendValue(point.month, "spi")),
+                                    },
                                 ]}
                             />
                         ) : (
@@ -487,8 +508,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 cutoff={cutoffIndex >= 0 ? { index: cutoffIndex, label: `${getString("CutoffShort")} ${formatDay(locale, header?.cutoffDate ?? null, dash)}` } : undefined}
                                 series={[
                                     { label: getString("SeriesPv"), color: palette.teal, showDots: false, legendValue: cutoffValue(header?.pvHours, header?.pv), values: pvSeries },
-                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", legendValue: cutoffValue(header?.evHours, header?.ev), values: curve.ev },
-                                    { label: getString("SeriesAc"), color: palette.navy, marker: "circle", labelBelowOnOverlap: true, legendValue: cutoffValue(header?.acHours, header?.ac), values: curve.ac },
+                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", markerLastOnly: true, legendValue: cutoffValue(header?.evHours, header?.ev), values: curve.ev },
+                                    { label: getString("SeriesAc"), color: palette.navy, marker: "circle", markerLastOnly: true, labelBelowOnOverlap: true, legendValue: cutoffValue(header?.acHours, header?.ac), values: curve.ac },
                                     { label: getString("SeriesBac"), color: palette.neutral, showDots: false, dashed: true, legendValue: cutoffValue(header?.bacHours, header?.bac), values: curve.bac },
                                 ]}
                             />

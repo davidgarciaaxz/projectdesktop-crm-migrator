@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
@@ -14,7 +14,7 @@
               <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
               <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
               <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
-              <xsd:attribute ref="xml:space" />
+              <xsd:attribute ref=" xml:space" />
             </xsd:complexType>
           </xsd:element>
         </xsd:choice>
@@ -161,6 +161,7 @@
   <data name="HelpCpi" xml:space="preserve"><value>Cost efficiency: EV / AC. Above 1 = spending less than planned for the work done.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Schedule efficiency: EV / PV. Above 1 = ahead of plan.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Estimate at completion, using the project's EAC method (default BAC / CPI). Below: deviation in % vs BAC.</value></data>
+  <data name="HelpEacHours" xml:space="preserve"><value>In hours mode: EAC h = BAC h / CPI h (same formula as cost; Project Desktop has no EAC in hours).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Contract price − EAC. n/d if the project has no contract price.</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Amount pending collection. n/d until the SAP integration is available.</value></data>
   <data name="HelpBac" xml:space="preserve"><value>Total budget of the current baseline.</value></data>

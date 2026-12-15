@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
@@ -14,7 +14,7 @@
               <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
               <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
               <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
-              <xsd:attribute ref="xml:space" />
+              <xsd:attribute ref=" xml:space" />
             </xsd:complexType>
           </xsd:element>
         </xsd:choice>
@@ -161,6 +161,7 @@
   <data name="HelpCpi" xml:space="preserve"><value>Eficiencia en coste: EV / AC. Mayor que 1 = se gasta menos de lo previsto para el trabajo hecho.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Eficiencia en plazo: EV / PV. Mayor que 1 = por delante del plan.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Coste estimado a la finalización según el método EAC del proyecto (por defecto BAC / CPI). Debajo, la desviación en % frente al BAC.</value></data>
+  <data name="HelpEacHours" xml:space="preserve"><value>En modo horas: EAC h = BAC h / CPI h (misma fórmula que en coste; Project Desktop no tiene EAC en horas).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Precio contractual − EAC. n/d si el proyecto no tiene precio contractual.</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Importe pendiente de cobro. n/d hasta que exista la integración con SAP.</value></data>
   <data name="HelpBac" xml:space="preserve"><value>Presupuesto total de la línea base vigente.</value></data>

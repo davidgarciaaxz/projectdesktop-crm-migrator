@@ -146,6 +146,13 @@ export function eacDeviation(eac: number | null, bac: number | null): number | n
     return ((eac - bac) / bac) * 100;
 }
 
+/** EAC in hours with the cost formula: BAC h / CPI h, where CPI h = EV h / AC h. Empty when BAC h, EV h or AC h is missing or zero. */
+export function eacHours(bacHours: number | null, evHours: number | null, acHours: number | null): number | null {
+    if (bacHours === null || evHours === null || acHours === null) return null;
+    if (bacHours === 0 || evHours === 0 || acHours === 0) return null;
+    return bacHours / (evHours / acHours);
+}
+
 /** Contract price minus EAC. Empty price or empty EAC stays empty, shown as n/d. */
 export function marginAtCompletion(contractPrice: number | null, eac: number | null): number | null {
     if (contractPrice === null || eac === null) return null;
@@ -468,6 +475,9 @@ export function selfCheck(): string[] {
     assert(percentHours(1, 0) === null, "hours divide by zero", failures);
     assert(eacDeviation(110, 100) === 10, "eac deviation", failures);
     assert(eacDeviation(100, 0) === null, "eac divide by zero", failures);
+    const eacH = eacHours(23112.84, 21905.52, 22580.29);
+    assert(eacH !== null && Math.abs(eacH - 23824.8) < 0.01, "eac hours", failures);
+    assert(eacHours(0, 1, 1) === null && eacHours(1, 0, 1) === null && eacHours(1, 1, null) === null, "eac hours empty", failures);
     assert(marginAtCompletion(300, 110) === 190, "margin", failures);
     assert(marginAtCompletion(null, 110) === null, "margin empty", failures);
     const trend = trendPct(1.1, 1);

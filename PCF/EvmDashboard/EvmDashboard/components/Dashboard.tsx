@@ -26,6 +26,7 @@ import {
     UnitMode,
     currentMonth,
     eacDeviation,
+    eacHours,
     fill,
     indexThresholds,
     marginAtCompletion,
@@ -342,7 +343,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         setReloadToken((value) => value + 1);
     };
 
-    const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, signed, tone) : [];
+    const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, hours, signed, tone) : [];
     const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone) : [];
     const previous = header ? previousByMonth(
         (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
@@ -585,7 +586,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     {HELP_ROWS.map(([label, help]) => (
                                         <tr key={label}>
                                             <td className={`${styles.helpTd} ${styles.helpName}`}>{getString(label)}</td>
-                                            <td className={styles.helpTd}>{getString(help)}</td>
+                                            <td className={styles.helpTd}>
+                                                {help === "HelpEac" && unit === "hours" ? `${getString(help)} ${getString("HelpEacHours")}` : getString(help)}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -623,6 +626,7 @@ function kpiPrimary(
     money: (value: number | null) => string,
     percent: (value: number | null) => string,
     index: (value: number | null) => string,
+    hours: (value: number | null) => string,
     signed: (value: number | null) => string,
     tone: (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "cpiHours" | "spiHours", value: number | null) => Rag,
 ): KpiItem[] {
@@ -632,11 +636,22 @@ function kpiPrimary(
     const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0, help: helpText(text, "HelpMargin") };
     const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpCollection") };
     if (unit === "hours") {
+        const eacH = eacHours(header.bacHours, header.evHours, header.acHours);
+        const deviationH = eacH === null || header.bacHours === null ? null : eacH - header.bacHours;
+        const deviationHPct = eacDeviation(eacH, header.bacHours);
+        const vsBac = deviationHPct === null ? "" : fill(text("VsBac"), `${signed(deviationHPct)} %`);
+        const eacHint = deviationH === null ? undefined : `${signed(deviationH)} h · ${vsBac}`;
         return [
             { label: text("KpiHours"), value: percent(hoursPct), hint: pointsGap(hoursPct, header.percentComplete) === null ? undefined : fill(text("PointsVsEv"), signed(pointsGap(hoursPct, header.percentComplete))), tone: tone("hours", hoursPct), help: helpText(text, "HelpHoursPct") },
             { label: text("KpiCpiHours"), value: index(header.cpiHours), tone: tone("cpiHours", header.cpiHours), help: helpText(text, "HelpCpi", true) },
             { label: text("KpiSpiHours"), value: index(header.spiHours), tone: tone("spiHours", header.spiHours), help: helpText(text, "HelpSpi", true) },
-            { label: text("KpiEac"), value: text("NotApplicable"), tone: "neutral", help: helpText(text, "HelpEac") },
+            {
+                label: text("KpiEac"),
+                value: eacH === null ? text("NotApplicable") : hours(eacH),
+                hint: eacHint,
+                tone: tone("eac", deviationHPct),
+                help: `${text("HelpEac")} ${text("HelpEacHours")}`,
+            },
             { label: text("KpiMargin"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpMargin") },
             collection,
         ];

@@ -21,6 +21,7 @@ export interface CalculateOutcome {
 export interface PlanPoint {
     month: string;
     value: number;
+    hours: number;
 }
 
 export const DEFAULT_CURRENCY = "EUR";

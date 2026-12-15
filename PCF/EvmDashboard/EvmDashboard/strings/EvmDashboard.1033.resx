@@ -116,7 +116,7 @@
   <data name="Msg_NoTasks" xml:space="preserve"><value>The project has no tasks</value></data>
   <data name="Msg_Saved" xml:space="preserve"><value>Snapshot saved</value></data>
   <data name="SaveTitle" xml:space="preserve"><value>Save snapshot</value></data>
-  <data name="SaveHelp" xml:space="preserve"><value>Figures are calculated as of today and stored against the reporting month. If that month already exists, it is not overwritten.</value></data>
+  <data name="SaveHelp" xml:space="preserve"><value>Figures are calculated as of today and stored against the reporting month. If that month already exists, you will be asked to confirm before overwriting it.</value></data>
   <data name="SaveMonth" xml:space="preserve"><value>Reporting month</value></data>
   <data name="SaveConfirm" xml:space="preserve"><value>Save</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
@@ -150,4 +150,6 @@
   <data name="PopupBlocked" xml:space="preserve"><value>Allow pop-ups to generate the report</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Project EVM report</value></data>
   <data name="ReportGenerated" xml:space="preserve"><value>Generated</value></data>
+  <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>A snapshot for {0} already exists (cutoff {1}). Overwrite it with today's calculation?</value></data>
+  <data name="PreviewNotSaved" xml:space="preserve"><value>Calculated on {0} (not saved)</value></data>
 </root>

@@ -108,7 +108,7 @@ export const SnapshotTable: React.FC<SnapshotTableProps> = ({ rows, selectedId, 
         <div className={styles.wrap}>
             <table className={styles.table}>
                 <thead className={styles.head}>
-                    <tr>{columns.map((column) => <th key={column.key} className={fit(column)}>{column.label}</th>)}</tr>
+                    <tr>{columns.map((column) => <th key={column.key} className={fit(column)} data-noprint={column.key === "open" ? "" : undefined}>{column.label}</th>)}</tr>
                 </thead>
                 <tbody>
                     {rows.map((row) => {
@@ -136,7 +136,7 @@ export const SnapshotTable: React.FC<SnapshotTableProps> = ({ rows, selectedId, 
                                 <td className={numeric}>{index(row.header.spi)}</td>
                                 <td className={numeric}>{index(row.header.cpi)}</td>
                                 <td className={text}>{source(row)}</td>
-                                <td className={text}>
+                                <td className={text} data-noprint="">
                                     <button type="button" className={styles.link} onClick={(event) => { event.stopPropagation(); onOpen(row.id); }}>{labels.open}</button>
                                 </td>
                             </tr>

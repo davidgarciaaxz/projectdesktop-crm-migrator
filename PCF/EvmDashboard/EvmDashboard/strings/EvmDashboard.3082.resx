@@ -116,7 +116,7 @@
   <data name="Msg_NoTasks" xml:space="preserve"><value>El proyecto no tiene tareas</value></data>
   <data name="Msg_Saved" xml:space="preserve"><value>Snapshot guardado</value></data>
   <data name="SaveTitle" xml:space="preserve"><value>Guardar snapshot</value></data>
-  <data name="SaveHelp" xml:space="preserve"><value>Las cifras se calculan a fecha de hoy y se guardan en el mes de reporte. Si ese mes ya existe, no se sobrescribe.</value></data>
+  <data name="SaveHelp" xml:space="preserve"><value>Las cifras se calculan a fecha de hoy y se guardan en el mes de reporte. Si ese mes ya existe, se te pedirá confirmación para sobrescribirlo.</value></data>
   <data name="SaveMonth" xml:space="preserve"><value>Mes de reporte</value></data>
   <data name="SaveConfirm" xml:space="preserve"><value>Guardar</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
@@ -150,4 +150,6 @@
   <data name="PopupBlocked" xml:space="preserve"><value>Permite las ventanas emergentes para generar el informe</value></data>
   <data name="ReportTitle" xml:space="preserve"><value>Informe EVM del proyecto</value></data>
   <data name="ReportGenerated" xml:space="preserve"><value>Generado</value></data>
+  <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>Ya existe un snapshot de {0} (corte {1}). ¿Sobrescribirlo con el cálculo de hoy?</value></data>
+  <data name="PreviewNotSaved" xml:space="preserve"><value>Calculado el {0} (no guardado)</value></data>
 </root>

@@ -3,8 +3,8 @@ import { palette } from "./palette";
 export interface PrintHeader {
     title: string;
     windowTitle: string;
+    generatedAt: Date;
     details: string[];
-    hiddenColumns: string[];
 }
 
 // A4 landscape with 10 mm margins gives a printable area of 277 x 190 mm (96 dpi).
@@ -35,6 +35,12 @@ export function formatGenerated(locale: string, date: Date): string {
     }).format(date);
 }
 
+/** Local date and time as ddMMyyyyHHmm, e.g. 151220261402. */
+export function fileStamp(date: Date): string {
+    const part = (value: number): string => String(value).padStart(2, "0");
+    return `${part(date.getDate())}${part(date.getMonth() + 1)}${date.getFullYear()}${part(date.getHours())}${part(date.getMinutes())}`;
+}
+
 function copyStyles(source: Document, target: Document): void {
     for (const sheet of Array.from(source.styleSheets)) {
         try {
@@ -53,19 +59,15 @@ function copyStyles(source: Document, target: Document): void {
     }
 }
 
-function removeColumns(root: HTMLElement, labels: string[]): void {
-    if (labels.length === 0) return;
-    for (const table of Array.from(root.querySelectorAll("table, [role='table'], [role='grid']"))) {
-        const rows = Array.from(table.querySelectorAll("tr, [role='row']"));
-        const headerCells = rows[0] ? Array.from(rows[0].children) : [];
-        const indexes = headerCells
-            .map((cell, position) => (labels.includes((cell.textContent ?? "").trim()) ? position : -1))
-            .filter((position) => position >= 0)
-            .sort((a, b) => b - a);
-        for (const position of indexes) {
-            for (const row of rows) row.children[position]?.remove();
-        }
-    }
+/** Removes the dashboard's own "Project · Contract · Review date" line, which the report header already repeats. */
+function removeDetailsLine(root: HTMLElement, details: string[]): void {
+    const expected = details.join(" · ").trim();
+    if (!expected) return;
+    for (const element of Array.from(root.querySelectorAll("[data-print-hide]"))) element.remove();
+    const match = Array.from(root.querySelectorAll("*")).find(
+        (element) => element.childElementCount === 0 && (element.textContent ?? "").replace(/\s+/g, " ").trim() === expected,
+    );
+    match?.remove();
 }
 
 function fitToPage(page: HTMLElement): void {
@@ -86,7 +88,7 @@ export function openPrintReport(root: HTMLElement, header: PrintHeader): boolean
     doc.open();
     doc.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>");
     doc.close();
-    doc.title = header.windowTitle;
+    doc.title = `${header.windowTitle} - ${fileStamp(header.generatedAt)}`.replace(/[\\/:*?"<>|]/g, "-");
     copyStyles(source, doc);
     const printStyle = doc.createElement("style");
     printStyle.textContent = PRINT_CSS;
@@ -94,7 +96,7 @@ export function openPrintReport(root: HTMLElement, header: PrintHeader): boolean
 
     const clone = doc.importNode(root, true);
     clone.querySelectorAll("[data-noprint]").forEach((element) => element.remove());
-    removeColumns(clone, header.hiddenColumns);
+    removeDetailsLine(clone, header.details);
 
     const top = doc.createElement("header");
     top.className = "evm-report-header";

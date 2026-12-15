@@ -299,6 +299,8 @@ export interface MonthPoint {
     spi: number | null;
     ev: number | null;
     ac: number | null;
+    evHours?: number | null;
+    acHours?: number | null;
 }
 
 /** One point per reporting month. A later row for the same month replaces the earlier one. */
@@ -328,12 +330,40 @@ export interface Curve {
     bac: (number | null)[];
 }
 
-/** PV is the full plan, carried forward. EV and AC are snapshot totals, only on snapshot months. */
-export function sCurve(plan: { month: string; value: number }[], snapshots: { month: string; ev: number | null; ac: number | null }[], bac: number | null): Curve {
-    const cum = cumulative(sumByMonth(plan));
-    const months = [...new Set([...cum.map((point) => point.month), ...snapshots.map((point) => point.month)])].sort();
+function nextMonth(month: string): string {
+    const year = Number(month.slice(0, 4));
+    const number = Number(month.slice(5, 7));
+    return number >= 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, "0")}`;
+}
+
+export interface CurveSnapshot {
+    month: string;
+    ev: number | null;
+    ac: number | null;
+    evHours?: number | null;
+    acHours?: number | null;
+}
+
+/**
+ * PV is the baseline plan accumulated by month, from the first month with plan or snapshot to the last plan month.
+ * Months before the plan starts are 0. EV and AC are snapshot values, only on snapshot months.
+ * Without plan, PV stays empty and only the snapshot months are returned.
+ */
+export function sCurve(
+    plan: { month: string; value: number; hours?: number }[],
+    snapshots: CurveSnapshot[],
+    bac: number | null,
+    unit: UnitMode = "cost",
+): Curve {
+    const cum = cumulative(sumByMonth(plan.map((point) => ({ month: point.month, value: unit === "hours" ? point.hours ?? 0 : point.value }))));
+    const found = [...new Set([...cum.map((point) => point.month), ...snapshots.map((point) => point.month)])].sort();
+    let months = found;
+    if (cum.length > 0 && found.length > 0) {
+        months = [];
+        for (let month = found[0]; month <= found[found.length - 1]; month = nextMonth(month)) months.push(month);
+    }
     const planned = new Map(cum.map((point) => [point.month, point.value]));
-    let last: number | null = null;
+    let last: number | null = cum.length > 0 ? 0 : null;
     const pv = months.map((month) => {
         if (planned.has(month)) last = planned.get(month) ?? null;
         return last;
@@ -342,8 +372,8 @@ export function sCurve(plan: { month: string; value: number }[], snapshots: { mo
     return {
         months,
         pv,
-        ev: months.map((month) => actual.get(month)?.ev ?? null),
-        ac: months.map((month) => actual.get(month)?.ac ?? null),
+        ev: months.map((month) => (unit === "hours" ? actual.get(month)?.evHours : actual.get(month)?.ev) ?? null),
+        ac: months.map((month) => (unit === "hours" ? actual.get(month)?.acHours : actual.get(month)?.ac) ?? null),
         bac: months.map(() => bac),
     };
 }
@@ -487,6 +517,10 @@ export function selfCheck(): string[] {
         20,
     );
     assert(shaped.months.length === 2 && shaped.pv[1] === 20 && shaped.ev[0] === null && shaped.ev[1] === 8 && shaped.bac[0] === 20, "s curve", failures);
+    const gapped = sCurve([{ month: "2026-12", value: 6400, hours: 40 }], [{ month: "2026-11", ev: 0, ac: 0 }], 6400);
+    assert(gapped.months.join() === "2026-11,2026-12" && gapped.pv[0] === 0 && gapped.pv[1] === 6400, "s curve plan after snapshot", failures);
+    const hoursCurve = sCurve([{ month: "2026-12", value: 6400, hours: 40 }], [], 40, "hours");
+    assert(hoursCurve.pv[0] === 40, "s curve hours", failures);
 
     const tasks: EvmTask[] = [
         { wbs: "1.2", name: "A", outsideBaseline: false, bac: 10, pv: 10, ev: 8, ac: 12, cv: -4, sv: -2, percent: 80, bacHours: 1, pvHours: 1, evHours: 1, acHours: 1 },

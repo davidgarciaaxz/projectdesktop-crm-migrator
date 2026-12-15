@@ -233,26 +233,31 @@ async function currentBaseline(webAPI: ComponentFramework.WebApi, projectId: str
             return (num(b.axz_mppbaselinenumber) ?? -1) - (num(a.axz_mppbaselinenumber) ?? -1);
         });
         const best = approved[0];
-        if (!best) return null;
+        if (!best) {
+            console.warn(`EvmDashboard: no Completed or Approved baseline for project ${projectId}`);
+            return null;
+        }
         return { id: guid(best.axz_projectbaselineid), name: text(best.axz_name) };
-    } catch {
+    } catch (error) {
+        console.warn(`EvmDashboard: baseline query failed: ${error instanceof Error ? error.message : String(error)}`);
         return null;
     }
 }
 
-async function plan(webAPI: ComponentFramework.WebApi, baselineId: string): Promise<PlanPoint[]> {
+async function plan(webAPI: ComponentFramework.WebApi, projectId: string, baselineId: string): Promise<PlanPoint[]> {
     try {
         const rows = await allRecords(
             webAPI,
             "axz_projecttaskbaselineperiod",
-            `?$select=axz_periodstart,axz_totalcost&$filter=_axz_projectbaselineid_value eq ${baselineId}`,
+            `?$select=axz_periodstart,axz_totalcost,axz_effort&$filter=_axz_projectid_value eq ${projectId} and _axz_projectbaselineid_value eq ${baselineId}`,
         );
+        if (rows.length === 0) console.warn(`EvmDashboard: no baseline periods for project ${projectId} and baseline ${baselineId}`);
         return rows.flatMap((row) => {
             const month = monthKey(row.axz_periodstart);
-            const value = num(row.axz_totalcost);
-            return month && value !== null ? [{ month, value }] : [];
+            return month ? [{ month, value: num(row.axz_totalcost) ?? 0, hours: num(row.axz_effort) ?? 0 }] : [];
         });
-    } catch {
+    } catch (error) {
+        console.warn(`EvmDashboard: baseline periods query failed: ${error instanceof Error ? error.message : String(error)}`);
         return [];
     }
 }
@@ -299,7 +304,7 @@ export async function loadDashboard(webAPI: ComponentFramework.WebApi, projectId
         contractSigned: project.contractSigned,
         baselineName: baseline?.name ?? "",
         baselineId: baseline?.id ?? null,
-        plan: baseline ? await plan(webAPI, baseline.id) : [],
+        plan: baseline ? await plan(webAPI, projectId, baseline.id) : [],
         snapshots: snapshotRows,
         risks: riskRows,
         thresholds: limits,
@@ -354,7 +359,7 @@ async function errorText(response: Response): Promise<string> {
 export async function calculateEvm(projectId: string, input: CalculateRequest): Promise<CalculateOutcome> {
     const clientUrl = (globalThis as unknown as XrmHost).Xrm?.Utility?.getGlobalContext?.().getClientUrl?.();
     if (!clientUrl) throw new Error("axz_CalculateEVM requires a model-driven app");
-    const payload = { ReportingMonth: reportingMonthIso(input.month), SaveSnapshot: input.save, Source: 1, SkipIfExists: input.save };
+    const payload = { ReportingMonth: reportingMonthIso(input.month), SaveSnapshot: input.save, Source: 1, SkipIfExists: false };
     const response = await fetch(`${clientUrl}/api/data/v9.2/msdyn_projects(${projectId})/Microsoft.Dynamics.CRM.axz_CalculateEVM`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json", "OData-MaxVersion": "4.0", "OData-Version": "4.0" },

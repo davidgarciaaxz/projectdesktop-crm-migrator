@@ -133,6 +133,11 @@ function noticeBanner(notice: Notice, text: (key: string) => string): Banner | n
     return { intent, text: message };
 }
 
+function todayKey(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 function clip(value: string): string {
     const clean = value.replace(/\s+/g, " ").trim();
     return clean.length > 180 ? `${clean.slice(0, 179)}…` : clean;
@@ -232,6 +237,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const tone = (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours", value: number | null): Rag => rag(value, ruleFor(rules, key));
 
     const run = async (save: boolean, reportingMonth: string) => {
+        if (save) {
+            const existing = bundle?.snapshots.find((row) => row.header.reportingMonth === reportingMonth);
+            if (existing) {
+                const question = fill(getString("ConfirmOverwriteSnapshot"), formatMonth(reportingMonth, locale), formatDay(locale, existing.header.cutoffDate, dash));
+                if (!window.confirm(question)) return;
+            }
+        }
         setBusy(save ? "save" : "calc");
         setBanner(null);
         try {
@@ -260,17 +272,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
         if (!root) return;
         const projectName = shown(bundle?.projectName, dash);
         const monthText = mode === "live" ? getString("CalculatedNow") : monthLabel(header?.reportingMonth ?? null);
-        const generated = formatGenerated(locale, new Date());
+        const generatedAt = new Date();
+        const generated = formatGenerated(locale, generatedAt);
         const opened = openPrintReport(root, {
             title: getString("ReportTitle"),
             windowTitle: `${projectName} - ${monthText}`,
+            generatedAt,
             details: [
                 `${getString("Project")}: ${projectName}`,
                 `${getString("Contract")}: ${shown(bundle?.contract, dash)}`,
                 monthText,
                 `${getString("ReportGenerated")}: ${generated}`,
             ],
-            hiddenColumns: [getString("OpenSnapshot")],
         });
         if (!opened) setBanner({ intent: "error", text: getString("PopupBlocked") });
     };
@@ -302,19 +315,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const board = boardRows(tasks ?? [], bundle?.risks ?? [], getString, money, index);
     const chartMonths = monthlyPoints((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{
         month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
+        evHours: row.header.evHours, acHours: row.header.acHours,
     }] : []));
-    const curve = sCurve(bundle?.plan ?? [], chartMonths, header?.bac ?? null);
-    const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, row.header.pv] as const] : []));
-    const pvSeries = curve.months.map((month, position) => snapshotPv.get(month) ?? curve.pv[position] ?? null);
+    const curve = sCurve(bundle?.plan ?? [], chartMonths, unit === "hours" ? header?.bacHours ?? null : header?.bac ?? null, unit);
+    const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, unit === "hours" ? row.header.pvHours : row.header.pv] as const] : []));
+    const hasPlan = (bundle?.plan.length ?? 0) > 0;
+    const pvSeries = hasPlan ? curve.pv : curve.months.map((month) => snapshotPv.get(month) ?? null);
     const noPreviousText = previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
 
     return (
         <FluentProvider ref={rootRef} theme={theme} className={styles.page}>
             <style>{`@page { size: A4 landscape; margin: 8mm; }`}</style>
-            <p className={styles.meta}>
+            <p className={styles.meta} data-print-hide="">
                 {getString("Project")}: {shown(bundle?.projectName, dash)}
                 {" · "}{getString("Contract")}: {shown(bundle?.contract, dash)}
                 {" · "}{getString("ReviewDate")}: {formatDay(locale, header?.cutoffDate ?? null, dash)}
+                {mode === "live" && live ? <span data-noprint className={styles.noPrint}>{" · "}{fill(getString("PreviewNotSaved"), formatDay(locale, todayKey(), dash))}</span> : null}
             </p>
             <p className={styles.chip}>
                 {mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}

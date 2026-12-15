@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="Axazure" constructor="ScheduleDashboard" version="0.1.1" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+    <external-service-usage enabled="false" />
+    <!-- View of projects (msdyn_project). Only the view columns are read: msdyn_subject and, if present, msdyn_finish. -->
+    <data-set name="projects" display-name-key="Projects_Dataset" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.46.2" />
+      <resx path="strings/ScheduleDashboard.1033.resx" version="1.0.0" />
+      <resx path="strings/ScheduleDashboard.3082.resx" version="1.0.0" />
+    </resources>
+    <feature-usage>
+      <uses-feature name="Utility" required="true" />
+      <uses-feature name="WebAPI" required="true" />
+    </feature-usage>
+  </control>
+</manifest>

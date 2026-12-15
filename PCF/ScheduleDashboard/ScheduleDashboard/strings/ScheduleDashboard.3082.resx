@@ -1,0 +1,74 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref=" xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Panel de plazos e hitos</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Panel de plazos e hitos sobre una vista de proyectos</value></data>
+  <data name="Projects_Dataset" xml:space="preserve"><value>Proyectos</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="NotAvailable" xml:space="preserve"><value>n/d</value></data>
+  <data name="ProjectsTitle" xml:space="preserve"><value>Proyectos ({0})</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Buscar proyectos</value></data>
+  <data name="NoProjects" xml:space="preserve"><value>La vista no tiene proyectos</value></data>
+  <data name="NoMatches" xml:space="preserve"><value>Ningún proyecto coincide con la búsqueda</value></data>
+  <data name="LoadingMore" xml:space="preserve"><value>cargando…</value></data>
+  <data name="EndLabel" xml:space="preserve"><value>Fin: {0}</value></data>
+  <data name="LoadingProject" xml:space="preserve"><value>Cargando datos del proyecto…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se ha podido cargar el plan del proyecto</value></data>
+  <data name="BaselineLabel" xml:space="preserve"><value>Línea base</value></data>
+  <data name="NoBaseline" xml:space="preserve"><value>Sin línea base aprobada</value></data>
+  <data name="BaselineFinish" xml:space="preserve"><value>Fin de línea base</value></data>
+  <data name="CurrentFinish" xml:space="preserve"><value>Fin actual</value></data>
+  <data name="OpenProject" xml:space="preserve"><value>Abrir proyecto</value></data>
+  <data name="KpiOverdueTasks" xml:space="preserve"><value>Tareas vencidas</value></data>
+  <data name="KpiOverdueTasksHint" xml:space="preserve"><value>{0} con 30 días o más</value></data>
+  <data name="KpiOverdueMilestones" xml:space="preserve"><value>Hitos vencidos</value></data>
+  <data name="KpiContractual" xml:space="preserve"><value>Hitos contractuales en riesgo</value></data>
+  <data name="KpiContractualHint" xml:space="preserve"><value>{0} de {1} con fecha contractual</value></data>
+  <data name="KpiContractualNone" xml:space="preserve"><value>Ningún hito tiene fecha contractual</value></data>
+  <data name="KpiSlipped" xml:space="preserve"><value>Tareas desplazadas</value></data>
+  <data name="KpiSlippedHint" xml:space="preserve"><value>Fin posterior a la línea base</value></data>
+  <data name="KpiFinishSlip" xml:space="preserve"><value>Desviación del fin</value></data>
+  <data name="KpiFinishSlipNoBaseline" xml:space="preserve"><value>Sin línea base</value></data>
+  <data name="FinishSlipHint" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="DaysShort" xml:space="preserve"><value>{0} d</value></data>
+  <data name="MilestonesTitle" xml:space="preserve"><value>Hitos</value></data>
+  <data name="ComingSoon" xml:space="preserve"><value>Próximamente</value></data>
+  <data name="TasksTitle" xml:space="preserve"><value>Tareas</value></data>
+  <data name="TabOverdue" xml:space="preserve"><value>Vencidas ({0})</value></data>
+  <data name="TabSlipped" xml:space="preserve"><value>Desplazadas ({0})</value></data>
+  <data name="ColWbs" xml:space="preserve"><value>WBS</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="ColEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="ColDaysLate" xml:space="preserve"><value>Días de retraso</value></data>
+  <data name="ColPercent" xml:space="preserve"><value>% JP</value></data>
+  <data name="ColBaselineFinish" xml:space="preserve"><value>Fin línea base</value></data>
+  <data name="ColCurrentFinish" xml:space="preserve"><value>Fin actual</value></data>
+  <data name="ColDays" xml:space="preserve"><value>Días</value></data>
+  <data name="MoreRows" xml:space="preserve"><value>y {0} más</value></data>
+  <data name="NoOverdueTasks" xml:space="preserve"><value>No hay tareas vencidas</value></data>
+  <data name="NoSlippedTasks" xml:space="preserve"><value>No hay tareas desplazadas</value></data>
+</root>

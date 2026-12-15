@@ -17,7 +17,7 @@ import {
     makeStyles,
 } from "@fluentui/react-components";
 import { calculateEvm, loadDashboard, loadLines, openSnapshotList } from "../api";
-import { DashboardBundle, LiveResult } from "../models";
+import { DEFAULT_CURRENCY, DashboardBundle, LiveResult } from "../models";
 import {
     EvmHeader,
     EvmTask,
@@ -54,7 +54,6 @@ export interface DashboardProps {
     projectId: string;
     entityName: string;
     webAPI: ComponentFramework.WebApi;
-    formatting: ComponentFramework.Formatting;
     getString: (key: string) => string;
     canSave: boolean;
     disabled: boolean;
@@ -138,7 +137,7 @@ function clip(value: string): string {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
-    projectId, entityName, webAPI, formatting, getString, canSave, disabled, locale, theme,
+    projectId, entityName, webAPI, getString, canSave, disabled, locale, theme,
 }) => {
     const styles = useStyles();
     const [bundle, setBundle] = React.useState<DashboardBundle | null>(null);
@@ -212,11 +211,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return () => { cancel = true; };
     }, [selectedId, mode, reloadToken]);
 
-    const money = React.useCallback((value: number | null) => formatMoney(formatting, value, dash), [formatting, dash]);
-    const percent = React.useCallback((value: number | null) => formatPercent(formatting, value, dash), [formatting, dash]);
-    const index = React.useCallback((value: number | null) => formatNumber(formatting, value, 2, dash), [formatting, dash]);
-    const signed = React.useCallback((value: number | null) => formatSigned(formatting, value, 2, dash), [formatting, dash]);
-    const hours = React.useCallback((value: number | null) => value === null ? dash : `${formatNumber(formatting, value, 2, dash)} h`, [formatting, dash]);
+    const currency = bundle?.currency ?? DEFAULT_CURRENCY;
+    const money = React.useCallback((value: number | null) => formatMoney(locale, currency, value, dash), [locale, currency, dash]);
+    const percent = React.useCallback((value: number | null) => formatPercent(locale, value, dash), [locale, dash]);
+    const index = React.useCallback((value: number | null) => formatNumber(locale, value, 2, dash), [locale, dash]);
+    const signed = React.useCallback((value: number | null) => formatSigned(locale, value, 2, dash), [locale, dash]);
+    const hours = React.useCallback((value: number | null) => value === null ? dash : `${formatNumber(locale, value, 2, dash)} h`, [locale, dash]);
     const monthLabel = React.useCallback((value: string | null) => value ? formatMonth(value, locale) : dash, [locale, dash]);
 
     const snapshot = bundle?.snapshots.find((row) => row.id === selectedId) ?? null;
@@ -243,7 +243,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             }
             setBanner(next);
         } catch (reason: unknown) {
-            setBanner({ intent: "error", text: reason instanceof Error ? reason.message : getString("LoadError") });
+            const detail = reason instanceof Error ? reason.message : (reason as { message?: unknown } | null)?.message;
+            setBanner({ intent: "error", text: typeof detail === "string" && detail ? detail : getString("LoadError") });
         } finally {
             setBusy(null);
         }
@@ -267,7 +268,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <p className={styles.meta}>
                 {getString("Project")}: {shown(bundle?.projectName, dash)}
                 {" · "}{getString("Contract")}: {shown(bundle?.contract, dash)}
-                {" · "}{getString("ReviewDate")}: {formatDay(formatting, header?.cutoffDate ?? null, dash)}
+                {" · "}{getString("ReviewDate")}: {formatDay(locale, header?.cutoffDate ?? null, dash)}
             </p>
             <p className={styles.chip}>{mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}</p>
             <div className={styles.bar}>
@@ -357,7 +358,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 label={getString("ChartCpiSpi")}
                                 empty={getString("NoChart")}
                                 categories={chartMonths.map((point) => formatMonth(point.month, locale))}
-                                formatY={(value) => formatNumber(formatting, value, 2, dash)}
+                                formatY={(value) => formatNumber(locale, value, 2, dash)}
                                 series={[
                                     { label: getString("KpiCpi"), color: palette.teal, values: chartMonths.map((point) => point.cpi) },
                                     { label: getString("KpiSpi"), color: palette.purple, values: chartMonths.map((point) => point.spi) },
@@ -368,7 +369,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 label={getString("ChartS")}
                                 empty={getString("NoChart")}
                                 categories={curve.months.map((item) => formatMonth(item, locale))}
-                                formatY={(value) => formatMoney(formatting, value, dash)}
+                                formatY={(value) => formatMoney(locale, currency, value, dash)}
                                 series={[
                                     { label: getString("SeriesPv"), color: palette.teal, values: curve.pv },
                                     { label: getString("SeriesEv"), color: palette.purple, values: curve.ev },
@@ -392,7 +393,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         selectedId={mode === "snapshot" ? selectedId : null}
                         labels={{ month: getString("ColMonth"), cutoff: getString("ColCutoff"), baseline: getString("ColBaseline"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"), spi: getString("KpiSpi"), cpi: getString("KpiCpi"), source: getString("ColSource") }}
                         month={monthLabel}
-                        day={(value) => formatDay(formatting, value, dash)}
+                        day={(value) => formatDay(locale, value, dash)}
                         money={money}
                         index={index}
                         source={(row) => shown(row.sourceLabel, row.source === "automatic" ? getString("SourceAutomatic") : getString("SourceManual"))}
@@ -406,7 +407,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 text={getString}
                 schedule={header ? tone("spi", header.spi) : "neutral"}
                 financial={header ? tone("cpi", header.cpi) : "neutral"}
-                signed={formatDay(formatting, bundle?.contractSigned ?? null, getString("NotAvailable"))}
+                signed={formatDay(locale, bundle?.contractSigned ?? null, getString("NotAvailable"))}
             />
 
             <Dialog open={saveOpen} onOpenChange={(_, data) => { if (!data.open && busy !== "save") setSaveOpen(false); }}>

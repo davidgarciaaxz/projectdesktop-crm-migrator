@@ -1,40 +1,58 @@
 import { dayKey } from "../metrics";
+import { DEFAULT_CURRENCY } from "../models";
 
-export function formatMoney(formatting: ComponentFramework.Formatting, value: number | null, dash: string): string {
-    if (value === null) return dash;
-    const api = formatting as ComponentFramework.Formatting & { formatCurrency?: (amount: number, precision?: number) => string };
-    try {
-        if (typeof api.formatCurrency === "function") return api.formatCurrency(value, 2);
-    } catch {
-        // formatDecimal below
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+    const key = `${locale}|${JSON.stringify(options)}`;
+    let cached = numberFormats.get(key);
+    if (!cached) {
+        cached = new Intl.NumberFormat(locale, options);
+        numberFormats.set(key, cached);
     }
-    return formatting.formatDecimal(value, 2);
+    return cached;
 }
 
-export function formatNumber(formatting: ComponentFramework.Formatting, value: number | null, digits: number, dash: string): string {
-    if (value === null) return dash;
-    return formatting.formatDecimal(value, digits);
+function decimal(locale: string, value: number, digits: number): string {
+    return numberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
-export function formatSigned(formatting: ComponentFramework.Formatting, value: number | null, digits: number, dash: string): string {
+export function formatMoney(locale: string, currency: string, value: number | null, dash: string): string {
     if (value === null) return dash;
-    const body = formatting.formatDecimal(Math.abs(value), digits);
+    try {
+        return numberFormat(locale, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    } catch {
+        // Invalid currency code: fall back to the default one.
+        return numberFormat(locale, { style: "currency", currency: DEFAULT_CURRENCY, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    }
+}
+
+export function formatNumber(locale: string, value: number | null, digits: number, dash: string): string {
+    if (value === null) return dash;
+    return decimal(locale, value, digits);
+}
+
+export function formatSigned(locale: string, value: number | null, digits: number, dash: string): string {
+    if (value === null) return dash;
+    const body = decimal(locale, Math.abs(value), digits);
     if (value > 0) return `+${body}`;
     if (value < 0) return `-${body}`;
     return body;
 }
 
-export function formatPercent(formatting: ComponentFramework.Formatting, value: number | null, dash: string): string {
+export function formatPercent(locale: string, value: number | null, dash: string): string {
     if (value === null) return dash;
-    return `${formatting.formatDecimal(value, 2)} %`;
+    return `${decimal(locale, value, 2)} %`;
 }
 
-export function formatDay(formatting: ComponentFramework.Formatting, value: string | null, dash: string): string {
+export function formatDay(locale: string, value: string | null, dash: string): string {
     const day = dayKey(value);
     if (!day) return dash;
     const [year, month, date] = day.split("-").map(Number);
     try {
-        return formatting.formatDateShort(new Date(year, (month ?? 1) - 1, date ?? 1));
+        // Cut-off dates are date-only: build a local date and format in local time so the day never shifts.
+        return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
+            .format(new Date(year, (month ?? 1) - 1, date ?? 1));
     } catch {
         return day;
     }

@@ -23,8 +23,11 @@ export interface PlanPoint {
     value: number;
 }
 
+export const DEFAULT_CURRENCY = "EUR";
+
 export interface DashboardBundle {
     projectName: string;
+    currency: string;
     contract: string;
     contractPrice: number | null;
     reserve: number | null;

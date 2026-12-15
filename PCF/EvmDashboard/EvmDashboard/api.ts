@@ -1,4 +1,5 @@
 import {
+    DEFAULT_CURRENCY,
     DashboardBundle,
     ExecuteResponse,
     PlanPoint,
@@ -39,11 +40,18 @@ const LINE_SELECT = [
     "_axz_projecttaskbaselineid_value",
 ].join(",");
 
+interface NavigateOptions {
+    target?: number;
+    position?: number;
+    width?: { value: number; unit: string };
+    height?: { value: number; unit: string };
+}
+
 interface XrmHost {
     Xrm?: {
         Utility?: { getGlobalContext?: () => { getClientUrl?: () => string } };
         WebApi?: { online?: { execute?: (request: ExecuteRequest) => Promise<ExecuteResponse> } };
-        Navigation?: { navigateTo?: (page: unknown, options?: { target?: number }) => Promise<unknown> };
+        Navigation?: { navigateTo?: (page: unknown, options?: NavigateOptions) => Promise<unknown> };
     };
 }
 
@@ -124,10 +132,27 @@ function sourceOf(row: Record<string, unknown>): { source: SnapshotHeader["sourc
     return { source: "other", label };
 }
 
-async function projectInfo(webAPI: ComponentFramework.WebApi, projectId: string): Promise<{ name: string; contract: string; contractPrice: number | null; reserve: number | null; contractSigned: string | null }> {
+interface ProjectInfo {
+    name: string;
+    currency: string;
+    contract: string;
+    contractPrice: number | null;
+    reserve: number | null;
+    contractSigned: string | null;
+}
+
+const CURRENCY_EXPAND = "&$expand=transactioncurrencyid($select=isocurrencycode)";
+
+function currencyOf(row: Record<string, unknown>): string {
+    const code = text(record(row.transactioncurrencyid).isocurrencycode).toUpperCase();
+    return /^[A-Z]{3}$/.test(code) ? code : DEFAULT_CURRENCY;
+}
+
+async function projectInfo(webAPI: ComponentFramework.WebApi, projectId: string): Promise<ProjectInfo> {
     const selects = [
-        "msdyn_subject,axz_contractnumber,axz_contractprice,axz_reserve,axz_contractsigndate",
-        "msdyn_subject,axz_contractnumber",
+        `msdyn_subject,axz_contractnumber,axz_contractprice,axz_reserve,axz_contractsigndate${CURRENCY_EXPAND}`,
+        `msdyn_subject,axz_contractnumber${CURRENCY_EXPAND}`,
+        `msdyn_subject${CURRENCY_EXPAND}`,
         "msdyn_subject",
     ];
     for (const select of selects) {
@@ -135,6 +160,7 @@ async function projectInfo(webAPI: ComponentFramework.WebApi, projectId: string)
             const row = record(await webAPI.retrieveRecord("msdyn_project", projectId, `?$select=${select}`));
             return {
                 name: text(row.msdyn_subject),
+                currency: currencyOf(row),
                 contract: text(row.axz_contractnumber),
                 contractPrice: num(row.axz_contractprice),
                 reserve: num(row.axz_reserve),
@@ -144,7 +170,7 @@ async function projectInfo(webAPI: ComponentFramework.WebApi, projectId: string)
             // Older environments lack the 14/12 contract columns.
         }
     }
-    return { name: "", contract: "", contractPrice: null, reserve: null, contractSigned: null };
+    return { name: "", currency: DEFAULT_CURRENCY, contract: "", contractPrice: null, reserve: null, contractSigned: null };
 }
 
 async function thresholds(webAPI: ComponentFramework.WebApi): Promise<ThresholdInput[]> {
@@ -266,6 +292,7 @@ export async function loadDashboard(webAPI: ComponentFramework.WebApi, projectId
     ]);
     return {
         projectName: project.name,
+        currency: project.currency,
         contract: project.contract,
         contractPrice: project.contractPrice,
         reserve: project.reserve,
@@ -307,47 +334,15 @@ export async function loadLines(webAPI: ComponentFramework.WebApi, snapshotId: s
     });
 }
 
-class CalculateEvmRequest implements ExecuteRequest {
-    public readonly entity: { entityType: string; id: string };
-    public readonly ReportingMonth: string;
-    public readonly SaveSnapshot: boolean;
-    public readonly Source: number;
-    public readonly SkipIfExists: boolean;
-
-    public constructor(projectId: string, input: CalculateRequest) {
-        this.entity = { entityType: "msdyn_project", id: projectId };
-        this.ReportingMonth = reportingMonthIso(input.month);
-        this.SaveSnapshot = input.save;
-        this.Source = 1;
-        // ponytail: skip keeps one snapshot per month. Overwrite needs SkipIfExists false.
-        this.SkipIfExists = input.save;
-    }
-
-    public getMetadata(): ReturnType<ExecuteRequest["getMetadata"]> {
-        return {
-            boundParameter: "entity",
-            operationName: "axz_CalculateEVM",
-            operationType: 0,
-            parameterTypes: {
-                entity: { typeName: "mscrm.msdyn_project", structuralProperty: 5 },
-                ReportingMonth: { typeName: "Edm.DateTimeOffset", structuralProperty: 1 },
-                SaveSnapshot: { typeName: "Edm.Boolean", structuralProperty: 1 },
-                Source: { typeName: "Edm.Int32", structuralProperty: 1 },
-                SkipIfExists: { typeName: "Edm.Boolean", structuralProperty: 1 },
-            },
-        };
-    }
-}
-
 function pick(body: Record<string, unknown>, name: string): unknown {
     if (name in body) return body[name];
     const key = Object.keys(body).find((item) => item.toLowerCase() === name.toLowerCase());
     return key ? body[key] : undefined;
 }
 
-async function errorText(response: ExecuteResponse): Promise<string> {
+async function errorText(response: Response): Promise<string> {
     try {
-        const body = await response.json();
+        const body: unknown = await response.json();
         const row = record(body);
         const error = record(row.error);
         return text(error.message) || text(row.message) || `HTTP ${response.status}`;
@@ -357,9 +352,15 @@ async function errorText(response: ExecuteResponse): Promise<string> {
 }
 
 export async function calculateEvm(projectId: string, input: CalculateRequest): Promise<CalculateOutcome> {
-    const online = (globalThis as unknown as XrmHost).Xrm?.WebApi?.online;
-    if (!online?.execute) throw new Error("axz_CalculateEVM requires a model-driven app");
-    const response = await online.execute(new CalculateEvmRequest(projectId, input));
+    const clientUrl = (globalThis as unknown as XrmHost).Xrm?.Utility?.getGlobalContext?.().getClientUrl?.();
+    if (!clientUrl) throw new Error("axz_CalculateEVM requires a model-driven app");
+    const payload = { ReportingMonth: reportingMonthIso(input.month), SaveSnapshot: input.save, Source: 1, SkipIfExists: input.save };
+    const response = await fetch(`${clientUrl}/api/data/v9.2/msdyn_projects(${projectId})/Microsoft.Dynamics.CRM.axz_CalculateEVM`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json", "OData-MaxVersion": "4.0", "OData-Version": "4.0" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+    });
     if (!response.ok) throw new Error(await errorText(response));
     const body = record(await response.json());
     const status = text(pick(body, "Status"));
@@ -374,11 +375,11 @@ export async function calculateEvm(projectId: string, input: CalculateRequest): 
 
 export async function openSnapshotList(projectId: string): Promise<void> {
     const xrm = (globalThis as unknown as XrmHost).Xrm;
-    const navigate = xrm?.Navigation?.navigateTo;
-    if (!navigate) throw new Error("Navigation is not available");
+    const navigation = xrm?.Navigation;
+    if (!navigation?.navigateTo) throw new Error("Navigation is not available");
     let relationship: string | undefined;
     try {
-        const url = xrm.Utility?.getGlobalContext?.().getClientUrl?.();
+        const url = xrm?.Utility?.getGlobalContext?.().getClientUrl?.();
         if (url) {
             const response = await fetch(
                 `${url}/api/data/v9.2/EntityDefinitions(LogicalName='axz_evmsnapshot')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute&$filter=ReferencingAttribute eq 'axz_projectid'`,
@@ -407,8 +408,8 @@ export async function openSnapshotList(projectId: string): Promise<void> {
         parentRecord: relationship ? { id: projectId, entityType: "msdyn_project" } : undefined,
     };
     try {
-        await navigate(filtered, { target: 1 });
+        await navigation.navigateTo(filtered, { target: 2, position: 1, width: { value: 80, unit: "%" }, height: { value: 80, unit: "%" } });
     } catch {
-        await navigate({ pageType: "entitylist", entityName: "axz_evmsnapshot" }, { target: 1 });
+        await navigation.navigateTo({ pageType: "entitylist", entityName: "axz_evmsnapshot" }, { target: 2, position: 1, width: { value: 80, unit: "%" }, height: { value: 80, unit: "%" } });
     }
 }

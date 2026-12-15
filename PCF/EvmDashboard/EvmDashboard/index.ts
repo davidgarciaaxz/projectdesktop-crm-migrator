@@ -18,6 +18,12 @@ function recordContext(mode: ComponentFramework.Mode): ContextInfo {
     };
 }
 
+function localeOf(languageId: number): string {
+    if (languageId === 3082) return "es-ES";
+    if (languageId === 1033) return "en-US";
+    return typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US";
+}
+
 export class EvmDashboard implements ComponentFramework.ReactControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private readonly getString = (key: string): string => this.context.resources.getString(key);
@@ -41,11 +47,10 @@ export class EvmDashboard implements ComponentFramework.ReactControl<IInputs, IO
             projectId: (info.entityId ?? "").replace(/[{}]/g, "").toLowerCase(),
             entityName: (info.entityTypeName ?? "").toLowerCase(),
             webAPI: context.webAPI,
-            formatting: context.formatting,
             getString: this.getString,
             canSave,
             disabled: context.mode.isControlDisabled,
-            locale: (language & 1023) === 10 ? "es-ES" : "en-US",
+            locale: localeOf(language),
             theme: (context.fluentDesignLanguage?.tokenTheme as Theme | undefined) ?? webLightTheme,
         });
     }

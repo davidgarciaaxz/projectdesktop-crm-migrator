@@ -13,6 +13,8 @@ namespace MppReaderTest;
 public sealed partial class ProjectInspector
 {
     private static readonly CultureInfo EvmInv = CultureInfo.InvariantCulture;
+    private int _evmWorkFromTaskCount;
+    private double _evmWorkFromTaskHours;
 
     /// <summary>Returns the dump; <c>EvBaseline</c> is null when no baseline could be selected (nothing must be written then).</summary>
     public EvmBaselineDump RunEvmBaseline(string sourceFile, int? requestedBaseline)
@@ -73,11 +75,14 @@ public sealed partial class ProjectInspector
         dump.EvBaseline = new EvmBaselineSelectionDump { Number = baseline, Selection = selection, SavedOn = chosen.SavedOn };
 
         // 3. Tasks
+        _evmWorkFromTaskCount = 0;
+        _evmWorkFromTaskHours = 0;
         foreach (var t in leafTasks)
         {
             var task = BuildEvmTask(t, baseline);
             if (task != null) dump.Tasks.Add(task);
         }
+        Console.WriteLine($"  Horas residuales repartidas en {_evmWorkFromTaskCount} tareas (+{_evmWorkFromTaskHours.ToString("N2", EvmInv)} h)");
 
         // 4. Controls
         var c = dump.Controls;
@@ -203,6 +208,28 @@ public sealed partial class ProjectInspector
         {
             if (canSpread) residualMonths = SpreadWorkingDays(spreadStart!.Value, spreadFinish!.Value, task.ResidualCost, calendar);
             else task.Warnings.Add("No hay fechas para repartir el coste residual.");
+        }
+
+        // c2) Residual work: task baseline hours not covered by the assignments, spread like the residual cost (same method and dates).
+        var asgHours = workMonths.Values.Sum();
+        var residualWork = task.BaselineWork - asgHours;
+        if (residualWork > 0.5)
+        {
+            if (canSpread)
+            {
+                foreach (var kv in SpreadWorkingDays(spreadStart!.Value, spreadFinish!.Value, residualWork, calendar))
+                {
+                    workMonths[kv.Key] = workMonths.GetValueOrDefault(kv.Key) + kv.Value;
+                }
+                _evmWorkFromTaskCount++;
+                _evmWorkFromTaskHours += residualWork;
+                Console.WriteLine($"  Reparto de horas residual: '{task.Name}' (Id. único {uid}) tarea={task.BaselineWork.ToString("N2", EvmInv)} h, "
+                                  + $"asignaciones={asgHours.ToString("N2", EvmInv)} h, residual={residualWork.ToString("N2", EvmInv)} h");
+            }
+            else
+            {
+                task.Warnings.Add("No hay fechas para repartir las horas residuales.");
+            }
         }
 
         // d) Task months: the rounding adjustment of each component keeps the sum equal to Bac.

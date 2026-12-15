@@ -505,6 +505,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 categories={curve.months.map((item) => formatMonth(item, locale))}
                                 formatY={(value) => (unit === "hours" ? hours(value) : money(value))}
                                 minZero
+                                hoverTooltip
                                 hidePointLabels
                                 cutoff={cutoffIndex >= 0 ? { index: cutoffIndex, label: `${getString("CutoffShort")} ${formatDay(locale, header?.cutoffDate ?? null, dash)}` } : undefined}
                                 series={[

@@ -477,11 +477,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 label={getString("ChartS")}
                                 empty={getString("NoChart")}
                                 categories={curve.months.map((item) => formatMonth(item, locale))}
-                                formatY={(value) => formatMoney(locale, currency, value, dash)}
+                                formatY={(value) => (unit === "hours" ? hours(value) : money(value))}
+                                minZero
                                 series={[
                                     { label: getString("SeriesPv"), color: palette.teal, values: pvSeries },
                                     { label: getString("SeriesEv"), color: palette.purple, values: curve.ev },
-                                    { label: getString("SeriesAc"), color: palette.navy, values: curve.ac },
+                                    { label: getString("SeriesAc"), color: palette.navy, labelBelowOnOverlap: true, values: curve.ac },
                                     { label: getString("SeriesBac"), color: palette.neutral, dashed: true, values: curve.bac },
                                 ]}
                             />

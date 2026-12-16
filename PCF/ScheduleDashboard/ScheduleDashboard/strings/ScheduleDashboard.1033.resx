@@ -64,6 +64,7 @@
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="NoMilestones" xml:space="preserve"><value>This project has no milestones</value></data>
   <data name="StatusCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="StatusCompletedLate" xml:space="preserve"><value>Completed late</value></data>
   <data name="StatusOverdue" xml:space="preserve"><value>Overdue</value></data>
   <data name="StatusAtRisk" xml:space="preserve"><value>At risk</value></data>
   <data name="StatusLate" xml:space="preserve"><value>Late</value></data>

@@ -152,6 +152,8 @@ export interface MilestoneRow {
     /** Current date minus baseline date in calendar days. Null without a baseline row. */
     deviationDays: number | null;
     status: MilestoneStatus;
+    /** Completed milestone whose current date is at least one day after its baseline date. Status stays "completed". */
+    completedLate: boolean;
 }
 
 function milestoneStatus(
@@ -191,7 +193,7 @@ export function milestoneRows(tasks: ProjectTask[], baselineRows: BaselineTask[]
         items.push({
             row: {
                 id: task.id, name: task.name, wbs, baselineDate, currentDate: task.end, contractualDate: task.contractualDate,
-                percent, deviationDays, status,
+                percent, deviationDays, status, completedLate: status === "completed" && deviationDays !== null && deviationDays >= 1,
             },
             sequence: task.displaySequence ?? 0,
         });
@@ -286,7 +288,15 @@ export function selfCheck(): void {
     check(rows[3].status === "late" && rows[3].deviationDays === 5 && rows[3].wbs === "2.4", "a milestone after its baseline must be late");
     check(rows[4].status === "onTime" && rows[4].deviationDays === 0, "a milestone on its baseline date must be on time");
     check(rows[5].deviationDays === null && rows[5].wbs === NO_WBS && rows[5].baselineDate === null, "no baseline row must give null deviation");
-    check(assigneesText(undefined, "-") === "-" && assigneesText([], "-") === "-", "no assignments must give the dash");
+    check(rows.every((row) => !row.completedLate), "no row of the first set is completed late");
+    const msDoneLate = ms({ end: "2026-06-05", percent: 100 });
+    const lateRows = milestoneRows([msDoneLate, msDone], [
+        { taskId: msDoneLate.id, wbs: "3.1", start: null, finish: "2026-06-01" },
+        { taskId: msDone.id, wbs: "3.2", start: null, finish: "2026-06-01" },
+    ], today);
+    check(lateRows.find((row) => row.id === msDoneLate.id)?.completedLate === true, "completed 4 days after baseline must be completed late");
+    check(lateRows.find((row) => row.id === msDone.id)?.completedLate === false, "completed on its baseline date must not be completed late");
+    check(assigneesText(undefined, "-") === "-" &&assigneesText([], "-") === "-", "no assignments must give the dash");
     check(assigneesText(["Ann", "Ann", "Bob"], "-") === "Ann, Bob", "assignee names must be unique");
     check(assigneesText(["Ann", "Bob", "Cy", "Di"], "-") === "Ann, Bob +2", "more than two assignees must show the count of the rest");
     check(milestoneRows([msRisk], null, today)[0].status === "atRisk", "contractual risk must not need a baseline");

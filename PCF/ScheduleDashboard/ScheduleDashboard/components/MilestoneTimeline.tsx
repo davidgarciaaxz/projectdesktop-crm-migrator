@@ -22,6 +22,14 @@ export interface MilestoneTimelineProps {
 }
 
 type Filter = "pending" | "all";
+type SortKey = "wbs" | "name" | "days" | "date";
+
+interface SortState {
+    key: SortKey | null;
+    dir: "asc" | "desc";
+}
+
+const NO_SORT: SortState = { key: null, dir: "asc" };
 
 interface HoverState {
     id: string;
@@ -32,6 +40,7 @@ interface HoverState {
 const ROW_H = 30;
 const MAX_VISIBLE_ROWS = 15;
 const NAME_W = 280;
+const WBS_W = 44;
 const DEV_W = 56;
 const AXIS_H = 34;
 const PAD_R = 16;
@@ -70,6 +79,23 @@ const useStyles = makeStyles({
     rowLink: { cursor: "pointer" },
     legend: { display: "flex", gap: "14px", alignItems: "center", color: palette.textMuted, fontSize: "12px" },
     legendItem: { display: "inline-flex", gap: "5px", alignItems: "center" },
+    headRow: { display: "flex", alignItems: "stretch", backgroundColor: palette.headerBg, borderBottom: `1px solid ${palette.border}` },
+    headLeft: { display: "flex", width: `${NAME_W - 8}px`, flex: "0 0 auto" },
+    headCell: { display: "flex", minWidth: 0 },
+    sortButton: {
+        width: "100%",
+        padding: "5px 0",
+        font: "inherit",
+        fontSize: "12px",
+        fontWeight: 600,
+        color: palette.text,
+        backgroundColor: "transparent",
+        border: "none",
+        textAlign: "inherit",
+        whiteSpace: "nowrap",
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.soft, textDecorationLine: "underline" },
+    },
     scroll: { overflowY: "auto", overflowX: "hidden" },
     empty: { margin: 0, color: palette.textMuted, fontSize: "13px" },
     tooltip: {
@@ -97,6 +123,55 @@ function diamond(x: number, cy: number): string {
 
 function hasWbs(row: MilestoneRow): boolean {
     return row.wbs !== "" && row.wbs !== NO_WBS;
+}
+
+function isEmptyValue(row: MilestoneRow, key: SortKey): boolean {
+    switch (key) {
+        case "wbs": return !hasWbs(row);
+        case "name": return row.name === "";
+        case "days": return row.deviationDays === null;
+        default: return row.currentDate === "";
+    }
+}
+
+/** Natural order of WBS codes: numeric segments compare as numbers, so "2.1.9" < "2.1.11" < "2.2". */
+function compareWbs(left: string, right: string, collator: Intl.Collator): number {
+    const a = left.split(".");
+    const b = right.split(".");
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const numeric = /^\d+$/.test(a[i]) && /^\d+$/.test(b[i]);
+        const order = numeric ? Number(a[i]) - Number(b[i]) : collator.compare(a[i], b[i]);
+        if (order !== 0) return order;
+    }
+    return a.length - b.length;
+}
+
+/** Empty values always go last, in both directions. Ties are broken by name. */
+function compareMilestones(left: MilestoneRow, right: MilestoneRow, sort: SortState, collator: Intl.Collator): number {
+    const key = sort.key;
+    if (key === null) return 0;
+    const emptyLeft = isEmptyValue(left, key);
+    const emptyRight = isEmptyValue(right, key);
+    if (emptyLeft !== emptyRight) return emptyLeft ? 1 : -1;
+    let order = 0;
+    if (!emptyLeft) {
+        switch (key) {
+            case "wbs": order = compareWbs(left.wbs, right.wbs, collator); break;
+            case "name": order = collator.compare(left.name, right.name); break;
+            case "days": order = (left.deviationDays ?? 0) - (right.deviationDays ?? 0); break;
+            default: order = dayNumber(left.currentDate) - dayNumber(right.currentDate);
+        }
+        if (sort.dir === "desc") order = -order;
+    }
+    return order || collator.compare(left.name, right.name);
+}
+
+function makeCollator(locale: string): Intl.Collator {
+    try {
+        return new Intl.Collator(locale, { sensitivity: "base" });
+    } catch {
+        return new Intl.Collator(undefined, { sensitivity: "base" });
+    }
 }
 
 function truncate(value: string, maxChars: number): string {
@@ -144,8 +219,18 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
     const dash = getString("Dash");
     const hasRows = rows.length > 0;
 
-    const pending = React.useMemo(() => rows.filter((row) => row.status !== "completed"), [rows]);
-    const filtered = filter === "pending" ? pending : rows;
+    const [sort, setSort] = React.useState<SortState>(NO_SORT);
+
+    // A different project starts again from the default order.
+    React.useEffect(() => setSort(NO_SORT), [projectName]);
+
+    const ordered = React.useMemo(() => {
+        if (sort.key === null) return rows;
+        const collator = makeCollator(locale);
+        return [...rows].sort((a, b) => compareMilestones(a, b, sort, collator));
+    }, [rows, sort, locale]);
+    const pending = React.useMemo(() => ordered.filter((row) => row.status !== "completed"), [ordered]);
+    const filtered = filter === "pending" ? pending : ordered;
     const visible = printing ? filtered.slice(0, MAX_VISIBLE_ROWS) : filtered;
     const hiddenRows = filtered.length - visible.length;
 
@@ -191,7 +276,7 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
     const todayX = xOf(todayDay);
     const bodyHeight = visible.length * ROW_H;
     const maxHeight = MAX_VISIBLE_ROWS * ROW_H;
-    const nameChars = Math.floor((NAME_W - DEV_W - 12) / CHAR_PX);
+    const nameChars = Math.floor((NAME_W - DEV_W - WBS_W - 12) / CHAR_PX);
 
     const hovered = hover ? visible.find((row) => row.id === hover.id) ?? null : null;
     const follow = (event: React.MouseEvent, id: string): void => {
@@ -200,7 +285,19 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
         setHover({ id, x: event.clientX - box.left, y: event.clientY - box.top });
     };
 
-    const statusName = (status: MilestoneStatus): string => getString(STATUS_KEY[status]);
+    const statusName = (row: MilestoneRow): string => getString(row.completedLate ? "StatusCompletedLate" : STATUS_KEY[row.status]);
+    const colorOf = (row: MilestoneRow): string => (row.completedLate ? palette.warning : STATUS_COLOR[row.status]);
+    const sortBy = (key: SortKey): void => {
+        setSort((current) => {
+            if (current.key !== key) return { key, dir: "asc" };
+            return current.dir === "asc" ? { key, dir: "desc" } : NO_SORT;
+        });
+    };
+    const ariaSort = (key: SortKey): "ascending" | "descending" | "none" => {
+        if (sort.key !== key) return "none";
+        return sort.dir === "asc" ? "ascending" : "descending";
+    };
+    const sortLabel = (key: SortKey, label: string): string => `${label}${sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}`;
     const deviationText = (row: MilestoneRow): string => (
         row.deviationDays === null ? dash : fill(getString("DaysShort"), formatSigned(locale, row.deviationDays, 0, dash))
     );
@@ -212,7 +309,7 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
         ];
         const lines = visible.map((row) => [
             row.wbs, row.name, dayDate(row.baselineDate), dayDate(row.currentDate), dayDate(row.contractualDate),
-            roundedNumber(row.deviationDays), statusName(row.status), roundedNumber(row.percent),
+            roundedNumber(row.deviationDays), statusName(row), roundedNumber(row.percent),
         ]);
         const kind = getString("MilestonesTitle");
         downloadXlsx(exportFileName(projectName, kind), kind, header, lines);
@@ -221,7 +318,7 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
     const renderRow = (row: MilestoneRow, index: number): JSX.Element => {
         const top = index * ROW_H;
         const cy = top + ROW_H / 2;
-        const color = STATUS_COLOR[row.status];
+        const color = colorOf(row);
         const strong = row.status === "overdue" || row.status === "atRisk";
         const currentX = xOf(row.currentDate);
         const baselineX = row.baselineDate === null ? null : xOf(row.baselineDate);
@@ -256,11 +353,9 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     fill={hover?.id === row.id ? palette.soft : "transparent"}
                 />
                 <line x1={0} x2={width} y1={top + ROW_H - 0.5} y2={top + ROW_H - 0.5} stroke={palette.border} strokeWidth={1} />
-                <text x={4} y={cy + 4} fontSize={12} fontWeight={strong ? 700 : 400} fill={palette.text}>
-                    {hasWbs(row) ? <tspan fontSize={11} fontWeight={400} fill={palette.textMuted}>{row.wbs} </tspan> : null}
-                    <tspan textDecoration={hover?.id === row.id ? "underline" : undefined}>
-                        {truncate(row.name || dash, nameChars - (hasWbs(row) ? row.wbs.length + 1 : 0))}
-                    </tspan>
+                {hasWbs(row) ? <text x={4} y={cy + 4} fontSize={11} fill={palette.textMuted}>{truncate(row.wbs, 7)}</text> : null}
+                <text x={4 + WBS_W} y={cy + 4} fontSize={12} fontWeight={strong ? 700 : 400} fill={palette.text}>
+                    <tspan textDecoration={hover?.id === row.id ? "underline" : undefined}>{truncate(row.name || dash, nameChars)}</tspan>
                 </text>
                 <text x={NAME_W - 8} y={cy + 4} fontSize={12} fontWeight={600} textAnchor="end" fill={color}>{deviationText(row)}</text>
                 {contractualX !== null ? (
@@ -342,6 +437,22 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     </span>
                 </div>
             </div>
+            <div className={styles.headRow} role="row">
+                <div className={styles.headLeft}>
+                    <div className={styles.headCell} style={{ width: `${WBS_W + 4}px`, paddingLeft: "4px", boxSizing: "border-box" }} role="columnheader" aria-sort={ariaSort("wbs")}>
+                        <button type="button" className={styles.sortButton} onClick={() => sortBy("wbs")}>{sortLabel("wbs", getString("ColWbs"))}</button>
+                    </div>
+                    <div className={styles.headCell} style={{ flex: "1 1 auto", textAlign: "left" }} role="columnheader" aria-sort={ariaSort("name")}>
+                        <button type="button" className={styles.sortButton} onClick={() => sortBy("name")}>{sortLabel("name", getString("ColMilestone"))}</button>
+                    </div>
+                    <div className={styles.headCell} style={{ width: `${DEV_W + 24}px`, textAlign: "right" }} role="columnheader" aria-sort={ariaSort("days")}>
+                        <button type="button" className={styles.sortButton} onClick={() => sortBy("days")}>{sortLabel("days", getString("ColDays"))}</button>
+                    </div>
+                </div>
+                <div className={styles.headCell} style={{ marginLeft: "16px", textAlign: "left" }} role="columnheader" aria-sort={ariaSort("date")}>
+                    <button type="button" className={styles.sortButton} onClick={() => sortBy("date")}>{sortLabel("date", getString("ColActual"))}</button>
+                </div>
+            </div>
             <svg width={width} height={AXIS_H} viewBox={`0 0 ${width} ${AXIS_H}`} style={{ maxWidth: "100%", height: "auto" }} role="img" aria-label={getString("MilestonesTitle")}>
                 <text x={todayX} y={11} fontSize={11} fontWeight={700} textAnchor="middle" fill={palette.today}>{todayLabel}</text>
                 {ticks.map((tick) => (
@@ -396,8 +507,8 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     </div>
                     <div className={styles.tooltipLine}>
                         <span className={styles.tooltipLabel}>{getString("ColDays")}</span>
-                        <span style={{ color: STATUS_COLOR[hovered.status], fontWeight: 600 }}>
-                            {deviationText(hovered)} · {statusName(hovered.status)}
+                        <span style={{ color: colorOf(hovered), fontWeight: 600 }}>
+                            {deviationText(hovered)} · {statusName(hovered)}
                         </span>
                     </div>
                     <div className={styles.tooltipLine}>

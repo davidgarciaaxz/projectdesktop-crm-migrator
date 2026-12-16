@@ -188,4 +188,18 @@
   <data name="LegendRiskScore" xml:space="preserve"><value>Risks: Score = probability level × impact level (1-25), same scale as the risk matrix. Severity: 1-4 Low, 5-9 Medium, 10-16 High, 17-25 Critical. Showstoppers are listed first.</value></data>
   <data name="Close" xml:space="preserve"><value>Close</value></data>
   <data name="ColIndicator" xml:space="preserve"><value>Indicator</value></data>
+  <data name="CostSummary" xml:space="preserve"><value>Cost summary</value></data>
+  <data name="CostLabor" xml:space="preserve"><value>Labor</value></data>
+  <data name="CostMaterial" xml:space="preserve"><value>Material</value></data>
+  <data name="CostExpense" xml:space="preserve"><value>Expenses</value></data>
+  <data name="CostTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="CostBudget" xml:space="preserve"><value>Budget (BAC)</value></data>
+  <data name="CostActual" xml:space="preserve"><value>Actual (AC)</value></data>
+  <data name="CostConsumed" xml:space="preserve"><value>% consumed</value></data>
+  <data name="CostRemaining" xml:space="preserve"><value>Remaining budget</value></data>
+  <data name="CostEac" xml:space="preserve"><value>Forecast at completion (EAC)</value></data>
+  <data name="CostAmountsIn" xml:space="preserve"><value>Amounts in {0}</value></data>
+  <data name="CostOrigin" xml:space="preserve"><value>Actual cost source: MPP opening balance {0} · Project Operations {1}</value></data>
+  <data name="CostOutside" xml:space="preserve"><value>Outside baseline {0}</value></data>
+  <data name="HelpOutsideBaseline" xml:space="preserve"><value>Actual cost of tasks that are not in the current baseline. It is included in the total AC.</value></data>
 </root>

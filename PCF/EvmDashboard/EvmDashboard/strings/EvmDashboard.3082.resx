@@ -188,4 +188,18 @@
   <data name="LegendRiskScore" xml:space="preserve"><value>Riesgos: Puntuación = nivel de probabilidad × nivel de impacto (1-25), con la misma escala que la matriz de riesgos. Gravedad: 1-4 Bajo, 5-9 Medio, 10-16 Alto, 17-25 Crítico. Los showstopper se muestran primero.</value></data>
   <data name="Close" xml:space="preserve"><value>Cerrar</value></data>
   <data name="ColIndicator" xml:space="preserve"><value>Indicador</value></data>
+  <data name="CostSummary" xml:space="preserve"><value>Resumen de costes</value></data>
+  <data name="CostLabor" xml:space="preserve"><value>Mano de obra</value></data>
+  <data name="CostMaterial" xml:space="preserve"><value>Material</value></data>
+  <data name="CostExpense" xml:space="preserve"><value>Gastos</value></data>
+  <data name="CostTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="CostBudget" xml:space="preserve"><value>Presupuesto (BAC)</value></data>
+  <data name="CostActual" xml:space="preserve"><value>Real (AC)</value></data>
+  <data name="CostConsumed" xml:space="preserve"><value>% consumido</value></data>
+  <data name="CostRemaining" xml:space="preserve"><value>Pendiente</value></data>
+  <data name="CostEac" xml:space="preserve"><value>Previsión a cierre (EAC)</value></data>
+  <data name="CostAmountsIn" xml:space="preserve"><value>Importes en {0}</value></data>
+  <data name="CostOrigin" xml:space="preserve"><value>Origen del coste real: saldo inicial MPP {0} · Project Operations {1}</value></data>
+  <data name="CostOutside" xml:space="preserve"><value>Fuera de línea base {0}</value></data>
+  <data name="HelpOutsideBaseline" xml:space="preserve"><value>Coste real de tareas que no están en la línea base vigente. Está incluido en el AC total.</value></data>
 </root>

@@ -24,6 +24,7 @@ import {
     Notice,
     Rag,
     UnitMode,
+    costSummary,
     currentMonth,
     eacDeviation,
     eacHours,
@@ -50,7 +51,7 @@ import { Phase2Blocks } from "./Phase2";
 import { riskScore } from "../risk";
 import { palette } from "./palette";
 import { formatGenerated, openPrintReport } from "./print";
-import { BoardLine, BoardTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
+import { BoardLine, BoardTable, CostSummaryTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
 
 export interface DashboardProps {
     projectId: string;
@@ -409,6 +410,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const value = unit === "hours" ? (key === "cpi" ? source.cpiHours : source.spiHours) : source[key];
         return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
     };
+    const costs = header ? costSummary(header, bundle?.plan ?? []) : null;
+    const costPercent = (value: number | null): string => (value === null ? dash : `${formatNumber(locale, value, 1, dash)} %`);
     const noPreviousText =previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
 
     return (
@@ -478,6 +481,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <h2 className={styles.label}>{getString("SectionDetail")}</h2>
                         <KpiGrid items={secondary} detail helpLabel={getString("HowCalculated")} />
                     </section>
+                    {costs ? (
+                        <section className={styles.section}>
+                            <h2 className={styles.label}>{getString("CostSummary")}</h2>
+                            {unit === "hours" ? <p className={styles.hint}>{fill(getString("CostAmountsIn"), currency)}</p> : null}
+                            <CostSummaryTable
+                                rows={costs.rows}
+                                names={{ labor: getString("CostLabor"), material: getString("CostMaterial"), expense: getString("CostExpense"), total: getString("CostTotal") }}
+                                labels={{ type: getString("ColType"), budget: getString("CostBudget"), actual: getString("CostActual"), consumed: getString("CostConsumed"), remaining: getString("CostRemaining"), eac: getString("CostEac"), vac: getString("KpiVac") }}
+                                money={money}
+                                percent={costPercent}
+                            />
+                            <p className={styles.baseline}>
+                                {fill(getString("CostOrigin"), money(costs.acOpening), money(costs.acProjectOps))}
+                                {costs.acOutsideBaseline !== null && costs.acOutsideBaseline !== 0 ? (
+                                    <>
+                                        {" · "}{fill(getString("CostOutside"), money(costs.acOutsideBaseline))}{" "}
+                                        <span data-noprint className={styles.noPrint} title={getString("HelpOutsideBaseline")} aria-label={getString("HelpOutsideBaseline")} role="img">ⓘ</span>
+                                    </>
+                                ) : null}
+                            </p>
+                        </section>
+                    ) : null}
                 </>
             ) : null}
 

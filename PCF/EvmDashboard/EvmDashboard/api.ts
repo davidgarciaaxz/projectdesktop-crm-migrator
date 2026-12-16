@@ -29,9 +29,13 @@ const PAGE_CAP = 40;
 
 const SNAPSHOT_SELECT = [
     "axz_name", "axz_periodstart", "axz_cutoffdate", "axz_bac", "axz_pv", "axz_ev", "axz_ac",
-    "axz_acopening", "axz_acprojectops", "axz_spi", "axz_cpi", "axz_eac", "axz_etc", "axz_vac",
+    "axz_acopening", "axz_acprojectops", "axz_aclabor", "axz_acmaterial", "axz_acexpense", "axz_acoutsidebaseline", "axz_spi", "axz_cpi", "axz_eac", "axz_etc", "axz_vac",
     "axz_tcpi", "axz_percentcomplete", "axz_bachours", "axz_pvhours", "axz_evhours", "axz_achours",
     "axz_spihours", "axz_cpihours", "axz_source", "_axz_projectbaselineid_value",
+].join(",");
+
+const PLAN_SELECT = [
+    "axz_periodstart", "axz_totalcost", "axz_effort", "axz_laborcost", "axz_materialcost", "axz_expensecost", "axz_fixedcost",
 ].join(",");
 
 const LINE_SELECT = [
@@ -107,6 +111,10 @@ function headerFromSnapshot(row: Record<string, unknown>): EvmHeader {
         ac: num(row.axz_ac),
         acOpening: num(row.axz_acopening),
         acProjectOps: num(row.axz_acprojectops),
+        acLabor: num(row.axz_aclabor),
+        acMaterial: num(row.axz_acmaterial),
+        acExpense: num(row.axz_acexpense),
+        acOutsideBaseline: num(row.axz_acoutsidebaseline),
         etc: num(row.axz_etc),
         eac: num(row.axz_eac),
         vac: num(row.axz_vac),
@@ -249,12 +257,16 @@ async function plan(webAPI: ComponentFramework.WebApi, projectId: string, baseli
         const rows = await allRecords(
             webAPI,
             "axz_projecttaskbaselineperiod",
-            `?$select=axz_periodstart,axz_totalcost,axz_effort&$filter=_axz_projectid_value eq ${projectId} and _axz_projectbaselineid_value eq ${baselineId}`,
+            `?$select=${PLAN_SELECT}&$filter=_axz_projectid_value eq ${projectId} and _axz_projectbaselineid_value eq ${baselineId}`,
         );
         if (rows.length === 0) console.warn(`EvmDashboard: no baseline periods for project ${projectId} and baseline ${baselineId}`);
         return rows.flatMap((row) => {
             const month = monthKey(row.axz_periodstart);
-            return month ? [{ month, value: num(row.axz_totalcost) ?? 0, hours: num(row.axz_effort) ?? 0 }] : [];
+            const value = num(row.axz_totalcost) ?? 0;
+            const hours = num(row.axz_effort) ?? 0;
+            const labor = num(row.axz_laborcost) ?? 0;
+            const material = num(row.axz_materialcost) ?? 0;
+            return month ? [{ month, value, hours, labor, material }] : [];
         });
     } catch (error) {
         console.warn(`EvmDashboard: baseline periods query failed: ${error instanceof Error ? error.message : String(error)}`);

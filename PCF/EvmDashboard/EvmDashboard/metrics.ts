@@ -30,6 +30,10 @@ export interface EvmHeader {
     ac: number | null;
     acOpening: number | null;
     acProjectOps: number | null;
+    acLabor: number | null;
+    acMaterial: number | null;
+    acExpense: number | null;
+    acOutsideBaseline: number | null;
     etc: number | null;
     eac: number | null;
     vac: number | null;
@@ -157,6 +161,60 @@ export function eacHours(bacHours: number | null, evHours: number | null, acHour
 export function marginAtCompletion(contractPrice: number | null, eac: number | null): number | null {
     if (contractPrice === null || eac === null) return null;
     return contractPrice - eac;
+}
+
+export interface CostPlanPeriod {
+    value: number;
+    labor: number;
+    material: number;
+}
+
+export type CostKey = "labor" | "material" | "expense" | "total";
+
+export interface CostRow {
+    key: CostKey;
+    budget: number | null;
+    actual: number | null;
+    consumed: number | null;
+    remaining: number | null;
+    eac: number | null;
+    vac: number | null;
+}
+
+export interface CostSummary {
+    rows: CostRow[];
+    acOpening: number | null;
+    acProjectOps: number | null;
+    acOutsideBaseline: number | null;
+}
+
+function costRow(key: CostKey, budget: number | null, actual: number | null, eac: number | null, vac: number | null): CostRow {
+    const consumed = budget === null || budget === 0 || actual === null ? null : (actual / budget) * 100;
+    const remaining = budget === null || actual === null ? null : budget - actual;
+    return { key, budget, actual, consumed, remaining, eac, vac };
+}
+
+/**
+ * Cost summary by cost type. Budget comes from all periods of the current baseline (labor, material) and the rest of the BAC goes to
+ * expenses, like the fixed cost does in the AC. Actuals come from the snapshot breakdown. EAC and VAC only exist for the total.
+ */
+export function costSummary(header: EvmHeader, plan: CostPlanPeriod[]): CostSummary {
+    const hasPlan = plan.length > 0;
+    const labor = hasPlan ? plan.reduce((sum, period) => sum + period.labor, 0) : null;
+    const material = hasPlan ? plan.reduce((sum, period) => sum + period.material, 0) : null;
+    const total = header.bac ?? (hasPlan ? plan.reduce((sum, period) => sum + period.value, 0) : null);
+    const expense = total === null || labor === null || material === null ? null : total - labor - material;
+    return {
+        rows: [
+            costRow("labor", labor, header.acLabor, null, null),
+            costRow("material", material, header.acMaterial, null, null),
+            costRow("expense", expense, header.acExpense, null, null),
+            costRow("total", total, header.ac, header.eac, header.vac),
+        ],
+        acOpening: header.acOpening,
+        acProjectOps: header.acProjectOps,
+        acOutsideBaseline: header.acOutsideBaseline,
+    };
 }
 
 export function pointsGap(hoursPct: number | null, evPct: number | null): number | null {
@@ -390,6 +448,7 @@ function emptyHeader(): EvmHeader {
     return {
         reportingMonth: null, cutoffDate: null, baselineName: "",
         bac: null, pv: null, ev: null, ac: null, acOpening: null, acProjectOps: null,
+        acLabor: null, acMaterial: null, acExpense: null, acOutsideBaseline: null,
         etc: null, eac: null, vac: null, tcpi: null, spi: null, cpi: null, percentComplete: null,
         bacHours: null, pvHours: null, evHours: null, acHours: null, spiHours: null, cpiHours: null,
         warnings: [],
@@ -416,6 +475,14 @@ export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTa
     header.ac = num(body.ac);
     header.acOpening = num(body.acOpening);
     header.acProjectOps = num(body.acProjectOps);
+    if (body.totals && typeof body.totals === "object") {
+        const totals = body.totals as Record<string, unknown>;
+        const pickTotal = (key: string): unknown => totals[key] ?? totals[key.charAt(0).toUpperCase() + key.slice(1)] ?? totals[key.toLowerCase()];
+        header.acLabor = num(pickTotal("acLabor"));
+        header.acMaterial = num(pickTotal("acMaterial"));
+        header.acExpense = num(pickTotal("acExpense"));
+        header.acOutsideBaseline = num(pickTotal("acOutsideBaseline"));
+    }
     header.etc = num(body.etc);
     header.eac = num(body.eac);
     header.vac = num(body.vac);
@@ -484,7 +551,22 @@ export function selfCheck(): string[] {
     assert(trend !== null && Math.abs(trend - 10) < 0.001, "trend", failures);
     assert(trendPct(1, 0) === null, "trend divide by zero", failures);
 
-    const better: ThresholdRule = { amber: 0.95, red: 0.9, higherIsBetter: true };
+    const costHeader: EvmHeader = {
+        ...emptyHeader(), bac: 100, ac: 60, acLabor: 30, acMaterial: 10, acExpense: 20, etc: 50, eac: 110, vac: -10,
+    };
+    const costs = costSummary(costHeader, [{ value: 50, labor: 30, material: 10 }, { value: 50, labor: 30, material: 10 }]);
+    const [costLabor, costMaterial, costExpense, costTotal] = costs.rows;
+    assert(costExpense.budget === 20 && costLabor.budget === 60 && costMaterial.budget === 20, "cost expense is total minus labor and material", failures);
+    assert(costLabor.consumed === 50 && costTotal.consumed === 60 && costTotal.remaining === 40, "cost consumed and remaining", failures);
+    assert((costLabor.budget ?? 0) + (costMaterial.budget ?? 0) + (costExpense.budget ?? 0) === costTotal.budget, "cost total row sums the types", failures);
+    assert((costLabor.actual ?? 0) + (costMaterial.actual ?? 0) + (costExpense.actual ?? 0) === costTotal.actual, "cost total actual", failures);
+    assert(costTotal.eac === 110 && costTotal.vac === -10 && costLabor.eac === null && costLabor.vac === null, "cost eac and vac only in total", failures);
+    const zeroCost = costSummary({ ...emptyHeader(), bac: 0, ac: 5 }, []);
+    assert(zeroCost.rows[3].consumed === null && zeroCost.rows[0].budget === null, "cost percent with zero BAC", failures);
+    const noBac = costSummary(emptyHeader(), [{ value: 7, labor: 4, material: 1 }]);
+    assert(noBac.rows[3].budget === 7 && noBac.rows[2].budget === 2, "cost BAC falls back to the plan total", failures);
+
+    const better: ThresholdRule ={ amber: 0.95, red: 0.9, higherIsBetter: true };
     assert(rag(1, better) === "green" && rag(0.92, better) === "amber" && rag(0.5, better) === "red", "rag higher", failures);
     assert(rag(1, { amber: 0.9, red: 0.95, higherIsBetter: true }) === "green", "rag swapped limits", failures);
     const worse: ThresholdRule = { amber: 5, red: 10, higherIsBetter: false };

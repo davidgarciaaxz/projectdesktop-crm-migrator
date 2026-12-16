@@ -22,6 +22,8 @@ export interface PlanPoint {
     month: string;
     value: number;
     hours: number;
+    labor: number;
+    material: number;
 }
 
 export const DEFAULT_CURRENCY = "EUR";

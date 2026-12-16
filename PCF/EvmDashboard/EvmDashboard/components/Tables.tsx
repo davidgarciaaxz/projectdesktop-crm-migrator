@@ -1,6 +1,6 @@
 import * as React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
-import { EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
+import { CostKey, CostRow, EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
 import { RiskSeverity } from "../risk";
 import { palette } from "./palette";
 
@@ -35,6 +35,9 @@ const useStyles = makeStyles({
         letterSpacing: "0.06em",
         textTransform: "uppercase",
     },
+    bold: { fontWeight: 700 },
+    varianceBad: { color: "#C50F1F" },
+    varianceGood: { color: "#107C10" },
     link: { background: "none", border: "none", color: palette.tealText, cursor: "pointer", fontWeight: 700, padding: 0 },
 });
 
@@ -98,6 +101,35 @@ export const BoardTable: React.FC<{ rows: BoardLine[]; columns: string[]; empty:
             extraClass={severityClass}
         />
     );
+};
+
+interface CostSummaryTableProps {
+    rows: CostRow[];
+    names: Record<CostKey, string>;
+    labels: { type: string; budget: string; actual: string; consumed: string; remaining: string; eac: string; vac: string };
+    money: (value: number | null) => string;
+    percent: (value: number | null) => string;
+}
+
+export const CostSummaryTable: React.FC<CostSummaryTableProps> = ({ rows, names, labels, money, percent }) => {
+    const styles = useStyles();
+    const columns: Column[] = [
+        { key: "type", label: labels.type, fit: true },
+        { key: "budget", label: labels.budget, numeric: true },
+        { key: "actual", label: labels.actual, numeric: true },
+        { key: "consumed", label: labels.consumed, numeric: true },
+        { key: "remaining", label: labels.remaining, numeric: true },
+        { key: "eac", label: labels.eac, numeric: true },
+        { key: "vac", label: labels.vac, numeric: true },
+    ];
+    const body = rows.map((row) => [names[row.key], money(row.budget), money(row.actual), percent(row.consumed), money(row.remaining), money(row.eac), money(row.vac)]);
+    const extraClass = (rowIndex: number, cellIndex: number): string => {
+        const row = rows[rowIndex];
+        const bold = row.key === "total" ? styles.bold : "";
+        const variance = cellIndex === 6 && row.vac !== null && row.vac !== 0 ? (row.vac < 0 ? styles.varianceBad : styles.varianceGood) : "";
+        return [bold, variance].join(" ").trim();
+    };
+    return <Grid columns={columns} rows={body} extraClass={extraClass} />;
 };
 
 interface SnapshotTableProps {

@@ -1,0 +1,467 @@
+import * as React from "react";
+import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles } from "@fluentui/react-components";
+import { loadBaselineTasks, loadBaselines, loadPlanTasks, loadProjectName } from "../api";
+import {
+    BaselineInfo,
+    BaselineRow,
+    BaselineTaskRecord,
+    PlanTask,
+    SortValue,
+    buildView,
+    currentBaselineId,
+    defaultBaselineId,
+    flatRows,
+    sortRows,
+    visibleRows,
+} from "../baseline";
+import { exportBaseline } from "../baselineExport";
+import { fill, formatDay, formatNumber } from "../util";
+import { HelpDialog, HelpSection } from "./HelpDialog";
+import { palette } from "./palette";
+import { Column, GridRow, SortState, SortableGrid } from "./SortableGrid";
+
+export interface ViewerProps {
+    projectId: string;
+    entityName: string;
+    webAPI: ComponentFramework.WebApi;
+    getString: (key: string) => string;
+    locale: string;
+    theme: Theme;
+}
+
+type TabName = "tasks" | "gantt" | "compare";
+
+const INDENT_PX = 16;
+const EXPORT_MESSAGE_MS = 6000;
+const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals"];
+const KNOWN_STATUS = [1, 2, 3, 4, 5];
+const KNOWN_SOURCE = [1, 2];
+const BASELINE_WBS_COLUMN = 2;
+const WBS_COLUMNS = [0, BASELINE_WBS_COLUMN];
+const AMBER = "#986F0B";
+
+const useStyles = makeStyles({
+    page: {
+        boxSizing: "border-box",
+        width: "100%",
+        minHeight: "640px",
+        padding: "16px",
+        backgroundColor: palette.paper,
+        color: palette.text,
+    },
+    meta: { margin: 0, color: palette.textMuted, fontSize: "13px" },
+    bar: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: "12px",
+        alignItems: "center",
+        flexWrap: "wrap",
+        margin: "12px 0",
+        padding: "10px 12px",
+        backgroundColor: palette.card,
+        borderRadius: "8px",
+        border: `1px solid ${palette.border}`,
+    },
+    left: { display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" },
+    pick: { display: "flex", gap: "8px", alignItems: "center", color: palette.text, fontSize: "13px" },
+    select: {
+        maxWidth: "460px",
+        padding: "5px 8px",
+        border: `1px solid ${palette.border}`,
+        borderRadius: "4px",
+        backgroundColor: palette.card,
+        color: palette.text,
+        font: "inherit",
+    },
+    actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
+    cards: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px", margin: "12px 0" },
+    card: {
+        padding: "10px 12px",
+        backgroundColor: palette.card,
+        border: `1px solid ${palette.border}`,
+        borderRadius: "8px",
+        minWidth: 0,
+    },
+    cardLabel: {
+        margin: 0,
+        color: palette.tealText,
+        fontSize: "11px",
+        fontWeight: 700,
+        letterSpacing: "0.06em",
+        textTransform: "uppercase",
+    },
+    cardValue: { margin: "4px 0 0", color: palette.text, fontSize: "20px", fontWeight: 700 },
+    hint: { margin: "2px 0 0", color: palette.textMuted, fontSize: "11px" },
+    panel: {
+        backgroundColor: palette.card,
+        border: `1px solid ${palette.border}`,
+        borderRadius: "8px",
+        padding: "10px 12px",
+        minWidth: 0,
+    },
+    toolbar: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "8px" },
+    search: {
+        minWidth: "240px",
+        padding: "5px 8px",
+        border: `1px solid ${palette.border}`,
+        borderRadius: "4px",
+        backgroundColor: palette.card,
+        color: palette.text,
+        font: "inherit",
+    },
+    toggle: {
+        width: "16px",
+        padding: 0,
+        border: "none",
+        backgroundColor: "transparent",
+        color: palette.tealText,
+        font: "inherit",
+        cursor: "pointer",
+        ":disabled": { cursor: "default", color: palette.textMuted },
+    },
+    spacer: { display: "inline-block", width: "16px" },
+    soon: { margin: "8px 0", color: palette.textMuted, fontSize: "14px" },
+    note: { margin: "8px 0", color: palette.text, fontSize: "13px" },
+});
+
+function errorText(reason: unknown, fallback: string): string {
+    if (reason instanceof Error && reason.message !== "") return reason.message;
+    const message = (reason as { message?: unknown } | null)?.message;
+    return typeof message === "string" && message !== "" ? message : fallback;
+}
+
+const KIND_RANK: Record<BaselineRow["kind"], number> = { summary: 0, task: 1, milestone: 2 };
+
+function sortKey(row: BaselineRow, column: number): SortValue {
+    switch (column) {
+        case 0: return row.wbs === "" ? null : row.wbs;
+        case 1: return row.name;
+        case 2: return row.baselineWbs === "" ? null : row.baselineWbs;
+        case 3: return row.start;
+        case 4: return row.finish;
+        case 5: return row.durationDays;
+        case 6: return row.effort;
+        case 7: return row.cost;
+        default: return KIND_RANK[row.kind];
+    }
+}
+
+export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, getString, locale, theme }) => {
+    const styles = useStyles();
+    const dash = getString("Dash");
+    const blocked = entityName !== "" && entityName !== "msdyn_project";
+    const [loading, setLoading] = React.useState(true);
+    const [error, setError] = React.useState<string | null>(null);
+    const [baselines, setBaselines] = React.useState<BaselineInfo[]>([]);
+    const [plan, setPlan] = React.useState<PlanTask[]>([]);
+    const [projectName, setProjectName] = React.useState("");
+    const [selectedId, setSelectedId] = React.useState<string | null>(null);
+    const [loaded, setLoaded] = React.useState<{ id: string; rows: BaselineTaskRecord[] } | null>(null);
+    const [tasksError, setTasksError] = React.useState<string | null>(null);
+    const [tab, setTab] = React.useState<TabName>("tasks");
+    const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
+    const [query, setQuery] = React.useState("");
+    const [sort, setSort] = React.useState<SortState | null>(null);
+    const [helpOpen, setHelpOpen] = React.useState(false);
+    const [exportBusy, setExportBusy] = React.useState(false);
+    const [exportMessage, setExportMessage] = React.useState<string | null>(null);
+    const exportTimer = React.useRef<number | undefined>(undefined);
+
+    React.useEffect(() => {
+        if (!projectId || blocked) { setLoading(false); return undefined; }
+        let cancel = false;
+        setLoading(true);
+        setError(null);
+        const load = async (): Promise<void> => {
+            try {
+                const [list, tasks, name] = await Promise.all([
+                    loadBaselines(webAPI, projectId), loadPlanTasks(webAPI, projectId), loadProjectName(webAPI, projectId),
+                ]);
+                if (cancel) return;
+                setBaselines(list);
+                setPlan(tasks);
+                setProjectName(name);
+                setSelectedId(defaultBaselineId(list));
+                setLoaded(null);
+                setCollapsed(new Set());
+                setLoading(false);
+            } catch (reason: unknown) {
+                if (cancel) return;
+                setError(errorText(reason, getString("LoadError")));
+                setLoading(false);
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [projectId, blocked]);
+
+    React.useEffect(() => {
+        if (!selectedId) return undefined;
+        let cancel = false;
+        setTasksError(null);
+        const load = async (): Promise<void> => {
+            try {
+                const rows = await loadBaselineTasks(webAPI, selectedId);
+                if (!cancel) setLoaded({ id: selectedId, rows });
+            } catch (reason: unknown) {
+                if (!cancel) setTasksError(errorText(reason, getString("LoadError")));
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [selectedId]);
+
+    React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
+
+    const orphanLabel = getString("OrphanGroup");
+    const view = React.useMemo(
+        () => (loaded && loaded.id === selectedId ? buildView(loaded.rows, plan, orphanLabel) : null),
+        [loaded, selectedId, plan, orphanLabel],
+    );
+    const searching = query.trim() !== "";
+    const showBaselineWbs = React.useMemo(
+        () => (view?.rows ?? []).some((row) => row.kind !== "summary" && row.baselineWbs !== row.wbs),
+        [view],
+    );
+    // A sort on the hidden Baseline WBS column no longer applies.
+    const activeSort = sort && (showBaselineWbs || sort.column !== BASELINE_WBS_COLUMN) ? sort : null;
+    const flat = activeSort !== null;
+    const shown = React.useMemo(() => {
+        if (!view) return [];
+        if (!activeSort) return visibleRows(view.rows, collapsed, query);
+        const column = activeSort.column;
+        return sortRows(flatRows(view.rows, query), (row) => sortKey(row, column), activeSort.descending, WBS_COLUMNS.includes(column));
+    }, [view, activeSort, collapsed, query]);
+
+    const selected = baselines.find((item) => item.id === selectedId) ?? null;
+    const currentId = currentBaselineId(baselines);
+    const tasksLoading = selectedId !== null && view === null && tasksError === null;
+
+    const labelOf = (value: number | null, known: number[], prefix: string): string => (
+        value !== null && known.includes(value) ? getString(`${prefix}${value}`) : dash
+    );
+    const optionText = (item: BaselineInfo): string => {
+        const text = fill(
+            getString("BaselineOption"),
+            item.name || dash,
+            item.number === null ? dash : String(item.number),
+            labelOf(item.source, KNOWN_SOURCE, "Source_"),
+            labelOf(item.status, KNOWN_STATUS, "Status_"),
+        );
+        return item.id === currentId ? `${text} ${getString("Current")}` : text;
+    };
+    const kindLabel = (row: BaselineRow): string => getString(row.kind === "summary" ? "TypeSummary" : row.kind === "milestone" ? "TypeMilestone" : "TypeTask");
+
+    const allColumns: Column[] = [
+        { key: "wbs", label: getString("ColWbs"), width: 90 },
+        { key: "task", label: getString("ColTask") },
+        { key: "wbsBaseline", label: getString("ColWbsBaseline"), width: 90 },
+        { key: "start", label: getString("ColStart"), width: 100 },
+        { key: "finish", label: getString("ColFinish"), width: 100 },
+        { key: "duration", label: getString("ColDuration"), numeric: true, width: 95 },
+        { key: "effort", label: getString("ColEffort"), numeric: true, width: 95 },
+        { key: "cost", label: getString("ColCost"), numeric: true, width: 115 },
+        { key: "type", label: getString("ColType"), width: 90 },
+    ];
+
+    // The grid works with the visible columns; the sort state keeps the position in the full list.
+    const columns = allColumns.filter((_, index) => showBaselineWbs || index !== BASELINE_WBS_COLUMN);
+    const toVisible = (column: number): number => (showBaselineWbs || column < BASELINE_WBS_COLUMN ? column : column - 1);
+    const toFull = (column: number): number => (showBaselineWbs || column < BASELINE_WBS_COLUMN ? column : column + 1);
+    const gridSort: SortState | null = activeSort ? { column: toVisible(activeSort.column), descending: activeSort.descending } : null;
+    const toggleSort = (visibleColumn: number): void => {
+        const column = toFull(visibleColumn);
+        setSort((current) => (current && current.column === column ? { column, descending: !current.descending } : { column, descending: false }));
+    };
+    const toggleRow = (key: string): void => {
+        setCollapsed((current) => {
+            const next = new Set(current);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+    };
+    const collapseAll = (): void => setCollapsed(new Set((view?.rows ?? []).filter((row) => row.hasChildren).map((row) => row.key)));
+
+    const gridRows: GridRow[] = shown.map((row) => {
+        const summary = row.kind === "summary";
+        const toggle = row.hasChildren ? (
+            <button
+                type="button"
+                className={styles.toggle}
+                disabled={searching}
+                aria-label={getString(collapsed.has(row.key) ? "ToggleExpand" : "ToggleCollapse")}
+                aria-expanded={searching || !collapsed.has(row.key)}
+                onClick={() => toggleRow(row.key)}
+            >
+                {searching || !collapsed.has(row.key) ? "▾" : "▸"}
+            </button>
+        ) : <span className={styles.spacer} />;
+        const name = (
+            <span style={{ display: "inline-flex", alignItems: "baseline", paddingLeft: flat ? 0 : row.level * INDENT_PX }}>
+                {flat ? null : toggle}
+                <span style={{ fontWeight: summary ? 700 : 400 }}>{row.kind === "milestone" ? "◆ " : ""}{row.name}</span>
+            </span>
+        );
+        const differs = !summary && row.baselineWbs !== row.wbs;
+        const baselineCode = differs ? (
+            <span style={{ color: AMBER, fontWeight: 700 }} title={getString("BaselineWbsHint")}>{row.baselineWbs || dash}</span>
+        ) : null;
+        const cells = [
+            row.wbs || dash,
+            row.name,
+            row.baselineWbs || dash,
+            formatDay(row.start, dash),
+            formatDay(row.finish, dash),
+            formatNumber(locale, row.durationDays, 2, dash),
+            formatNumber(locale, row.effort, 2, dash),
+            formatNumber(locale, row.cost, 2, dash, true),
+            kindLabel(row),
+        ];
+        const nodes = [null, name, baselineCode, null, null, null, null, null, null];
+        return {
+            key: row.key,
+            bold: summary,
+            cells: cells.filter((_, index) => showBaselineWbs || index !== BASELINE_WBS_COLUMN),
+            nodes: nodes.filter((_, index) => showBaselineWbs || index !== BASELINE_WBS_COLUMN),
+        };
+    });
+
+    const exportExcel = async (): Promise<void> => {
+        if (!selected || !view) return;
+        setExportBusy(true);
+        try {
+            await exportBaseline({
+                projectName,
+                baselineName: selected.name || `${getString("Baseline")} ${selected.number ?? ""}`.trim(),
+                rows: searching || flat ? shown : view.rows,
+                flat,
+                header: allColumns.map((column) => column.label),
+                sheetName: getString("ExcelSheet"),
+                typeLabel: kindLabel,
+            });
+        } catch (reason: unknown) {
+            console.warn(`BaselineViewer: Excel export failed: ${errorText(reason, "unknown error")}`);
+            window.clearTimeout(exportTimer.current);
+            setExportMessage(getString("ExportError"));
+            exportTimer.current = window.setTimeout(() => setExportMessage(null), EXPORT_MESSAGE_MS);
+        } finally {
+            setExportBusy(false);
+        }
+    };
+
+    const closeHelp = React.useCallback(() => setHelpOpen(false), []);
+    const helpSections: HelpSection[] = HELP_KEYS.map((key) => ({ title: getString(`Help${key}Title`), body: getString(`Help${key}`) }));
+    const totals = view?.totals ?? null;
+    const isCurrent = selectedId !== null && selectedId === currentId;
+    const hasBaselines = !loading && !error && baselines.length > 0;
+    const statusMessage = !projectId ? "NoProject" : null;
+
+    return (
+        <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
+            <div className={styles.page}>
+                <p className={styles.meta}>{getString("Project")}: {projectName || dash}</p>
+                <div className={styles.bar}>
+                    <div className={styles.left}>
+                        <TabList
+                            selectedValue={tab}
+                            onTabSelect={(_, data) => setTab(data.value === "gantt" ? "gantt" : data.value === "compare" ? "compare" : "tasks")}
+                        >
+                            <Tab value="tasks">{getString("TabTasks")}</Tab>
+                            <Tab value="gantt">{getString("TabGantt")}</Tab>
+                            <Tab value="compare">{getString("TabCompare")}</Tab>
+                        </TabList>
+                        <label className={styles.pick}>
+                            {getString("Baseline")}
+                            <select
+                                className={styles.select}
+                                value={selectedId ?? ""}
+                                disabled={!hasBaselines}
+                                onChange={(event) => { setSelectedId(event.target.value); setCollapsed(new Set()); }}
+                            >
+                                {baselines.map((item) => <option key={item.id} value={item.id}>{optionText(item)}</option>)}
+                            </select>
+                        </label>
+                    </div>
+                    <div className={styles.actions}>
+                        <Button appearance="secondary" disabled={!view || shown.length === 0 || exportBusy} onClick={() => { void exportExcel(); }}>
+                            {exportBusy ? getString("Exporting") : getString("Excel")}
+                        </Button>
+                        <Button appearance="secondary" onClick={() => setHelpOpen(true)}>{getString("HowRead")}</Button>
+                    </div>
+                </div>
+
+                {loading ? <Spinner label={getString("Loading")} /> : null}
+                {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
+                {!loading && !blocked && statusMessage ? <MessageBar intent="info"><MessageBarBody>{getString(statusMessage)}</MessageBarBody></MessageBar> : null}
+                {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
+                {exportMessage ? <MessageBar intent="error"><MessageBarBody>{exportMessage}</MessageBarBody></MessageBar> : null}
+                {!loading && !blocked && projectId && !error && baselines.length === 0 ? (
+                    <MessageBar intent="info"><MessageBarBody>{getString("NoBaselines")}</MessageBarBody></MessageBar>
+                ) : null}
+
+                {hasBaselines && tab !== "tasks" ? <p className={styles.soon}>{getString("ComingSoon")}</p> : null}
+                {hasBaselines && tab === "tasks" ? (
+                    <>
+                        {tasksLoading ? <Spinner label={getString("Loading")} /> : null}
+                        {tasksError ? <MessageBar intent="error"><MessageBarBody>{tasksError}</MessageBarBody></MessageBar> : null}
+                        {totals ? (
+                            <div className={styles.cards}>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardTasks")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, totals.tasks, 0, dash)}</p>
+                                    <p className={styles.hint}>
+                                        {fill(getString("CardTasksHint"), formatNumber(locale, totals.summaries, 0, dash), formatNumber(locale, totals.milestones, 0, dash))}
+                                    </p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardStart")}</p>
+                                    <p className={styles.cardValue}>{formatDay(totals.start, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardFinish")}</p>
+                                    <p className={styles.cardValue}>{formatDay(totals.finish, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardEffort")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, totals.effort, 2, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardCost")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, totals.cost, 2, dash, true)}</p>
+                                    {isCurrent ? <p className={styles.hint}>{getString("CardCostHint")}</p> : null}
+                                </div>
+                            </div>
+                        ) : null}
+                        {view ? (
+                            <div className={styles.panel}>
+                                <div className={styles.toolbar}>
+                                    <input
+                                        type="search"
+                                        className={styles.search}
+                                        value={query}
+                                        placeholder={getString("Search")}
+                                        aria-label={getString("Search")}
+                                        onChange={(event) => setQuery(event.target.value)}
+                                    />
+                                    <Button size="small" appearance="secondary" disabled={flat || searching} onClick={() => setCollapsed(new Set())}>
+                                        {getString("ExpandAll")}
+                                    </Button>
+                                    <Button size="small" appearance="secondary" disabled={flat || searching} onClick={collapseAll}>
+                                        {getString("CollapseAll")}
+                                    </Button>
+                                    <Button size="small" appearance="secondary" disabled={!flat} onClick={() => setSort(null)}>
+                                        {getString("PlanOrder")}
+                                    </Button>
+                                </div>
+                                <SortableGrid columns={columns} rows={gridRows} empty={getString("NoRows")} sort={gridSort} onSort={toggleSort} />
+                            </div>
+                        ) : null}
+                    </>
+                ) : null}
+
+                <HelpDialog open={helpOpen} title={getString("HowRead")} closeLabel={getString("Close")} sections={helpSections} onClose={closeHelp} />
+            </div>
+        </FluentProvider>
+    );
+};

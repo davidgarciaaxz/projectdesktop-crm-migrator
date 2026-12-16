@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>BaseLine Viewer</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Baseline viewer: tasks, Gantt and comparison with the current plan</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Anchor column</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Its value is not read. Bind a lookup or any other column of the project.</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>The baselines could not be loaded.</value></data>
+  <data name="WrongEntity" xml:space="preserve"><value>This control only works on the project form.</value></data>
+  <data name="NoProject" xml:space="preserve"><value>Save the project to see its baselines</value></data>
+  <data name="NoBaselines" xml:space="preserve"><value>This project has no baselines</value></data>
+  <data name="Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Baseline" xml:space="preserve"><value>Baseline</value></data>
+  <data name="BaselineOption" xml:space="preserve"><value>{0} · no. {1} · {2} · {3}</value></data>
+  <data name="Current" xml:space="preserve"><value>(current)</value></data>
+  <data name="Status_1" xml:space="preserve"><value>Creating</value></data>
+  <data name="Status_2" xml:space="preserve"><value>Completed</value></data>
+  <data name="Status_3" xml:space="preserve"><value>Failed</value></data>
+  <data name="Status_4" xml:space="preserve"><value>Approved</value></data>
+  <data name="Status_5" xml:space="preserve"><value>Superseded</value></data>
+  <data name="Source_1" xml:space="preserve"><value>Captured</value></data>
+  <data name="Source_2" xml:space="preserve"><value>Migrated (MPP)</value></data>
+  <data name="TabTasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="TabGantt" xml:space="preserve"><value>Gantt</value></data>
+  <data name="TabCompare" xml:space="preserve"><value>Comparison</value></data>
+  <data name="ComingSoon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Excel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exporting…</value></data>
+  <data name="ExportError" xml:space="preserve"><value>The Excel file could not be created.</value></data>
+  <data name="ExcelSheet" xml:space="preserve"><value>Baseline</value></data>
+  <data name="HowRead" xml:space="preserve"><value>How to read it</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="CardTasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="CardTasksHint" xml:space="preserve"><value>{0} summaries · {1} milestones</value></data>
+  <data name="CardStart" xml:space="preserve"><value>Baseline start</value></data>
+  <data name="CardFinish" xml:space="preserve"><value>Baseline finish</value></data>
+  <data name="CardEffort" xml:space="preserve"><value>Baseline effort (h)</value></data>
+  <data name="CardCost" xml:space="preserve"><value>Baseline cost</value></data>
+  <data name="CardCostHint" xml:space="preserve"><value>= EVM BAC</value></data>
+  <data name="ColWbs" xml:space="preserve"><value>WBS</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Task</value></data>
+  <data name="ColWbsBaseline" xml:space="preserve"><value>Baseline WBS</value></data>
+  <data name="ColStart" xml:space="preserve"><value>Start</value></data>
+  <data name="ColFinish" xml:space="preserve"><value>Finish</value></data>
+  <data name="ColDuration" xml:space="preserve"><value>Duration (days)</value></data>
+  <data name="ColEffort" xml:space="preserve"><value>Effort (h)</value></data>
+  <data name="ColCost" xml:space="preserve"><value>Cost</value></data>
+  <data name="BaselineWbsHint" xml:space="preserve"><value>Code when the baseline was saved</value></data>
+  <data name="ColType" xml:space="preserve"><value>Type</value></data>
+  <data name="TypeSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="TypeTask" xml:space="preserve"><value>Task</value></data>
+  <data name="TypeMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="ExpandAll" xml:space="preserve"><value>Expand all</value></data>
+  <data name="CollapseAll" xml:space="preserve"><value>Collapse all</value></data>
+  <data name="PlanOrder" xml:space="preserve"><value>Plan order</value></data>
+  <data name="Search" xml:space="preserve"><value>Search by name or WBS</value></data>
+  <data name="NoRows" xml:space="preserve"><value>There are no tasks to show</value></data>
+  <data name="ToggleExpand" xml:space="preserve"><value>Expand</value></data>
+  <data name="ToggleCollapse" xml:space="preserve"><value>Collapse</value></data>
+  <data name="OrphanGroup" xml:space="preserve"><value>Tasks that are no longer in the plan</value></data>
+  <data name="HelpSourceTitle" xml:space="preserve"><value>Where the data comes from</value></data>
+  <data name="HelpSource" xml:space="preserve"><value>The list shows the baselines saved for this project, whether captured from the plan or migrated from a Microsoft Project file. When you pick one, its tasks are read as they were saved. The one marked (current) is the highest-numbered baseline that is completed or approved. It is the one the EVM dashboard uses as its budget.</value></data>
+  <data name="HelpReadOnlyTitle" xml:space="preserve"><value>Read only</value></data>
+  <data name="HelpReadOnly" xml:space="preserve"><value>This view never changes the project or its baselines. The only thing that leaves the page is the Excel file, which holds every task of the baseline in plan order, including those under collapsed summaries. If you type in the search box, it holds only the matches and their parents, and if you sort by a column, the list in that order.</value></data>
+  <data name="HelpSummariesTitle" xml:space="preserve"><value>How summaries are formed</value></data>
+  <data name="HelpSummaries" xml:space="preserve"><value>Migrated baselines only keep tasks and milestones, not the summary lines of the plan. The summaries you see are rebuilt from the current plan: each one takes the name of the current summary task, starts on the earliest start of its children, finishes on the latest finish, and adds up the effort and cost of its children. If a baseline does keep its own summary lines, they are shown as they were saved. Tasks whose current task has been deleted are listed at the end, in their own group.</value></data>
+  <data name="HelpWbsTitle" xml:space="preserve"><value>WBS and order</value></data>
+  <data name="HelpWbs" xml:space="preserve"><value>The WBS column is calculated on today's plan, in the same way as the schedule dashboard, and rows follow the current order of the plan. The Baseline WBS column shows the code the task had when the baseline was saved, so the two can differ if the plan has been reorganised. Sorting by any column gives a flat list; Plan order brings the hierarchy back.</value></data>
+  <data name="HelpTotalsTitle" xml:space="preserve"><value>Totals and dates</value></data>
+  <data name="HelpTotals" xml:space="preserve"><value>The cards add up tasks and milestones only, never summaries, so nothing is counted twice. Duration is the saved one; when it is empty, it is the working days (Monday to Friday) between start and finish, both included, and milestones last 0. Dates are shown in your local time zone.</value></data>
+</root>

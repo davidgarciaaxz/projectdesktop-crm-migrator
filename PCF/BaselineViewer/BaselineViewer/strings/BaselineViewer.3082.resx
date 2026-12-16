@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>BaseLine Viewer</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Visor de líneas base: tareas, Gantt y comparación con el plan actual</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Columna ancla</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>No se lee su valor. Enlaza un campo de búsqueda o cualquier otra columna del proyecto.</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Loading" xml:space="preserve"><value>Cargando…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se han podido cargar las líneas base.</value></data>
+  <data name="WrongEntity" xml:space="preserve"><value>Este control solo funciona en el formulario de proyecto.</value></data>
+  <data name="NoProject" xml:space="preserve"><value>Guarda el proyecto para ver sus líneas base</value></data>
+  <data name="NoBaselines" xml:space="preserve"><value>Este proyecto no tiene líneas base</value></data>
+  <data name="Project" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="Baseline" xml:space="preserve"><value>Línea base</value></data>
+  <data name="BaselineOption" xml:space="preserve"><value>{0} · nº {1} · {2} · {3}</value></data>
+  <data name="Current" xml:space="preserve"><value>(vigente)</value></data>
+  <data name="Status_1" xml:space="preserve"><value>En creación</value></data>
+  <data name="Status_2" xml:space="preserve"><value>Completada</value></data>
+  <data name="Status_3" xml:space="preserve"><value>Fallida</value></data>
+  <data name="Status_4" xml:space="preserve"><value>Aprobada</value></data>
+  <data name="Status_5" xml:space="preserve"><value>Sustituida</value></data>
+  <data name="Source_1" xml:space="preserve"><value>Capturada</value></data>
+  <data name="Source_2" xml:space="preserve"><value>Migrada (MPP)</value></data>
+  <data name="TabTasks" xml:space="preserve"><value>Tareas</value></data>
+  <data name="TabGantt" xml:space="preserve"><value>Gantt</value></data>
+  <data name="TabCompare" xml:space="preserve"><value>Comparación</value></data>
+  <data name="ComingSoon" xml:space="preserve"><value>Próximamente</value></data>
+  <data name="Excel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exportando…</value></data>
+  <data name="ExportError" xml:space="preserve"><value>No se ha podido crear el archivo de Excel.</value></data>
+  <data name="ExcelSheet" xml:space="preserve"><value>Línea base</value></data>
+  <data name="HowRead" xml:space="preserve"><value>Cómo se lee</value></data>
+  <data name="Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="CardTasks" xml:space="preserve"><value>Tareas</value></data>
+  <data name="CardTasksHint" xml:space="preserve"><value>{0} resúmenes · {1} hitos</value></data>
+  <data name="CardStart" xml:space="preserve"><value>Inicio LB</value></data>
+  <data name="CardFinish" xml:space="preserve"><value>Fin LB</value></data>
+  <data name="CardEffort" xml:space="preserve"><value>Esfuerzo LB (h)</value></data>
+  <data name="CardCost" xml:space="preserve"><value>Coste LB</value></data>
+  <data name="CardCostHint" xml:space="preserve"><value>= BAC del EVM</value></data>
+  <data name="ColWbs" xml:space="preserve"><value>EDT</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="ColWbsBaseline" xml:space="preserve"><value>EDT LB</value></data>
+  <data name="ColStart" xml:space="preserve"><value>Inicio</value></data>
+  <data name="ColFinish" xml:space="preserve"><value>Fin</value></data>
+  <data name="ColDuration" xml:space="preserve"><value>Duración (días)</value></data>
+  <data name="ColEffort" xml:space="preserve"><value>Esfuerzo (h)</value></data>
+  <data name="ColCost" xml:space="preserve"><value>Coste</value></data>
+  <data name="BaselineWbsHint" xml:space="preserve"><value>Código al guardar la línea base</value></data>
+  <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="TypeSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="TypeTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="TypeMilestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="ExpandAll" xml:space="preserve"><value>Desplegar todo</value></data>
+  <data name="CollapseAll" xml:space="preserve"><value>Plegar todo</value></data>
+  <data name="PlanOrder" xml:space="preserve"><value>Orden del plan</value></data>
+  <data name="Search" xml:space="preserve"><value>Buscar por nombre o EDT</value></data>
+  <data name="NoRows" xml:space="preserve"><value>No hay tareas que mostrar</value></data>
+  <data name="ToggleExpand" xml:space="preserve"><value>Desplegar</value></data>
+  <data name="ToggleCollapse" xml:space="preserve"><value>Plegar</value></data>
+  <data name="OrphanGroup" xml:space="preserve"><value>Tareas que ya no están en el plan</value></data>
+  <data name="HelpSourceTitle" xml:space="preserve"><value>De dónde salen los datos</value></data>
+  <data name="HelpSource" xml:space="preserve"><value>El desplegable muestra las líneas base guardadas de este proyecto, tanto las capturadas desde el plan como las migradas de un archivo de Microsoft Project. Al elegir una, se leen sus tareas tal y como se guardaron. La marcada como (vigente) es la de número más alto que está completada o aprobada. Es la que usa el panel de EVM como presupuesto.</value></data>
+  <data name="HelpReadOnlyTitle" xml:space="preserve"><value>Solo lectura</value></data>
+  <data name="HelpReadOnly" xml:space="preserve"><value>Esta vista nunca modifica el proyecto ni sus líneas base. Lo único que sale de la página es el archivo de Excel, que contiene todas las tareas de la línea base en el orden del plan, también las de los resúmenes plegados. Si escribes en el buscador, solo contiene lo que coincide y sus padres, y si ordenas por una columna, la lista en ese orden.</value></data>
+  <data name="HelpSummariesTitle" xml:space="preserve"><value>Cómo se forman los resúmenes</value></data>
+  <data name="HelpSummaries" xml:space="preserve"><value>Las líneas base migradas solo conservan tareas e hitos, no las líneas de resumen del plan. Los resúmenes que ves se reconstruyen con el plan actual: cada uno toma el nombre de la tarea resumen actual, empieza en el inicio más temprano de sus hijos, termina en el fin más tardío y suma el esfuerzo y el coste de sus hijos. Si una línea base sí guarda sus propias líneas de resumen, se muestran tal como se guardaron. Las tareas cuya tarea actual ya se ha eliminado aparecen al final, en su propio grupo.</value></data>
+  <data name="HelpWbsTitle" xml:space="preserve"><value>EDT y orden</value></data>
+  <data name="HelpWbs" xml:space="preserve"><value>La columna EDT se calcula sobre el plan de hoy, igual que en el panel de plazos, y las filas siguen el orden actual del plan. La columna EDT LB muestra el código que tenía la tarea cuando se guardó la línea base, así que pueden diferir si el plan se ha reorganizado. Al ordenar por cualquier columna se obtiene una lista plana; «Orden del plan» recupera la jerarquía.</value></data>
+  <data name="HelpTotalsTitle" xml:space="preserve"><value>Totales y fechas</value></data>
+  <data name="HelpTotals" xml:space="preserve"><value>Las tarjetas suman solo tareas e hitos, nunca resúmenes, para no contar nada dos veces. La duración es la guardada; si viene vacía, son los días laborables (de lunes a viernes) entre inicio y fin, ambos incluidos, y los hitos duran 0. Las fechas se muestran en tu zona horaria.</value></data>
+</root>

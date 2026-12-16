@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button, Input, Select, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, Input, Select, Tooltip, makeStyles, tokens } from "@fluentui/react-components";
 import { OverdueCounts } from "../api";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { palette, toneColor } from "./palette";
@@ -35,6 +35,8 @@ export interface ProjectListLabels {
     sortOptions: Record<SortKey, string>;
     overdueTasks: (count: number) => string;
     overdueMilestones: (count: number) => string;
+    collapse: string;
+    expand: string;
 }
 
 interface ProjectListProps {
@@ -51,6 +53,10 @@ interface ProjectListProps {
     onRefresh: () => void;
     onSelect: (id: string) => void;
     onSelectPortfolio: () => void;
+    collapsed: boolean;
+    onToggleCollapsed: () => void;
+    /** Name of the selected project, shown vertically in the collapsed strip. */
+    selectedName: string;
 }
 
 const useStyles = makeStyles({
@@ -58,16 +64,37 @@ const useStyles = makeStyles({
         boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
-        flex: "0 0 320px",
+        flex: "0 0 auto",
         width: "320px",
         minHeight: 0,
         height: "100%",
         padding: "12px",
+        overflow: "hidden",
         backgroundColor: palette.card,
         borderRightWidth: "1px",
         borderRightStyle: "solid",
         borderRightColor: palette.border,
+        transitionProperty: "width, padding",
+        transitionDuration: "150ms",
+        "@media (prefers-reduced-motion: reduce)": { transitionDuration: "0s" },
     },
+    columnCollapsed: { width: "32px", padding: "4px 0", alignItems: "center", cursor: "pointer" },
+    body: { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, minWidth: "294px" },
+    bodyHidden: { display: "none" },
+    stripName: {
+        marginTop: "8px",
+        writingMode: "vertical-rl",
+        flex: "0 1 auto",
+        minHeight: 0,
+        maxHeight: "100%",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+        color: palette.text,
+        fontSize: "13px",
+        fontWeight: 600,
+    },
+    headerActions: { display: "flex", alignItems: "center", gap: "4px" },
     header: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", margin: "0 0 8px" },
     title: { margin: 0, color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
     list: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", margin: "8px 0 0", padding: 0, listStyleType: "none" },
@@ -106,6 +133,15 @@ const useStyles = makeStyles({
     empty: { color: palette.textMuted, fontSize: "13px", margin: "12px 0 0" },
 });
 
+/** Left panel outline with a chevron pointing left (collapse) or right (expand). */
+const PaneIcon: React.FC<{ expand: boolean }> = ({ expand }) => (
+    <svg width={20} height={20} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+        <path d="M7.5 3.5v13" />
+        <path d={expand ? "M11.5 7.5l2.5 2.5-2.5 2.5" : "M13.5 7.5L11 10l2.5 2.5"} />
+    </svg>
+);
+
 /** Lower case without accents, so "Gestión" matches "gestion". */
 function normalize(value: string): string {
     return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -124,6 +160,7 @@ function indexText(label: string, value: number | null, dash: string): string {
 
 export const ProjectList: React.FC<ProjectListProps> = ({
     projects, selectedId, portfolio, loadingMore, labels, counts, loadingCounts, rules, onRefresh, onSelect, onSelectPortfolio,
+    collapsed, onToggleCollapsed, selectedName,
 }) => {
     const styles = useStyles();
     const [query, setQuery] = React.useState("");
@@ -167,10 +204,44 @@ export const ProjectList: React.FC<ProjectListProps> = ({
     };
 
     return (
-        <div className={styles.column}>
+        <div
+            className={collapsed ? `${styles.column} ${styles.columnCollapsed}` : styles.column}
+            data-noprint="true"
+            onClick={collapsed ? onToggleCollapsed : undefined}
+        >
+            {collapsed ? (
+                <>
+                    <Tooltip content={labels.expand} relationship="label">
+                        <Button
+                            appearance="subtle"
+                            size="small"
+                            icon={<PaneIcon expand={true} />}
+                            aria-expanded={false}
+                            aria-label={labels.expand}
+                            title={labels.expand}
+                            onClick={(event) => { event.stopPropagation(); onToggleCollapsed(); }}
+                        />
+                    </Tooltip>
+                    <span className={styles.stripName} title={selectedName}>{selectedName}</span>
+                </>
+            ) : null}
+            <div className={collapsed ? styles.bodyHidden : styles.body}>
             <div className={styles.header}>
                 <h2 className={styles.title}>{labels.title}{loadingMore ? ` · ${labels.loadingMore}` : ""}</h2>
-                <Button size="small" disabled={loadingCounts} onClick={onRefresh}>{labels.refresh}</Button>
+                <div className={styles.headerActions}>
+                    <Button size="small" disabled={loadingCounts} onClick={onRefresh}>{labels.refresh}</Button>
+                    <Tooltip content={labels.collapse} relationship="label">
+                        <Button
+                            appearance="subtle"
+                            size="small"
+                            icon={<PaneIcon expand={false} />}
+                            aria-expanded={true}
+                            aria-label={labels.collapse}
+                            title={labels.collapse}
+                            onClick={onToggleCollapsed}
+                        />
+                    </Tooltip>
+                </div>
             </div>
             <Input
                 value={query}
@@ -234,6 +305,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                     })}
                 </ul>
             )}
+            </div>
         </div>
     );
 };

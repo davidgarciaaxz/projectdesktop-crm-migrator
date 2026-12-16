@@ -66,6 +66,15 @@ const MAX_ROWS = 15;
 const PRINT_MAX_ROWS = 12;
 const REPORT_FILE_KIND = "Schedule";
 const MIN_HEIGHT_PX = 640;
+const PANE_COLLAPSED_KEY = "axz.scheduleDashboard.projectPaneCollapsed";
+
+function readPaneCollapsed(): boolean {
+    try {
+        return window.localStorage.getItem(PANE_COLLAPSED_KEY) === "true";
+    } catch {
+        return false;
+    }
+}
 
 const useStyles = makeStyles({
     page: {
@@ -135,6 +144,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [error, setError] = React.useState<string | null>(null);
     const [tab, setTab] = React.useState<TaskTab>("overdue");
     const [evalMode, setEvalMode] = React.useState<EvalMode>("today");
+    const [projectPaneCollapsed, setProjectPaneCollapsed] = React.useState<boolean>(readPaneCollapsed);
     const [printing, setPrinting] = React.useState(false);
     const [popupBlocked, setPopupBlocked] = React.useState(false);
     const [rules, setRules] = React.useState<ThresholdRules>({});
@@ -170,6 +180,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
         refreshCounts();
         return () => { cancel = true; countsRun.current++; };
     }, []);
+
+    React.useEffect(() => {
+        try {
+            window.localStorage.setItem(PANE_COLLAPSED_KEY, String(projectPaneCollapsed));
+        } catch {
+            // Storage can be blocked by the browser; the state still works for the session.
+        }
+    }, [projectPaneCollapsed]);
 
     React.useEffect(() => {
         if (!selectedId) return;
@@ -411,6 +429,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onRefresh={refreshCounts}
                     onSelect={selectProject}
                     onSelectPortfolio={() => setPortfolio(true)}
+                    collapsed={projectPaneCollapsed}
+                    onToggleCollapsed={() => setProjectPaneCollapsed((value) => !value)}
+                    selectedName={portfolio ? fill(getString("AllProjects"), whole(projects.length)) : selected?.name ?? ""}
                     labels={{
                         title: fill(getString("ProjectsTitle"), whole(projects.length)),
                         allProjects: fill(getString("AllProjects"), whole(projects.length)),
@@ -431,6 +452,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         },
                         overdueTasks: (count) => fill(getString("ChipOverdue"), whole(count)),
                         overdueMilestones: (count) => fill(getString("ChipMilestones"), whole(count)),
+                        collapse: getString("CollapseProjectPane"),
+                        expand: getString("ExpandProjectPane"),
                     }}
                 />
                 <div className={styles.panel}>

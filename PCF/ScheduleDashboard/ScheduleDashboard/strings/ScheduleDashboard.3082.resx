@@ -111,6 +111,8 @@
   <data name="ChipOverdue" xml:space="preserve"><value>{0} vencidas</value></data>
   <data name="ChipMilestones" xml:space="preserve"><value>{0} hitos</value></data>
   <data name="AllProjects" xml:space="preserve"><value>Todos los proyectos ({0})</value></data>
+  <data name="CollapseProjectPane" xml:space="preserve"><value>Contraer lista de proyectos</value></data>
+  <data name="ExpandProjectPane" xml:space="preserve"><value>Expandir lista de proyectos</value></data>
   <data name="PortfolioProjects" xml:space="preserve"><value>Proyectos</value></data>
   <data name="PortfolioNoSnapshot" xml:space="preserve"><value>Proyectos sin snapshot EVM</value></data>
   <data name="PortfolioTable" xml:space="preserve"><value>Proyectos</value></data>

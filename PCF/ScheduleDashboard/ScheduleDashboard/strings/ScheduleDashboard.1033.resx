@@ -119,6 +119,7 @@
   <data name="RangeRed" xml:space="preserve"><value>red</value></data>
   <data name="RangeNone" xml:space="preserve"><value>no data</value></data>
   <data name="FilterLabel" xml:space="preserve"><value>Filter: {0} {1}</value></data>
+  <data name="ClickToFilter" xml:space="preserve"><value>Click to filter</value></data>
   <data name="ColProject" xml:space="preserve"><value>Project</value></data>
   <data name="ColLastCutoff" xml:space="preserve"><value>Last cutoff</value></data>
   <data name="FilePortfolio" xml:space="preserve"><value>Portfolio</value></data>

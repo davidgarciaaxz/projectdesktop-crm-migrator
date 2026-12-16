@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Button, makeStyles } from "@fluentui/react-components";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
-import { MilestoneRow, MilestoneStatus } from "../schedule";
+import { MilestoneRow, MilestoneStatus, NO_WBS } from "../schedule";
 import { dayNumber, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatDay, formatPercent, formatSigned } from "./format";
@@ -93,6 +93,10 @@ const useStyles = makeStyles({
 
 function diamond(x: number, cy: number): string {
     return `${x},${cy - HALF} ${x + HALF},${cy} ${x},${cy + HALF} ${x - HALF},${cy}`;
+}
+
+function hasWbs(row: MilestoneRow): boolean {
+    return row.wbs !== "" && row.wbs !== NO_WBS;
 }
 
 function truncate(value: string, maxChars: number): string {
@@ -203,11 +207,11 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
 
     const exportMilestones = (): void => {
         const header = [
-            getString("ColMilestone"), getString("ColWbs"), getString("LegendBaseline"), getString("ColActual"),
+            getString("ColWbs"), getString("ColMilestone"), getString("LegendBaseline"), getString("ColActual"),
             getString("ColContractual"), getString("ColDeviation"), getString("ColStatus"), getString("ColPercent"),
         ];
         const lines = visible.map((row) => [
-            row.name, row.wbs, dayDate(row.baselineDate), dayDate(row.currentDate), dayDate(row.contractualDate),
+            row.wbs, row.name, dayDate(row.baselineDate), dayDate(row.currentDate), dayDate(row.contractualDate),
             roundedNumber(row.deviationDays), statusName(row.status), roundedNumber(row.percent),
         ]);
         const kind = getString("MilestonesTitle");
@@ -253,7 +257,10 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                 />
                 <line x1={0} x2={width} y1={top + ROW_H - 0.5} y2={top + ROW_H - 0.5} stroke={palette.border} strokeWidth={1} />
                 <text x={4} y={cy + 4} fontSize={12} fontWeight={strong ? 700 : 400} fill={palette.text}>
-                    {truncate(row.name || dash, nameChars)}
+                    {hasWbs(row) ? <tspan fontSize={11} fontWeight={400} fill={palette.textMuted}>{row.wbs} </tspan> : null}
+                    <tspan textDecoration={hover?.id === row.id ? "underline" : undefined}>
+                        {truncate(row.name || dash, nameChars - (hasWbs(row) ? row.wbs.length + 1 : 0))}
+                    </tspan>
                 </text>
                 <text x={NAME_W - 8} y={cy + 4} fontSize={12} fontWeight={600} textAnchor="end" fill={color}>{deviationText(row)}</text>
                 {contractualX !== null ? (
@@ -375,6 +382,9 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     style={{ left: Math.max(0, Math.min(hover.x + 12, width - TOOLTIP_W)), top: hover.y + 14 }}
                 >
                     <p className={styles.tooltipName}>{hovered.name || dash}</p>
+                    <div className={styles.tooltipLine}>
+                        <span className={styles.tooltipLabel}>{getString("ColWbs")}</span><span>{hasWbs(hovered) ? hovered.wbs : dash}</span>
+                    </div>
                     <div className={styles.tooltipLine}>
                         <span className={styles.tooltipLabel}>{getString("LegendBaseline")}</span><span>{day(hovered.baselineDate)}</span>
                     </div>

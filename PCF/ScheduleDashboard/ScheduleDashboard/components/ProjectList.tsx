@@ -90,6 +90,7 @@ const useStyles = makeStyles({
     },
     selected: { backgroundColor: palette.soft, borderLeftColor: palette.teal, ":hover": { backgroundColor: palette.soft } },
     name: { display: "block", fontSize: "13px", fontWeight: 600, overflowWrap: "anywhere" },
+    underline: { textDecorationLine: "underline" },
     finish: { display: "block", marginTop: "2px", color: palette.textMuted, fontSize: "11px" },
     sort: { marginTop: "8px" },
     all: { marginTop: "8px", fontWeight: 700 },
@@ -127,6 +128,8 @@ export const ProjectList: React.FC<ProjectListProps> = ({
     const styles = useStyles();
     const [query, setQuery] = React.useState("");
     const [sortKey, setSortKey] = React.useState<SortKey>("name");
+    const [hovered, setHovered] = React.useState<string | null>(null);
+    const nameClass = (key: string): string => (hovered === key ? `${styles.name} ${styles.underline}` : styles.name);
 
     // Select the first project at start, or when the selected one is no longer in the view.
     React.useEffect(() => {
@@ -188,8 +191,10 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                 className={portfolio ? `${styles.item} ${styles.all} ${styles.selected}` : `${styles.item} ${styles.all}`}
                 aria-current={portfolio ? "true" : undefined}
                 onClick={onSelectPortfolio}
+                onMouseEnter={() => setHovered("all")}
+                onMouseLeave={() => setHovered(null)}
             >
-                <span className={styles.name}>{labels.allProjects}</span>
+                <span className={nameClass("all")}>{labels.allProjects}</span>
             </button>
             {filtered.length === 0 ? <p className={styles.empty}>{projects.length === 0 ? labels.empty : labels.noMatches}</p> : (
                 <ul className={styles.list}>
@@ -204,8 +209,10 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                                     className={selected ? `${styles.item} ${styles.selected}` : styles.item}
                                     aria-current={selected ? "true" : undefined}
                                     onClick={() => onSelect(project.id)}
+                                    onMouseEnter={() => setHovered(`p:${project.id}`)}
+                                    onMouseLeave={() => setHovered(null)}
                                 >
-                                    <span className={styles.name}>{project.name || labels.dash}</span>
+                                    <span className={nameClass(`p:${project.id}`)}>{project.name || labels.dash}</span>
                                     <span className={styles.finish}>{labels.endOf(project.finish)}</span>
                                     <span className={styles.metrics}>
                                         <span style={{ color: toneColor(rag(project.lastCpi, ruleFor(rules, "cpi"))) }}>

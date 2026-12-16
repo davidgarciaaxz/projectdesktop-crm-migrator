@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button, makeStyles } from "@fluentui/react-components";
+import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { OverdueCounts } from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
@@ -62,6 +62,7 @@ const useStyles = makeStyles({
         color: "#FFFFFF",
         border: "none",
         cursor: "pointer",
+        ":hover": { filter: "brightness(0.9)" },
         ":focus-visible": { outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.navy, outlineOffset: "-2px" },
     },
     segmentOn: { boxShadow: `inset 0 0 0 3px ${palette.navy}` },
@@ -84,15 +85,18 @@ const useStyles = makeStyles({
         textAlign: "inherit",
         whiteSpace: "nowrap",
         cursor: "pointer",
-        ":hover": { backgroundColor: palette.soft },
+        ":hover": { backgroundColor: palette.soft, textDecorationLine: "underline" },
     },
     td: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top" },
     num: { textAlign: "right", whiteSpace: "nowrap" },
     row: {
         cursor: "pointer",
-        ":hover": { backgroundColor: palette.soft },
+        ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
         ":focus-visible": { backgroundColor: palette.soft, outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
     },
+    link: { color: tokens.colorBrandForegroundLink },
+    underline: { textDecorationLine: "underline" },
+    filterButton: { cursor: "pointer" },
     empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
 });
 
@@ -128,6 +132,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
     const styles = useStyles();
     const [filter, setFilter] = React.useState<RangeFilter | null>(null);
     const [sort, setSort] = React.useState<SortState>({ column: "name", descending: false });
+    const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
     const dash = getString("Dash");
     const whole = (value: number | null): string => formatNumber(locale, value, 0, dash);
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
@@ -210,7 +215,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                             type="button"
                                             className={active ? `${styles.segment} ${styles.segmentOn}` : styles.segment}
                                             style={{ flexGrow: tally[tone], flexBasis: 0, backgroundColor: toneColor(tone) }}
-                                            title={title}
+                                            title={`${title} · ${getString("ClickToFilter")}`}
                                             aria-label={title}
                                             aria-pressed={active}
                                             onClick={() => toggle(metric, tone)}
@@ -234,7 +239,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                 <div className={styles.box}>
                     <div className={styles.toolbar}>
                         {filter ? (
-                            <Button size="small" appearance="subtle" className={styles.filter} onClick={() => setFilter(null)}>
+                            <Button size="small" appearance="subtle" className={`${styles.filter} ${styles.filterButton}`} onClick={() => setFilter(null)}>
                                 {`${fill(getString("FilterLabel"), metricName(filter.metric), toneName(filter.tone))} ✕`}
                             </Button>
                         ) : <span />}
@@ -270,6 +275,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                             key={project.id}
                                             className={styles.row}
                                             tabIndex={0}
+                                            onMouseEnter={() => setHoveredRow(project.id)}
+                                            onMouseLeave={() => setHoveredRow(null)}
                                             onClick={() => onOpenProject(project.id)}
                                             onKeyDown={(event) => {
                                                 if (event.key === "Enter") {
@@ -278,7 +285,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                                 }
                                             }}
                                         >
-                                            <td className={styles.td}>{project.name || dash}</td>
+                                            <td className={hoveredRow === project.id ? `${styles.td} ${styles.link} ${styles.underline}` : `${styles.td} ${styles.link}`} data-link="true">
+                                                {project.name || dash}
+                                            </td>
                                             <td className={styles.td}>{day(project.finish)}</td>
                                             <td className={styles.td}>{day(project.lastCutoff)}</td>
                                             <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>

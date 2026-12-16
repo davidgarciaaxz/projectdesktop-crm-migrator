@@ -249,18 +249,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const openTask = (taskId: string): void => {
         const run = async (): Promise<void> => {
             try {
-                // Invoked on the navigation object: extracting the method breaks the platform client API executor.
-                await navigation.openForm({ entityName: "msdyn_projecttask", entityId: taskId });
-            } catch {
-                // The platform already reports a form that cannot be opened.
-            }
-        };
-        void run();
-    };
-
-    const openMilestone = (taskId: string): void => {
-        const run = async (): Promise<void> => {
-            try {
                 await openRecordInNewTab(navigation, "msdyn_projecttask", taskId);
             } catch {
                 // The platform already reports a form that cannot be opened.
@@ -514,7 +502,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                                 locale={locale}
                                                 getString={getString}
                                                 projectName={selected.name}
-                                                onOpen={openMilestone}
+                                                onOpen={openTask}
                                             />
                                         </div>
                                     </section>

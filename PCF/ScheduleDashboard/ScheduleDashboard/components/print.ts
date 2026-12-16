@@ -20,6 +20,7 @@ const PRINT_CSS = `
 html, body { margin: 0; padding: 0; background: #fff; overflow-x: hidden; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 [data-noprint] { display: none !important; }
+[data-link] { color: inherit !important; text-decoration: none !important; }
 [data-print-only] { display: block !important; }
 #schedule-report { width: ${DESIGN_WIDTH_PX}px; margin: 0 auto; background: #fff; }
 #schedule-report > :not(.schedule-report-header) { min-height: 0 !important; height: auto !important; overflow: visible !important; }

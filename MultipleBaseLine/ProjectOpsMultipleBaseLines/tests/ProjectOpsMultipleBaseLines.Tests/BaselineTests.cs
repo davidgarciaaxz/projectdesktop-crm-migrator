@@ -39,6 +39,32 @@ namespace Axazure.ProjectOps.MultipleBaseLines.Tests
         }
     }
 
+    public sealed class BaselineLockTests
+    {
+        [Fact]
+        public void The_maintenance_tag_matches_only_the_exact_value()
+        {
+            Assert.True(BaselineLock.IsMaintenanceTag("axz-baseline-maintenance"));
+            Assert.False(BaselineLock.IsMaintenanceTag("axz-baseline-maintenance "));
+            Assert.False(BaselineLock.IsMaintenanceTag(null));
+        }
+
+        [Fact]
+        public void A_create_uses_the_header_on_the_payload()
+        {
+            var header = Guid.NewGuid();
+            Assert.Equal(header, BaselineLock.HeaderId(false, true, Guid.NewGuid(), header, Guid.NewGuid()));
+            Assert.Null(BaselineLock.HeaderId(false, true, Guid.NewGuid(), null, Guid.NewGuid()));
+        }
+
+        [Fact]
+        public void An_update_uses_the_stored_header()
+        {
+            var stored = Guid.NewGuid();
+            Assert.Equal(stored, BaselineLock.HeaderId(false, false, Guid.NewGuid(), Guid.NewGuid(), stored));
+        }
+    }
+
     public sealed class PeriodTests
     {
         internal static ProjectCalendar MondayToFriday()

@@ -63,6 +63,7 @@
   <data name="LegendContractual" xml:space="preserve"><value>Contractual date</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="NoMilestones" xml:space="preserve"><value>This project has no milestones</value></data>
+  <data name="NoPendingMilestones" xml:space="preserve"><value>No pending milestones ({0} milestones, {1} completed).</value></data>
   <data name="StatusCompleted" xml:space="preserve"><value>Completed</value></data>
   <data name="StatusCompletedLate" xml:space="preserve"><value>Completed late</value></data>
   <data name="StatusOverdue" xml:space="preserve"><value>Overdue</value></data>
@@ -139,4 +140,45 @@
   <data name="OverlapDays" xml:space="preserve"><value>Overlap (days)</value></data>
   <data name="NoDependencyConflicts" xml:space="preserve"><value>No dependency conflicts.</value></data>
   <data name="DependencyLoadError" xml:space="preserve"><value>Dependencies could not be loaded.</value></data>
+  <data name="HelpButton" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="HelpTitle" xml:space="preserve"><value>Schedule and milestones: what this panel shows</value></data>
+  <data name="HelpClose" xml:space="preserve"><value>Close</value></data>
+  <data name="HelpSecGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="HelpGen1" xml:space="preserve"><value>Evaluation date|Date used to decide what is overdue|'Today' uses the current date. 'Last close' uses the project's last EVM cutoff date; disabled if the project has none. All day counts are calendar days.</value></data>
+  <data name="HelpGen2" xml:space="preserve"><value>Baseline|Reference plan for slips and deviations|The current baseline: highest baseline number with status Completed or Approved.</value></data>
+  <data name="HelpGen3" xml:space="preserve"><value>WBS|Outline number of each task|Calculated from the Project Operations task hierarchy (parent task and display order). If not available, the WBS stored in the baseline is used. It can differ from the MPP when the MPP had inactive tasks.</value></data>
+  <data name="HelpGen4" xml:space="preserve"><value>% PM|Progress reported by the project manager|Progress entered by the project manager in the task (PM % Complete). The native Project Operations % (effort) is not used.</value></data>
+  <data name="HelpSecCards" xml:space="preserve"><value>Project cards</value></data>
+  <data name="HelpCard1" xml:space="preserve"><value>Overdue tasks|Tasks that should have finished and are not complete|Not summary, not milestone, finish before the evaluation date and % PM below 100. The subtitle counts those 30 or more days late.</value></data>
+  <data name="HelpCard2" xml:space="preserve"><value>Overdue milestones|Milestones past their date and not complete|Milestone with date before the evaluation date and % PM below 100.</value></data>
+  <data name="HelpCard3" xml:space="preserve"><value>Contractual milestones at risk|Milestones that may miss their contractual date|Current date later than the contractual date of the milestone, or contractual date passed and not complete. 'n/a' if no milestone has a contractual date.</value></data>
+  <data name="HelpCard4" xml:space="preserve"><value>Slipped tasks|Tasks that now finish later than planned|Not summary, with current finish at least 1 day after its finish in the current baseline.</value></data>
+  <data name="HelpCard5" xml:space="preserve"><value>Finish deviation|How much the project end has moved|Latest current finish of the tasks minus latest finish in the baseline, in days.</value></data>
+  <data name="HelpCard6" xml:space="preserve"><value>Dependency conflicts|Links the current plan does not respect|See 'Dependency conflicts' below.</value></data>
+  <data name="HelpSecMilestones" xml:space="preserve"><value>Milestone timeline</value></data>
+  <data name="HelpMs1" xml:space="preserve"><value>Symbols|Position of each milestone in time|Grey diamond = baseline date; coloured diamond = current date; flag = contractual date; blue dashed line = evaluation date.</value></data>
+  <data name="HelpMs2" xml:space="preserve"><value>Days|Delay of the milestone|Current date minus baseline date, in calendar days. Positive = later than planned.</value></data>
+  <data name="HelpMs3" xml:space="preserve"><value>Status and colour|How the milestone is doing|Overdue (red), at risk (orange), late vs baseline (amber), on time (green), completed (grey). Completed 1 day or more after the baseline: amber, 'Completed late'.</value></data>
+  <data name="HelpMs4" xml:space="preserve"><value>Pending / All|Which milestones are listed|Pending = not complete. All = every milestone. Columns can be sorted by clicking the header (ascending, descending, default).</value></data>
+  <data name="HelpSecTables" xml:space="preserve"><value>Task tables</value></data>
+  <data name="HelpTab1" xml:space="preserve"><value>Overdue|List of overdue tasks|Same rule as the card. Days late = evaluation date minus finish.</value></data>
+  <data name="HelpTab2" xml:space="preserve"><value>Slipped|List of slipped tasks|Same rule as the card. Days = current finish minus baseline finish.</value></data>
+  <data name="HelpTab3" xml:space="preserve"><value>Assignee|Who does the task|Project team member; if not, the bookable resource. Generic resources show the generic team name.</value></data>
+  <data name="HelpSecDeps" xml:space="preserve"><value>Dependency conflicts</value></data>
+  <data name="HelpDep1" xml:space="preserve"><value>Rule|When a link is not respected|FS: successor starts before the predecessor finishes. SS: successor starts before the predecessor starts. FF: successor finishes before the predecessor finishes. SF: successor finishes before the predecessor starts.</value></data>
+  <data name="HelpDep2" xml:space="preserve"><value>Overlap (days)|How far the link is broken|Difference between the two compared dates, rounded up. Only 1 day or more counts.</value></data>
+  <data name="HelpDep3" xml:space="preserve"><value>Exclusions|What is not reported|Completed successors (% PM 100) and summary tasks.</value></data>
+  <data name="HelpSecPortfolio" xml:space="preserve"><value>Portfolio (All projects)</value></data>
+  <data name="HelpPf1" xml:space="preserve"><value>Cards|Portfolio totals|Number of projects, overdue tasks and milestones of all projects, and projects with no EVM snapshot (no CPI/SPI).</value></data>
+  <data name="HelpPf2" xml:space="preserve"><value>Projects by range|Projects grouped by EVM health|SPI and CPI of the last cutoff classified with the EVM thresholds (green, amber, red, no data). Click a segment to filter the table.</value></data>
+  <data name="HelpPf3" xml:space="preserve"><value>CPI / SPI|Cost and schedule performance at the last cutoff|Values stored in the project by the last EVM snapshot. CPI = EV / AC; SPI = EV / PV. Colour by the EVM thresholds.</value></data>
+  <data name="HelpPf4" xml:space="preserve"><value>Δ CPI / Δ SPI|Change versus the previous month|Latest snapshot minus the previous one. ▲ green if it improves more than 0.005, ▼ red if it worsens more than 0.005, = otherwise. '—' if there are not two snapshots.</value></data>
+  <data name="HelpPf5" xml:space="preserve"><value>Overdue tasks / milestones|Count per project|Same rules as the project cards, evaluated today.</value></data>
+  <data name="HelpSecNotes" xml:space="preserve"><value>Exports and report</value></data>
+  <data name="HelpNote1" xml:space="preserve"><value>Export (Excel): each table exports the rows on screen in the same order, with real dates and numbers.</value></data>
+  <data name="HelpNote2" xml:space="preserve"><value>Report (PDF): one A4 landscape page with the cards, up to 15 milestones and 12 tasks ('and N more'). The dependency conflicts table is not included. In the print dialog, untick 'Headers and footers'.</value></data>
+  <data name="HelpNote3" xml:space="preserve"><value>Data visibility: each user sees only the projects allowed by their security role and the view.</value></data>
+  <data name="HelpColElement" xml:space="preserve"><value>Item</value></data>
+  <data name="HelpColShows" xml:space="preserve"><value>What it shows</value></data>
+  <data name="HelpColHow" xml:space="preserve"><value>How it is calculated</value></data>
 </root>

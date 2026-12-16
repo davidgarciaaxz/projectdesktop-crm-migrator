@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axazure" constructor="ScheduleDashboard" version="0.1.15" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+  <control namespace="Axazure" constructor="ScheduleDashboard" version="0.1.18" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
     <external-service-usage enabled="false" />
     <!-- View of projects (msdyn_project). Only the view columns are read: msdyn_subject and, if present, msdyn_finish. -->
     <data-set name="projects" display-name-key="Projects_Dataset" />

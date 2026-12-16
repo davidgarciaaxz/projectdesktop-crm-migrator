@@ -26,6 +26,7 @@ import {
 import { Rag, fill, openRecordInNewTab, todayKey } from "../util";
 import { formatDay, formatNumber, formatPercent, formatSigned } from "./format";
 import { DownloadIcon } from "./DownloadIcon";
+import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { MilestoneTimeline } from "./MilestoneTimeline";
 import { palette } from "./palette";
@@ -244,6 +245,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 title: getString("ReportTitle"),
                 windowTitle: `${projectName} - ${REPORT_FILE_KIND}`,
                 generatedAt: new Date(),
+                more: (hidden) => fill(getString("MoreRows"), whole(hidden)),
                 details: [
                     `${getString("ProjectLabel")}: ${projectName}`,
                     fill(getString("EvaluatedOn"), day(evaluated)),
@@ -432,7 +434,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return (
             <section className={styles.section}>
                 <h3 className={styles.label}>{getString("TasksTitle")}</h3>
-                <div className={styles.box}>
+                <div className={styles.box} data-print-tasks={items.length}>
                     <p className={styles.printOnly} data-print-only="true">
                         {fill(getString(tab === "overdue" ? "TabOverdue" : "TabSlipped"), whole(items.length))}
                     </p>
@@ -567,6 +569,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                             {getString("LastClose")}
                                         </Button>
                                     </div>
+                                    <HelpDialog getString={getString} />
                                     <Button disabled={!analysis || printing} onClick={() => { setPopupBlocked(false); setPrinting(true); }}>
                                         {getString("ReportPdf")}
                                     </Button>

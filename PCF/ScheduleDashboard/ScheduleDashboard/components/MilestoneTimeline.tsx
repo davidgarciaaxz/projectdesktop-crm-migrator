@@ -6,6 +6,7 @@ import { dayNumber, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatDay, formatPercent, formatSigned } from "./format";
 import { palette } from "./palette";
+import { PRINT_SVG_WIDTH_PX } from "./print";
 
 export interface MilestoneTimelineProps {
     rows: MilestoneRow[];
@@ -53,6 +54,13 @@ const ARROW_MIN_PX = 6;
 const CHAR_PX = 6.4;
 const TOOLTIP_W = 260;
 const DAY_MS = 86400000;
+/** Report only: the SVG is drawn 1:1 at the width of its container (no scaling), with the same 12 px text as the tables. */
+const PRINT_NAME_SHARE = 0.36;
+const PRINT_WBS_CHAR_PX = 6.8;
+const PRINT_LINE_DY = 12;
+const PRINT_FONT = 12;
+const PRINT_ROW_H = 22;
+const PRINT_ROW_H_WRAPPED = 28;
 
 const STATUS_COLOR: Record<MilestoneStatus, string> = {
     completed: palette.good,
@@ -178,6 +186,14 @@ function truncate(value: string, maxChars: number): string {
     return value.length <= maxChars ? value : `${value.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
+/** At most two lines, breaking at a space when there is one; the second line is cut with an ellipsis. */
+function wrapLines(value: string, maxChars: number): string[] {
+    if (value.length <= maxChars) return [value];
+    const cut = value.lastIndexOf(" ", maxChars);
+    const end = cut > 0 ? cut : maxChars;
+    return [value.slice(0, end).trimEnd(), truncate(value.slice(end).trimStart(), maxChars)];
+}
+
 interface Tick {
     day: number;
     label: string;
@@ -268,15 +284,32 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
     const margin = (high - low) * MARGIN;
     const minDay = low - margin;
     const maxDay = high + margin;
-    const left = NAME_W + 8;
-    const right = Math.max(left + 50, width - PAD_R);
+    // Report: fixed layout width, EDT column sized to its text, wide name column, no Days column when every value is empty.
+    const layoutWidth = printing ? PRINT_SVG_WIDTH_PX : width;
+    const showDays = !printing || visible.some((row) => row.deviationDays !== null);
+    const wbsChars = Math.max(getString("ColWbs").length, ...visible.map((row) => (hasWbs(row) ? row.wbs.length : 0)));
+    const wbsW = printing ? Math.max(WBS_W, Math.ceil(wbsChars * PRINT_WBS_CHAR_PX) + 12) : WBS_W;
+    const nameX = 4 + wbsW;
+    const nameW = printing ? Math.round(layoutWidth * PRINT_NAME_SHARE) : NAME_W - DEV_W - WBS_W - 12;
+    const daysEndX = printing ? nameX + nameW + (showDays ? DEV_W : 0) : NAME_W - 8;
+    // The header cells use these same x positions as the SVG text (wbsW + 4 = nameX, daysEndX, left), so both stay aligned.
+    const size = (px: number): string => `${px}px`;
+    const empty = visible.length === 0;
+    const completedCount = rows.filter((row) => row.status === "completed").length;
+    const emptyText = fill(getString("NoPendingMilestones"), String(rows.length), String(completedCount));
+    const left = daysEndX + 16;
+    const right = Math.max(left + 50, layoutWidth - PAD_R);
     const pxPerDay = (right - left) / (maxDay - minDay);
     const xOf = (key: string | number): number => left + ((typeof key === "number" ? key : dayNumber(key)) - minDay) * pxPerDay;
     const ticks = buildTicks(minDay, maxDay, pxPerDay, locale);
     const todayX = xOf(todayDay);
-    const bodyHeight = visible.length * ROW_H;
+    const nameChars = Math.floor((printing ? nameW - 8 : nameW) / CHAR_PX);
+    // Report: compact rows (taller only when a name needs two lines) and the same 12 px text as the tables.
+    const wraps = printing && visible.some((row) => (row.name || dash).length > nameChars);
+    const rowH = printing ? (wraps ? PRINT_ROW_H_WRAPPED : PRINT_ROW_H) : ROW_H;
+    const textSize = printing ? PRINT_FONT : 11;
+    const bodyHeight = visible.length * rowH;
     const maxHeight = MAX_VISIBLE_ROWS * ROW_H;
-    const nameChars = Math.floor((NAME_W - DEV_W - WBS_W - 12) / CHAR_PX);
 
     const hovered = hover ? visible.find((row) => row.id === hover.id) ?? null : null;
     const follow = (event: React.MouseEvent, id: string): void => {
@@ -316,8 +349,8 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
     };
 
     const renderRow = (row: MilestoneRow, index: number): JSX.Element => {
-        const top = index * ROW_H;
-        const cy = top + ROW_H / 2;
+        const top = index * rowH;
+        const cy = top + rowH / 2;
         const color = colorOf(row);
         const strong = row.status === "overdue" || row.status === "atRisk";
         const currentX = xOf(row.currentDate);
@@ -327,6 +360,9 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
         const showArrow = baselineX !== null && Math.abs(arrowDx) > ARROW_MIN_PX;
         const sign = arrowDx >= 0 ? 1 : -1;
         const tip = currentX - sign * HALF;
+        const nameText = row.name || dash;
+        const nameLines = printing ? wrapLines(nameText, nameChars) : [truncate(nameText, nameChars)];
+        const nameY = cy + 4 - ((nameLines.length - 1) * PRINT_LINE_DY) / 2;
         return (
             <g
                 key={row.id}
@@ -348,19 +384,32 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     data-noprint="true"
                     x={0}
                     y={top}
-                    width={width}
-                    height={ROW_H}
+                    width={layoutWidth}
+                    height={rowH}
                     fill={hover?.id === row.id ? palette.soft : "transparent"}
                 />
-                <line x1={0} x2={width} y1={top + ROW_H - 0.5} y2={top + ROW_H - 0.5} stroke={palette.border} strokeWidth={1} />
-                {hasWbs(row) ? <text x={4} y={cy + 4} fontSize={11} fill={palette.textMuted}>{truncate(row.wbs, 7)}</text> : null}
-                <text x={4 + WBS_W} y={cy + 4} fontSize={12} fontWeight={strong ? 700 : 400} fill={palette.text}>
-                    <tspan textDecoration={hover?.id === row.id ? "underline" : undefined}>{truncate(row.name || dash, nameChars)}</tspan>
+                <line x1={0} x2={layoutWidth} y1={top + rowH - 0.5} y2={top + rowH - 0.5} stroke={palette.border} strokeWidth={1} />
+                {hasWbs(row) ? (
+                    <text x={4} y={cy + 4} fontSize={textSize} fill={palette.textMuted}>{printing ? row.wbs : truncate(row.wbs, 7)}</text>
+                ) : null}
+                <text x={nameX} y={nameY} fontSize={12} fontWeight={strong ? 700 : 400} fill={palette.text}>
+                    {nameLines.map((line, lineIndex) => (
+                        <tspan
+                            key={lineIndex}
+                            x={nameX}
+                            dy={lineIndex === 0 ? 0 : PRINT_LINE_DY}
+                            textDecoration={hover?.id === row.id ? "underline" : undefined}
+                        >
+                            {line}
+                        </tspan>
+                    ))}
                 </text>
-                <text x={NAME_W - 8} y={cy + 4} fontSize={12} fontWeight={600} textAnchor="end" fill={color}>{deviationText(row)}</text>
+                {showDays ? (
+                    <text x={daysEndX} y={cy + 4} fontSize={12} fontWeight={600} textAnchor="end" fill={color}>{deviationText(row)}</text>
+                ) : null}
                 {contractualX !== null ? (
                     <g>
-                        <line x1={contractualX} x2={contractualX} y1={top + 4} y2={top + ROW_H - 4} stroke={palette.bad} strokeWidth={1.5} />
+                        <line x1={contractualX} x2={contractualX} y1={top + 4} y2={top + rowH - 4} stroke={palette.bad} strokeWidth={1.5} />
                         <polygon
                             points={`${contractualX},${top + 4} ${contractualX + 8},${top + 7.5} ${contractualX},${top + 11}`}
                             fill={palette.bad}
@@ -385,9 +434,11 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
 
     return (
         <div className={styles.root} ref={rootRef}>
-            <p className={styles.printOnly} data-print-only="true">
-                {fill(getString(filter === "pending" ? "MsPending" : "MsAll"), String(filter === "pending" ? pending.length : rows.length))}
-            </p>
+            {empty ? null : (
+                <p className={styles.printOnly} data-print-only="true">
+                    {fill(getString(filter === "pending" ? "MsPending" : "MsAll"), String(filter === "pending" ? pending.length : rows.length))}
+                </p>
+            )}
             <div className={styles.head}>
                 <div className={styles.switch} data-noprint="true">
                     <Button
@@ -417,7 +468,7 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                         {getString("Export")}
                     </Button>
                 </div>
-                <div className={styles.legend}>
+                <div className={styles.legend} style={empty ? { display: "none" } : undefined}>
                     <span className={styles.legendItem}>
                         {legendIcon(<polygon points={diamond(7, 7)} fill={palette.card} stroke={palette.neutral} strokeWidth={1.5} />)}
                         {getString("LegendBaseline")}
@@ -437,37 +488,52 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     </span>
                 </div>
             </div>
+            {empty ? <p className={styles.empty}>{emptyText}</p> : (
+            <>
             <div className={styles.headRow} role="row">
-                <div className={styles.headLeft}>
-                    <div className={styles.headCell} style={{ width: `${WBS_W + 4}px`, paddingLeft: "4px", boxSizing: "border-box" }} role="columnheader" aria-sort={ariaSort("wbs")}>
+                <div className={styles.headLeft} style={{ width: size(daysEndX) }}>
+                    <div className={styles.headCell} style={{ width: size(wbsW + 4), paddingLeft: "4px", boxSizing: "border-box" }} role="columnheader" aria-sort={ariaSort("wbs")}>
                         <button type="button" className={styles.sortButton} onClick={() => sortBy("wbs")}>{sortLabel("wbs", getString("ColWbs"))}</button>
                     </div>
                     <div className={styles.headCell} style={{ flex: "1 1 auto", textAlign: "left" }} role="columnheader" aria-sort={ariaSort("name")}>
                         <button type="button" className={styles.sortButton} onClick={() => sortBy("name")}>{sortLabel("name", getString("ColMilestone"))}</button>
                     </div>
-                    <div className={styles.headCell} style={{ width: `${DEV_W + 24}px`, textAlign: "right" }} role="columnheader" aria-sort={ariaSort("days")}>
-                        <button type="button" className={styles.sortButton} onClick={() => sortBy("days")}>{sortLabel("days", getString("ColDays"))}</button>
-                    </div>
+                    {showDays ? (
+                        <div className={styles.headCell} style={{ width: size(DEV_W + 24), textAlign: "right" }} role="columnheader" aria-sort={ariaSort("days")}>
+                            <button type="button" className={styles.sortButton} onClick={() => sortBy("days")}>{sortLabel("days", getString("ColDays"))}</button>
+                        </div>
+                    ) : null}
                 </div>
-                <div className={styles.headCell} style={{ marginLeft: "16px", textAlign: "left" }} role="columnheader" aria-sort={ariaSort("date")}>
+                <div className={styles.headCell} style={{ marginLeft: size(16), textAlign: "left" }} role="columnheader" aria-sort={ariaSort("date")}>
                     <button type="button" className={styles.sortButton} onClick={() => sortBy("date")}>{sortLabel("date", getString("ColActual"))}</button>
                 </div>
             </div>
-            <svg width={width} height={AXIS_H} viewBox={`0 0 ${width} ${AXIS_H}`} style={{ maxWidth: "100%", height: "auto" }} role="img" aria-label={getString("MilestonesTitle")}>
-                <text x={todayX} y={11} fontSize={11} fontWeight={700} textAnchor="middle" fill={palette.today}>{todayLabel}</text>
+            <svg
+                width={layoutWidth}
+                height={AXIS_H}
+                viewBox={`0 0 ${layoutWidth} ${AXIS_H}`}
+                style={{ maxWidth: "100%", height: "auto" }}
+                data-print-fit="true"
+                role="img"
+                aria-label={getString("MilestonesTitle")}
+            >
+                <text x={todayX} y={11} fontSize={textSize} fontWeight={700} textAnchor="middle" fill={palette.today}>{todayLabel}</text>
                 {ticks.map((tick) => (
-                    <text key={tick.day} x={xOf(tick.day)} y={AXIS_H - 6} fontSize={11} textAnchor="middle" fill={palette.textMuted}>
+                    <text key={tick.day} x={xOf(tick.day)} y={AXIS_H - 6} fontSize={textSize} textAnchor="middle" fill={palette.textMuted}>
                         {tick.label}
                     </text>
                 ))}
-                <line x1={0} x2={width} y1={AXIS_H - 0.5} y2={AXIS_H - 0.5} stroke={palette.border} strokeWidth={1} />
+                <line x1={0} x2={layoutWidth} y1={AXIS_H - 0.5} y2={AXIS_H - 0.5} stroke={palette.border} strokeWidth={1} />
             </svg>
             <div ref={scrollRef} className={styles.scroll} style={printing ? undefined : { maxHeight: `${maxHeight}px` }}>
                 <svg
-                    width={width}
+                    width={layoutWidth}
                     height={Math.max(bodyHeight, 1)}
-                    viewBox={`0 0 ${width} ${Math.max(bodyHeight, 1)}`}
+                    viewBox={`0 0 ${layoutWidth} ${Math.max(bodyHeight, 1)}`}
                     style={{ maxWidth: "100%", height: "auto" }}
+                    data-print-fit="true"
+                    data-print-rows={filtered.length}
+                    data-print-row-h={rowH}
                     role="presentation"
                 >
                     {ticks.map((tick) => (
@@ -485,6 +551,8 @@ export const MilestoneTimeline: React.FC<MilestoneTimelineProps> = ({ rows, toda
                     {visible.map(renderRow)}
                 </svg>
             </div>
+            </>
+            )}
             {hiddenRows > 0 ? <p className={styles.empty}>{fill(getString("MoreRows"), String(hiddenRows))}</p> : null}
             {hover && hovered ? (
                 <div

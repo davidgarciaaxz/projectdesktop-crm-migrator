@@ -6,6 +6,7 @@ import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatDay, formatNumber } from "./format";
+import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { palette, toneColor } from "./palette";
 import { ProjectItem } from "./ProjectList";
@@ -78,6 +79,7 @@ const useStyles = makeStyles({
     legend: { display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px", color: palette.textMuted, fontSize: "11px" },
     swatch: { display: "inline-block", width: "10px", height: "10px", marginRight: "4px", borderRadius: "2px" },
     toolbar: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px", minHeight: "28px" },
+    toolActions: { display: "flex", alignItems: "center", gap: "8px" },
     filter: { fontSize: "12px", fontWeight: 600 },
     wrap: { width: "100%", overflowX: "auto" },
     table: { width: "100%", borderCollapse: "collapse", fontSize: "12px" },
@@ -277,9 +279,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                 {`${fill(getString("FilterLabel"), metricName(filter.metric), toneName(filter.tone))} ✕`}
                             </Button>
                         ) : <span />}
-                        <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
-                            {getString("Export")}
-                        </Button>
+                        <div className={styles.toolActions}>
+                            <HelpDialog getString={getString} />
+                            <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
+                                {getString("Export")}
+                            </Button>
+                        </div>
                     </div>
                     {visible.length === 0 ? <p className={styles.empty}>{getString("NoMatches")}</p> : (
                         <div className={styles.wrap}>

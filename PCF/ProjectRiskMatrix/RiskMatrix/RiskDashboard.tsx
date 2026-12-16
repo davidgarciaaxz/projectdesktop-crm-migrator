@@ -4,6 +4,8 @@ import { RiskItem, Severity } from "./models/Risk";
 import { RiskKpiCards } from "./components/RiskKpiCards";
 import { RiskHeatmap } from "./components/RiskHeatmap";
 import { RiskRegister } from "./components/RiskRegister";
+import { RiskHelpDialog } from "./components/RiskHelpDialog";
+import { printRiskReport } from "./report/RiskReport";
 import { sortRisksForRegister } from "./utils/RiskCalculator";
 
 export interface IRiskDashboardProps {
@@ -14,6 +16,7 @@ export interface IRiskDashboardProps {
     allocatedHeight: number;
     onOpenRisk: (riskId: string) => Promise<void>;
     getString: (key: string) => string;
+    recordName?: string;
 }
 
 export const RiskDashboard: React.FC<IRiskDashboardProps> = ({
@@ -24,8 +27,11 @@ export const RiskDashboard: React.FC<IRiskDashboardProps> = ({
     allocatedHeight,
     onOpenRisk,
     getString,
+    recordName,
 }) => {
     const [selectedRiskId, setSelectedRiskId] = React.useState<string | null>(null);
+    const [helpOpen, setHelpOpen] = React.useState(false);
+    const closeHelp = React.useCallback(() => setHelpOpen(false), []);
 
     const classifiedRisks = React.useMemo(
         () => risks.filter((risk) => risk.severity !== "Unclassified"),
@@ -104,9 +110,19 @@ export const RiskDashboard: React.FC<IRiskDashboardProps> = ({
                     <h1>{getString("Dashboard_Title")}</h1>
                     <p>{getString("Dashboard_Subtitle")}</p>
                 </div>
-                <div className="risk-dashboard__totals" aria-label={getString("Classification_Totals")}>
-                    <span><strong>{classifiedRisks.length}</strong> {getString("Classified_Risks")}</span>
-                    <span><strong>{unclassifiedCount}</strong> {getString("Unclassified_Risks")}</span>
+                <div className="risk-dashboard__header-side">
+                    <div className="risk-dashboard__totals" aria-label={getString("Classification_Totals")}>
+                        <span><strong>{classifiedRisks.length}</strong> {getString("Classified_Risks")}</span>
+                        <span><strong>{unclassifiedCount}</strong> {getString("Unclassified_Risks")}</span>
+                    </div>
+                    <div className="risk-dashboard__actions" data-noprint="true">
+                        <button type="button" className="risk-action" onClick={() => setHelpOpen(true)}>
+                            <span aria-hidden="true">ⓘ</span> {getString("Help_Button")}
+                        </button>
+                        <button type="button" className="risk-action" onClick={() => printRiskReport(risks, getString, recordName)}>
+                            {getString("Report_Button")}
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -149,6 +165,7 @@ export const RiskDashboard: React.FC<IRiskDashboardProps> = ({
                     getString={getString}
                 />
             </div>
+            {helpOpen && <RiskHelpDialog onClose={closeHelp} getString={getString} />}
         </main>
     );
 };

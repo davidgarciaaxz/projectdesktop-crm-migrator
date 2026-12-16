@@ -9,7 +9,23 @@ const columns = {
     mitigationPlan: "msdyn_mitigationplan",
     contingencyPlan: "msdyn_contingencyplan",
     project: "msdyn_project",
+    showstopper: "axz_isshowstopper",
+    owner: "ownerid",
 };
+
+function asBoolean(value: unknown): boolean | null {
+    if (typeof value === "boolean") {
+        return value;
+    }
+    if (typeof value === "number") {
+        return value === 1;
+    }
+    if (typeof value === "string" && value.trim() !== "") {
+        const normalized = value.trim().toLocaleLowerCase();
+        return normalized === "true" || normalized === "1";
+    }
+    return null;
+}
 
 function asText(value: unknown): string {
     if (typeof value === "string") {
@@ -49,6 +65,8 @@ export function mapRiskDataset(
         const mitigationPlan = asText(readValue(record, columns.mitigationPlan));
         const contingencyPlan = asText(readValue(record, columns.contingencyPlan));
         const projectName = readFormattedValue(record, columns.project);
+        const isShowstopper = asBoolean(readValue(record, columns.showstopper));
+        const ownerName = readFormattedValue(record, columns.owner) || null;
 
         return [{
             id: record.getRecordId() || recordId,
@@ -59,6 +77,8 @@ export function mapRiskDataset(
             mitigationPlan: mitigationPlan || undefined,
             contingencyPlan: contingencyPlan || undefined,
             projectName: projectName || undefined,
+            isShowstopper,
+            ownerName,
         }];
     });
 }

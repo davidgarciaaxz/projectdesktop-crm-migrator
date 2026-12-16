@@ -3,6 +3,10 @@ import * as React from "react";
 import { RiskDashboard, IRiskDashboardProps } from "./RiskDashboard";
 import { mapRiskDataset } from "./services/RiskDatasetMapper";
 
+interface ModeWithContextInfo {
+    contextInfo?: { entityRecordName?: string };
+}
+
 export class RiskMatrix implements ComponentFramework.ReactControl<IInputs, IOutputs> {
     private context?: ComponentFramework.Context<IInputs>;
     private isLoadingNextPage = false;
@@ -48,6 +52,7 @@ export class RiskMatrix implements ComponentFramework.ReactControl<IInputs, IOut
             getString: (key) => context.resources.getString(key),
             loading: dataset.loading || this.isLoadingNextPage,
             loadError: dataset.error,
+            recordName: (context.mode as unknown as ModeWithContextInfo).contextInfo?.entityRecordName,
             allocatedWidth: context.mode.allocatedWidth,
             allocatedHeight: context.mode.allocatedHeight,
             onOpenRisk: (riskId: string) => this.openRisk(riskId),

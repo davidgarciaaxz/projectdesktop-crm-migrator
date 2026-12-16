@@ -117,30 +117,35 @@
 .severity-low {
     --severity-bg: #dff6dd;
     --severity-main: #107c10;
+    --severity-muted: #c3e2c3;
     --severity-text: #0b5a0b;
 }
 
 .severity-medium {
     --severity-bg: #fff4ce;
-    --severity-main: #b7791f;
-    --severity-text: #70460b;
+    --severity-main: #986f0b;
+    --severity-muted: #e5dbc2;
+    --severity-text: #5c4306;
 }
 
 .severity-high {
     --severity-bg: #fed9cc;
     --severity-main: #ca5010;
+    --severity-muted: #f2d3c3;
     --severity-text: #7c2d08;
 }
 
 .severity-critical {
     --severity-bg: #fde7e9;
     --severity-main: #c50f1f;
+    --severity-muted: #f0c3c7;
     --severity-text: #8a0a16;
 }
 
 .severity-unclassified {
     --severity-bg: #f3f2f1;
     --severity-main: #605e5c;
+    --severity-muted: #f3f2f1;
     --severity-text: #323130;
 }
 
@@ -256,11 +261,15 @@
 }
 
 .risk-matrix-cell {
-    background: var(--severity-bg);
+    background: var(--severity-muted);
     border: 1px solid rgb(0 0 0 / 12%);
     border-radius: 7px;
     min-height: 70px;
     padding: 5px;
+}
+
+.risk-matrix-cell.risk-cell--has-risks {
+    background: var(--severity-main);
 }
 
 .risk-matrix-cell__coordinates {
@@ -271,6 +280,11 @@
     gap: 5px;
     justify-content: flex-end;
     line-height: 1;
+}
+
+.risk-cell--has-risks .risk-matrix-cell__coordinates {
+    color: rgb(255 255 255 / 75%);
+    opacity: 1;
 }
 
 .risk-matrix-cell__bubbles {
@@ -286,11 +300,11 @@
 
 .risk-bubble {
     align-items: center;
-    background: var(--severity-bg);
-    border: 1px solid var(--severity-main);
+    background: #fff;
+    border: 2px solid var(--severity-main);
     border-radius: 50%;
     box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
-    color: var(--severity-text);
+    color: var(--severity-main);
     cursor: pointer;
     display: inline-flex;
     font-size: 9px;
@@ -308,8 +322,9 @@
 }
 
 .risk-bubble.is-selected {
-    outline: 2px solid #242424;
-    outline-offset: 2px;
+    background: var(--severity-main);
+    border-color: #fff;
+    color: #fff;
 }
 
 .risk-bubble:focus-visible,
@@ -573,6 +588,131 @@
 
     .risk-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.risk-dashboard__header-side {
+    align-items: flex-end;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.risk-dashboard__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.risk-action {
+    background: #fff;
+    border: 1px solid #c8c6c4;
+    border-radius: 5px;
+    color: #0f6cbd;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 10px;
+}
+
+.risk-action:hover {
+    background: #f3f8fc;
+}
+
+.risk-action:focus-visible,
+.risk-help__close:focus-visible {
+    outline: 3px solid #005a9e;
+    outline-offset: 2px;
+}
+
+.risk-help__overlay {
+    align-items: center;
+    background: rgb(0 0 0 / 55%);
+    box-sizing: border-box;
+    color: #242424;
+    display: flex;
+    font-family: "Segoe UI", Arial, sans-serif;
+    inset: 0;
+    justify-content: center;
+    padding: 16px;
+    position: fixed;
+    z-index: 10000;
+}
+
+.risk-help {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+    box-sizing: border-box;
+    max-height: 85vh;
+    overflow: auto;
+    padding: 18px;
+    width: min(900px, calc(100vw - 32px));
+}
+
+.risk-help *,
+.risk-help *::before,
+.risk-help *::after {
+    box-sizing: border-box;
+}
+
+.risk-help h2 {
+    font-size: 16px;
+    font-weight: 650;
+    margin: 0;
+}
+
+.risk-help__heading {
+    align-items: center;
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.risk-help__close {
+    background: #0f6cbd;
+    border: 1px solid #0f6cbd;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+}
+
+.risk-help__table {
+    border-collapse: collapse;
+    font-size: 12px;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.risk-help__table th,
+.risk-help__table td {
+    border: 1px solid #e1e1e1;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.risk-help__table thead th {
+    background: #f3f2f1;
+}
+
+.risk-help__table ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+@media print {
+    [data-noprint] {
+        display: none !important;
     }
 }
 

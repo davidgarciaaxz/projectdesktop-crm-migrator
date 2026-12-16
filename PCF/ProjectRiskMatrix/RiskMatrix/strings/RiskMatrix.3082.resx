@@ -61,4 +61,40 @@
   <data name="Invalid_Probability" xml:space="preserve"><value>Probabilidad no válida</value></data>
   <data name="Missing_Impact" xml:space="preserve"><value>Falta el impacto</value></data>
   <data name="Unrecognised_Impact" xml:space="preserve"><value>Impacto no reconocido</value></data>
+  <data name="Severity" xml:space="preserve"><value>Gravedad</value></data>
+  <data name="Help_Button" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="Help_Title" xml:space="preserve"><value>Matriz de riesgos: cómo se calcula</value></data>
+  <data name="Help_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Help_Col_Element" xml:space="preserve"><value>Elemento</value></data>
+  <data name="Help_Col_Shows" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="Help_Col_How" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="Help_Probability_Shows" xml:space="preserve"><value>Lo probable que es que el riesgo ocurra.</value></data>
+  <data name="Help_Probability_How" xml:space="preserve"><value>La probabilidad del riesgo (%) se agrupa en un tramo del 1 al 5:</value></data>
+  <data name="Help_Impact_Shows" xml:space="preserve"><value>Cuánto afecta al proyecto si el riesgo ocurre.</value></data>
+  <data name="Help_Impact_How" xml:space="preserve"><value>Se toma de la opción de impacto del riesgo, como un nivel del 1 al 5:</value></data>
+  <data name="Help_Score_Shows" xml:space="preserve"><value>La exposición global del riesgo.</value></data>
+  <data name="Help_Score_How" xml:space="preserve"><value>Tramo de probabilidad × nivel de impacto (de 1 a 25).</value></data>
+  <data name="Help_Severity_Shows" xml:space="preserve"><value>La categoría de color del riesgo.</value></data>
+  <data name="Help_Severity_How" xml:space="preserve"><value>Depende de la puntuación:</value></data>
+  <data name="Help_Matrix_Shows" xml:space="preserve"><value>Dónde se sitúa cada riesgo según probabilidad e impacto.</value></data>
+  <data name="Help_Matrix_How" xml:space="preserve"><value>Las filas son el tramo de probabilidad y las columnas el nivel de impacto. Una celda se muestra en color fuerte si contiene riesgos y atenuada si está vacía. Los círculos (R1, R2…) son riesgos; haz clic en uno para ver su detalle.</value></data>
+  <data name="Help_Register_Shows" xml:space="preserve"><value>La lista de riesgos con el detalle del seleccionado.</value></data>
+  <data name="Help_Register_How" xml:space="preserve"><value>Los riesgos se ordenan por puntuación, de mayor a menor; los sin clasificar van al final. El detalle muestra probabilidad, tramo, impacto, puntuación, descripción y planes.</value></data>
+  <data name="Help_Kpi_Name" xml:space="preserve"><value>Indicadores (KPI)</value></data>
+  <data name="Help_Kpi_Shows" xml:space="preserve"><value>Número de riesgos por gravedad, más los totales de clasificados y sin clasificar.</value></data>
+  <data name="Help_Kpi_How" xml:space="preserve"><value>Crítico, Alto, Medio y Bajo cuentan los riesgos clasificados con esa gravedad. Los riesgos sin clasificar (probabilidad o impacto ausentes o no válidos) se cuentan aparte y no aparecen en la matriz.</value></data>
+  <data name="Report_Button" xml:space="preserve"><value>Informe (PDF)</value></data>
+  <data name="Report_Title" xml:space="preserve"><value>Informe de riesgos del proyecto</value></data>
+  <data name="Report_Generated" xml:space="preserve"><value>Generado</value></data>
+  <data name="Report_Footer" xml:space="preserve"><value>Generado desde Project Operations · AXAZURE</value></data>
+  <data name="Report_No_Risks" xml:space="preserve"><value>No hay riesgos abiertos.</value></data>
+  <data name="Report_Col_Ref" xml:space="preserve"><value>Ref.</value></data>
+  <data name="Report_Col_Risk" xml:space="preserve"><value>Riesgo</value></data>
+  <data name="Report_Col_Probability" xml:space="preserve"><value>Probabilidad (%)</value></data>
+  <data name="Report_Col_Showstopper" xml:space="preserve"><value>Showstopper</value></data>
+  <data name="Report_Col_Owner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="Report_Yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="Report_Showstoppers" xml:space="preserve"><value>Showstoppers</value></data>
+  <data name="Help_Showstopper_Shows" xml:space="preserve"><value>Riesgo marcado como bloqueante para el proyecto.</value></data>
+  <data name="Help_Showstopper_How" xml:space="preserve"><value>Se toma del campo Showstopper del riesgo. No afecta a la puntuación ni a la gravedad; el informe lo lista y los cuenta en su cabecera.</value></data>
 </root>

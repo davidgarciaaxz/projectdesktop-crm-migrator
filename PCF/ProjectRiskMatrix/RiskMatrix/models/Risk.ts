@@ -16,4 +16,6 @@ export interface RiskItem {
     contingencyPlan?: string;
     projectName?: string;
     validationMessage?: string;
+    isShowstopper: boolean | null;
+    ownerName: string | null;
 }

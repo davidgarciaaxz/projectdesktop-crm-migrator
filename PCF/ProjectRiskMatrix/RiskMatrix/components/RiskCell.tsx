@@ -30,7 +30,7 @@ export const RiskCell: React.FC<RiskCellProps> = ({
 
     return (
         <div
-            className={`risk-matrix-cell severity-${severity.toLocaleLowerCase()}`}
+            className={`risk-matrix-cell severity-${severity.toLocaleLowerCase()}${risks.length > 0 ? " risk-cell--has-risks" : ""}`}
             role="group"
             aria-label={accessibleLabel}
         >

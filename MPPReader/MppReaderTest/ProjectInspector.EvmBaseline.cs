@@ -15,6 +15,8 @@ public sealed partial class ProjectInspector
     private static readonly CultureInfo EvmInv = CultureInfo.InvariantCulture;
     private int _evmWorkFromTaskCount;
     private double _evmWorkFromTaskHours;
+    private static int _evmMilestonesAdded;
+    private static int _evmNoCostTasksAdded;
 
     /// <summary>Returns the dump; <c>EvBaseline</c> is null when no baseline could be selected (nothing must be written then).</summary>
     public EvmBaselineDump RunEvmBaseline(string sourceFile, int? requestedBaseline)
@@ -77,10 +79,24 @@ public sealed partial class ProjectInspector
         // 3. Tasks
         _evmWorkFromTaskCount = 0;
         _evmWorkFromTaskHours = 0;
+        _evmMilestonesAdded = 0;
+        _evmNoCostTasksAdded = 0;
         foreach (var t in leafTasks)
         {
             var task = BuildEvmTask(t, baseline);
-            if (task != null) dump.Tasks.Add(task);
+            if (task != null)
+            {
+                dump.Tasks.Add(task);
+                continue;
+            }
+
+            // No cost or work: milestones and dated leaf tasks still go in, with their baseline dates only (no months).
+            var isMilestone = Safe(() => t.Milestone, "Task.Milestone");
+            var datesOnly = BuildEvmDatesOnlyTask(t, baseline, isMilestone);
+            if (datesOnly == null) continue;
+            dump.Tasks.Add(datesOnly);
+            if (isMilestone) _evmMilestonesAdded++;
+            else _evmNoCostTasksAdded++;
         }
         Console.WriteLine($"  Horas residuales repartidas en {_evmWorkFromTaskCount} tareas (+{_evmWorkFromTaskHours.ToString("N2", EvmInv)} h)");
 
@@ -252,6 +268,42 @@ public sealed partial class ProjectInspector
         return task;
     }
 
+    /// <summary>
+    /// Row for a milestone (baseline finish) or a leaf task (baseline start and finish) that has no baseline cost or work.
+    /// All amounts are 0 and there are no months. Returns null when the baseline dates are missing.
+    /// </summary>
+    private EvmTaskDump? BuildEvmDatesOnlyTask(Task t, int n, bool isMilestone)
+    {
+        var start = TaskBaselineStart(t, n);
+        var finish = TaskBaselineFinish(t, n);
+        if (finish == null) return null;
+        if (start == null)
+        {
+            if (!isMilestone) return null;
+            start = finish;
+        }
+
+        var uid = Safe(() => t.UniqueID, "Task.UniqueID");
+        var ctx = $"Task[UID={uid}]";
+        var task = new EvmTaskDump
+        {
+            TaskUniqueId = uid,
+            TaskId = Safe(() => t.ID, ctx + ".ID"),
+            OutlineNumber = Safe(() => t.OutlineNumber, ctx + ".OutlineNumber"),
+            Wbs = Safe(() => t.WBS, ctx + ".WBS"),
+            Name = Safe(() => t.Name, ctx + ".Name"),
+            Bac = 0,
+            BaselineWork = Money(TaskBaselineWorkHours(t, n)),
+            BaselineFixedCost = 0,
+            AssignmentsCost = 0,
+            ResidualCost = 0,
+            BaselineStart = Iso(start),
+            BaselineFinish = Iso(finish)
+        };
+        task.FixedCostAccrual = EvmFixedCostAccrual(t, ctx, task);
+        return task;
+    }
+
     private string EvmFixedCostAccrual(Task t, string ctx, EvmTaskDump task)
     {
         var text = Safe(() => t.FixedCostAccrual, ctx + ".FixedCostAccrual")?.ToString()
@@ -351,7 +403,10 @@ public sealed partial class ProjectInspector
         Console.WriteLine($"  Coste residual    = {Num(c.ResidualCost)}");
         Console.WriteLine($"  D-(B+fijo+residual) = {Num(c.LeafTasksCost - (c.AssignmentsCost + c.FixedCost + c.ResidualCost))}");
         Console.WriteLine($"  monthsTotal = {Num(c.MonthsTotal)}   D-monthsTotal = {Num(diffMonths)}");
-        Console.WriteLine($"  Tareas exportadas: {d.Tasks.Count}");
+        Console.WriteLine($"  Tareas con coste: {d.Tasks.Count - _evmMilestonesAdded - _evmNoCostTasksAdded}");
+        Console.WriteLine($"  Hitos añadidos: {_evmMilestonesAdded}");
+        Console.WriteLine($"  Tareas sin coste añadidas: {_evmNoCostTasksAdded}");
+        Console.WriteLine($"  Total de filas: {d.Tasks.Count}");
         Console.WriteLine($"  Meses: {(months.Count == 0 ? "-" : $"{months[0]} .. {months[^1]} ({months.Count})")}");
         var taskWarnings = d.Tasks.Sum(t => t.Warnings.Count);
         Console.WriteLine($"  Avisos: {d.Warnings.Count} generales, {taskWarnings} en tareas (ver JSON)");

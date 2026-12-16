@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Theme, makeStyles } from "@fluentui/react-components";
 import { EvmDelta, OverdueCounts, PortfolioRisk, ScheduleBundle, loadEvmDeltas, loadOpenRisks, loadOverdueCounts, loadSchedule } from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
+import { PlanFormat, exportPlan } from "../planExport";
 import {
     ContractualItem,
     DependencyConflict,
@@ -73,6 +74,12 @@ const MAX_ROWS = 15;
 const PRINT_MAX_ROWS = 12;
 const REPORT_FILE_KIND = "Schedule";
 const MIN_HEIGHT_PX = 640;
+const EXPORT_ERROR_MS = 6000;
+const PLAN_FORMATS: { format: PlanFormat; label: string }[] = [
+    { format: "xlsx", label: "ExportPlanExcel" },
+    { format: "csv", label: "ExportPlanCsv" },
+    { format: "json", label: "ExportPlanJson" },
+];
 const PANE_COLLAPSED_KEY = "axz.scheduleDashboard.projectPaneCollapsed";
 
 function readPaneCollapsed(): boolean {
@@ -124,6 +131,22 @@ const useStyles = makeStyles({
     exportButton: { marginLeft: "auto" },
     actions: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" },
     modes: { display: "flex", gap: "4px", alignItems: "center" },
+    exportWrap: { position: "relative" },
+    exportMenu: {
+        position: "absolute",
+        top: "calc(100% + 4px)",
+        right: 0,
+        zIndex: 20,
+        display: "flex",
+        flexDirection: "column",
+        minWidth: "190px",
+        padding: "4px",
+        backgroundColor: palette.card,
+        border: `1px solid ${palette.border}`,
+        borderRadius: "8px",
+        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.18)",
+    },
+    exportOption: { justifyContent: "flex-start" },
     printOnly: { display: "none", margin: "0 0 6px", color: palette.text, fontSize: "12px", fontWeight: 600 },
     center: { display: "flex", justifyContent: "center", padding: "32px 0" },
 });
@@ -166,6 +189,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [projectPaneCollapsed, setProjectPaneCollapsed] = React.useState<boolean>(readPaneCollapsed);
     const [printing, setPrinting] = React.useState(false);
     const [popupBlocked, setPopupBlocked] = React.useState(false);
+    const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
+    const [exporting, setExporting] = React.useState(false);
+    const [exportFailed, setExportFailed] = React.useState(false);
+    const exportWrapRef = React.useRef<HTMLDivElement>(null);
+    const exportErrorTimer = React.useRef<number | undefined>(undefined);
     const [rules, setRules] = React.useState<ThresholdRules>({});
     const [counts, setCounts] = React.useState<Map<string, OverdueCounts> | null>(null);
     const [deltas, setDeltas] = React.useState<Map<string, EvmDelta> | null>(null);
@@ -225,6 +253,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
     React.useEffect(() => {
         if (portfolio && portfolioTab === "risks" && !risksRequested.current) refreshRisks();
     }, [portfolio, portfolioTab]);
+
+    // The plan export menu closes with a click outside it or the Escape key; the error timer is cleared on unmount.
+    React.useEffect(() => {
+        if (!exportMenuOpen) return;
+        const onPointer = (event: MouseEvent): void => {
+            if (exportWrapRef.current && event.target instanceof Node && !exportWrapRef.current.contains(event.target)) setExportMenuOpen(false);
+        };
+        const onKey = (event: KeyboardEvent): void => {
+            if (event.key === "Escape") setExportMenuOpen(false);
+        };
+        document.addEventListener("mousedown", onPointer);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onPointer);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [exportMenuOpen]);
+
+    React.useEffect(() => () => window.clearTimeout(exportErrorTimer.current), []);
 
     React.useEffect(() => {
         try {
@@ -306,6 +353,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const selectProject = (id: string): void => {
         setPortfolio(false);
         setSelectedId(id);
+    };
+
+    const exportPlanAs = (format: PlanFormat): void => {
+        setExportMenuOpen(false);
+        if (!bundle || !selected || exporting) return;
+        setExporting(true);
+        setExportFailed(false);
+        window.clearTimeout(exportErrorTimer.current);
+        const run = async (): Promise<void> => {
+            try {
+                await exportPlan({
+                    webAPI: webApiRef.current, projectId: selected.id, projectName: selected.name, bundle, locale, evaluated, format, getString,
+                });
+            } catch (reason: unknown) {
+                console.warn(`ScheduleDashboard: plan export failed: ${reason instanceof Error ? reason.message : String(reason)}`);
+                setExportFailed(true);
+                exportErrorTimer.current = window.setTimeout(() => setExportFailed(false), EXPORT_ERROR_MS);
+            } finally {
+                setExporting(false);
+            }
+        };
+        void run();
     };
 
     const openProject = (): void => {
@@ -659,11 +728,40 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     <Button disabled={!analysis || printing} onClick={() => { setPopupBlocked(false); setPrinting(true); }}>
                                         {getString("ReportPdf")}
                                     </Button>
+                                    <div className={styles.exportWrap} ref={exportWrapRef} data-noprint="true">
+                                        <Button
+                                            disabled={!bundle || exporting}
+                                            aria-haspopup="menu"
+                                            aria-expanded={exportMenuOpen}
+                                            onClick={() => setExportMenuOpen((value) => !value)}
+                                        >
+                                            {getString(exporting ? "Exporting" : "ExportPlan")}
+                                        </Button>
+                                        {exportMenuOpen ? (
+                                            <div className={styles.exportMenu} role="menu">
+                                                {PLAN_FORMATS.map((item) => (
+                                                    <Button
+                                                        key={item.format}
+                                                        className={styles.exportOption}
+                                                        appearance="subtle"
+                                                        size="small"
+                                                        role="menuitem"
+                                                        onClick={() => exportPlanAs(item.format)}
+                                                    >
+                                                        {getString(item.label)}
+                                                    </Button>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                    </div>
                                     <Button appearance="primary" onClick={openProject}>{getString("OpenProject")}</Button>
                                 </div>
                             </div>
                             {popupBlocked ? (
                                 <MessageBar intent="warning"><MessageBarBody>{getString("PopupBlocked")}</MessageBarBody></MessageBar>
+                            ) : null}
+                            {exportFailed ? (
+                                <MessageBar intent="error"><MessageBarBody>{getString("PlanExportError")}</MessageBarBody></MessageBar>
                             ) : null}
                             {loading ? <div className={styles.center}><Spinner label={getString("LoadingProject")} /></div> : null}
                             {error ? (

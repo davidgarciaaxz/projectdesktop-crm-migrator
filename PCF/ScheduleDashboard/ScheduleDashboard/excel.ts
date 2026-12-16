@@ -63,8 +63,9 @@ function columnWidth(header: string, rows: ExcelCell[][], index: number): number
     return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, longest + 2));
 }
 
-function download(buffer: ArrayBuffer, fileName: string): void {
-    const url = URL.createObjectURL(new Blob([buffer], { type: XLSX_MIME }));
+/** Downloads the content as a file through a temporary link. */
+export function downloadBlob(content: BlobPart, fileName: string, mime: string): void {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
     const link = document.createElement("a");
     link.href = url;
     link.download = fileName;
@@ -75,7 +76,8 @@ function download(buffer: ArrayBuffer, fileName: string): void {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function buildAndDownload(
+/** Same as downloadXlsx, but the promise rejects when the file cannot be built so the caller can report it. */
+export async function buildAndDownload(
     fileName: string, name: string, header: string[], rows: ExcelCell[][], formats: Record<number, string>,
 ): Promise<void> {
     const workbook = new ExcelJS.Workbook();
@@ -90,7 +92,7 @@ async function buildAndDownload(
     }
     sheet.getRow(1).font = { bold: true };
     sheet.views = [{ state: "frozen", ySplit: 1 }];
-    download(await workbook.xlsx.writeBuffer() as ArrayBuffer, fileName);
+    downloadBlob(await workbook.xlsx.writeBuffer() as ArrayBuffer, fileName, XLSX_MIME);
 }
 
 /** Builds and downloads a one-sheet .xlsx: bold header, real dates (dd/mm/yyyy), real numbers and approximate column widths. */

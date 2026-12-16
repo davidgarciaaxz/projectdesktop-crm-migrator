@@ -186,6 +186,29 @@
   <data name="SeverityHigh" xml:space="preserve"><value>High</value></data>
   <data name="SeverityCritical" xml:space="preserve"><value>Critical</value></data>
   <data name="Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="No" xml:space="preserve"><value>No</value></data>
+  <data name="ExportPlan" xml:space="preserve"><value>Export plan</value></data>
+  <data name="ExportPlanExcel" xml:space="preserve"><value>Excel (.xlsx)</value></data>
+  <data name="ExportPlanCsv" xml:space="preserve"><value>CSV (Excel in Spanish)</value></data>
+  <data name="ExportPlanJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exporting…</value></data>
+  <data name="PlanExportError" xml:space="preserve"><value>The plan could not be exported.</value></data>
+  <data name="ColLevel" xml:space="preserve"><value>Level</value></data>
+  <data name="ColSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="ColStart" xml:space="preserve"><value>Start</value></data>
+  <data name="ColFinish" xml:space="preserve"><value>Finish</value></data>
+  <data name="ColDuration" xml:space="preserve"><value>Duration (days)</value></data>
+  <data name="ColEffort" xml:space="preserve"><value>Effort (h)</value></data>
+  <data name="ColPmPercent" xml:space="preserve"><value>% PM</value></data>
+  <data name="ColActualStart" xml:space="preserve"><value>Actual start</value></data>
+  <data name="ColActualFinish" xml:space="preserve"><value>Actual finish</value></data>
+  <data name="ColBaselineStart" xml:space="preserve"><value>Baseline start</value></data>
+  <data name="ColFinishDeviation" xml:space="preserve"><value>Finish deviation (days)</value></data>
+  <data name="ColContractualDate" xml:space="preserve"><value>Contractual date</value></data>
+  <data name="ColPredecessors" xml:space="preserve"><value>Predecessors</value></data>
+  <data name="ColResources" xml:space="preserve"><value>Resources</value></data>
+  <data name="ColAssignedHours" xml:space="preserve"><value>Assigned hours</value></data>
+  <data name="HelpNote4" xml:space="preserve"><value>Export plan: downloads every task of the project (WBS, dates, duration, effort, % PM, actual and baseline dates, finish deviation, contractual date, predecessors and assigned resources) in Excel, CSV (semicolon-separated, opens directly in Excel in Spanish) or JSON (for other systems).</value></data>
   <data name="TabSchedule" xml:space="preserve"><value>Schedule</value></data>
   <data name="TabRisks" xml:space="preserve"><value>Risks</value></data>
   <data name="RiskOpen" xml:space="preserve"><value>Open risks</value></data>

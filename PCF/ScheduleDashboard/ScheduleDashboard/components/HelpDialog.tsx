@@ -24,7 +24,7 @@ const SECTIONS: HelpSection[] = [
     { title: "HelpSecRisks", rows: ["HelpRisk1", "HelpRisk2", "HelpRisk3", "HelpRisk4"] },
 ];
 const NOTES_TITLE = "HelpSecNotes";
-const NOTES = ["HelpNote1", "HelpNote2", "HelpNote3"];
+const NOTES = ["HelpNote1", "HelpNote2", "HelpNote3", "HelpNote4"];
 
 const useStyles = makeStyles({
     surface: { maxWidth: "900px", width: "calc(100vw - 32px)", maxHeight: "80vh", display: "flex", flexDirection: "column" },

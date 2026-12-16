@@ -311,6 +311,53 @@ export function dependencyConflicts(tasks: ProjectTask[], deps: TaskDependency[]
     return items.map((item) => item.conflict);
 }
 
+/** Link type of a raw msdyn_projecttaskdependencylinktype value. Null when the value is empty or unknown. */
+export function linkTypeOf(value: number | null): LinkType | null {
+    return value === null ? null : LINK_TYPES[value] ?? null;
+}
+
+const SPANISH_LINK_TYPES: Record<LinkType, string> = { FS: "FC", SS: "CC", FF: "FF", SF: "CF" };
+
+/** Link type code: FS/SS/FF/SF in English, FC/CC/FF/CF in Spanish. */
+export function linkTypeLabel(type: LinkType, spanish: boolean): string {
+    return spanish ? SPANISH_LINK_TYPES[type] : type;
+}
+
+/** Predecessors as "WBS type" separated by "; " (for example "1.2.3 FC; 1.2.4 CC"). */
+export function predecessorsText(items: { wbs: string; type: LinkType }[], spanish: boolean): string {
+    return items.map((item) => `${item.wbs} ${linkTypeLabel(item.type, spanish)}`).join("; ");
+}
+
+export const CSV_SEPARATOR = ";";
+
+/** CSV field: wrapped in double quotes when it has the separator, a double quote or a line break (inner quotes doubled). */
+export function csvField(value: string): string {
+    return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
+}
+
+/** Free text for a CSV cell: a leading = + - @ or tab is prefixed with an apostrophe so Excel never reads it as a formula. */
+export function csvText(value: string): string {
+    return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+/** Number with at most 2 decimals; decimal comma in Spanish, point otherwise. Empty for null. */
+export function csvNumber(value: number | null, spanish: boolean): string {
+    if (value === null || !Number.isFinite(value)) return "";
+    const text = String(Math.round(value * 100) / 100);
+    return spanish ? text.replace(".", ",") : text;
+}
+
+/** dd/MM/yyyy of a YYYY-MM-DD day key. Empty for null. */
+export function csvDate(day: string | null): string {
+    const match = day === null ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
+}
+
+/** One CSV line (no line break): every field quoted as needed and joined with the separator. */
+export function csvLine(fields: string[]): string {
+    return fields.map(csvField).join(CSV_SEPARATOR);
+}
+
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(`schedule selfCheck failed: ${message}`);
 }
@@ -453,4 +500,19 @@ export function selfCheck(): void {
         [predTask, succEarly, succLater], [link(predTask, succLater, 1), link(predTask, succEarly, 1)], depWbs,
     );
     check(sorted.length === 2 && sorted[0].days === 3 && sorted[1].days === 1, "conflicts must be sorted by overlap descending");
+
+    check(linkTypeOf(1) === "FS" && linkTypeOf(3) === "SS" && linkTypeOf(99) === null && linkTypeOf(null) === null, "link type mapping");
+    const predecessors: { wbs: string; type: LinkType }[] = [{ wbs: "1.2.3", type: "FS" }, { wbs: "1.2.4", type: "SS" }];
+    check(predecessorsText(predecessors, true) === "1.2.3 FC; 1.2.4 CC", "Spanish predecessors must use FC/CC");
+    check(predecessorsText(predecessors, false) === "1.2.3 FS; 1.2.4 SS", "English predecessors must use FS/SS");
+    check(predecessorsText([{ wbs: "2", type: "SF" }, { wbs: "3", type: "FF" }], true) === "2 CF; 3 FF", "Spanish SF/FF must be CF/FF");
+    check(predecessorsText([], true) === "", "no predecessors must give an empty text");
+    check(csvLine(["a", "b", ""]) === "a;b;", "CSV line must be joined with semicolons and keep empty fields");
+    check(csvLine(["a;b", "c"]) === "\"a;b\";c", "a field with a semicolon must be quoted");
+    check(csvLine(["say \"hi\""]) === "\"say \"\"hi\"\"\"", "inner double quotes must be doubled");
+    check(csvLine(["x\ny"]) === "\"x\ny\"", "a field with a line break must be quoted");
+    check(csvNumber(1.5, true) === "1,5" && csvNumber(1.5, false) === "1.5" && csvNumber(null, true) === "", "decimal comma only in Spanish");
+    check(csvNumber(2.456, true) === "2,46" && csvNumber(3, true) === "3", "CSV numbers must round to 2 decimals");
+    check(csvDate("2026-06-05") === "05/06/2026" && csvDate(null) === "", "CSV dates must be dd/MM/yyyy");
+    check(csvText("=SUM(A1)") === "'=SUM(A1)" && csvText("Plain") === "Plain", "formula-like text must be neutralised");
 }

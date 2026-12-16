@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Theme, makeStyles } from "@fluentui/react-components";
-import { EvmDelta, OverdueCounts, ScheduleBundle, loadEvmDeltas, loadOverdueCounts, loadSchedule } from "../api";
+import { EvmDelta, OverdueCounts, PortfolioRisk, ScheduleBundle, loadEvmDeltas, loadOpenRisks, loadOverdueCounts, loadSchedule } from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import {
     ContractualItem,
@@ -33,6 +33,7 @@ import { palette } from "./palette";
 import { PortfolioView } from "./PortfolioView";
 import { openPrintReport } from "./print";
 import { ProjectItem, ProjectList } from "./ProjectList";
+import { RiskLoadStatus, RiskPortfolioView } from "./RiskPortfolioView";
 import { Column, Grid, SortableGrid, SortableRow } from "./Tables";
 import { ThresholdRules, loadThresholds } from "../thresholds";
 
@@ -50,6 +51,7 @@ export interface DashboardProps {
 
 type TaskTab = "overdue" | "slipped";
 type EvalMode = "today" | "close";
+type PortfolioTab = "schedule" | "risks";
 
 interface Analysis {
     overdue: OverdueItem[];
@@ -78,6 +80,16 @@ function readPaneCollapsed(): boolean {
         return window.localStorage.getItem(PANE_COLLAPSED_KEY) === "true";
     } catch {
         return false;
+    }
+}
+
+const PORTFOLIO_TAB_KEY = "axz.scheduleDashboard.portfolioTab";
+
+function readPortfolioTab(): PortfolioTab {
+    try {
+        return window.localStorage.getItem(PORTFOLIO_TAB_KEY) === "risks" ? "risks" : "schedule";
+    } catch {
+        return "schedule";
     }
 }
 
@@ -158,14 +170,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [counts, setCounts] = React.useState<Map<string, OverdueCounts> | null>(null);
     const [deltas, setDeltas] = React.useState<Map<string, EvmDelta> | null>(null);
     const [loadingCounts, setLoadingCounts] = React.useState(false);
+    const [portfolioTab, setPortfolioTab] = React.useState<PortfolioTab>(readPortfolioTab);
+    const [risks, setRisks] = React.useState<PortfolioRisk[] | null>(null);
+    const [riskStatus, setRiskStatus] = React.useState<RiskLoadStatus>("idle");
     const countsRun = React.useRef(0);
+    const risksRun = React.useRef(0);
+    const risksRequested = React.useRef(false);
     const reportRef = React.useRef<HTMLDivElement>(null);
     const webApiRef = React.useRef(webAPI);
     webApiRef.current = webAPI;
     const dash = getString("Dash");
     const notAvailable = getString("NotAvailable");
 
+    const refreshRisks = (): void => {
+        risksRequested.current = true;
+        const run = ++risksRun.current;
+        setRiskStatus("loading");
+        const load = async (): Promise<void> => {
+            const loaded = await loadOpenRisks(webApiRef.current);
+            if (run !== risksRun.current) return;
+            setRisks(loaded);
+            setRiskStatus(loaded === null ? "error" : "ready");
+        };
+        void load();
+    };
+
     const refreshCounts = (): void => {
+        if (risksRequested.current) refreshRisks();
         const run = ++countsRun.current;
         setLoadingCounts(true);
         const load = async (): Promise<void> => {
@@ -187,8 +218,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
         };
         void load();
         refreshCounts();
-        return () => { cancel = true; countsRun.current++; };
+        return () => { cancel = true; countsRun.current++; risksRun.current++; };
     }, []);
+
+    // Risks are loaded the first time the Risks tab is shown; Refresh reloads them afterwards.
+    React.useEffect(() => {
+        if (portfolio && portfolioTab === "risks" && !risksRequested.current) refreshRisks();
+    }, [portfolio, portfolioTab]);
+
+    React.useEffect(() => {
+        try {
+            window.localStorage.setItem(PORTFOLIO_TAB_KEY, portfolioTab);
+        } catch {
+            // Storage can be blocked by the browser; the state still works for the session.
+        }
+    }, [portfolioTab]);
 
     React.useEffect(() => {
         try {
@@ -280,6 +324,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const run = async (): Promise<void> => {
             try {
                 await openRecordInNewTab(navigation, "msdyn_projecttask", taskId);
+            } catch {
+                // The platform already reports a form that cannot be opened.
+            }
+        };
+        void run();
+    };
+
+    const openRiskRecord = (entity: string, id: string): void => {
+        const run = async (): Promise<void> => {
+            try {
+                await openRecordInNewTab(navigation, entity, id);
             } catch {
                 // The platform already reports a form that cannot be opened.
             }
@@ -526,6 +581,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 />
                 <div className={styles.panel}>
                     {portfolio ? (
+                        <div className={styles.switch}>
+                            <Button
+                                size="small"
+                                appearance={portfolioTab === "schedule" ? "primary" : "secondary"}
+                                aria-pressed={portfolioTab === "schedule"}
+                                onClick={() => setPortfolioTab("schedule")}
+                            >
+                                {getString("TabSchedule")}
+                            </Button>
+                            <Button
+                                size="small"
+                                appearance={portfolioTab === "risks" ? "primary" : "secondary"}
+                                aria-pressed={portfolioTab === "risks"}
+                                onClick={() => setPortfolioTab("risks")}
+                            >
+                                {getString("TabRisks")}
+                            </Button>
+                        </div>
+                    ) : null}
+                    {portfolio && portfolioTab === "schedule" ? (
                         <PortfolioView
                             projects={projects}
                             counts={counts}
@@ -534,6 +609,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             locale={locale}
                             getString={getString}
                             onOpenProject={selectProject}
+                        />
+                    ) : null}
+                    {portfolio && portfolioTab === "risks" ? (
+                        <RiskPortfolioView
+                            projects={projects}
+                            risks={risks}
+                            status={riskStatus}
+                            locale={locale}
+                            getString={getString}
+                            onOpenRisk={(id) => openRiskRecord("msdyn_projectrisk", id)}
+                            onOpenProject={(id) => openRiskRecord("msdyn_project", id)}
                         />
                     ) : null}
                     {!portfolio && selected ? (

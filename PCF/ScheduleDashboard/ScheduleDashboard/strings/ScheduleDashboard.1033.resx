@@ -181,4 +181,36 @@
   <data name="HelpColElement" xml:space="preserve"><value>Item</value></data>
   <data name="HelpColShows" xml:space="preserve"><value>What it shows</value></data>
   <data name="HelpColHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="SeverityLow" xml:space="preserve"><value>Low</value></data>
+  <data name="SeverityMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="SeverityHigh" xml:space="preserve"><value>High</value></data>
+  <data name="SeverityCritical" xml:space="preserve"><value>Critical</value></data>
+  <data name="Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="TabSchedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="TabRisks" xml:space="preserve"><value>Risks</value></data>
+  <data name="RiskOpen" xml:space="preserve"><value>Open risks</value></data>
+  <data name="RiskOpenSub" xml:space="preserve"><value>{0} projects</value></data>
+  <data name="RiskCritical" xml:space="preserve"><value>Critical</value></data>
+  <data name="RiskShowstoppers" xml:space="preserve"><value>Showstoppers</value></data>
+  <data name="RiskProjectsCritical" xml:space="preserve"><value>Projects with critical risks</value></data>
+  <data name="RiskNoMitigation" xml:space="preserve"><value>Without mitigation plan</value></data>
+  <data name="RiskMatrix" xml:space="preserve"><value>Portfolio risk matrix</value></data>
+  <data name="RiskByProject" xml:space="preserve"><value>Risks by project</value></data>
+  <data name="RiskTable" xml:space="preserve"><value>Risks</value></data>
+  <data name="RiskProject" xml:space="preserve"><value>Project</value></data>
+  <data name="RiskName" xml:space="preserve"><value>Risk</value></data>
+  <data name="RiskProbability" xml:space="preserve"><value>Probability (%)</value></data>
+  <data name="RiskImpact" xml:space="preserve"><value>Impact</value></data>
+  <data name="RiskSeverity" xml:space="preserve"><value>Severity</value></data>
+  <data name="RiskShowstopper" xml:space="preserve"><value>Showstopper</value></data>
+  <data name="RiskOwner" xml:space="preserve"><value>Owner</value></data>
+  <data name="RiskMitigation" xml:space="preserve"><value>Mitigation</value></data>
+  <data name="RiskFiltered" xml:space="preserve"><value>Filtered: {0} · Clear filter</value></data>
+  <data name="NoRisks" xml:space="preserve"><value>No open risks in the portfolio.</value></data>
+  <data name="RiskLoadError" xml:space="preserve"><value>Risks could not be loaded.</value></data>
+  <data name="HelpSecRisks" xml:space="preserve"><value>Portfolio risks</value></data>
+  <data name="HelpRisk1" xml:space="preserve"><value>Severity|How serious a risk is|Same calculation as the project risk matrix and the EVM panel: probability × impact, grouped into bands (low, medium, high, critical).</value></data>
+  <data name="HelpRisk2" xml:space="preserve"><value>Cards|Portfolio risk totals|Open risks of the projects in the portfolio; critical = highest severity band; showstopper = risk marked as showstopper; without mitigation = empty mitigation plan.</value></data>
+  <data name="HelpRisk3" xml:space="preserve"><value>Matrix and bars|Where the risks are concentrated|Number of risks per probability × impact cell and per project by severity. Click a cell or a project to filter the table.</value></data>
+  <data name="HelpRisk4" xml:space="preserve"><value>Table|List of open risks|Sorted by severity and probability. Export downloads the filtered rows.</value></data>
 </root>

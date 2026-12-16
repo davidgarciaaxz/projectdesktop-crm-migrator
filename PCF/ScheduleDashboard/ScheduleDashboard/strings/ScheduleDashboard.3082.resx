@@ -181,4 +181,36 @@
   <data name="HelpColElement" xml:space="preserve"><value>Elemento</value></data>
   <data name="HelpColShows" xml:space="preserve"><value>Qué muestra</value></data>
   <data name="HelpColHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="SeverityLow" xml:space="preserve"><value>Bajo</value></data>
+  <data name="SeverityMedium" xml:space="preserve"><value>Medio</value></data>
+  <data name="SeverityHigh" xml:space="preserve"><value>Alto</value></data>
+  <data name="SeverityCritical" xml:space="preserve"><value>Crítico</value></data>
+  <data name="Yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="TabSchedule" xml:space="preserve"><value>Plazos</value></data>
+  <data name="TabRisks" xml:space="preserve"><value>Riesgos</value></data>
+  <data name="RiskOpen" xml:space="preserve"><value>Riesgos abiertos</value></data>
+  <data name="RiskOpenSub" xml:space="preserve"><value>{0} proyectos</value></data>
+  <data name="RiskCritical" xml:space="preserve"><value>Críticos</value></data>
+  <data name="RiskShowstoppers" xml:space="preserve"><value>Showstoppers</value></data>
+  <data name="RiskProjectsCritical" xml:space="preserve"><value>Proyectos con riesgos críticos</value></data>
+  <data name="RiskNoMitigation" xml:space="preserve"><value>Sin plan de mitigación</value></data>
+  <data name="RiskMatrix" xml:space="preserve"><value>Matriz de riesgos de la cartera</value></data>
+  <data name="RiskByProject" xml:space="preserve"><value>Riesgos por proyecto</value></data>
+  <data name="RiskTable" xml:space="preserve"><value>Riesgos</value></data>
+  <data name="RiskProject" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="RiskName" xml:space="preserve"><value>Riesgo</value></data>
+  <data name="RiskProbability" xml:space="preserve"><value>Probabilidad (%)</value></data>
+  <data name="RiskImpact" xml:space="preserve"><value>Impacto</value></data>
+  <data name="RiskSeverity" xml:space="preserve"><value>Gravedad</value></data>
+  <data name="RiskShowstopper" xml:space="preserve"><value>Showstopper</value></data>
+  <data name="RiskOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="RiskMitigation" xml:space="preserve"><value>Mitigación</value></data>
+  <data name="RiskFiltered" xml:space="preserve"><value>Filtrado: {0} · Quitar filtro</value></data>
+  <data name="NoRisks" xml:space="preserve"><value>No hay riesgos abiertos en la cartera.</value></data>
+  <data name="RiskLoadError" xml:space="preserve"><value>No se han podido cargar los riesgos.</value></data>
+  <data name="HelpSecRisks" xml:space="preserve"><value>Riesgos de la cartera</value></data>
+  <data name="HelpRisk1" xml:space="preserve"><value>Gravedad|Lo grave que es un riesgo|Mismo cálculo que la matriz de riesgos del proyecto y el panel EVM: probabilidad × impacto, agrupado en tramos (bajo, medio, alto, crítico).</value></data>
+  <data name="HelpRisk2" xml:space="preserve"><value>Tarjetas|Totales de riesgos de la cartera|Riesgos abiertos de los proyectos de la cartera; crítico = tramo de gravedad más alto; showstopper = riesgo marcado como showstopper; sin mitigación = plan de mitigación vacío.</value></data>
+  <data name="HelpRisk3" xml:space="preserve"><value>Matriz y barras|Dónde se concentran los riesgos|Número de riesgos por celda probabilidad × impacto y por proyecto según gravedad. Pulsa una celda o un proyecto para filtrar la tabla.</value></data>
+  <data name="HelpRisk4" xml:space="preserve"><value>Tabla|Lista de riesgos abiertos|Ordenada por gravedad y probabilidad. Exportar descarga las filas filtradas.</value></data>
 </root>

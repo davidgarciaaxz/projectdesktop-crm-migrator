@@ -281,6 +281,60 @@ export async function loadEvmDeltas(webAPI: ComponentFramework.WebApi): Promise<
     }
 }
 
+export interface PortfolioRisk {
+    id: string;
+    projectId: string;
+    subject: string;
+    probability: number | null;
+    /** Impact level 1 (very low) to 5 (very high). Null when the risk has no impact. */
+    impactLevel: number | null;
+    impactLabel: string;
+    showstopper: boolean;
+    owner: string;
+    mitigation: string;
+}
+
+const RISK_SELECTS = [
+    "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,axz_impact,axz_isshowstopper,_ownerid_value,_msdyn_project_value",
+    "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,axz_impact,_ownerid_value,_msdyn_project_value",
+    "msdyn_subject,msdyn_mitigationplan,msdyn_riskprobability,_ownerid_value,_msdyn_project_value",
+];
+const OWNER_NAME_KEY = `_ownerid_value${FORMATTED}`;
+const IMPACT_NAME_KEY = `axz_impact${FORMATTED}`;
+const MIN_IMPACT = 1;
+const MAX_IMPACT = 5;
+
+/**
+ * Open risks (statecode 0) of every project the user can read; the caller keeps the ones of the portfolio.
+ * Falls back to fewer columns when the environment lacks the custom ones. Null when every query fails (one warning per load).
+ */
+export async function loadOpenRisks(webAPI: ComponentFramework.WebApi): Promise<PortfolioRisk[] | null> {
+    let lastError: unknown = null;
+    for (const select of RISK_SELECTS) {
+        try {
+            const rows = await allRecords(webAPI, "msdyn_projectrisk", `?$select=${select}&$filter=statecode eq 0`);
+            return rows.map((row) => {
+                const level = num(row.axz_impact);
+                return {
+                    id: guid(row.msdyn_projectriskid),
+                    projectId: guid(row._msdyn_project_value),
+                    subject: text(row.msdyn_subject),
+                    probability: num(row.msdyn_riskprobability),
+                    impactLevel: level !== null && level >= MIN_IMPACT && level <= MAX_IMPACT ? level : null,
+                    impactLabel: text(row[IMPACT_NAME_KEY]),
+                    showstopper: row.axz_isshowstopper === true,
+                    owner: text(row[OWNER_NAME_KEY]),
+                    mitigation: text(row.msdyn_mitigationplan),
+                };
+            }).filter((risk) => risk.id !== "" && risk.projectId !== "");
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    console.warn(`ScheduleDashboard: risks query failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    return null;
+}
+
 export async function loadSchedule(webAPI: ComponentFramework.WebApi, projectId: string): Promise<ScheduleBundle> {
     const [tasks, baseline, assignees, lastCutoffDate, dependencies] = await Promise.all([
         tasksOf(webAPI, projectId), currentBaseline(webAPI, projectId), assigneesOf(webAPI, projectId), lastCutoffOf(webAPI, projectId),

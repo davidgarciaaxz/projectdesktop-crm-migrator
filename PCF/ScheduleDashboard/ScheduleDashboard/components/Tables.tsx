@@ -129,6 +129,8 @@ export interface SortableRow {
     sortKeys: (string | number | null)[];
     /** Record to open when the cell of that column is clicked. Null when the cell is plain text. */
     openIds: (string | null)[];
+    /** Optional rich content per column shown instead of the plain text of `cells` (which still feeds the accessible name). */
+    nodes?: (React.ReactNode | null)[];
 }
 
 interface SortableGridProps {
@@ -186,9 +188,10 @@ export const SortableGrid: React.FC<SortableGridProps> = ({ columns, rows, empty
                         <tr key={index}>
                             {row.cells.map((cell, cellIndex) => {
                                 const id = row.openIds[cellIndex];
+                                const content = row.nodes?.[cellIndex] ?? cell;
                                 return (
                                     <td key={columns[cellIndex].key} className={cellClass(columns[cellIndex])}>
-                                        {id ? <button type="button" className={styles.linkButton} onClick={() => onOpen(id)}>{cell}</button> : cell}
+                                        {id ? <button type="button" className={styles.linkButton} onClick={() => onOpen(id)}>{content}</button> : content}
                                     </td>
                                 );
                             })}

@@ -21,6 +21,7 @@ const SECTIONS: HelpSection[] = [
     { title: "HelpSecTables", rows: ["HelpTab1", "HelpTab2", "HelpTab3"] },
     { title: "HelpSecDeps", rows: ["HelpDep1", "HelpDep2", "HelpDep3"] },
     { title: "HelpSecPortfolio", rows: ["HelpPf1", "HelpPf2", "HelpPf3", "HelpPf4", "HelpPf5"] },
+    { title: "HelpSecRisks", rows: ["HelpRisk1", "HelpRisk2", "HelpRisk3", "HelpRisk4"] },
 ];
 const NOTES_TITLE = "HelpSecNotes";
 const NOTES = ["HelpNote1", "HelpNote2", "HelpNote3"];

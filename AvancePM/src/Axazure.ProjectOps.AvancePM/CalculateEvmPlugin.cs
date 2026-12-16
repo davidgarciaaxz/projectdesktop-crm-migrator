@@ -344,8 +344,8 @@ namespace Axazure.ProjectOps.AvancePM
             }
             Set(snap, "axz_bac", M(r.Bac)); Set(snap, "axz_pv", M(r.Pv)); Set(snap, "axz_ev", M(r.Ev)); Set(snap, "axz_ac", M(r.Ac));
             Set(snap, "axz_acopening", M(r.AcOpening)); Set(snap, "axz_acprojectops", M(r.AcPo));
-            Set(snap, "axz_aclabor", M(r.AcLabor)); Set(snap, "axz_acmaterial", M(r.AcMaterial)); Set(snap, "axz_acexpense", M(Math.Round(r.Ac, 2) - Math.Round(r.AcLabor, 2) - Math.Round(r.AcMaterial, 2)));   // rounded parts add up exactly to axz_ac
-            Set(snap, "axz_acoutsidebaseline", M(r.Rows.Where(x => x.BaselineTaskId == null).Sum(x => x.Ac)));
+            Set(snap, "axz_aclabor", M(r.AcLabor)); Set(snap, "axz_acmaterial", M(r.AcMaterial)); Set(snap, "axz_acexpense", M(AcExpenseOf(r)));   // rounded parts add up exactly to axz_ac
+            Set(snap, "axz_acoutsidebaseline", M(AcOutsideBaselineOf(r)));
             Set(snap, "axz_sv", M(r.Sv)); Set(snap, "axz_cv", M(r.Cv));
             Set(snap, "axz_eac", M(r.Eac)); Set(snap, "axz_eacbudget", M(r.EacBudget)); Set(snap, "axz_eaccpi", M(r.EacCpi));
             Set(snap, "axz_eaccpispi", M(r.EacCpiSpi)); Set(snap, "axz_eacmanual", M(r.EacManual));
@@ -405,6 +405,11 @@ namespace Axazure.ProjectOps.AvancePM
             return l;
         }
 
+        /// <summary>Expense AC = rounded total minus rounded labor and material, so the rounded parts add up exactly to AC.</summary>
+        static decimal AcExpenseOf(EvmResult r) { return Math.Round(r.Ac, 2) - Math.Round(r.AcLabor, 2) - Math.Round(r.AcMaterial, 2); }
+        /// <summary>AC booked on rows that have no baseline task.</summary>
+        static decimal AcOutsideBaselineOf(EvmResult r) { return r.Rows.Where(x => x.BaselineTaskId == null).Sum(x => x.Ac); }
+
         static Money M(decimal v) { return new Money(Math.Round(v, 2)); }
         static Money M(decimal? v) { return v.HasValue ? M(v.Value) : null; }
         /// <summary>Null stays null (empty), never 0 or infinity.</summary>
@@ -420,7 +425,8 @@ namespace Axazure.ProjectOps.AvancePM
             Str(sb, "reportingMonth", month.ToString("yyyy-MM-dd")); Str(sb, "cutoffDate", r.Cutoff.ToString("yyyy-MM-dd"));
             Num(sb, "evMethod", r.EvMethod); Num(sb, "eacMethod", r.EacMethod);
             Num(sb, "bac", r.Bac); Num(sb, "pv", r.Pv); Num(sb, "ev", r.Ev); Num(sb, "ac", r.Ac); Num(sb, "acOpening", r.AcOpening); Num(sb, "acProjectOps", r.AcPo);
-            Num(sb, "acLabor", r.AcLabor); Num(sb, "acMaterial", r.AcMaterial); Num(sb, "acExpense", r.AcExpense);
+            Num(sb, "acLabor", Math.Round(r.AcLabor, 2)); Num(sb, "acMaterial", Math.Round(r.AcMaterial, 2)); Num(sb, "acExpense", AcExpenseOf(r));
+            Num(sb, "acOutsideBaseline", Math.Round(AcOutsideBaselineOf(r), 2));
             Num(sb, "sv", r.Sv); Num(sb, "cv", r.Cv); Num(sb, "spi", r.Spi); Num(sb, "cpi", r.Cpi);
             Num(sb, "eac", r.Eac); Num(sb, "etc", r.Etc); Num(sb, "vac", r.Vac); Num(sb, "tcpi", r.Tcpi);
             Num(sb, "eacBudget", r.EacBudget); Num(sb, "eacCpi", r.EacCpi); Num(sb, "eacCpiSpi", r.EacCpiSpi); Num(sb, "eacManual", r.EacManual);

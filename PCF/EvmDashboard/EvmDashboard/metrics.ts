@@ -475,14 +475,15 @@ export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTa
     header.ac = num(body.ac);
     header.acOpening = num(body.acOpening);
     header.acProjectOps = num(body.acProjectOps);
-    if (body.totals && typeof body.totals === "object") {
-        const totals = body.totals as Record<string, unknown>;
-        const pickTotal = (key: string): unknown => totals[key] ?? totals[key.charAt(0).toUpperCase() + key.slice(1)] ?? totals[key.toLowerCase()];
-        header.acLabor = num(pickTotal("acLabor"));
-        header.acMaterial = num(pickTotal("acMaterial"));
-        header.acExpense = num(pickTotal("acExpense"));
-        header.acOutsideBaseline = num(pickTotal("acOutsideBaseline"));
-    }
+    const totals = body.totals && typeof body.totals === "object" ? body.totals as Record<string, unknown> : null;
+    const pickCased = (source: Record<string, unknown>, key: string): unknown => {
+        return source[key] ?? source[key.charAt(0).toUpperCase() + key.slice(1)] ?? source[key.toLowerCase()];
+    };
+    const pickTotal = (key: string): unknown => pickCased(body, key) ?? (totals ? pickCased(totals, key) : null);
+    header.acLabor = num(pickTotal("acLabor"));
+    header.acMaterial = num(pickTotal("acMaterial"));
+    header.acExpense = num(pickTotal("acExpense"));
+    header.acOutsideBaseline = num(pickTotal("acOutsideBaseline"));
     header.etc = num(body.etc);
     header.eac = num(body.eac);
     header.vac = num(body.vac);

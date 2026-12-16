@@ -8,6 +8,7 @@ import {
     PlanTask,
     SortValue,
     buildView,
+    calendarDays,
     currentBaselineId,
     defaultBaselineId,
     flatRows,
@@ -16,6 +17,7 @@ import {
 } from "../baseline";
 import { exportBaseline } from "../baselineExport";
 import { fill, formatDay, formatNumber } from "../util";
+import { Gantt } from "./Gantt";
 import { HelpDialog, HelpSection } from "./HelpDialog";
 import { palette } from "./palette";
 import { Column, GridRow, SortState, SortableGrid } from "./SortableGrid";
@@ -33,12 +35,11 @@ type TabName = "tasks" | "gantt" | "compare";
 
 const INDENT_PX = 16;
 const EXPORT_MESSAGE_MS = 6000;
-const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals"];
+const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals", "Gantt"];
 const KNOWN_STATUS = [1, 2, 3, 4, 5];
 const KNOWN_SOURCE = [1, 2];
 const BASELINE_WBS_COLUMN = 2;
 const WBS_COLUMNS = [0, BASELINE_WBS_COLUMN];
-const AMBER = "#986F0B";
 
 const useStyles = makeStyles({
     page: {
@@ -233,6 +234,8 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         return sortRows(flatRows(view.rows, query), (row) => sortKey(row, column), activeSort.descending, WBS_COLUMNS.includes(column));
     }, [view, activeSort, collapsed, query]);
 
+    // The Gantt always follows the hierarchy: folding and search are shared with Tasks, the sort is not.
+    const ganttShown = React.useMemo(() => (view ? visibleRows(view.rows, collapsed, query) : []), [view, collapsed, query]);
     const selected = baselines.find((item) => item.id === selectedId) ?? null;
     const currentId = currentBaselineId(baselines);
     const tasksLoading = selectedId !== null && view === null && tasksError === null;
@@ -282,6 +285,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         });
     };
     const collapseAll = (): void => setCollapsed(new Set((view?.rows ?? []).filter((row) => row.hasChildren).map((row) => row.key)));
+    const expandAll = (): void => setCollapsed(new Set());
 
     const gridRows: GridRow[] = shown.map((row) => {
         const summary = row.kind === "summary";
@@ -305,7 +309,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         );
         const differs = !summary && row.baselineWbs !== row.wbs;
         const baselineCode = differs ? (
-            <span style={{ color: AMBER, fontWeight: 700 }} title={getString("BaselineWbsHint")}>{row.baselineWbs || dash}</span>
+            <span style={{ color: palette.warning, fontWeight: 700 }} title={getString("BaselineWbsHint")}>{row.baselineWbs || dash}</span>
         ) : null;
         const cells = [
             row.wbs || dash,
@@ -335,8 +339,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 projectName,
                 baselineName: selected.name || `${getString("Baseline")} ${selected.number ?? ""}`.trim(),
                 rows: searching || flat ? shown : view.rows,
-                flat,
-                header: allColumns.map((column) => column.label),
+                header: [allColumns[0].label, getString("ColLevel"), ...allColumns.slice(1).map((column) => column.label)],
                 sheetName: getString("ExcelSheet"),
                 typeLabel: kindLabel,
             });
@@ -400,7 +403,56 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     <MessageBar intent="info"><MessageBarBody>{getString("NoBaselines")}</MessageBarBody></MessageBar>
                 ) : null}
 
-                {hasBaselines && tab !== "tasks" ? <p className={styles.soon}>{getString("ComingSoon")}</p> : null}
+                {hasBaselines && tab === "compare" ? <p className={styles.soon}>{getString("ComingSoon")}</p> : null}
+                {hasBaselines && tab === "gantt" ? (
+                    <>
+                        {tasksLoading ? <Spinner label={getString("Loading")} /> : null}
+                        {tasksError ? <MessageBar intent="error"><MessageBarBody>{tasksError}</MessageBarBody></MessageBar> : null}
+                        {totals ? (
+                            <div className={styles.cards}>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardTasks")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, totals.tasks, 0, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardStart")}</p>
+                                    <p className={styles.cardValue}>{formatDay(totals.start, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardFinish")}</p>
+                                    <p className={styles.cardValue}>{formatDay(totals.finish, dash)}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardDuration")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, calendarDays(totals.start, totals.finish), 0, dash)}</p>
+                                    <p className={styles.hint}>{getString("CardDurationHint")}</p>
+                                </div>
+                                <div className={styles.card}>
+                                    <p className={styles.cardLabel}>{getString("CardMilestones")}</p>
+                                    <p className={styles.cardValue}>{formatNumber(locale, totals.milestones, 0, dash)}</p>
+                                </div>
+                            </div>
+                        ) : null}
+                        {view ? (
+                            <div className={styles.panel}>
+                                <Gantt
+                                    key={selectedId ?? ""}
+                                    rows={ganttShown}
+                                    allRows={view.rows}
+                                    collapsed={collapsed}
+                                    searching={searching}
+                                    query={query}
+                                    onQuery={setQuery}
+                                    onToggle={toggleRow}
+                                    onExpandAll={expandAll}
+                                    onCollapseAll={collapseAll}
+                                    getString={getString}
+                                    locale={locale}
+                                />
+                            </div>
+                        ) : null}
+                    </>
+                ) : null}
                 {hasBaselines && tab === "tasks" ? (
                     <>
                         {tasksLoading ? <Spinner label={getString("Loading")} /> : null}
@@ -444,7 +496,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                                         aria-label={getString("Search")}
                                         onChange={(event) => setQuery(event.target.value)}
                                     />
-                                    <Button size="small" appearance="secondary" disabled={flat || searching} onClick={() => setCollapsed(new Set())}>
+                                    <Button size="small" appearance="secondary" disabled={flat || searching} onClick={expandAll}>
                                         {getString("ExpandAll")}
                                     </Button>
                                     <Button size="small" appearance="secondary" disabled={flat || searching} onClick={collapseAll}>

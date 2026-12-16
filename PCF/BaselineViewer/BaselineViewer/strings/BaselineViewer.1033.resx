@@ -73,4 +73,18 @@
   <data name="HelpWbs" xml:space="preserve"><value>The WBS column is calculated on today's plan, in the same way as the schedule dashboard, and rows follow the current order of the plan. The Baseline WBS column shows the code the task had when the baseline was saved, so the two can differ if the plan has been reorganised. Sorting by any column gives a flat list; Plan order brings the hierarchy back.</value></data>
   <data name="HelpTotalsTitle" xml:space="preserve"><value>Totals and dates</value></data>
   <data name="HelpTotals" xml:space="preserve"><value>The cards add up tasks and milestones only, never summaries, so nothing is counted twice. Duration is the saved one; when it is empty, it is the working days (Monday to Friday) between start and finish, both included, and milestones last 0. Dates are shown in your local time zone.</value></data>
+  <data name="ColLevel" xml:space="preserve"><value>Level</value></data>
+  <data name="CardDuration" xml:space="preserve"><value>Duration</value></data>
+  <data name="CardDurationHint" xml:space="preserve"><value>calendar days</value></data>
+  <data name="CardMilestones" xml:space="preserve"><value>Milestones</value></data>
+  <data name="ScaleLabel" xml:space="preserve"><value>Time scale</value></data>
+  <data name="ScaleMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="ScaleQuarter" xml:space="preserve"><value>Quarter</value></data>
+  <data name="ScaleYear" xml:space="preserve"><value>Year</value></data>
+  <data name="QuarterPrefix" xml:space="preserve"><value>Q</value></data>
+  <data name="GoToday" xml:space="preserve"><value>Go to today</value></data>
+  <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="GanttLabel" xml:space="preserve"><value>Gantt chart of the baseline</value></data>
+  <data name="HelpGanttTitle" xml:space="preserve"><value>Gantt</value></data>
+  <data name="HelpGantt" xml:space="preserve"><value>The Gantt draws the baseline you picked, as it was saved, not the current plan. A rounded bar is a task, a thin dark bar with small triangles at both ends is a summary, and a diamond is a milestone. The dashed red line marks today, when it falls inside the chart. Folding a summary and the search box work the same as in the Tasks tab and are shared with it, so what you fold or search there is what you see here. Use the Month, Quarter and Year buttons to change the scale and Go to today to centre the chart on today. Hover a bar to see its dates, duration, effort and cost.</value></data>
 </root>

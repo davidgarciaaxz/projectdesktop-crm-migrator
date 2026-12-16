@@ -1,0 +1,441 @@
+import * as React from "react";
+import { Button, makeStyles } from "@fluentui/react-components";
+import { BaselineRow, ScaleUnit, barSpan, defaultScale, ganttRange, timeScale } from "../baseline";
+import { dayKey, formatDay, formatNumber } from "../util";
+import { palette } from "./palette";
+
+interface GanttProps {
+    /** Rows to draw, already folded and filtered like the Tasks tab. */
+    rows: BaselineRow[];
+    /** Every row of the baseline: the scale does not change when something is folded. */
+    allRows: BaselineRow[];
+    collapsed: Set<string>;
+    searching: boolean;
+    query: string;
+    onQuery: (value: string) => void;
+    onToggle: (key: string) => void;
+    onExpandAll: () => void;
+    onCollapseAll: () => void;
+    getString: (key: string) => string;
+    locale: string;
+}
+
+interface Tip {
+    row: BaselineRow;
+    x: number;
+    y: number;
+}
+
+const ROW_H = 28;
+const HEADER_H = 40;
+const LEFT_DEFAULT = 560;
+const LEFT_MIN = 300;
+const LEFT_MAX_SHARE = 0.6;
+const HANDLE_W = 6;
+const STORAGE_KEY = "BaselineViewer.ganttLeftWidth";
+const WBS_W = 70;
+const DATE_W = 85;
+const INDENT_PX = 16;
+const VIEW_H = 560;
+const VIRTUAL_FROM = 400;
+const MARGIN_ROWS = 20;
+const BLOCK_ROWS = 10;
+const TASK_H = 14;
+const SUMMARY_H = 6;
+const BRACKET = 7;
+const HALF_DIAMOND = 5;
+const MIN_BAR_W = 3;
+const TIP_W = 250;
+const SCALES: { unit: ScaleUnit; key: string }[] = [
+    { unit: "month", key: "ScaleMonth" },
+    { unit: "quarter", key: "ScaleQuarter" },
+    { unit: "year", key: "ScaleYear" },
+];
+
+const useStyles = makeStyles({
+    toolbar: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "8px" },
+    search: {
+        minWidth: "240px",
+        padding: "5px 8px",
+        border: `1px solid ${palette.border}`,
+        borderRadius: "4px",
+        backgroundColor: palette.card,
+        color: palette.text,
+        font: "inherit",
+    },
+    group: { display: "flex", gap: "4px", alignItems: "center" },
+    wrap: { position: "relative", minWidth: 0 },
+    scroller: { overflow: "auto", border: `1px solid ${palette.border}`, borderRadius: "4px", backgroundColor: palette.card },
+    flexRow: { display: "flex" },
+    headLeft: {
+        position: "sticky",
+        left: 0,
+        zIndex: 4,
+        display: "flex",
+        alignItems: "center",
+        flex: "none",
+        boxSizing: "border-box",
+        height: `${HEADER_H}px`,
+        backgroundColor: palette.headerBg,
+        borderBottom: `1px solid ${palette.border}`,
+        borderRight: `1px solid ${palette.border}`,
+        color: palette.text,
+        fontSize: "12px",
+        fontWeight: 700,
+    },
+    left: {
+        position: "sticky",
+        left: 0,
+        zIndex: 2,
+        flex: "none",
+        boxSizing: "border-box",
+        backgroundColor: palette.card,
+        borderRight: `1px solid ${palette.border}`,
+    },
+    leftRow: {
+        display: "flex",
+        alignItems: "center",
+        boxSizing: "border-box",
+        height: `${ROW_H}px`,
+        borderBottom: `1px solid ${palette.headerBg}`,
+        fontSize: "12px",
+        color: palette.text,
+    },
+    cell: { boxSizing: "border-box", padding: "0 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: "none" },
+    taskCell: { display: "flex", alignItems: "center", flex: "1 1 auto", minWidth: 0, padding: "0 6px", overflow: "hidden", whiteSpace: "nowrap" },
+    toggle: {
+        width: `${INDENT_PX}px`,
+        flex: "none",
+        padding: 0,
+        border: "none",
+        backgroundColor: "transparent",
+        color: palette.tealText,
+        font: "inherit",
+        cursor: "pointer",
+        ":disabled": { cursor: "default", color: palette.textMuted },
+    },
+    spacer: { display: "inline-block", width: `${INDENT_PX}px`, flex: "none" },
+    nameButton: {
+        padding: 0,
+        border: "none",
+        backgroundColor: "transparent",
+        color: "inherit",
+        font: "inherit",
+        cursor: "pointer",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+        textAlign: "left",
+    },
+    name: { overflow: "hidden", textOverflow: "ellipsis" },
+    handle: {
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 5,
+        width: `${HANDLE_W}px`,
+        cursor: "col-resize",
+        touchAction: "none",
+        ":hover": { backgroundColor: palette.border },
+    },
+    header: { position: "sticky", top: 0, zIndex: 3, display: "flex" },
+    tip: {
+        position: "absolute",
+        zIndex: 10,
+        boxSizing: "border-box",
+        width: `${TIP_W}px`,
+        padding: "8px 10px",
+        backgroundColor: palette.card,
+        border: `1px solid ${palette.neutral}`,
+        borderRadius: "4px",
+        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.25)",
+        fontSize: "12px",
+        pointerEvents: "none",
+    },
+    tipName: { margin: "0 0 4px", fontWeight: 700, color: palette.text, overflowWrap: "anywhere" },
+    tipLine: { display: "flex", justifyContent: "space-between", gap: "12px", margin: "1px 0", color: palette.textMuted },
+    tipValue: { color: palette.text, fontWeight: 600 },
+    empty: { margin: "8px 0", color: palette.textMuted, fontSize: "13px" },
+});
+
+function storedLeft(): number {
+    try {
+        const value = Number(window.localStorage.getItem(STORAGE_KEY));
+        return Number.isFinite(value) && value >= LEFT_MIN ? value : LEFT_DEFAULT;
+    } catch {
+        return LEFT_DEFAULT;
+    }
+}
+
+export const Gantt: React.FC<GanttProps> = ({
+    rows, allRows, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll, getString, locale,
+}) => {
+    const styles = useStyles();
+    const dash = getString("Dash");
+    const quarterPrefix = getString("QuarterPrefix");
+    const scrollRef = React.useRef<HTMLDivElement>(null);
+    const wrapRef = React.useRef<HTMLDivElement>(null);
+    const [choice, setChoice] = React.useState<ScaleUnit | null>(null);
+    const [block, setBlock] = React.useState(0);
+    const [tip, setTip] = React.useState<Tip | null>(null);
+    const [viewW, setViewW] = React.useState(0);
+    const [savedLeft, setSavedLeft] = React.useState(storedLeft);
+    const drag = React.useRef<{ startX: number; startW: number } | null>(null);
+    // Never wider than 60 % of the area, never narrower than the minimum.
+    const leftW = viewW > 0 ? Math.min(Math.max(savedLeft, LEFT_MIN), Math.max(LEFT_MIN, viewW * LEFT_MAX_SHARE)) : savedLeft;
+    const todayKey = React.useMemo(() => dayKey(new Date().toISOString()), []);
+    const range = React.useMemo(() => ganttRange(allRows), [allRows]);
+    const unit = choice ?? (range ? defaultScale(range.min, range.max) : "month");
+    const available = Math.max(0, viewW - leftW);
+    const scale = React.useMemo(
+        () => (range ? timeScale(range.min, range.max, unit, { locale, quarterPrefix }, available) : null),
+        [range, unit, locale, quarterPrefix, available],
+    );
+    const hasChart = scale !== null && rows.length > 0;
+    React.useEffect(() => {
+        const element = scrollRef.current;
+        if (!element) return undefined;
+        const update = (): void => setViewW(element.clientWidth);
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [hasChart]);
+    const todayX = scale && todayKey !== null && scale.contains(todayKey) ? scale.x(todayKey) : null;
+
+    const total = rows.length;
+    const virtual = total > VIRTUAL_FROM;
+    const first = virtual ? Math.max(0, block * BLOCK_ROWS - MARGIN_ROWS) : 0;
+    const last = virtual ? Math.min(total, block * BLOCK_ROWS + BLOCK_ROWS + Math.ceil(VIEW_H / ROW_H) + MARGIN_ROWS) : total;
+    const slice = React.useMemo(() => rows.slice(first, last), [rows, first, last]);
+    const bodyH = total * ROW_H;
+
+    const onScroll = (event: React.UIEvent<HTMLDivElement>): void => {
+        if (!virtual) return;
+        const next = Math.floor(event.currentTarget.scrollTop / (ROW_H * BLOCK_ROWS));
+        setBlock((current) => (current === next ? current : next));
+    };
+    const goToday = (): void => {
+        const element = scrollRef.current;
+        if (!element || todayX === null) return;
+        element.scrollTo({ left: Math.max(0, todayX - (element.clientWidth - leftW) / 2), behavior: "smooth" });
+    };
+    const showTip = (row: BaselineRow, event: React.MouseEvent): void => {
+        const box = wrapRef.current?.getBoundingClientRect();
+        if (!box) return;
+        const x = event.clientX - box.left;
+        setTip({ row, x: x + 14 + TIP_W > box.width ? Math.max(0, x - 14 - TIP_W) : x + 14, y: event.clientY - box.top + 14 });
+    };
+    const hideTip = (): void => setTip(null);
+    const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { startX: event.clientX, startW: leftW };
+    };
+    const moveDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+        if (!drag.current) return;
+        const limit = viewW > 0 ? Math.max(LEFT_MIN, viewW * LEFT_MAX_SHARE) : Number.MAX_SAFE_INTEGER;
+        setSavedLeft(Math.round(Math.min(Math.max(drag.current.startW + event.clientX - drag.current.startX, LEFT_MIN), limit)));
+    };
+    const endDrag = (): void => {
+        if (!drag.current) return;
+        drag.current = null;
+        try {
+            window.localStorage.setItem(STORAGE_KEY, String(savedLeft));
+        } catch {
+            // Storage can be blocked: the width just is not remembered.
+        }
+    };
+
+    const leftRows = React.useMemo(() => slice.map((row) => {
+        const summary = row.kind === "summary";
+        const open = searching || !collapsed.has(row.key);
+        const foldable = row.hasChildren && !searching;
+        const label = `${row.kind === "milestone" ? "◆ " : ""}${row.name}`;
+        return (
+            <div key={row.key} className={styles.leftRow}>
+                <span className={styles.cell} style={{ width: WBS_W }}>{row.wbs || dash}</span>
+                <span className={styles.taskCell} style={{ paddingLeft: 6 + row.level * INDENT_PX }}>
+                    {row.hasChildren ? (
+                        <button
+                            type="button"
+                            className={styles.toggle}
+                            disabled={searching}
+                            aria-label={getString(open ? "ToggleCollapse" : "ToggleExpand")}
+                            aria-expanded={open}
+                            onClick={() => onToggle(row.key)}
+                        >
+                            {open ? "▾" : "▸"}
+                        </button>
+                    ) : <span className={styles.spacer} />}
+                    {foldable ? (
+                        <button type="button" className={styles.nameButton} style={{ fontWeight: summary ? 700 : 400 }} title={row.name} onClick={() => onToggle(row.key)}>
+                            {label}
+                        </button>
+                    ) : (
+                        <span className={styles.name} style={{ fontWeight: summary ? 700 : 400 }} title={row.name}>{label}</span>
+                    )}
+                </span>
+                <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.start, dash)}</span>
+                <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.finish, dash)}</span>
+            </div>
+        );
+    }), [slice, collapsed, searching, dash, styles, getString, onToggle]);
+
+    const bars = React.useMemo(() => {
+        if (!scale) return null;
+        return slice.map((row, offset) => {
+            const span = barSpan(row);
+            if (!span) return null;
+            const centre = (first + offset) * ROW_H + ROW_H / 2;
+            const x1 = scale.x(span.start);
+            const x2 = scale.x(span.finish);
+            const handlers = { onMouseMove: (event: React.MouseEvent) => showTip(row, event), onMouseLeave: hideTip };
+            if (row.kind === "milestone") {
+                const points = `${x1},${centre - HALF_DIAMOND} ${x1 + HALF_DIAMOND},${centre} ${x1},${centre + HALF_DIAMOND} ${x1 - HALF_DIAMOND},${centre}`;
+                return <polygon key={row.key} points={points} fill={palette.purple} {...handlers} />;
+            }
+            const width = Math.max(MIN_BAR_W, x2 - x1);
+            if (row.kind === "summary") {
+                const top = centre - SUMMARY_H;
+                const edge = top + SUMMARY_H;
+                const right = x1 + width;
+                return (
+                    <g key={row.key} fill={palette.navy} {...handlers}>
+                        <rect x={x1} y={top} width={width} height={SUMMARY_H} />
+                        <polygon points={`${x1},${edge} ${x1 + BRACKET},${edge} ${x1},${edge + BRACKET}`} />
+                        <polygon points={`${right - BRACKET},${edge} ${right},${edge} ${right},${edge + BRACKET}`} />
+                    </g>
+                );
+            }
+            return <rect key={row.key} x={x1} y={centre - TASK_H / 2} width={width} height={TASK_H} rx={3} fill={palette.teal} {...handlers} />;
+        });
+    }, [slice, first, scale]);
+
+    const tipLines: [string, string][] = tip ? [
+        [getString("ColWbs"), tip.row.wbs || dash],
+        [getString("ColStart"), formatDay(tip.row.start, dash)],
+        [getString("ColFinish"), formatDay(tip.row.finish, dash)],
+        [getString("ColDuration"), formatNumber(locale, tip.row.durationDays, 2, dash)],
+        [getString("ColEffort"), formatNumber(locale, tip.row.effort, 2, dash)],
+        [getString("ColCost"), formatNumber(locale, tip.row.cost, 2, dash, true)],
+    ] : [];
+
+    return (
+        <div>
+            <div className={styles.toolbar}>
+                <input
+                    type="search"
+                    className={styles.search}
+                    value={query}
+                    placeholder={getString("Search")}
+                    aria-label={getString("Search")}
+                    onChange={(event) => onQuery(event.target.value)}
+                />
+                <Button size="small" appearance="secondary" disabled={searching} onClick={onExpandAll}>{getString("ExpandAll")}</Button>
+                <Button size="small" appearance="secondary" disabled={searching} onClick={onCollapseAll}>{getString("CollapseAll")}</Button>
+                <div className={styles.group} role="group" aria-label={getString("ScaleLabel")}>
+                    {SCALES.map((item) => (
+                        <Button
+                            key={item.unit}
+                            size="small"
+                            appearance={unit === item.unit ? "primary" : "secondary"}
+                            aria-pressed={unit === item.unit}
+                            onClick={() => setChoice(item.unit)}
+                        >
+                            {getString(item.key)}
+                        </Button>
+                    ))}
+                </div>
+                <Button size="small" appearance="secondary" disabled={todayX === null} onClick={goToday}>{getString("GoToday")}</Button>
+            </div>
+            {!scale || total === 0 ? <p className={styles.empty}>{getString("NoRows")}</p> : (
+                <div ref={wrapRef} className={styles.wrap}>
+                    <div ref={scrollRef} className={styles.scroller} style={{ maxHeight: VIEW_H }} onScroll={onScroll}>
+                        <div style={{ width: leftW + scale.width }}>
+                            <div className={styles.header}>
+                                <div className={styles.headLeft} style={{ width: leftW }}>
+                                    <span className={styles.cell} style={{ width: WBS_W }}>{getString("ColWbs")}</span>
+                                    <span className={styles.taskCell}>{getString("ColTask")}</span>
+                                    <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColStart")}</span>
+                                    <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColFinish")}</span>
+                                </div>
+                                <svg width={scale.width} height={HEADER_H} style={{ display: "block", flex: "none" }} aria-hidden="true">
+                                    <rect width={scale.width} height={HEADER_H} fill={palette.headerBg} />
+                                    <line x1={0} x2={scale.width} y1={HEADER_H - 0.5} y2={HEADER_H - 0.5} stroke={palette.border} />
+                                    {scale.ticks.map((tick) => (
+                                        <g key={tick.date}>
+                                            {tick.x >= 0 ? (
+                                                <line x1={tick.x} x2={tick.x} y1={0} y2={HEADER_H} stroke={tick.yearStart ? palette.neutral : palette.border} />
+                                            ) : null}
+                                            <text x={tick.labelX} y={17} textAnchor="middle" fontSize="11" fill={palette.textMuted}>{tick.label}</text>
+                                        </g>
+                                    ))}
+                                    {todayX === null ? null : (
+                                        <g>
+                                            <line x1={todayX} x2={todayX} y1={22} y2={HEADER_H} stroke={palette.bad} strokeWidth={1.5} strokeDasharray="4 3" />
+                                            <text x={todayX} y={34} textAnchor="middle" fontSize="10" fontWeight="700" fill={palette.bad} paintOrder="stroke" stroke={palette.headerBg} strokeWidth={3}>
+                                                {getString("Today")}
+                                            </text>
+                                        </g>
+                                    )}
+                                </svg>
+                            </div>
+                            <div className={styles.flexRow}>
+                                <div className={styles.left} style={{ width: leftW }}>
+                                    <div
+                                        className={styles.handle}
+                                        role="separator"
+                                        aria-orientation="vertical"
+                                        onPointerDown={startDrag}
+                                        onPointerMove={moveDrag}
+                                        onPointerUp={endDrag}
+                                        onPointerCancel={endDrag}
+                                    />
+                                    <div style={{ height: first * ROW_H }} />
+                                    {leftRows}
+                                    <div style={{ height: (total - last) * ROW_H }} />
+                                </div>
+                                <svg width={scale.width} height={bodyH} style={{ display: "block", flex: "none" }} role="img" aria-label={getString("GanttLabel")}>
+                                    {scale.ticks.filter((tick) => tick.x >= 0).map((tick) => (
+                                        <line
+                                            key={tick.date}
+                                            x1={tick.x}
+                                            x2={tick.x}
+                                            y1={0}
+                                            y2={bodyH}
+                                            stroke={tick.yearStart ? palette.neutral : palette.border}
+                                            strokeWidth={tick.yearStart ? 1.5 : 1}
+                                        />
+                                    ))}
+                                    {slice.map((row, offset) => (
+                                        <line
+                                            key={row.key}
+                                            x1={0}
+                                            x2={scale.width}
+                                            y1={(first + offset + 1) * ROW_H - 0.5}
+                                            y2={(first + offset + 1) * ROW_H - 0.5}
+                                            stroke={palette.headerBg}
+                                        />
+                                    ))}
+                                    {bars}
+                                    {todayX === null ? null : (
+                                        <line x1={todayX} x2={todayX} y1={0} y2={bodyH} stroke={palette.bad} strokeWidth={1.5} strokeDasharray="4 3" pointerEvents="none" />
+                                    )}
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    {tip ? (
+                        <div className={styles.tip} style={{ left: tip.x, top: tip.y }} role="tooltip">
+                            <p className={styles.tipName}>{tip.row.name}</p>
+                            {tipLines.map(([label, value]) => (
+                                <p key={label} className={styles.tipLine}><span>{label}</span><span className={styles.tipValue}>{value}</span></p>
+                            ))}
+                        </div>
+                    ) : null}
+                </div>
+            )}
+        </div>
+    );
+};

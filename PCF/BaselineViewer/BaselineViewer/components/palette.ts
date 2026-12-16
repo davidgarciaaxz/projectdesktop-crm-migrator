@@ -1,17 +1,34 @@
-/** Colours of the control (AXAZURE corporate palette). Hex values on purpose: the help dialog is rendered outside the Fluent provider. */
+const good = "#107C10";
+const warning = "#946F00";
+const bad = "#C50F1F";
+const text = "#242424";
+const border = "#E0E0E0";
+
+/** Colours of the control: same values and names as the EvmDashboard palette. Hex on purpose: the help dialog is rendered outside the Fluent provider. */
 export const palette = {
-    paper: "#F4F6F8",
+    // OESIA accents (accent use only)
+    navy: "#0E2347",
+    teal: "#149A96",
+    tealText: "#0B6E6B",
+    purple: "#6B2D78",
+    // Semantic colours
+    text,
+    textMuted: "#616161",
+    border,
+    headerBg: "#F3F2F1",
+    good,
+    warning,
+    bad,
+    neutral: "#8A8886",
+    // Surfaces
+    paper: "#F5F7FB",
     card: "#FFFFFF",
-    border: "#D9DEE3",
-    headerBg: "#EEF2F5",
-    soft: "#E6F7F8",
-    text: "#1F2933",
-    textMuted: "#5F6B76",
-    teal: "#28C5C9",
-    tealText: "#0E7C80",
-    navy: "#3A506B",
-    purple: "#6B4FBB",
-    good: "#1E7B34",
-    bad: "#B3261E",
-    neutral: "#8A949E",
+    soft: "#E7F6F6",
+    // Aliases of the EvmDashboard palette
+    green: good,
+    amber: warning,
+    red: bad,
+    ink: text,
+    muted: "#616161",
+    line: border,
 };

@@ -1,4 +1,4 @@
-import { workingDays } from "./util";
+import { dayNumber, workingDays } from "./util";
 
 export const STATUS_COMPLETED = 2;
 export const STATUS_APPROVED = 4;
@@ -437,4 +437,123 @@ export function sortRows<T>(rows: T[], keyOf: (row: T) => SortValue, descending:
         const y = String(right);
         return direction * (natural ? compareWbs(x, y) : x.localeCompare(y, undefined, { numeric: true }));
     });
+}
+
+export type ScaleUnit = "month" | "quarter" | "year";
+
+export interface ScaleLabels {
+    locale: string;
+    /** Text before the quarter number: "Q" or "T". */
+    quarterPrefix: string;
+}
+
+export interface ScaleTick {
+    /** First day of the period (YYYY-MM-DD). */
+    date: string;
+    label: string;
+    yearStart: boolean;
+    /** x of the first day of the period. Negative when the period starts before the range. */
+    x: number;
+    /** x of the centre of the part of the period that is inside the range, for the label. */
+    labelX: number;
+}
+
+export interface TimeScale {
+    unit: ScaleUnit;
+    /** Width of the whole range in pixels. */
+    width: number;
+    ticks: ScaleTick[];
+    /** Pixels of a day key from the start of the range. It grows with the date and is not clipped. */
+    x: (key: string) => number;
+    /** True when the day key falls inside the range. */
+    contains: (key: string) => boolean;
+}
+
+const DAY_MS = 86400000;
+const MONTH_DAYS = 30.4375;
+const YEAR_DAYS = 365.25;
+const PIXELS_PER_DAY: Record<ScaleUnit, number> = { month: 3, quarter: 1, year: 0.3 };
+const HALF_PERIOD_DAYS: Record<ScaleUnit, number> = { month: 15, quarter: 46, year: 183 };
+const MONTHS_PER_PERIOD: Record<ScaleUnit, number> = { month: 1, quarter: 3, year: 12 };
+const MONTH_LIMIT = 18;
+const YEAR_LIMIT = 5;
+
+/** Scale for a plan from `min` to `max`: up to 18 months by month, up to 5 years by quarter, longer by year. */
+export function defaultScale(min: string, max: string): ScaleUnit {
+    const days = dayNumber(max) - dayNumber(min);
+    if (days <= MONTH_LIMIT * MONTH_DAYS) return "month";
+    return days <= YEAR_LIMIT * YEAR_DAYS ? "quarter" : "year";
+}
+
+/**
+ * Time scale of the Gantt. The range goes from half a period before `min` to half a period after `max`. The ticks are the first
+ * days of the periods that overlap the range, with their label; `x` is linear in the date, so it never goes backwards. The width is
+ * the fixed pixels per day of the unit or `availableWidth`, whichever is larger.
+ */
+export function timeScale(
+    min: string, max: string, unit: ScaleUnit, labels: ScaleLabels = { locale: "en", quarterPrefix: "Q" }, availableWidth = 0,
+): TimeScale {
+    const first = dayNumber(min);
+    const last = Math.max(dayNumber(max), first);
+    const start = first - HALF_PERIOD_DAYS[unit];
+    const end = last + HALF_PERIOD_DAYS[unit];
+    // The chart is at least as wide as the available space: the pixels per day grow when the range is short.
+    const totalWidth = Math.max((end - start) * PIXELS_PER_DAY[unit], availableWidth);
+    const perDay = totalWidth / (end - start);
+    const x = (key: string): number => (dayNumber(key) - start) * perDay;
+    const step = MONTHS_PER_PERIOD[unit];
+    const monthName = new Intl.DateTimeFormat(labels.locale, { month: "short", timeZone: "UTC" });
+    const origin = new Date(start * DAY_MS);
+    let year = origin.getUTCFullYear();
+    let month = Math.floor(origin.getUTCMonth() / step) * step;
+    const ticks: ScaleTick[] = [];
+    for (;;) {
+        const day = Date.UTC(year, month, 1) / DAY_MS;
+        if (day >= end) break;
+        const next = Date.UTC(year, month + step, 1) / DAY_MS;
+        const label = unit === "year"
+            ? `${year}`
+            : unit === "quarter" ? `${labels.quarterPrefix}${month / 3 + 1} ${year}` : `${monthName.format(new Date(day * DAY_MS)).replace(".", "")} ${year}`;
+        const date = new Date(day * DAY_MS).toISOString().slice(0, 10);
+        ticks.push({
+            date,
+            label,
+            yearStart: month === 0,
+            x: (day - start) * perDay,
+            labelX: ((Math.max(day, start) + Math.min(next, end)) / 2 - start) * perDay,
+        });
+        month += step;
+        if (month >= 12) { month -= 12; year++; }
+    }
+    return {
+        unit,
+        width: totalWidth,
+        ticks,
+        x,
+        contains: (key) => {
+            const day = dayNumber(key);
+            return day >= start && day <= end;
+        },
+    };
+}
+
+/** Earliest start and latest finish of all the rows, or null when no row has dates. */
+export function ganttRange(rows: BaselineRow[]): { min: string; max: string } | null {
+    const min = earliest(rows.flatMap((row) => [row.start, row.finish]));
+    const max = latest(rows.flatMap((row) => [row.start, row.finish]));
+    return min === null || max === null ? null : { min, max };
+}
+
+/** Dates the bar of a row covers. A row with only one date uses it for both ends. Null when it has none. */
+export function barSpan(row: BaselineRow): { start: string; finish: string } | null {
+    const start = row.start ?? row.finish;
+    const finish = row.finish ?? row.start;
+    if (start === null || finish === null) return null;
+    return { start, finish: finish < start ? start : finish };
+}
+
+/** Calendar days from start to finish, both included. Null when one of them is missing. */
+export function calendarDays(start: string | null, finish: string | null): number | null {
+    if (start === null || finish === null) return null;
+    return Math.max(0, dayNumber(finish) - dayNumber(start) + 1);
 }

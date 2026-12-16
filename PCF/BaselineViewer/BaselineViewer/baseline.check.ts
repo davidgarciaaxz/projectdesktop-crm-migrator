@@ -2,11 +2,16 @@ import {
     BaselineInfo,
     BaselineTaskRecord,
     PlanTask,
+    barSpan,
     buildView,
+    calendarDays,
     compareWbs,
     currentBaselineId,
     defaultBaselineId,
+    defaultScale,
     flatRows,
+    ganttRange,
+    timeScale,
     visibleRows,
 } from "./baseline";
 import { dayKey, workingDays } from "./util";
@@ -128,6 +133,34 @@ function selfCheck(): void {
     check(found.map((row) => row.key).join(",") === "t:p1,r:r2", "the search shows the parents of a match and ignores the collapse");
     check(visibleRows(view.rows, new Set(), "1.2").some((row) => row.key === "r:r2"), "the search also finds by WBS");
     check(flatRows(view.rows, "").every((row) => !row.group) && flatRows(view.rows, "").length === 6, "the flat list drops the group row only");
+
+    // Gantt: range, scale and bars.
+    const range = ganttRange(view.rows)!;
+    check(range.min === "2025-02-01" && range.max === "2025-04-01", `Gantt range, got ${JSON.stringify(range)}`);
+    check(ganttRange([]) === null, "no dates, no range");
+    const month = timeScale(range.min, range.max, "month");
+    check(month.contains(range.min) && month.contains(range.max), "the range contains every date");
+    check(month.contains("2025-01-20") && month.contains("2025-04-10"), "the range has a margin of half a period");
+    check(!month.contains("2025-01-10") && !month.contains("2025-04-30"), "the margin is only half a period");
+    check(month.x(range.min) > 0 && month.x(range.max) < month.width, "dates fall inside the width");
+    check(month.x("2025-03-01") < month.x("2025-03-02") && month.x("2025-03-02") < month.x("2025-12-01"), "x never goes backwards");
+    check(month.ticks[0].label === "Jan 2025" && month.ticks[0].yearStart && month.ticks[1].label === "Feb 2025", "month labels");
+    check(timeScale("2025-01-01", "2026-12-31", "quarter").ticks[1].label === "Q1 2025", "quarter label");
+    check(timeScale("2025-01-01", "2026-12-31", "quarter", { locale: "es", quarterPrefix: "T" }).ticks[1].label === "T1 2025", "quarter label in Spanish");
+    check(timeScale("2025-01-01", "2030-12-31", "year").ticks.some((tick) => tick.label === "2027" && tick.yearStart), "year label");
+    const wide = timeScale(range.min, range.max, "year", undefined, 2000);
+    check(wide.width === 2000, `a short range fills the available width, got ${wide.width}`);
+    check(wide.x(range.min) < wide.x(range.max) && wide.x(range.max) < 2000, "x stays inside the stretched width");
+    const longRange = timeScale("2025-01-01", "2035-01-01", "year", undefined, 500);
+    check(longRange.width === timeScale("2025-01-01", "2035-01-01", "year").width && longRange.width > 500, "a long range keeps the fixed pixels per day");
+    check(!month.contains("2030-01-01"), "today outside the range draws no line");
+    check(defaultScale("2025-01-01", "2026-06-30") === "month", "up to 18 months: month");
+    check(defaultScale("2025-01-01", "2026-12-31") === "quarter", "more than 18 months: quarter");
+    check(defaultScale("2025-01-01", "2029-12-31") === "quarter", "up to 5 years: quarter");
+    check(defaultScale("2025-01-01", "2031-01-01") === "year", "more than 5 years: year");
+    check(barSpan(byKey.get("r:r3")!)!.start === "2025-04-01", "a milestone bar sits on its date");
+    check(barSpan({ ...byKey.get("r:r3")!, start: null, finish: null }) === null, "no dates, no bar");
+    check(calendarDays("2025-03-03", "2025-03-09") === 7 && calendarDays(null, "2025-03-09") === null, "calendar days include both ends");
 
     // Current baseline.
     const list = [baseline("a", 1, 4), baseline("b", 3, 1), baseline("c", 2, 2), baseline("d", 4, 5)];

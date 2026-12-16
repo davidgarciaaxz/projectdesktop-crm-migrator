@@ -129,4 +129,14 @@
   <data name="DeltaCpi" xml:space="preserve"><value>Δ CPI</value></data>
   <data name="DeltaSpi" xml:space="preserve"><value>Δ SPI</value></data>
   <data name="DeltaTooltip" xml:space="preserve"><value>Change vs previous snapshot</value></data>
+  <data name="DependencyConflicts" xml:space="preserve"><value>Dependency conflicts</value></data>
+  <data name="DependencyConflictsHelp" xml:space="preserve"><value>Links whose successor starts or finishes before its predecessor allows (finish-to-start, start-to-start, finish-to-finish, start-to-finish). Completed successors and summary tasks are excluded.</value></data>
+  <data name="Predecessor" xml:space="preserve"><value>Predecessor</value></data>
+  <data name="Successor" xml:space="preserve"><value>Successor</value></data>
+  <data name="LinkType" xml:space="preserve"><value>Type</value></data>
+  <data name="PredecessorDate" xml:space="preserve"><value>Predecessor date</value></data>
+  <data name="SuccessorDate" xml:space="preserve"><value>Successor date</value></data>
+  <data name="OverlapDays" xml:space="preserve"><value>Overlap (days)</value></data>
+  <data name="NoDependencyConflicts" xml:space="preserve"><value>No dependency conflicts.</value></data>
+  <data name="DependencyLoadError" xml:space="preserve"><value>Dependencies could not be loaded.</value></data>
 </root>

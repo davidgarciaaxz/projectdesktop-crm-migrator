@@ -1,4 +1,4 @@
-import { BaselineTask, ProjectTask } from "./schedule";
+import { BaselineTask, ProjectTask, TaskDependency } from "./schedule";
 import { dayKey, guid, num, text } from "./util";
 
 const BASELINE_COMPLETED = 2;
@@ -11,6 +11,8 @@ const TASK_SELECT = [
 ].join(",");
 
 const BASELINE_TASK_SELECT = "_axz_projecttaskid_value,axz_wbs,axz_start,axz_finish";
+
+const DEPENDENCY_SELECT = "_msdyn_predecessortask_value,_msdyn_successortask_value,msdyn_projecttaskdependencylinktype";
 
 const ASSIGNMENT_SELECT = "_msdyn_taskid_value,_msdyn_bookableresourceid_value,_msdyn_projectteamid_value";
 const FORMATTED = "@OData.Community.Display.V1.FormattedValue";
@@ -31,6 +33,8 @@ export interface ScheduleBundle {
     assignees: Map<string, string[]>;
     /** Cutoff date (day key) of the last EVM snapshot of the project. Null when it has none or could not be read. */
     lastCutoffDate: string | null;
+    /** Active task dependencies of the project. Null when they could not be loaded. */
+    dependencies: TaskDependency[] | null;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -149,6 +153,25 @@ async function lastCutoffOf(webAPI: ComponentFramework.WebApi, projectId: string
     }
 }
 
+/** Active dependencies of the project. A failed query is logged once and returns null so the rest of the panel keeps working. */
+async function dependenciesOf(webAPI: ComponentFramework.WebApi, projectId: string): Promise<TaskDependency[] | null> {
+    try {
+        const rows = await allRecords(
+            webAPI,
+            "msdyn_projecttaskdependency",
+            `?$select=${DEPENDENCY_SELECT}&$filter=_msdyn_project_value eq ${projectId} and statecode eq 0`,
+        );
+        return rows.map((row) => ({
+            predecessorId: guid(row._msdyn_predecessortask_value),
+            successorId: guid(row._msdyn_successortask_value),
+            linkType: num(row.msdyn_projecttaskdependencylinktype),
+        })).filter((dependency) => dependency.predecessorId !== "" && dependency.successorId !== "");
+    } catch (error) {
+        console.warn(`ScheduleDashboard: dependencies query failed: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
 export interface OverdueCounts {
     tasks: number;
     milestones: number;
@@ -259,9 +282,10 @@ export async function loadEvmDeltas(webAPI: ComponentFramework.WebApi): Promise<
 }
 
 export async function loadSchedule(webAPI: ComponentFramework.WebApi, projectId: string): Promise<ScheduleBundle> {
-    const [tasks, baseline, assignees, lastCutoffDate] = await Promise.all([
+    const [tasks, baseline, assignees, lastCutoffDate, dependencies] = await Promise.all([
         tasksOf(webAPI, projectId), currentBaseline(webAPI, projectId), assigneesOf(webAPI, projectId), lastCutoffOf(webAPI, projectId),
+        dependenciesOf(webAPI, projectId),
     ]);
     const baselineTasks = baseline ? await baselineTasksOf(webAPI, baseline.id) : null;
-    return { tasks, baseline, baselineTasks, assignees, lastCutoffDate };
+    return { tasks, baseline, baselineTasks, assignees, lastCutoffDate, dependencies };
 }

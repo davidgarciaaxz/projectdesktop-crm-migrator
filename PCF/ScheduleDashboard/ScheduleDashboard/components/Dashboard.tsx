@@ -4,6 +4,7 @@ import { EvmDelta, OverdueCounts, ScheduleBundle, loadEvmDeltas, loadOverdueCoun
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import {
     ContractualItem,
+    DependencyConflict,
     FinishSlip,
     LONG_OVERDUE_DAYS,
     MilestoneRow,
@@ -12,6 +13,7 @@ import {
     assigneesText,
     computeWbs,
     contractualAtRisk,
+    dependencyConflicts,
     latestEnd,
     milestoneRows,
     overdueMilestones,
@@ -30,7 +32,7 @@ import { palette } from "./palette";
 import { PortfolioView } from "./PortfolioView";
 import { openPrintReport } from "./print";
 import { ProjectItem, ProjectList } from "./ProjectList";
-import { Column, Grid } from "./Tables";
+import { Column, Grid, SortableGrid, SortableRow } from "./Tables";
 import { ThresholdRules, loadThresholds } from "../thresholds";
 
 export interface DashboardProps {
@@ -59,6 +61,8 @@ interface Analysis {
     wbs: Map<string, string>;
     assignees: Map<string, string[]>;
     timeline: MilestoneRow[];
+    /** Null when the dependencies could not be loaded. */
+    conflicts: DependencyConflict[] | null;
     today: string;
 }
 
@@ -114,6 +118,7 @@ const useStyles = makeStyles({
 function analyze(bundle: ScheduleBundle, today: string): Analysis {
     const contractual = contractualAtRisk(bundle.tasks, today);
     const computedWbs = computeWbs(bundle.tasks);
+    const wbs = wbsMap(bundle.baselineTasks, computedWbs);
     return {
         overdue: overdueTasks(bundle.tasks, today),
         milestones: overdueMilestones(bundle.tasks, today),
@@ -122,9 +127,10 @@ function analyze(bundle: ScheduleBundle, today: string): Analysis {
         slipped: slippedTasks(bundle.tasks, bundle.baselineTasks),
         finishSlip: projectFinishSlip(bundle.tasks, bundle.baselineTasks),
         currentFinish: latestEnd(bundle.tasks),
-        wbs: wbsMap(bundle.baselineTasks, computedWbs),
+        wbs,
         assignees: bundle.assignees,
         timeline: milestoneRows(bundle.tasks, bundle.baselineTasks, today, computedWbs),
+        conflicts: bundle.dependencies === null ? null : dependencyConflicts(bundle.tasks, bundle.dependencies, wbs),
         today,
     };
 }
@@ -318,7 +324,65 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     : fill(getString("FinishSlipHint"), day(slip.baselineFinish), day(slip.currentFinish)),
                 tone: slip === null ? "neutral" : slip.days > 0 ? "red" : "green",
             },
+            {
+                label: getString("DependencyConflicts"),
+                value: data.conflicts === null ? dash : whole(data.conflicts.length),
+                tone: data.conflicts !== null && data.conflicts.length > 0 ? "amber" : "neutral",
+                help: getString("DependencyConflictsHelp"),
+            },
         ];
+    };
+
+    const conflictsSection = (data: Analysis): JSX.Element => {
+        const conflicts = data.conflicts ?? [];
+        const columns: Column[] = [
+            { key: "predecessor", label: getString("Predecessor") },
+            { key: "successor", label: getString("Successor") },
+            { key: "type", label: getString("LinkType"), fit: true },
+            { key: "predecessorDate", label: getString("PredecessorDate"), fit: true },
+            { key: "successorDate", label: getString("SuccessorDate"), fit: true },
+            { key: "days", label: getString("OverlapDays"), numeric: true },
+        ];
+        const label = (end: DependencyConflict["predecessor"]): string => `${end.wbs} ${end.name || dash}`;
+        const rows: SortableRow[] = conflicts.map((item) => ({
+            cells: [label(item.predecessor), label(item.successor), item.type, day(item.predecessor.date), day(item.successor.date), whole(item.days)],
+            sortKeys: [label(item.predecessor), label(item.successor), item.type, item.predecessor.date, item.successor.date, item.days],
+            openIds: [item.predecessor.id, item.successor.id, null, null, null, null],
+        }));
+        const exportConflicts = (): void => {
+            const kind = getString("DependencyConflicts");
+            const lines = conflicts.map((item) => [
+                label(item.predecessor), label(item.successor), item.type, dayDate(item.predecessor.date), dayDate(item.successor.date),
+                roundedNumber(item.days),
+            ]);
+            downloadXlsx(exportFileName(selected?.name ?? "", kind), kind, columns.map((column) => column.label), lines);
+        };
+        return (
+            <section className={styles.section}>
+                <h3 className={styles.label}>{getString("DependencyConflicts")}</h3>
+                <div className={styles.box}>
+                    <div className={styles.switch}>
+                        <p className={styles.meta}>{getString("DependencyConflictsHelp")}</p>
+                        <Button
+                            className={styles.exportButton}
+                            size="small"
+                            icon={<DownloadIcon />}
+                            title={getString("ExportHint")}
+                            disabled={conflicts.length === 0}
+                            onClick={exportConflicts}
+                        >
+                            {getString("Export")}
+                        </Button>
+                    </div>
+                    <SortableGrid
+                        columns={columns}
+                        rows={rows}
+                        empty={getString(data.conflicts === null ? "DependencyLoadError" : "NoDependencyConflicts")}
+                        onOpen={openTask}
+                    />
+                </div>
+            </section>
+        );
     };
 
     const tasksSection = (data: Analysis): JSX.Element => {
@@ -517,6 +581,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 <MessageBar intent="error"><MessageBarBody>{getString("LoadError")}: {error}</MessageBarBody></MessageBar>
                             ) : null}
                             {analysis ? (
+                                <>
                                 <div ref={reportRef}>
                                     <KpiGrid items={kpis(analysis)} />
                                     <section className={styles.section}>
@@ -536,6 +601,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     </section>
                                     {tasksSection(analysis)}
                                 </div>
+                                {conflictsSection(analysis)}
+                                </>
                             ) : null}
                         </>
                     ) : null}

@@ -250,6 +250,67 @@ export function milestoneRows(
     return items.map((item) => item.row);
 }
 
+export type LinkType = "FS" | "SS" | "FF" | "SF";
+
+/** Link type values of msdyn_projecttaskdependencylinktype. */
+const LINK_TYPES: Record<number, LinkType> = { 0: "FF", 1: "FS", 2: "SF", 3: "SS" };
+
+export interface TaskDependency {
+    predecessorId: string;
+    successorId: string;
+    /** Raw option value of the link type. */
+    linkType: number | null;
+}
+
+export interface ConflictEnd {
+    id: string;
+    wbs: string;
+    name: string;
+    /** The date that takes part in the comparison (start or finish, depending on the link type). */
+    date: string;
+}
+
+export interface DependencyConflict {
+    predecessor: ConflictEnd;
+    successor: ConflictEnd;
+    type: LinkType;
+    /** Calendar days by which the successor date precedes what the link allows. Always at least 1. */
+    days: number;
+}
+
+/**
+ * Links whose successor starts or finishes before its predecessor allows, by at least one calendar day.
+ * Completed successors (nothing left to fix) and links that involve a summary task are excluded. Sorted by overlap, largest first.
+ */
+export function dependencyConflicts(tasks: ProjectTask[], deps: TaskDependency[], wbs: Map<string, string>): DependencyConflict[] {
+    const byId = new Map<string, ProjectTask>();
+    for (const task of tasks) byId.set(task.id, task);
+    const items: { conflict: DependencyConflict; sequence: number }[] = [];
+    for (const dep of deps) {
+        const type = dep.linkType === null ? undefined : LINK_TYPES[dep.linkType];
+        const predecessor = byId.get(dep.predecessorId);
+        const successor = byId.get(dep.successorId);
+        if (type === undefined || !predecessor || !successor) continue;
+        if (predecessor.isSummary || successor.isSummary || percentOf(successor) >= 100) continue;
+        const predecessorDate = type === "FS" || type === "FF" ? predecessor.end : predecessor.start;
+        const successorDate = type === "FS" || type === "SS" ? successor.start : successor.end;
+        if (predecessorDate === null || successorDate === null) continue;
+        const days = Math.ceil(diff(predecessorDate, successorDate));
+        if (days < 1) continue;
+        items.push({
+            conflict: {
+                predecessor: { id: predecessor.id, wbs: wbsOf(wbs, predecessor.id), name: predecessor.name, date: predecessorDate },
+                successor: { id: successor.id, wbs: wbsOf(wbs, successor.id), name: successor.name, date: successorDate },
+                type,
+                days,
+            },
+            sequence: successor.displaySequence ?? 0,
+        });
+    }
+    items.sort((a, b) => b.conflict.days - a.conflict.days || a.sequence - b.sequence);
+    return items.map((item) => item.conflict);
+}
+
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(`schedule selfCheck failed: ${message}`);
 }
@@ -359,4 +420,37 @@ export function selfCheck(): void {
     check(computeWbs([wbsF, wbsG]).size === 0, "a cycle without a root must not loop");
     check(wbsOf(wbsMap(baseline, wbs), wbsB.id) === "1.2", "computed WBS must win over the baseline row");
     check(wbsOf(wbsMap(baseline, wbs), slipping.id) === "1.1", "baseline WBS must be the fallback");
+
+    const link = (predecessor: ProjectTask, successor: ProjectTask, linkType: number): TaskDependency => (
+        { predecessorId: predecessor.id, successorId: successor.id, linkType }
+    );
+    const depWbs = new Map<string, string>();
+    const predTask = task({ start: "2026-06-01", end: "2026-06-10" });
+    const succEarly = task({ start: "2026-06-07", end: "2026-06-20" });
+    const fsConflicts = dependencyConflicts([predTask, succEarly], [link(predTask, succEarly, 1)], depWbs);
+    check(fsConflicts.length === 1 && fsConflicts[0].days === 3 && fsConflicts[0].type === "FS", "FS with the successor 3 days early must give 3");
+    check(fsConflicts[0].predecessor.date === "2026-06-10" && fsConflicts[0].successor.date === "2026-06-07", "FS must compare finish with start");
+    const succSameDay = task({ start: "2026-06-10", end: "2026-06-20" });
+    check(dependencyConflicts([predTask, succSameDay], [link(predTask, succSameDay, 1)], depWbs).length === 0, "FS on the same day must not conflict");
+    const succDone = task({ start: "2026-06-07", end: "2026-06-20", percent: 100 });
+    check(dependencyConflicts([predTask, succDone], [link(predTask, succDone, 1)], depWbs).length === 0, "completed successor must be excluded");
+    const ssConflicts = dependencyConflicts([predTask, succEarly], [link(predTask, succEarly, 3)], depWbs);
+    check(ssConflicts.length === 0, "SS with the successor starting after the predecessor must not conflict");
+    const succBeforeStart = task({ start: "2026-05-29", end: "2026-06-20" });
+    const ssBefore = dependencyConflicts([predTask, succBeforeStart], [link(predTask, succBeforeStart, 3)], depWbs);
+    check(ssBefore.length === 1 && ssBefore[0].days === 3 && ssBefore[0].type === "SS", "SS must compare start with start");
+    const succShort = task({ start: "2026-06-05", end: "2026-06-08" });
+    const ffConflicts = dependencyConflicts([predTask, succShort], [link(predTask, succShort, 0)], depWbs);
+    check(ffConflicts.length === 1 && ffConflicts[0].days === 2 && ffConflicts[0].type === "FF", "FF must compare finish with finish");
+    const sfConflicts = dependencyConflicts([predTask, succShort], [link(predTask, succShort, 2)], depWbs);
+    check(sfConflicts.length === 0, "SF with the successor finishing after the predecessor start must not conflict");
+    const summaryPred = task({ start: "2026-06-01", end: "2026-06-10", isSummary: true });
+    check(dependencyConflicts([summaryPred, succEarly], [link(summaryPred, succEarly, 1)], depWbs).length === 0, "summary predecessor must be excluded");
+    const summarySucc = task({ start: "2026-06-07", end: "2026-06-20", isSummary: true });
+    check(dependencyConflicts([predTask, summarySucc], [link(predTask, summarySucc, 1)], depWbs).length === 0, "summary successor must be excluded");
+    const succLater = task({ start: "2026-06-09", end: "2026-06-20" });
+    const sorted = dependencyConflicts(
+        [predTask, succEarly, succLater], [link(predTask, succLater, 1), link(predTask, succEarly, 1)], depWbs,
+    );
+    check(sorted.length === 2 && sorted[0].days === 3 && sorted[1].days === 1, "conflicts must be sorted by overlap descending");
 }

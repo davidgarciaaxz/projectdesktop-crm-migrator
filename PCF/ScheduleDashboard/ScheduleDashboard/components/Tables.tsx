@@ -27,6 +27,28 @@ const useStyles = makeStyles({
     num: { textAlign: "right", whiteSpace: "nowrap" },
     empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
     more: { color: palette.textMuted, fontSize: "12px", margin: "6px 8px 0" },
+    sortButton: {
+        padding: 0,
+        border: "none",
+        backgroundColor: "transparent",
+        color: "inherit",
+        font: "inherit",
+        fontWeight: 600,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+        ":focus-visible": { outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
+    },
+    linkButton: {
+        padding: 0,
+        border: "none",
+        backgroundColor: "transparent",
+        font: "inherit",
+        textAlign: "left",
+        cursor: "pointer",
+        color: tokens.colorBrandForegroundLink,
+        ":hover": { textDecorationLine: "underline" },
+        ":focus-visible": { outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
+    },
 });
 
 export interface Column {
@@ -97,6 +119,83 @@ export const Grid: React.FC<GridProps> = ({ columns, rows, negative, empty, more
                 </tbody>
             </table>
             {more ? <p className={styles.more}>{more}</p> : null}
+        </div>
+    );
+};
+
+export interface SortableRow {
+    cells: string[];
+    /** Value each column sorts by. Null sorts last whatever the direction. */
+    sortKeys: (string | number | null)[];
+    /** Record to open when the cell of that column is clicked. Null when the cell is plain text. */
+    openIds: (string | null)[];
+}
+
+interface SortableGridProps {
+    columns: Column[];
+    rows: SortableRow[];
+    empty: string;
+    onOpen: (id: string) => void;
+}
+
+function compareKeys(a: string | number, b: string | number): number {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+/** Table with sortable headers (click to sort, click again to reverse) and cells that open a record in a new tab. */
+export const SortableGrid: React.FC<SortableGridProps> = ({ columns, rows, empty, onOpen }) => {
+    const styles = useStyles();
+    const [sort, setSort] = React.useState<{ column: number; descending: boolean } | null>(null);
+    const ordered = React.useMemo(() => {
+        if (!sort) return rows;
+        const direction = sort.descending ? -1 : 1;
+        return [...rows].sort((a, b) => {
+            const left = a.sortKeys[sort.column];
+            const right = b.sortKeys[sort.column];
+            if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
+            return direction * compareKeys(left, right);
+        });
+    }, [rows, sort]);
+    if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
+    const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
+    const cellClass = (column: Column): string => [styles.td, column.numeric ? styles.num : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
+    const toggle = (column: number): void => {
+        setSort((current) => (current && current.column === column ? { column, descending: !current.descending } : { column, descending: false }));
+    };
+    const ariaSort = (index: number): "ascending" | "descending" | "none" => {
+        if (!sort || sort.column !== index) return "none";
+        return sort.descending ? "descending" : "ascending";
+    };
+    return (
+        <div className={styles.wrap}>
+            <table className={styles.table}>
+                <thead className={styles.head}>
+                    <tr>
+                        {columns.map((column, index) => (
+                            <th key={column.key} className={headClass(column)} aria-sort={ariaSort(index)}>
+                                <button type="button" className={styles.sortButton} onClick={() => toggle(index)}>
+                                    {column.label}{sort && sort.column === index ? (sort.descending ? " ▼" : " ▲") : ""}
+                                </button>
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {ordered.map((row, index) => (
+                        <tr key={index}>
+                            {row.cells.map((cell, cellIndex) => {
+                                const id = row.openIds[cellIndex];
+                                return (
+                                    <td key={columns[cellIndex].key} className={cellClass(columns[cellIndex])}>
+                                        {id ? <button type="button" className={styles.linkButton} onClick={() => onOpen(id)}>{cell}</button> : cell}
+                                    </td>
+                                );
+                            })}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 };

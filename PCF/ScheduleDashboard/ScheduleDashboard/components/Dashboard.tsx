@@ -10,6 +10,7 @@ import {
     OverdueItem,
     SlippedItem,
     assigneesText,
+    computeWbs,
     contractualAtRisk,
     latestEnd,
     milestoneRows,
@@ -103,6 +104,7 @@ const useStyles = makeStyles({
 
 function analyze(bundle: ScheduleBundle, today: string): Analysis {
     const contractual = contractualAtRisk(bundle.tasks, today);
+    const computedWbs = computeWbs(bundle.tasks);
     return {
         overdue: overdueTasks(bundle.tasks, today),
         milestones: overdueMilestones(bundle.tasks, today),
@@ -111,9 +113,9 @@ function analyze(bundle: ScheduleBundle, today: string): Analysis {
         slipped: slippedTasks(bundle.tasks, bundle.baselineTasks),
         finishSlip: projectFinishSlip(bundle.tasks, bundle.baselineTasks),
         currentFinish: latestEnd(bundle.tasks),
-        wbs: wbsMap(bundle.baselineTasks),
+        wbs: wbsMap(bundle.baselineTasks, computedWbs),
         assignees: bundle.assignees,
-        timeline: milestoneRows(bundle.tasks, bundle.baselineTasks, today),
+        timeline: milestoneRows(bundle.tasks, bundle.baselineTasks, today, computedWbs),
         today,
     };
 }

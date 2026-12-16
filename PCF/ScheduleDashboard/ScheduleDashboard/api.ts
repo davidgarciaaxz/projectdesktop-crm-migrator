@@ -7,7 +7,7 @@ const PAGE_CAP = 40;
 
 const TASK_SELECT = [
     "msdyn_projecttaskid", "msdyn_subject", "msdyn_scheduledstart", "msdyn_scheduledend", "msdyn_ismilestone", "msdyn_summary",
-    "msdyn_outlinelevel", "msdyn_displaysequence", "axz_pmpercentcomplete", "axz_contractualdate", "axz_actualfinish",
+    "msdyn_outlinelevel", "msdyn_displaysequence", "_msdyn_parenttask_value", "axz_pmpercentcomplete", "axz_contractualdate", "axz_actualfinish",
 ].join(",");
 
 const BASELINE_TASK_SELECT = "_axz_projecttaskid_value,axz_wbs,axz_start,axz_finish";
@@ -93,6 +93,7 @@ async function tasksOf(webAPI: ComponentFramework.WebApi, projectId: string): Pr
         isSummary: row.msdyn_summary === true,
         outlineLevel: num(row.msdyn_outlinelevel),
         displaySequence: num(row.msdyn_displaysequence),
+        parentId: guid(row._msdyn_parenttask_value) || null,
         percent: num(row.axz_pmpercentcomplete),
         contractualDate: dayKey(row.axz_contractualdate),
         actualFinish: dayKey(row.axz_actualfinish),

@@ -13,6 +13,8 @@ export interface ProjectTask {
     isSummary: boolean;
     outlineLevel: number | null;
     displaySequence: number | null;
+    /** Id of the parent task in the Project Operations hierarchy. Null for root tasks. */
+    parentId: string | null;
     percent: number | null;
     contractualDate: string | null;
     actualFinish: string | null;
@@ -129,9 +131,49 @@ export function projectFinishSlip(tasks: ProjectTask[], baseline: BaselineTask[]
     return { days: diff(currentFinish, baselineFinish), baselineFinish, currentFinish };
 }
 
-export function wbsMap(baseline: BaselineTask[] | null): Map<string, string> {
+/**
+ * WBS code of every task, computed from the parent/child hierarchy: children sorted by display sequence and numbered 1, 2, 3...
+ * per level, joined with "." to the parent code. Tasks whose parent is not in the list count as roots. Cycles are ignored.
+ */
+export function computeWbs(tasks: ProjectTask[]): Map<string, string> {
+    const ids = new Set(tasks.map((task) => task.id));
+    const children = new Map<string, ProjectTask[]>();
+    const roots: ProjectTask[] = [];
+    for (const task of tasks) {
+        const parent = task.parentId;
+        if (parent === null || parent === task.id || !ids.has(parent)) {
+            roots.push(task);
+            continue;
+        }
+        const siblings = children.get(parent);
+        if (siblings) siblings.push(task);
+        else children.set(parent, [task]);
+    }
+    const sequence = (task: ProjectTask): number => task.displaySequence ?? Number.MAX_SAFE_INTEGER;
+    const bySequence = (a: ProjectTask, b: ProjectTask): number => sequence(a) - sequence(b);
+    const codes = new Map<string, string>();
+    const pending: { task: ProjectTask; code: string }[] = [];
+    const enqueue = (list: ProjectTask[], prefix: string): void => {
+        const sorted = [...list].sort(bySequence);
+        for (let index = sorted.length - 1; index >= 0; index--) {
+            pending.push({ task: sorted[index], code: prefix === "" ? `${index + 1}` : `${prefix}.${index + 1}` });
+        }
+    };
+    enqueue(roots, "");
+    while (pending.length > 0) {
+        const { task, code } = pending.pop()!;
+        if (codes.has(task.id)) continue;
+        codes.set(task.id, code);
+        enqueue(children.get(task.id) ?? [], code);
+    }
+    return codes;
+}
+
+/** WBS per task id: the computed one first and the baseline row (axz_wbs) as a fallback. */
+export function wbsMap(baseline: BaselineTask[] | null, computed?: Map<string, string>): Map<string, string> {
     const map = new Map<string, string>();
     for (const row of baseline ?? []) if (row.wbs !== "") map.set(row.taskId, row.wbs);
+    for (const [taskId, code] of computed ?? []) map.set(taskId, code);
     return map;
 }
 
@@ -178,7 +220,9 @@ export function assigneesText(names: string[] | undefined, dash: string): string
 }
 
 /** One row per milestone with a current finish date, sorted by status priority and then by that date. */
-export function milestoneRows(tasks: ProjectTask[], baselineRows: BaselineTask[] | null, today: string): MilestoneRow[] {
+export function milestoneRows(
+    tasks: ProjectTask[], baselineRows: BaselineTask[] | null, today: string, computedWbs?: Map<string, string>,
+): MilestoneRow[] {
     const baseline = new Map<string, BaselineTask>();
     for (const row of baselineRows ?? []) baseline.set(row.taskId, row);
     const items: { row: MilestoneRow; sequence: number }[] = [];
@@ -189,7 +233,7 @@ export function milestoneRows(tasks: ProjectTask[], baselineRows: BaselineTask[]
         const percent = task.percent ?? 0;
         const deviationDays = baselineDate === null ? null : diff(task.end, baselineDate);
         const status = milestoneStatus(percent, task.end, task.contractualDate, deviationDays, today);
-        const wbs = source && source.wbs !== "" ? source.wbs : NO_WBS;
+        const wbs = computedWbs?.get(task.id) ?? (source && source.wbs !== "" ? source.wbs : NO_WBS);
         items.push({
             row: {
                 id: task.id, name: task.name, wbs, baselineDate, currentDate: task.end, contractualDate: task.contractualDate,
@@ -217,7 +261,7 @@ export function selfCheck(): void {
         sequence += 1;
         return {
             id: `t${sequence}`, name: `Task ${sequence}`, start: "2026-06-01", end: "2026-06-30", isMilestone: false, isSummary: false,
-            outlineLevel: 1, displaySequence: sequence, percent: 0, contractualDate: null, actualFinish: null, ...over,
+            outlineLevel: 1, displaySequence: sequence, parentId: null, percent: 0, contractualDate: null, actualFinish: null, ...over,
         };
     };
 
@@ -300,4 +344,19 @@ export function selfCheck(): void {
     check(assigneesText(["Ann", "Ann", "Bob"], "-") === "Ann, Bob", "assignee names must be unique");
     check(assigneesText(["Ann", "Bob", "Cy", "Di"], "-") === "Ann, Bob +2", "more than two assignees must show the count of the rest");
     check(milestoneRows([msRisk], null, today)[0].status === "atRisk", "contractual risk must not need a baseline");
+
+    const wbsA = task({ displaySequence: 1 });
+    const wbsB = task({ displaySequence: 2, parentId: wbsA.id });
+    const wbsC = task({ displaySequence: 1, parentId: wbsA.id });
+    const wbsD = task({ displaySequence: 1, parentId: wbsC.id });
+    const wbsE = task({ displaySequence: 2 });
+    const wbs = computeWbs([wbsA, wbsB, wbsC, wbsD, wbsE]);
+    check(wbs.get(wbsA.id) === "1" && wbs.get(wbsC.id) === "1.1", "WBS of a root and of its first child by sequence");
+    check(wbs.get(wbsD.id) === "1.1.1" && wbs.get(wbsB.id) === "1.2" && wbs.get(wbsE.id) === "2", "WBS must follow the hierarchy");
+    const wbsF = task({ displaySequence: 1 });
+    const wbsG = task({ displaySequence: 2, parentId: wbsF.id });
+    wbsF.parentId = wbsG.id;
+    check(computeWbs([wbsF, wbsG]).size === 0, "a cycle without a root must not loop");
+    check(wbsOf(wbsMap(baseline, wbs), wbsB.id) === "1.2", "computed WBS must win over the baseline row");
+    check(wbsOf(wbsMap(baseline, wbs), slipping.id) === "1.1", "baseline WBS must be the fallback");
 }

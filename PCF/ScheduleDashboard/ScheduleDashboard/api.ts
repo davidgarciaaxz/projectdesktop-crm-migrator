@@ -1,4 +1,4 @@
-import { BaselineTask, ProjectTask, TaskDependency } from "./schedule";
+import { BaselineTask, ProjectTask, TaskDependency, TrendSnapshot } from "./schedule";
 import { dayKey, guid, num, text } from "./util";
 
 const BASELINE_COMPLETED = 2;
@@ -277,6 +277,45 @@ export async function loadEvmDeltas(webAPI: ComponentFramework.WebApi): Promise<
         return computeEvmDeltas(snapshots);
     } catch (error) {
         console.warn(`ScheduleDashboard: EVM snapshots query failed: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
+const TREND_SELECT = [
+    "_axz_projectid_value", "axz_periodstart", "axz_cutoffdate", "axz_bac", "axz_pv", "axz_ev", "axz_ac", "axz_eac",
+    "axz_bachours", "axz_pvhours", "axz_evhours", "axz_achours",
+].join(",");
+
+/**
+ * Active monthly EVM snapshots of every project the user can read (the caller keeps the ones of the portfolio).
+ * Null when the query fails, so the tab shows the error and the rest of the panel keeps working.
+ */
+export async function loadEvmTrend(webAPI: ComponentFramework.WebApi): Promise<TrendSnapshot[] | null> {
+    try {
+        const rows = await allRecords(webAPI, "axz_evmsnapshot", `?$select=${TREND_SELECT}&$filter=statecode eq 0`);
+        const snapshots: TrendSnapshot[] = [];
+        for (const row of rows) {
+            const projectId = guid(row._axz_projectid_value);
+            const periodStart = dayKey(row.axz_periodstart);
+            if (projectId === "" || periodStart === null) continue;
+            snapshots.push({
+                projectId,
+                periodStart,
+                cutoff: dayKey(row.axz_cutoffdate),
+                bac: num(row.axz_bac),
+                pv: num(row.axz_pv),
+                ev: num(row.axz_ev),
+                ac: num(row.axz_ac),
+                eac: num(row.axz_eac),
+                bacHours: num(row.axz_bachours),
+                pvHours: num(row.axz_pvhours),
+                evHours: num(row.axz_evhours),
+                acHours: num(row.axz_achours),
+            });
+        }
+        return snapshots;
+    } catch (error) {
+        console.warn(`ScheduleDashboard: EVM trend query failed: ${error instanceof Error ? error.message : String(error)}`);
         return null;
     }
 }

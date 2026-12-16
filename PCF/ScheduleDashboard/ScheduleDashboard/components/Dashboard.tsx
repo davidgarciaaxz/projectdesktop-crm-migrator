@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Theme, makeStyles } from "@fluentui/react-components";
-import { EvmDelta, OverdueCounts, PortfolioRisk, ScheduleBundle, loadEvmDeltas, loadOpenRisks, loadOverdueCounts, loadSchedule } from "../api";
+import {
+    EvmDelta, OverdueCounts, PortfolioRisk, ScheduleBundle, loadEvmDeltas, loadEvmTrend, loadOpenRisks, loadOverdueCounts, loadSchedule,
+} from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { PlanFormat, exportPlan } from "../planExport";
 import {
@@ -21,6 +23,7 @@ import {
     overdueTasks,
     projectFinishSlip,
     slippedTasks,
+    TrendSnapshot,
     wbsMap,
     wbsOf,
 } from "../schedule";
@@ -36,6 +39,7 @@ import { openPrintReport } from "./print";
 import { ProjectItem, ProjectList } from "./ProjectList";
 import { RiskLoadStatus, RiskPortfolioView } from "./RiskPortfolioView";
 import { Column, Grid, SortableGrid, SortableRow } from "./Tables";
+import { TrendLoadStatus, TrendPortfolioView } from "./TrendPortfolioView";
 import { ThresholdRules, loadThresholds } from "../thresholds";
 
 export interface DashboardProps {
@@ -52,7 +56,7 @@ export interface DashboardProps {
 
 type TaskTab = "overdue" | "slipped";
 type EvalMode = "today" | "close";
-type PortfolioTab = "schedule" | "risks";
+type PortfolioTab = "schedule" | "risks" | "trend";
 
 interface Analysis {
     overdue: OverdueItem[];
@@ -94,7 +98,8 @@ const PORTFOLIO_TAB_KEY = "axz.scheduleDashboard.portfolioTab";
 
 function readPortfolioTab(): PortfolioTab {
     try {
-        return window.localStorage.getItem(PORTFOLIO_TAB_KEY) === "risks" ? "risks" : "schedule";
+        const stored = window.localStorage.getItem(PORTFOLIO_TAB_KEY);
+        return stored === "risks" || stored === "trend" ? stored : "schedule";
     } catch {
         return "schedule";
     }
@@ -201,9 +206,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [portfolioTab, setPortfolioTab] = React.useState<PortfolioTab>(readPortfolioTab);
     const [risks, setRisks] = React.useState<PortfolioRisk[] | null>(null);
     const [riskStatus, setRiskStatus] = React.useState<RiskLoadStatus>("idle");
+    const [trend, setTrend] = React.useState<TrendSnapshot[] | null>(null);
+    const [trendStatus, setTrendStatus] = React.useState<TrendLoadStatus>("idle");
     const countsRun = React.useRef(0);
     const risksRun = React.useRef(0);
     const risksRequested = React.useRef(false);
+    const trendRun = React.useRef(0);
+    const trendRequested = React.useRef(false);
     const reportRef = React.useRef<HTMLDivElement>(null);
     const webApiRef = React.useRef(webAPI);
     webApiRef.current = webAPI;
@@ -223,8 +232,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
         void load();
     };
 
+    const refreshTrend = (): void => {
+        trendRequested.current = true;
+        const run = ++trendRun.current;
+        setTrendStatus("loading");
+        const load = async (): Promise<void> => {
+            const loaded = await loadEvmTrend(webApiRef.current);
+            if (run !== trendRun.current) return;
+            setTrend(loaded);
+            setTrendStatus(loaded === null ? "error" : "ready");
+        };
+        void load();
+    };
+
     const refreshCounts = (): void => {
         if (risksRequested.current) refreshRisks();
+        if (trendRequested.current) refreshTrend();
         const run = ++countsRun.current;
         setLoadingCounts(true);
         const load = async (): Promise<void> => {
@@ -246,12 +269,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
         };
         void load();
         refreshCounts();
-        return () => { cancel = true; countsRun.current++; risksRun.current++; };
+        return () => { cancel = true; countsRun.current++; risksRun.current++; trendRun.current++; };
     }, []);
 
     // Risks are loaded the first time the Risks tab is shown; Refresh reloads them afterwards.
     React.useEffect(() => {
         if (portfolio && portfolioTab === "risks" && !risksRequested.current) refreshRisks();
+    }, [portfolio, portfolioTab]);
+
+    // The monthly EVM snapshots are loaded the first time the Trend tab is shown; Refresh reloads them afterwards.
+    React.useEffect(() => {
+        if (portfolio && portfolioTab === "trend" && !trendRequested.current) refreshTrend();
     }, [portfolio, portfolioTab]);
 
     // The plan export menu closes with a click outside it or the Escape key; the error timer is cleared on unmount.
@@ -667,6 +695,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             >
                                 {getString("TabRisks")}
                             </Button>
+                            <Button
+                                size="small"
+                                appearance={portfolioTab === "trend" ? "primary" : "secondary"}
+                                aria-pressed={portfolioTab === "trend"}
+                                onClick={() => setPortfolioTab("trend")}
+                            >
+                                {getString("TabTrend")}
+                            </Button>
                         </div>
                     ) : null}
                     {portfolio && portfolioTab === "schedule" ? (
@@ -690,6 +726,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onOpenRisk={(id) => openRiskRecord("msdyn_projectrisk", id)}
                             onOpenProject={(id) => openRiskRecord("msdyn_project", id)}
                         />
+                    ) : null}
+                    {portfolio && portfolioTab === "trend" ? (
+                        <TrendPortfolioView projects={projects} snapshots={trend} status={trendStatus} locale={locale} getString={getString} />
                     ) : null}
                     {!portfolio && selected ? (
                         <>

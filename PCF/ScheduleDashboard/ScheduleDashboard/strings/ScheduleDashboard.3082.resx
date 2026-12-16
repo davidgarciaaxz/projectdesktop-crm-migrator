@@ -236,4 +236,19 @@
   <data name="HelpRisk2" xml:space="preserve"><value>Tarjetas|Totales de riesgos de la cartera|Riesgos abiertos de los proyectos de la cartera; crítico = tramo de gravedad más alto; showstopper = riesgo marcado como showstopper; sin mitigación = plan de mitigación vacío.</value></data>
   <data name="HelpRisk3" xml:space="preserve"><value>Matriz y barras|Dónde se concentran los riesgos|Número de riesgos por celda probabilidad × impacto y por proyecto según gravedad. Pulsa una celda o un proyecto para filtrar la tabla.</value></data>
   <data name="HelpRisk4" xml:space="preserve"><value>Tabla|Lista de riesgos abiertos|Ordenada por gravedad y probabilidad. Exportar descarga las filas filtradas.</value></data>
+  <data name="TabTrend" xml:space="preserve"><value>Evolución</value></data>
+  <data name="TrendLastMonth" xml:space="preserve"><value>Último mes</value></data>
+  <data name="TrendProjectsCard" xml:space="preserve"><value>Proyectos con snapshot</value></data>
+  <data name="TrendMonth" xml:space="preserve"><value>Mes</value></data>
+  <data name="TrendCost" xml:space="preserve"><value>Coste</value></data>
+  <data name="TrendHours" xml:space="preserve"><value>Horas</value></data>
+  <data name="TrendChartIndexes" xml:space="preserve"><value>CPI / SPI</value></data>
+  <data name="TrendChartCumulative" xml:space="preserve"><value>PV / EV / AC acumulados</value></data>
+  <data name="TrendTable" xml:space="preserve"><value>Evolución mensual</value></data>
+  <data name="TrendNoData" xml:space="preserve"><value>Aún no hay snapshots EVM mensuales</value></data>
+  <data name="TrendLoadError" xml:space="preserve"><value>No se ha podido cargar la evolución mensual.</value></data>
+  <data name="FileTrend" xml:space="preserve"><value>Evolución</value></data>
+  <data name="HelpNote5" xml:space="preserve"><value>Pestaña Evolución: muestra mes a mes la evolución de la cartera (o de un proyecto) a partir de los snapshots EVM mensuales. El CPI y el SPI se calculan sobre las sumas de los proyectos (EV total dividido entre AC o PV totales), nunca como media de los índices de cada proyecto. Cada mes incluye solo los proyectos que tienen snapshot ese mes, por lo que los totales pueden variar si un proyecto no tiene snapshot en algún mes. El CPI y el CV de la cartera solo incluyen los proyectos con coste real, porque sin coste no se puede medir la eficiencia.</value></data>
+  <data name="TrendWithCost" xml:space="preserve"><value>Con coste real</value></data>
+  <data name="TrendCostedHint" xml:space="preserve"><value>{0} de {1} proyectos con coste real</value></data>
 </root>

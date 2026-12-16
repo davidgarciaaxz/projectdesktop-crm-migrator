@@ -56,6 +56,8 @@ export interface Column {
     label: string;
     numeric?: boolean;
     fit?: boolean;
+    /** Fixed width in pixels. Optional: without it the column keeps its automatic width. */
+    width?: number;
 }
 
 interface GridProps {
@@ -160,8 +162,11 @@ export const SortableGrid: React.FC<SortableGridProps> = ({ columns, rows, empty
         });
     }, [rows, sort]);
     if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
-    const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
-    const cellClass = (column: Column): string => [styles.td, column.numeric ? styles.num : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
+    // With fixed column widths the table uses a fixed layout: the columns without width share the rest equally.
+    const fixed = columns.some((column) => column.width !== undefined);
+    const shrink = (column: Column): string => (!fixed && (column.fit || column.numeric) ? styles.fit : "");
+    const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", shrink(column)].join(" ").trim();
+    const cellClass = (column: Column): string => [styles.td, column.numeric ? styles.num : "", shrink(column)].join(" ").trim();
     const toggle = (column: number): void => {
         setSort((current) => (current && current.column === column ? { column, descending: !current.descending } : { column, descending: false }));
     };
@@ -171,12 +176,27 @@ export const SortableGrid: React.FC<SortableGridProps> = ({ columns, rows, empty
     };
     return (
         <div className={styles.wrap}>
-            <table className={styles.table}>
+            <table className={styles.table} style={fixed ? { tableLayout: "fixed" } : undefined}>
+                {fixed ? (
+                    <colgroup>
+                        {columns.map((column) => <col key={column.key} style={column.width ? { width: `${column.width}px` } : undefined} />)}
+                    </colgroup>
+                ) : null}
                 <thead className={styles.head}>
                     <tr>
                         {columns.map((column, index) => (
-                            <th key={column.key} className={headClass(column)} aria-sort={ariaSort(index)}>
-                                <button type="button" className={styles.sortButton} onClick={() => toggle(index)}>
+                            <th
+                                key={column.key}
+                                className={headClass(column)}
+                                style={fixed ? { whiteSpace: "normal" } : undefined}
+                                aria-sort={ariaSort(index)}
+                            >
+                                <button
+                                    type="button"
+                                    className={styles.sortButton}
+                                    style={fixed ? { whiteSpace: "normal", textAlign: "inherit" } : undefined}
+                                    onClick={() => toggle(index)}
+                                >
                                     {column.label}{sort && sort.column === index ? (sort.descending ? " ▼" : " ▲") : ""}
                                 </button>
                             </th>
@@ -190,7 +210,10 @@ export const SortableGrid: React.FC<SortableGridProps> = ({ columns, rows, empty
                                 const id = row.openIds[cellIndex];
                                 const content = row.nodes?.[cellIndex] ?? cell;
                                 return (
-                                    <td key={columns[cellIndex].key} className={cellClass(columns[cellIndex])}>
+                                    <td
+                                        key={columns[cellIndex].key}
+                                        className={cellClass(columns[cellIndex])}
+                                    >
                                         {id ? <button type="button" className={styles.linkButton} onClick={() => onOpen(id)}>{content}</button> : content}
                                     </td>
                                 );

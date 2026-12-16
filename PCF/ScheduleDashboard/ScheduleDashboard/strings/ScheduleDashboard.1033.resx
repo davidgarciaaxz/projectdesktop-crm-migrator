@@ -236,4 +236,19 @@
   <data name="HelpRisk2" xml:space="preserve"><value>Cards|Portfolio risk totals|Open risks of the projects in the portfolio; critical = highest severity band; showstopper = risk marked as showstopper; without mitigation = empty mitigation plan.</value></data>
   <data name="HelpRisk3" xml:space="preserve"><value>Matrix and bars|Where the risks are concentrated|Number of risks per probability × impact cell and per project by severity. Click a cell or a project to filter the table.</value></data>
   <data name="HelpRisk4" xml:space="preserve"><value>Table|List of open risks|Sorted by severity and probability. Export downloads the filtered rows.</value></data>
+  <data name="TabTrend" xml:space="preserve"><value>Trend</value></data>
+  <data name="TrendLastMonth" xml:space="preserve"><value>Latest month</value></data>
+  <data name="TrendProjectsCard" xml:space="preserve"><value>Projects with snapshot</value></data>
+  <data name="TrendMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="TrendCost" xml:space="preserve"><value>Cost</value></data>
+  <data name="TrendHours" xml:space="preserve"><value>Hours</value></data>
+  <data name="TrendChartIndexes" xml:space="preserve"><value>CPI / SPI</value></data>
+  <data name="TrendChartCumulative" xml:space="preserve"><value>Cumulative PV / EV / AC</value></data>
+  <data name="TrendTable" xml:space="preserve"><value>Monthly evolution</value></data>
+  <data name="TrendNoData" xml:space="preserve"><value>No monthly EVM snapshots yet</value></data>
+  <data name="TrendLoadError" xml:space="preserve"><value>The monthly evolution could not be loaded.</value></data>
+  <data name="FileTrend" xml:space="preserve"><value>Trend</value></data>
+  <data name="HelpNote5" xml:space="preserve"><value>Trend tab: shows the month-by-month evolution of the portfolio (or of one project) from the monthly EVM snapshots. CPI and SPI are calculated on the sums of the projects (total EV divided by total AC or PV), never as an average of project indexes. Each month includes only the projects that have a snapshot that month, so the totals can change when a project has no snapshot in a month. CPI and CV of the portfolio only include the projects with actual cost, because efficiency cannot be measured without cost.</value></data>
+  <data name="TrendWithCost" xml:space="preserve"><value>With actual cost</value></data>
+  <data name="TrendCostedHint" xml:space="preserve"><value>{0} of {1} projects with actual cost</value></data>
 </root>

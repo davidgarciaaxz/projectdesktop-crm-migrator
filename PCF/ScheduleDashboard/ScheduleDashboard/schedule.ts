@@ -358,6 +358,134 @@ export function csvLine(fields: string[]): string {
     return fields.map(csvField).join(CSV_SEPARATOR);
 }
 
+export interface TrendSnapshot {
+    projectId: string;
+    /** Day key (YYYY-MM-DD) of the first day of the snapshot month. */
+    periodStart: string;
+    /** Day key of the cutoff date. When a project has several snapshots in a month the latest cutoff wins. */
+    cutoff: string | null;
+    bac: number | null;
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    eac: number | null;
+    bacHours: number | null;
+    pvHours: number | null;
+    evHours: number | null;
+    acHours: number | null;
+}
+
+export interface TrendTotals {
+    bac: number;
+    pv: number;
+    ev: number;
+    ac: number;
+    sv: number;
+    /** ΣEV − ΣAC over the projects with actual cost only. Null when none has actual cost. */
+    cv: number | null;
+    /** ΣEV / ΣAC over the projects with actual cost only. Null when none has actual cost. */
+    cpi: number | null;
+    /** ΣEV / ΣPV over every project with a snapshot. Null when ΣPV is 0. */
+    spi: number | null;
+    /** Projects with actual cost (AC > 0) in the month. */
+    costed: number;
+}
+
+export interface TrendCostTotals extends TrendTotals {
+    eac: number;
+}
+
+export interface TrendMonth {
+    /** yyyy-MM */
+    month: string;
+    /** Projects with a snapshot in the month. */
+    projects: number;
+    cost: TrendCostTotals;
+    hours: TrendTotals;
+}
+
+interface TrendSums {
+    projects: number;
+    bac: number;
+    pv: number;
+    ev: number;
+    ac: number;
+    eac: number;
+    costed: number;
+    evCosted: number;
+    acCosted: number;
+    costedHours: number;
+    evCostedHours: number;
+    acCostedHours: number;
+    bacHours: number;
+    pvHours: number;
+    evHours: number;
+    acHours: number;
+}
+
+const MONTH_LENGTH = 7;
+
+function ratio(numerator: number, divisor: number): number | null {
+    return divisor === 0 ? null : numerator / divisor;
+}
+
+function trendTotals(bac: number, pv: number, ev: number, ac: number, costed: number, evCosted: number, acCosted: number): TrendTotals {
+    return {
+        bac, pv, ev, ac, sv: ev - pv, cv: costed === 0 ? null : evCosted - acCosted, spi: ratio(ev, pv), cpi: ratio(evCosted, acCosted), costed,
+    };
+}
+
+/**
+ * Pure: monthly portfolio totals, oldest month first. A project counts only in the months where it has a snapshot (nothing is carried
+ * over); with several snapshots of one project in a month the one with the latest cutoff is used. Indexes are computed on the sums.
+ */
+export function aggregateTrend(snapshots: TrendSnapshot[]): TrendMonth[] {
+    const chosen = new Map<string, TrendSnapshot>();
+    for (const snapshot of snapshots) {
+        const key = `${snapshot.periodStart.slice(0, MONTH_LENGTH)}|${snapshot.projectId}`;
+        const current = chosen.get(key);
+        if (!current || (snapshot.cutoff ?? "") > (current.cutoff ?? "")) chosen.set(key, snapshot);
+    }
+    const byMonth = new Map<string, TrendSums>();
+    for (const [key, snapshot] of chosen) {
+        const month = key.slice(0, MONTH_LENGTH);
+        let sums = byMonth.get(month);
+        if (!sums) {
+            sums = {
+                projects: 0, bac: 0, pv: 0, ev: 0, ac: 0, eac: 0, costed: 0, evCosted: 0, acCosted: 0, costedHours: 0, evCostedHours: 0,
+                acCostedHours: 0, bacHours: 0, pvHours: 0, evHours: 0, acHours: 0,
+            };
+            byMonth.set(month, sums);
+        }
+        sums.projects++;
+        sums.bac += snapshot.bac ?? 0;
+        sums.pv += snapshot.pv ?? 0;
+        sums.ev += snapshot.ev ?? 0;
+        sums.ac += snapshot.ac ?? 0;
+        sums.eac += snapshot.eac ?? 0;
+        sums.bacHours += snapshot.bacHours ?? 0;
+        sums.pvHours += snapshot.pvHours ?? 0;
+        sums.evHours += snapshot.evHours ?? 0;
+        sums.acHours += snapshot.acHours ?? 0;
+        if ((snapshot.ac ?? 0) > 0) {
+            sums.costed++;
+            sums.evCosted += snapshot.ev ?? 0;
+            sums.acCosted += snapshot.ac ?? 0;
+        }
+        if ((snapshot.acHours ?? 0) > 0) {
+            sums.costedHours++;
+            sums.evCostedHours += snapshot.evHours ?? 0;
+            sums.acCostedHours += snapshot.acHours ?? 0;
+        }
+    }
+    return [...byMonth.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([month, sums]) => ({
+        month,
+        projects: sums.projects,
+        cost: { ...trendTotals(sums.bac, sums.pv, sums.ev, sums.ac, sums.costed, sums.evCosted, sums.acCosted), eac: sums.eac },
+        hours: trendTotals(sums.bacHours, sums.pvHours, sums.evHours, sums.acHours, sums.costedHours, sums.evCostedHours, sums.acCostedHours),
+    }));
+}
+
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(`schedule selfCheck failed: ${message}`);
 }
@@ -515,4 +643,39 @@ export function selfCheck(): void {
     check(csvNumber(2.456, true) === "2,46" && csvNumber(3, true) === "3", "CSV numbers must round to 2 decimals");
     check(csvDate("2026-06-05") === "05/06/2026" && csvDate(null) === "", "CSV dates must be dd/MM/yyyy");
     check(csvText("=SUM(A1)") === "'=SUM(A1)" && csvText("Plain") === "Plain", "formula-like text must be neutralised");
+
+    const snap = (over: Partial<TrendSnapshot>): TrendSnapshot => ({
+        projectId: "p1", periodStart: "2026-05-01", cutoff: "2026-05-31", bac: 0, pv: 0, ev: 0, ac: 0, eac: 0,
+        bacHours: 0, pvHours: 0, evHours: 0, acHours: 0, ...over,
+    });
+    const sumTrend = aggregateTrend([
+        snap({ projectId: "p1", bac: 100, pv: 40, ev: 30, ac: 60, eac: 120, pvHours: 10, evHours: 5, acHours: 20 }),
+        snap({ projectId: "p2", bac: 200, pv: 60, ev: 90, ac: 30, eac: 180, pvHours: 30, evHours: 45, acHours: 20 }),
+        snap({ projectId: "p1", periodStart: "2026-04-01", cutoff: "2026-04-30", pv: 10, ev: 10, ac: 10 }),
+    ]);
+    check(sumTrend.length === 2 && sumTrend[0].month === "2026-04" && sumTrend[1].month === "2026-05", "months must be sorted oldest first");
+    const may = sumTrend[1];
+    check(may.projects === 2 && may.cost.bac === 300 && may.cost.pv === 100 && may.cost.ev === 120 && may.cost.ac === 90, "two projects must be summed");
+    check(may.cost.eac === 300 && may.cost.sv === 20 && may.cost.cv === 30, "EAC, SV and CV must come from the sums");
+    check(Math.abs((may.cost.spi ?? 0) - 1.2) < 1e-9 && Math.abs((may.cost.cpi ?? 0) - 120 / 90) < 1e-9, "indexes must be computed on the sums");
+    const average = ((30 / 60) + (90 / 30)) / 2;
+    check(Math.abs((may.cost.cpi ?? 0) - average) > 0.1, "the CPI must not be the average of the project CPIs");
+    check(may.hours.spi !== null && Math.abs(may.hours.spi - 50 / 40) < 1e-9 && Math.abs((may.hours.cpi ?? 0) - 50 / 40) < 1e-9, "hours indexes on sums");
+    const zeroDivisor = aggregateTrend([snap({ pv: 0, ev: 10, ac: 0 })])[0];
+    check(zeroDivisor.cost.spi === null && zeroDivisor.cost.cpi === null && zeroDivisor.hours.cpi === null, "a zero divisor must give null");
+    const duplicate = aggregateTrend([
+        snap({ cutoff: "2026-05-10", bac: 100, ev: 1 }),
+        snap({ cutoff: "2026-05-31", bac: 150, ev: 2 }),
+        snap({ cutoff: "2026-05-20", bac: 120, ev: 3 }),
+    ]);
+    check(duplicate.length === 1 && duplicate[0].projects === 1 && duplicate[0].cost.bac === 150, "the latest cutoff must win for a duplicate month");
+    const noCost = aggregateTrend([
+        snap({ projectId: "p1", pv: 100, ev: 100, ac: 0, evHours: 10, acHours: 0 }),
+        snap({ projectId: "p2", pv: 50, ev: 50, ac: 50, evHours: 5, acHours: 5 }),
+    ])[0];
+    check(noCost.cost.cpi === 1 && noCost.cost.cv === 0 && noCost.cost.costed === 1, "CPI and CV must only use projects with actual cost");
+    check(noCost.projects === 2 && noCost.cost.ev === 150 && noCost.cost.spi === 1, "EV and SPI must keep every project");
+    check(noCost.hours.cpi === 1 && noCost.hours.cv === 0 && noCost.hours.costed === 1, "hours CPI must only use projects with actual hours");
+    check(aggregateTrend([snap({ ev: 10, ac: 0 })])[0].cost.cv === null, "no project with actual cost must give a null CV");
+    check(aggregateTrend([]).length === 0, "no snapshots must give no months");
 }

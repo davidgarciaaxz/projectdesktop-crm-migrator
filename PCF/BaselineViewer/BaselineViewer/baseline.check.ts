@@ -5,14 +5,20 @@ import {
     barSpan,
     buildView,
     calendarDays,
+    compareRows,
     compareWbs,
     currentBaselineId,
     defaultBaselineId,
     defaultScale,
+    deviationStatus,
+    filterComparison,
     flatRows,
     ganttRange,
+    planTargets,
     timeScale,
+    viewTargets,
     visibleRows,
+    workingDelta,
 } from "./baseline";
 import { dayKey, workingDays } from "./util";
 
@@ -33,13 +39,15 @@ function baseline(id: string, number: number | null, status: number | null): Bas
 
 const GROUP = "Tasks that are no longer in the plan";
 
+const NO_DATES = { start: null, finish: null, effort: null, duration: null, isSummary: false };
+
 const plan: PlanTask[] = [
-    { id: "p1", name: "Phase 1", parentId: null, displaySequence: 1, isMilestone: false },
-    { id: "t1", name: "Current name 1", parentId: "p1", displaySequence: 2, isMilestone: false },
-    { id: "t2", name: "Current name 2", parentId: "p1", displaySequence: 3, isMilestone: false },
-    { id: "p2", name: "Phase 2", parentId: null, displaySequence: 4, isMilestone: false },
-    { id: "t3", name: "Milestone", parentId: "p2", displaySequence: 5, isMilestone: false },
-    { id: "t4", name: "Not in this baseline", parentId: "p2", displaySequence: 6, isMilestone: false },
+    { id: "p1", name: "Phase 1", parentId: null, displaySequence: 1, isMilestone: false, ...NO_DATES },
+    { id: "t1", name: "Current name 1", parentId: "p1", displaySequence: 2, isMilestone: false, ...NO_DATES },
+    { id: "t2", name: "Current name 2", parentId: "p1", displaySequence: 3, isMilestone: false, ...NO_DATES },
+    { id: "p2", name: "Phase 2", parentId: null, displaySequence: 4, isMilestone: false, ...NO_DATES },
+    { id: "t3", name: "Milestone", parentId: "p2", displaySequence: 5, isMilestone: false, ...NO_DATES },
+    { id: "t4", name: "Not in this baseline", parentId: "p2", displaySequence: 6, isMilestone: false, ...NO_DATES },
 ];
 
 const leaves: BaselineTaskRecord[] = [
@@ -170,5 +178,80 @@ function selfCheck(): void {
     check(defaultBaselineId([]) === null, "no baselines, no selection");
 }
 
+function compareCheck(): void {
+    // Working-day deviation across a weekend, with sign.
+    check(workingDelta("2025-03-07", "2025-03-10") === 1, "Friday to Monday is 1 working day later");
+    check(workingDelta("2025-03-10", "2025-03-07") === -1, "Monday to the previous Friday is 1 working day earlier");
+    check(workingDelta("2025-03-08", "2025-03-09") === 0, "Saturday to Sunday is 0 working days");
+    check(workingDelta("2025-03-07", "2025-03-14") === 5 && workingDelta("2025-03-03", "2025-03-03") === 0, "a week is 5 working days");
+    check(workingDelta(null, "2025-03-03") === null, "a missing date has no deviation");
+
+    // Thresholds: 10 working days is a slight delay, 11 is a delay.
+    check(deviationStatus(-1) === "early" && deviationStatus(0) === "same", "ahead and unchanged");
+    check(deviationStatus(1) === "slight" && deviationStatus(10) === "slight" && deviationStatus(11) === "late", "thresholds 10 and 11");
+
+    const dated = (start: string, finish: string, effort: number): Partial<BaselineTaskRecord> => ({ start, finish, effort });
+    const live = (id: string, start: string, finish: string, effort: number, isSummary = false): PlanTask => (
+        { id, name: id, parentId: null, displaySequence: Number(id.slice(1)), isMilestone: false, start, finish, effort, duration: null, isSummary }
+    );
+    const current: PlanTask[] = [
+        live("t1", "2025-03-03", "2025-03-13", 10),
+        live("t2", "2025-03-03", "2025-03-14", 25),
+        live("t3", "2025-03-03", "2025-03-18", 5),
+        live("t4", "2025-03-03", "2025-04-01", 8),
+        live("t5", "2025-03-03", "2025-03-17", 1),
+        live("t6", "2025-03-03", "2025-03-18", 1),
+        live("t8", "2025-03-10", "2025-03-12", 4),
+        { ...live("t9", "2025-03-01", "2025-04-30", 100, true), displaySequence: 9 },
+    ];
+    const baseView = buildView([
+        record("b1", "t1", "1", "Ahead", dated("2025-03-03", "2025-03-14", 10)),
+        record("b2", "t2", "2", "Same", dated("2025-03-03", "2025-03-14", 20)),
+        record("b3", "t3", "3", "Slight", dated("2025-03-03", "2025-03-14", 5)),
+        record("b4", "t4", "4", "Late", dated("2025-03-03", "2025-03-14", 8)),
+        record("b5", "t5", "5", "Edge 10", dated("2025-03-03", "2025-03-03", 1)),
+        record("b6", "t6", "6", "Edge 11", dated("2025-03-03", "2025-03-03", 1)),
+        record("b7", "gone", "7", "Removed", dated("2025-03-03", "2025-03-04", 3)),
+    ], current, GROUP);
+    const result = compareRows(baseView, planTargets(current), current, GROUP);
+    const byName = new Map(result.rows.map((row) => [row.name, row] as const));
+    check(byName.get("Ahead")!.status === "early" && byName.get("Ahead")!.finishDays === -1, "ahead");
+    check(byName.get("Same")!.status === "same" && byName.get("Same")!.effortDelta === 5, "unchanged finish, effort +5 h");
+    check(byName.get("Slight")!.status === "slight" && byName.get("Slight")!.finishDays === 2, "slight delay");
+    check(byName.get("Late")!.status === "late" && byName.get("Late")!.finishDays === 12, "late");
+    check(byName.get("Edge 10")!.finishDays === 10 && byName.get("Edge 10")!.status === "slight", "10 working days is slight");
+    check(byName.get("Edge 11")!.finishDays === 11 && byName.get("Edge 11")!.status === "late", "11 working days is late");
+    check(byName.get("Removed")!.status === "removed" && byName.get("Removed")!.target === null, "a task gone from the plan is Removed");
+    check(byName.get("t8")!.status === "new" && byName.get("t8")!.base === null, "a task only in the plan is New");
+    check(byName.get("t8")!.startDays === null && byName.get("t8")!.effortDelta === null, "a new task has no deviation");
+
+    // Summaries show their deviation but do not count.
+    const summary = byName.get("t9")!;
+    check(summary.kind === "summary" && summary.status === "new" && !summary.counts, "a new summary is shown but does not count");
+    const totals = result.totals;
+    check(totals.added === 1 && totals.removed === 1, `new and removed, got ${totals.added}/${totals.removed}`);
+    check(totals.late === 2 && totals.slight === 2 && totals.early === 1 && totals.same === 1, `cards, got ${JSON.stringify(totals)}`);
+    check(totals.late + totals.slight + totals.early + totals.same + totals.added + totals.removed === 8, "summaries are not counted");
+    check(totals.baseFinish === "2025-03-14" && totals.targetFinish === "2025-04-01", "project finish on each side");
+    check(totals.endWorkingDays === 12 && totals.endCalendarDays === 18, "project finish deviation in working and calendar days");
+
+    // Another baseline as the target: paired by the same current task.
+    const other = buildView([
+        record("o1", "t1", "1", "Ahead", dated("2025-03-03", "2025-03-14", 10)),
+        record("o2", "t2", "2", "Same", dated("2025-03-03", "2025-03-21", 20)),
+    ], current, GROUP);
+    const between = compareRows(baseView, viewTargets(other), current, GROUP);
+    const pair = new Map(between.rows.map((row) => [row.name, row] as const));
+    check(pair.get("Same")!.finishDays === 5 && pair.get("Same")!.status === "slight", "paired by task between two baselines");
+    check(pair.get("Slight")!.status === "removed" && !between.rows.some((row) => row.status === "new" && row.counts), "only in the base is Removed");
+
+    // Filters keep the parents of the rows that pass.
+    const changed = filterComparison(result.rows, "changed").map((row) => row.name);
+    check(!changed.includes("Same") && changed.includes("Late") && changed.includes("t9") === false, "only changed rows");
+    const delayed = filterComparison(result.rows, "late").map((row) => row.name);
+    check(delayed.join(",") === "Slight,Late,Edge 10,Edge 11", `only delayed rows, got ${delayed.join(",")}`);
+}
+
 selfCheck();
+compareCheck();
 console.log("BaselineViewer checks passed.");

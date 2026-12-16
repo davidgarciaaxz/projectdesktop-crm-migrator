@@ -13,7 +13,10 @@ const BASELINE_TASK_SELECT = [
     "axz_laborcost", "axz_materialcost", "axz_expensecost", "axz_fixedcost", "axz_issummary", "axz_ismilestone", "_axz_projecttaskid_value",
 ].join(",");
 
-const PLAN_TASK_SELECT = ["msdyn_projecttaskid", "msdyn_subject", "_msdyn_parenttask_value", "msdyn_displaysequence", "msdyn_ismilestone"].join(",");
+const PLAN_TASK_SELECT = [
+    "msdyn_projecttaskid", "msdyn_subject", "_msdyn_parenttask_value", "msdyn_displaysequence", "msdyn_ismilestone",
+    "msdyn_scheduledstart", "msdyn_scheduledend", "msdyn_effort", "msdyn_summary", "msdyn_duration",
+].join(",");
 
 /** The id goes into an OData filter: only a GUID is accepted. */
 function checkedId(value: string): string {
@@ -84,7 +87,7 @@ export async function loadBaselineTasks(webAPI: ComponentFramework.WebApi, basel
     }));
 }
 
-/** Current tasks of the project, only to rebuild the hierarchy: id, name, parent and presentation order. */
+/** Current tasks of the project: hierarchy (id, name, parent, order) and, for the comparison, their dates, effort and summary flag. */
 export async function loadPlanTasks(webAPI: ComponentFramework.WebApi, projectId: string): Promise<PlanTask[]> {
     const rows = await allRecords(
         webAPI,
@@ -97,6 +100,11 @@ export async function loadPlanTasks(webAPI: ComponentFramework.WebApi, projectId
         parentId: guid(row._msdyn_parenttask_value) || null,
         displaySequence: num(row.msdyn_displaysequence),
         isMilestone: row.msdyn_ismilestone === true,
+        start: dayKey(row.msdyn_scheduledstart),
+        finish: dayKey(row.msdyn_scheduledend),
+        effort: num(row.msdyn_effort),
+        duration: num(row.msdyn_duration),
+        isSummary: row.msdyn_summary === true,
     })).filter((task) => task.id !== "");
 }
 

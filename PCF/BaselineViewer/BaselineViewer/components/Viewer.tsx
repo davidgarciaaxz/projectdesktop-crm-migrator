@@ -5,18 +5,25 @@ import {
     BaselineInfo,
     BaselineRow,
     BaselineTaskRecord,
+    CompareFilter,
+    ComparisonRow,
     PlanTask,
     SortValue,
     buildView,
     calendarDays,
+    compareRows,
     currentBaselineId,
     defaultBaselineId,
+    filterComparison,
     flatRows,
+    planTargets,
     sortRows,
+    viewTargets,
     visibleRows,
 } from "../baseline";
-import { exportBaseline } from "../baselineExport";
+import { exportBaseline, exportComparison } from "../baselineExport";
 import { fill, formatDay, formatNumber } from "../util";
+import { Comparison } from "./Comparison";
 import { Gantt } from "./Gantt";
 import { HelpDialog, HelpSection } from "./HelpDialog";
 import { palette } from "./palette";
@@ -35,7 +42,8 @@ type TabName = "tasks" | "gantt" | "compare";
 
 const INDENT_PX = 16;
 const EXPORT_MESSAGE_MS = 6000;
-const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals", "Gantt"];
+const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals", "Gantt", "Compare"];
+const PLAN_TARGET = "plan";
 const KNOWN_STATUS = [1, 2, 3, 4, 5];
 const KNOWN_SOURCE = [1, 2];
 const BASELINE_WBS_COLUMN = 2;
@@ -121,7 +129,6 @@ const useStyles = makeStyles({
         ":disabled": { cursor: "default", color: palette.textMuted },
     },
     spacer: { display: "inline-block", width: "16px" },
-    soon: { margin: "8px 0", color: palette.textMuted, fontSize: "14px" },
     note: { margin: "8px 0", color: palette.text, fontSize: "13px" },
 });
 
@@ -159,6 +166,10 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
     const [loaded, setLoaded] = React.useState<{ id: string; rows: BaselineTaskRecord[] } | null>(null);
     const [tasksError, setTasksError] = React.useState<string | null>(null);
+    const [targetId, setTargetId] = React.useState(PLAN_TARGET);
+    const [targetLoaded, setTargetLoaded] = React.useState<{ id: string; rows: BaselineTaskRecord[] } | null>(null);
+    const [targetError, setTargetError] = React.useState<string | null>(null);
+    const [cmpFilter, setCmpFilter] = React.useState<CompareFilter>("all");
     const [tab, setTab] = React.useState<TabName>("tasks");
     const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
     const [query, setQuery] = React.useState("");
@@ -184,6 +195,8 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 setProjectName(name);
                 setSelectedId(defaultBaselineId(list));
                 setLoaded(null);
+                setTargetId(PLAN_TARGET);
+                setTargetLoaded(null);
                 setCollapsed(new Set());
                 setLoading(false);
             } catch (reason: unknown) {
@@ -212,6 +225,24 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         return () => { cancel = true; };
     }, [selectedId]);
 
+    // The target of the comparison is the current plan, or another baseline of the project, loaded when it is needed.
+    const target = targetId !== PLAN_TARGET && targetId !== selectedId && baselines.some((item) => item.id === targetId) ? targetId : PLAN_TARGET;
+    React.useEffect(() => {
+        if (tab !== "compare" || target === PLAN_TARGET) return undefined;
+        let cancel = false;
+        setTargetError(null);
+        const load = async (): Promise<void> => {
+            try {
+                const rows = await loadBaselineTasks(webAPI, target);
+                if (!cancel) setTargetLoaded({ id: target, rows });
+            } catch (reason: unknown) {
+                if (!cancel) setTargetError(errorText(reason, getString("LoadError")));
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [tab, target]);
+
     React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
 
     const orphanLabel = getString("OrphanGroup");
@@ -219,7 +250,20 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         () => (loaded && loaded.id === selectedId ? buildView(loaded.rows, plan, orphanLabel) : null),
         [loaded, selectedId, plan, orphanLabel],
     );
+    const targetView = React.useMemo(
+        () => (target !== PLAN_TARGET && targetLoaded && targetLoaded.id === target ? buildView(targetLoaded.rows, plan, orphanLabel) : null),
+        [target, targetLoaded, plan, orphanLabel],
+    );
+    const comparison = React.useMemo(() => {
+        if (!view) return null;
+        if (target === PLAN_TARGET) return compareRows(view, planTargets(plan), plan, orphanLabel);
+        return targetView ? compareRows(view, viewTargets(targetView), plan, orphanLabel) : null;
+    }, [view, target, targetView, plan, orphanLabel]);
+    const cmpFiltered = React.useMemo(() => (comparison ? filterComparison(comparison.rows, cmpFilter) : []), [comparison, cmpFilter]);
     const searching = query.trim() !== "";
+    const cmpShown = React.useMemo(() => visibleRows(cmpFiltered, collapsed, query), [cmpFiltered, collapsed, query]);
+    // The Excel file has every row that passes the filter and the search, folded or not.
+    const cmpExport = React.useMemo(() => visibleRows(cmpFiltered, new Set<string>(), query), [cmpFiltered, query]);
     const showBaselineWbs = React.useMemo(
         () => (view?.rows ?? []).some((row) => row.kind !== "summary" && row.baselineWbs !== row.wbs),
         [view],
@@ -239,6 +283,12 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     const selected = baselines.find((item) => item.id === selectedId) ?? null;
     const currentId = currentBaselineId(baselines);
     const tasksLoading = selectedId !== null && view === null && tasksError === null;
+    const compareLoading = tab === "compare" && comparison === null && tasksError === null && targetError === null;
+    const baselineLabel = (item: BaselineInfo | null): string => (
+        item ? item.name || `${getString("Baseline")} ${item.number ?? ""}`.trim() : ""
+    );
+    const targetItem = baselines.find((item) => item.id === target) ?? null;
+    const targetName = target === PLAN_TARGET ? getString("CmpCurrentPlan") : baselineLabel(targetItem);
 
     const labelOf = (value: number | null, known: number[], prefix: string): string => (
         value !== null && known.includes(value) ? getString(`${prefix}${value}`) : dash
@@ -284,7 +334,10 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
             return next;
         });
     };
-    const collapseAll = (): void => setCollapsed(new Set((view?.rows ?? []).filter((row) => row.hasChildren).map((row) => row.key)));
+    const collapseAll = (): void => {
+        const rows: { key: string; hasChildren: boolean }[] = (tab === "compare" ? comparison?.rows : view?.rows) ?? [];
+        setCollapsed(new Set(rows.filter((row) => row.hasChildren).map((row) => row.key)));
+    };
     const expandAll = (): void => setCollapsed(new Set());
 
     const gridRows: GridRow[] = shown.map((row) => {
@@ -335,6 +388,25 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         if (!selected || !view) return;
         setExportBusy(true);
         try {
+            if (tab === "compare") {
+                if (!comparison) return;
+                await exportComparison({
+                    projectName,
+                    baselineName: baselineLabel(selected),
+                    targetName,
+                    rows: cmpExport,
+                    header: [
+                        allColumns[0].label, getString("ColLevel"), allColumns[1].label, getString("ColType"), getString("CmpColStatus"),
+                        getString("CmpXStartBase"), getString("CmpXFinishBase"), getString("CmpXStartTarget"), getString("CmpXFinishTarget"),
+                        getString("CmpXDeltaStart"), getString("CmpXDeltaFinish"),
+                        getString("CmpXEffortBase"), getString("CmpXEffortTarget"), getString("CmpXDeltaEffort"),
+                    ],
+                    sheetName: getString("CmpExcelSheet"),
+                    typeLabel: kindLabel,
+                    statusLabel: (row: ComparisonRow) => (row.group ? "" : getString(`CmpStatus_${row.status}`)),
+                });
+                return;
+            }
             await exportBaseline({
                 projectName,
                 baselineName: selected.name || `${getString("Baseline")} ${selected.number ?? ""}`.trim(),
@@ -385,9 +457,29 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                                 {baselines.map((item) => <option key={item.id} value={item.id}>{optionText(item)}</option>)}
                             </select>
                         </label>
+                        {tab === "compare" ? (
+                            <label className={styles.pick}>
+                                {getString("CmpAgainst")}
+                                <select
+                                    className={styles.select}
+                                    value={target}
+                                    disabled={!hasBaselines}
+                                    onChange={(event) => { setTargetId(event.target.value); setCollapsed(new Set()); }}
+                                >
+                                    <option value={PLAN_TARGET}>{getString("CmpCurrentPlan")}</option>
+                                    {baselines.filter((item) => item.id !== selectedId).map((item) => (
+                                        <option key={item.id} value={item.id}>{optionText(item)}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        ) : null}
                     </div>
                     <div className={styles.actions}>
-                        <Button appearance="secondary" disabled={!view || shown.length === 0 || exportBusy} onClick={() => { void exportExcel(); }}>
+                        <Button
+                            appearance="secondary"
+                            disabled={!view || (tab === "compare" ? !comparison || cmpExport.length === 0 : shown.length === 0) || exportBusy} 
+                            onClick={() => { void exportExcel(); }}
+                        >
                             {exportBusy ? getString("Exporting") : getString("Excel")}
                         </Button>
                         <Button appearance="secondary" onClick={() => setHelpOpen(true)}>{getString("HowRead")}</Button>
@@ -403,7 +495,33 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     <MessageBar intent="info"><MessageBarBody>{getString("NoBaselines")}</MessageBarBody></MessageBar>
                 ) : null}
 
-                {hasBaselines && tab === "compare" ? <p className={styles.soon}>{getString("ComingSoon")}</p> : null}
+                {hasBaselines && tab === "compare" ? (
+                    <>
+                        {tasksLoading || compareLoading ? <Spinner label={getString("Loading")} /> : null}
+                        {tasksError ? <MessageBar intent="error"><MessageBarBody>{tasksError}</MessageBarBody></MessageBar> : null}
+                        {targetError ? <MessageBar intent="error"><MessageBarBody>{targetError}</MessageBarBody></MessageBar> : null}
+                        {comparison ? (
+                            <Comparison
+                                comparison={comparison}
+                                shown={cmpShown}
+                                filter={cmpFilter}
+                                onFilter={setCmpFilter}
+                                collapsed={collapsed}
+                                searching={searching}
+                                query={query}
+                                onQuery={setQuery}
+                                onToggle={toggleRow}
+                                onExpandAll={expandAll}
+                                onCollapseAll={collapseAll}
+                                targetName={targetName}
+                                planTarget={target === PLAN_TARGET}
+                                resetKey={`${selectedId ?? ""}|${target}`}
+                                getString={getString}
+                                locale={locale}
+                            />
+                        ) : null}
+                    </>
+                ) : null}
                 {hasBaselines && tab === "gantt" ? (
                     <>
                         {tasksLoading ? <Spinner label={getString("Loading")} /> : null}

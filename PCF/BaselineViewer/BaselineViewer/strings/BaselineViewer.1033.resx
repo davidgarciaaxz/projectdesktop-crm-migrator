@@ -28,7 +28,6 @@
   <data name="TabTasks" xml:space="preserve"><value>Tasks</value></data>
   <data name="TabGantt" xml:space="preserve"><value>Gantt</value></data>
   <data name="TabCompare" xml:space="preserve"><value>Comparison</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Coming soon</value></data>
   <data name="Excel" xml:space="preserve"><value>Excel</value></data>
   <data name="Exporting" xml:space="preserve"><value>Exporting…</value></data>
   <data name="ExportError" xml:space="preserve"><value>The Excel file could not be created.</value></data>
@@ -87,4 +86,44 @@
   <data name="GanttLabel" xml:space="preserve"><value>Gantt chart of the baseline</value></data>
   <data name="HelpGanttTitle" xml:space="preserve"><value>Gantt</value></data>
   <data name="HelpGantt" xml:space="preserve"><value>The Gantt draws the baseline you picked, as it was saved, not the current plan. A rounded bar is a task, a thin dark bar with small triangles at both ends is a summary, and a diamond is a milestone. The dashed red line marks today, when it falls inside the chart. Folding a summary and the search box work the same as in the Tasks tab and are shared with it, so what you fold or search there is what you see here. Use the Month, Quarter and Year buttons to change the scale and Go to today to centre the chart on today. Hover a bar to see its dates, duration, effort and cost.</value></data>
+  <data name="CmpAgainst" xml:space="preserve"><value>against</value></data>
+  <data name="CmpCurrentPlan" xml:space="preserve"><value>Current plan</value></data>
+  <data name="CmpShortCurrent" xml:space="preserve"><value>current</value></data>
+  <data name="CmpCardEnd" xml:space="preserve"><value>Project finish</value></data>
+  <data name="CmpDaysUnit" xml:space="preserve"><value>working days</value></data>
+  <data name="CmpEndHint" xml:space="preserve"><value>BL {0} → {1} {2}</value></data>
+  <data name="CmpEndCalendar" xml:space="preserve"><value>{0} calendar days</value></data>
+  <data name="CmpCardLate" xml:space="preserve"><value>Late (&gt; 10 days)</value></data>
+  <data name="CmpCardSlight" xml:space="preserve"><value>Slightly late (1–10 days)</value></data>
+  <data name="CmpCardEarly" xml:space="preserve"><value>Ahead</value></data>
+  <data name="CmpCardSame" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="CmpCardAddedRemoved" xml:space="preserve"><value>New / removed</value></data>
+  <data name="CmpFilterLabel" xml:space="preserve"><value>Filter by status</value></data>
+  <data name="CmpFilterAll" xml:space="preserve"><value>All</value></data>
+  <data name="CmpFilterChanged" xml:space="preserve"><value>Changed only</value></data>
+  <data name="CmpFilterLate" xml:space="preserve"><value>Late</value></data>
+  <data name="CmpStatus_new" xml:space="preserve"><value>New</value></data>
+  <data name="CmpStatus_removed" xml:space="preserve"><value>Removed</value></data>
+  <data name="CmpStatus_early" xml:space="preserve"><value>Ahead</value></data>
+  <data name="CmpStatus_same" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="CmpStatus_slight" xml:space="preserve"><value>Slightly late</value></data>
+  <data name="CmpStatus_late" xml:space="preserve"><value>Late</value></data>
+  <data name="CmpColFinishBase" xml:space="preserve"><value>Baseline finish</value></data>
+  <data name="CmpColFinishCurrent" xml:space="preserve"><value>Current finish</value></data>
+  <data name="CmpColFinishTarget" xml:space="preserve"><value>Target finish</value></data>
+  <data name="CmpColDelta" xml:space="preserve"><value>Δ finish (d)</value></data>
+  <data name="CmpColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="CmpXStartBase" xml:space="preserve"><value>Baseline start</value></data>
+  <data name="CmpXFinishBase" xml:space="preserve"><value>Baseline finish</value></data>
+  <data name="CmpXStartTarget" xml:space="preserve"><value>Target start</value></data>
+  <data name="CmpXFinishTarget" xml:space="preserve"><value>Target finish</value></data>
+  <data name="CmpXDeltaStart" xml:space="preserve"><value>Δ start (working days)</value></data>
+  <data name="CmpXDeltaFinish" xml:space="preserve"><value>Δ finish (working days)</value></data>
+  <data name="CmpXEffortBase" xml:space="preserve"><value>Baseline effort (h)</value></data>
+  <data name="CmpXEffortTarget" xml:space="preserve"><value>Target effort (h)</value></data>
+  <data name="CmpXDeltaEffort" xml:space="preserve"><value>Δ effort (h)</value></data>
+  <data name="CmpExcelSheet" xml:space="preserve"><value>Comparison</value></data>
+  <data name="CmpLegendHint" xml:space="preserve"><value>Thin grey bar: the baseline. Upper bar: {0}, coloured by status. A dashed grey bar is a task that is no longer there.</value></data>
+  <data name="HelpCompareTitle" xml:space="preserve"><value>Comparison</value></data>
+  <data name="HelpCompare" xml:space="preserve"><value>The Comparison tab sets the baseline you picked against the current plan, or against another baseline of the project if you choose it in the "against" list, task by task. Each task is matched with its counterpart, and the difference in start and finish is counted in working days (Monday to Friday), positive when the target is later. The Gantt draws the baseline as a thin grey bar and, above it, the target coloured by status: green if the finish is earlier (ahead), grey if it has not changed, amber if it is 1 to 10 working days later (slightly late), red if it is more than 10 days later (late). A task that is only in the target is New (blue), and one that is only in the baseline is Removed (blue text, dashed grey bar). The cards at the top count tasks and milestones only, never summaries, although summaries do show their own deviation in the table. The project finish card compares the latest finish of each side. The buttons filter the rows, and folding and search are shared with the other tabs. The Excel file has the rows that pass the filter and the search, with the effort difference in hours.</value></data>
 </root>

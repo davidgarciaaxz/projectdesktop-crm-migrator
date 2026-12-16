@@ -24,6 +24,11 @@ export const palette = {
     paper: "#F5F7FB",
     card: "#FFFFFF",
     soft: "#E7F6F6",
+    // Comparison tab
+    success: good,
+    danger: bad,
+    brand: "#0F6CBD",
+    baselineBar: "#C8C6C4",
     // Aliases of the EvmDashboard palette
     green: good,
     amber: warning,
@@ -31,4 +36,14 @@ export const palette = {
     ink: text,
     muted: "#616161",
     line: border,
+};
+
+/** Colour of each comparison status. A removed row has no target bar: its colour is the one of its text. */
+export const statusColors = {
+    early: palette.success,
+    same: palette.neutral,
+    slight: palette.warning,
+    late: palette.danger,
+    new: palette.brand,
+    removed: palette.brand,
 };

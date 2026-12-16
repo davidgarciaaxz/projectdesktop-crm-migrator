@@ -1,8 +1,19 @@
 import * as React from "react";
 import { Button, makeStyles } from "@fluentui/react-components";
-import { BaselineRow, ScaleUnit, barSpan, defaultScale, ganttRange, timeScale } from "../baseline";
+import {
+    BaselineRow, CompareStatus, ComparisonRow, ScaleUnit, TimeScale, barSpan, defaultScale, ganttRange, spanOf, timeScale,
+} from "../baseline";
 import { dayKey, formatDay, formatNumber } from "../util";
-import { palette } from "./palette";
+import { palette, statusColors } from "./palette";
+
+/** Optional data that turns the chart into the comparison view: two bars per row and finish columns with the deviation. */
+export interface GanttCompare {
+    /** Comparison data of every row, by row key. */
+    byKey: Map<string, ComparisonRow>;
+    statusLabel: (status: CompareStatus) => string;
+    /** Header of the column with the finish of the target. */
+    targetHeader: string;
+}
 
 interface GanttProps {
     /** Rows to draw, already folded and filtered like the Tasks tab. */
@@ -18,6 +29,8 @@ interface GanttProps {
     onCollapseAll: () => void;
     getString: (key: string) => string;
     locale: string;
+    /** Comparison mode. Without it the chart is the plain baseline Gantt. */
+    compare?: GanttCompare;
 }
 
 interface Tip {
@@ -45,6 +58,10 @@ const SUMMARY_H = 6;
 const BRACKET = 7;
 const HALF_DIAMOND = 5;
 const MIN_BAR_W = 3;
+const DELTA_W = 80;
+const BASE_BAR_H = 6;
+const BASE_BAR_OFFSET = 5;
+const TARGET_LIFT = 5;
 const TIP_W = 250;
 const SCALES: { unit: ScaleUnit; key: string }[] = [
     { unit: "month", key: "ScaleMonth" },
@@ -168,8 +185,81 @@ function storedLeft(): number {
     }
 }
 
+function signed(locale: string, value: number | null, decimals: number, dash: string): string {
+    if (value === null) return dash;
+    return `${value > 0 ? "+" : ""}${formatNumber(locale, value, decimals, dash)}`;
+}
+
+interface Handlers {
+    onMouseMove: (event: React.MouseEvent) => void;
+    onMouseLeave: () => void;
+}
+
+/** Shapes of one comparison row: the baseline in light grey (under) and the target coloured by status (over). */
+function compareShapes(row: ComparisonRow, scale: TimeScale, centre: number, handlers: Handlers): React.ReactNode {
+    const baseSpan = row.base ? spanOf(row.base.start, row.base.finish) : null;
+    const targetSpan = row.target ? spanOf(row.target.start, row.target.finish) : null;
+    if (!baseSpan && !targetSpan) return null;
+    const removed = row.status === "removed";
+    const color = statusColors[row.status];
+    const dash = removed ? { stroke: palette.neutral, strokeDasharray: "3 2" } : {};
+    const diamond = (x: number): string => `${x},${centre - HALF_DIAMOND} ${x + HALF_DIAMOND},${centre} ${x},${centre + HALF_DIAMOND} ${x - HALF_DIAMOND},${centre}`;
+    if (row.kind === "milestone") {
+        const baseX = baseSpan ? scale.x(baseSpan.start) : null;
+        const targetX = targetSpan ? scale.x(targetSpan.start) : null;
+        return (
+            <g key={row.key} {...handlers}>
+                {baseX !== null && targetX !== null && baseX !== targetX ? (
+                    <line x1={baseX} x2={targetX} y1={centre} y2={centre} stroke={palette.baselineBar} strokeWidth={1.5} />
+                ) : null}
+                {baseX !== null ? <polygon points={diamond(baseX)} fill={palette.baselineBar} {...dash} /> : null}
+                {targetX !== null ? <polygon points={diamond(targetX)} fill={color} /> : null}
+            </g>
+        );
+    }
+    const middle = centre - TARGET_LIFT;
+    return (
+        <g key={row.key} {...handlers}>
+            {baseSpan ? (
+                <rect
+                    x={scale.x(baseSpan.start)}
+                    y={centre + BASE_BAR_OFFSET}
+                    width={Math.max(MIN_BAR_W, scale.x(baseSpan.finish) - scale.x(baseSpan.start))}
+                    height={BASE_BAR_H}
+                    rx={2}
+                    fill={palette.baselineBar}
+                    {...dash}
+                />
+            ) : null}
+            {targetSpan && row.kind === "summary" ? (() => {
+                const x1 = scale.x(targetSpan.start);
+                const right = x1 + Math.max(MIN_BAR_W, scale.x(targetSpan.finish) - x1);
+                const top = middle - SUMMARY_H;
+                const edge = middle;
+                return (
+                    <g fill={palette.navy}>
+                        <rect x={x1} y={top} width={right - x1} height={SUMMARY_H} />
+                        <polygon points={`${x1},${edge} ${x1 + BRACKET},${edge} ${x1},${edge + BRACKET}`} />
+                        <polygon points={`${right - BRACKET},${edge} ${right},${edge} ${right},${edge + BRACKET}`} />
+                    </g>
+                );
+            })() : null}
+            {targetSpan && row.kind !== "summary" ? (
+                <rect
+                    x={scale.x(targetSpan.start)}
+                    y={middle - TASK_H / 2}
+                    width={Math.max(MIN_BAR_W, scale.x(targetSpan.finish) - scale.x(targetSpan.start))}
+                    height={TASK_H}
+                    rx={3}
+                    fill={color}
+                />
+            ) : null}
+        </g>
+    );
+}
+
 export const Gantt: React.FC<GanttProps> = ({
-    rows, allRows, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll, getString, locale,
+    rows, allRows, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll, getString, locale, compare,
 }) => {
     const styles = useStyles();
     const dash = getString("Dash");
@@ -252,6 +342,10 @@ export const Gantt: React.FC<GanttProps> = ({
         const open = searching || !collapsed.has(row.key);
         const foldable = row.hasChildren && !searching;
         const label = `${row.kind === "milestone" ? "◆ " : ""}${row.name}`;
+        const info = compare?.byKey.get(row.key);
+        const isNewOrRemoved = info?.status === "new" || info?.status === "removed";
+        const deltaColor = info ? (info.status === "same" ? palette.textMuted : statusColors[info.status]) : palette.textMuted;
+        const deltaText = !info || info.group ? dash : isNewOrRemoved ? compare?.statusLabel(info.status) ?? dash : signed(locale, info.finishDays, 0, dash);
         return (
             <div key={row.key} className={styles.leftRow}>
                 <span className={styles.cell} style={{ width: WBS_W }}>{row.wbs || dash}</span>
@@ -276,21 +370,35 @@ export const Gantt: React.FC<GanttProps> = ({
                         <span className={styles.name} style={{ fontWeight: summary ? 700 : 400 }} title={row.name}>{label}</span>
                     )}
                 </span>
-                <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.start, dash)}</span>
-                <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.finish, dash)}</span>
+                {compare ? (
+                    <>
+                        <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(info?.base?.finish ?? null, dash)}</span>
+                        <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(info?.target?.finish ?? null, dash)}</span>
+                        <span className={styles.cell} style={{ width: DELTA_W, color: deltaColor, fontWeight: 700, textAlign: "right" }}>{deltaText}</span>
+                    </>
+                ) : (
+                    <>
+                        <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.start, dash)}</span>
+                        <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.finish, dash)}</span>
+                    </>
+                )}
             </div>
         );
-    }), [slice, collapsed, searching, dash, styles, getString, onToggle]);
+    }), [slice, collapsed, searching, dash, styles, getString, onToggle, compare, locale]);
 
     const bars = React.useMemo(() => {
         if (!scale) return null;
         return slice.map((row, offset) => {
+            const centre = (first + offset) * ROW_H + ROW_H / 2;
+            const handlers = { onMouseMove: (event: React.MouseEvent) => showTip(row, event), onMouseLeave: hideTip };
+            if (compare) {
+                const info = compare.byKey.get(row.key);
+                return info ? compareShapes(info, scale, centre, handlers) : null;
+            }
             const span = barSpan(row);
             if (!span) return null;
-            const centre = (first + offset) * ROW_H + ROW_H / 2;
             const x1 = scale.x(span.start);
             const x2 = scale.x(span.finish);
-            const handlers = { onMouseMove: (event: React.MouseEvent) => showTip(row, event), onMouseLeave: hideTip };
             if (row.kind === "milestone") {
                 const points = `${x1},${centre - HALF_DIAMOND} ${x1 + HALF_DIAMOND},${centre} ${x1},${centre + HALF_DIAMOND} ${x1 - HALF_DIAMOND},${centre}`;
                 return <polygon key={row.key} points={points} fill={palette.purple} {...handlers} />;
@@ -310,9 +418,22 @@ export const Gantt: React.FC<GanttProps> = ({
             }
             return <rect key={row.key} x={x1} y={centre - TASK_H / 2} width={width} height={TASK_H} rx={3} fill={palette.teal} {...handlers} />;
         });
-    }, [slice, first, scale]);
+    }, [slice, first, scale, compare]);
 
-    const tipLines: [string, string][] = tip ? [
+    const tipInfo = tip && compare ? compare.byKey.get(tip.row.key) : undefined;
+    const tipLines: [string, string][] = tip && compare ? (tipInfo ? [
+        [getString("CmpColStatus"), compare.statusLabel(tipInfo.status)],
+        [getString("ColWbs"), tip.row.wbs || dash],
+        [getString("CmpXStartBase"), formatDay(tipInfo.base?.start ?? null, dash)],
+        [getString("CmpXFinishBase"), formatDay(tipInfo.base?.finish ?? null, dash)],
+        [getString("CmpXEffortBase"), formatNumber(locale, tipInfo.base?.effort ?? null, 2, dash)],
+        [getString("CmpXStartTarget"), formatDay(tipInfo.target?.start ?? null, dash)],
+        [getString("CmpXFinishTarget"), formatDay(tipInfo.target?.finish ?? null, dash)],
+        [getString("CmpXEffortTarget"), formatNumber(locale, tipInfo.target?.effort ?? null, 2, dash)],
+        [getString("CmpXDeltaStart"), signed(locale, tipInfo.startDays, 0, dash)],
+        [getString("CmpXDeltaFinish"), signed(locale, tipInfo.finishDays, 0, dash)],
+        [getString("CmpXDeltaEffort"), signed(locale, tipInfo.effortDelta, 2, dash)],
+    ] : []) : tip ? [
         [getString("ColWbs"), tip.row.wbs || dash],
         [getString("ColStart"), formatDay(tip.row.start, dash)],
         [getString("ColFinish"), formatDay(tip.row.finish, dash)],
@@ -357,8 +478,18 @@ export const Gantt: React.FC<GanttProps> = ({
                                 <div className={styles.headLeft} style={{ width: leftW }}>
                                     <span className={styles.cell} style={{ width: WBS_W }}>{getString("ColWbs")}</span>
                                     <span className={styles.taskCell}>{getString("ColTask")}</span>
-                                    <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColStart")}</span>
-                                    <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColFinish")}</span>
+                                    {compare ? (
+                                        <>
+                                            <span className={styles.cell} style={{ width: DATE_W }}>{getString("CmpColFinishBase")}</span>
+                                            <span className={styles.cell} style={{ width: DATE_W }}>{compare.targetHeader}</span>
+                                            <span className={styles.cell} style={{ width: DELTA_W, textAlign: "right" }}>{getString("CmpColDelta")}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColStart")}</span>
+                                            <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColFinish")}</span>
+                                        </>
+                                    )}
                                 </div>
                                 <svg width={scale.width} height={HEADER_H} style={{ display: "block", flex: "none" }} aria-hidden="true">
                                     <rect width={scale.width} height={HEADER_H} fill={palette.headerBg} />

@@ -41,6 +41,12 @@ export interface PlanTask {
     displaySequence: number | null;
     /** Milestone in the current plan. Migrated baselines do not flag their milestones, so this one counts too. */
     isMilestone: boolean;
+    /** Scheduled start and finish (day keys), effort in hours and summary flag of the current task. */
+    start: string | null;
+    finish: string | null;
+    effort: number | null;
+    duration: number | null;
+    isSummary: boolean;
 }
 
 export type RowKind = "summary" | "task" | "milestone";
@@ -48,6 +54,8 @@ export type RowKind = "summary" | "task" | "milestone";
 export interface BaselineRow {
     key: string;
     parentKey: string | null;
+    /** Id of the current task the row stands for. Empty for the group and for rows without a task. */
+    taskId: string;
     level: number;
     /** WBS computed on the current hierarchy. Empty for tasks that are no longer in the plan. */
     wbs: string;
@@ -296,6 +304,7 @@ function flatten(
         rows.push({
             key: node.key,
             parentKey,
+            taskId: node.group ? "" : node.taskId,
             level,
             wbs: node.group ? "" : wbs.get(node.taskId) ?? "",
             baselineWbs: node.record?.wbs ?? "",
@@ -395,7 +404,7 @@ function matches(row: BaselineRow, needle: string): boolean {
 }
 
 /** Rows to show with the hierarchy: without a search, those whose ancestors are all expanded; with it, the matches and their parents. */
-export function visibleRows(rows: BaselineRow[], collapsed: Set<string>, query: string): BaselineRow[] {
+export function visibleRows<T extends BaselineRow>(rows: T[], collapsed: Set<string>, query: string): T[] {
     const needle = query.trim().toLowerCase();
     if (needle === "") {
         const shown = new Set<string>();
@@ -408,7 +417,7 @@ export function visibleRows(rows: BaselineRow[], collapsed: Set<string>, query: 
     const keep = new Set<string>();
     for (const row of rows) {
         if (!matches(row, needle)) continue;
-        let current: BaselineRow | undefined = row;
+        let current: T | undefined = row;
         while (current && !keep.has(current.key)) {
             keep.add(current.key);
             current = current.parentKey === null ? undefined : byKey.get(current.parentKey);
@@ -546,8 +555,13 @@ export function ganttRange(rows: BaselineRow[]): { min: string; max: string } | 
 
 /** Dates the bar of a row covers. A row with only one date uses it for both ends. Null when it has none. */
 export function barSpan(row: BaselineRow): { start: string; finish: string } | null {
-    const start = row.start ?? row.finish;
-    const finish = row.finish ?? row.start;
+    return spanOf(row.start, row.finish);
+}
+
+/** Dates of a bar from a start and a finish. A single date is used for both ends. Null when there is none. */
+export function spanOf(first: string | null, last: string | null): { start: string; finish: string } | null {
+    const start = first ?? last;
+    const finish = last ?? first;
     if (start === null || finish === null) return null;
     return { start, finish: finish < start ? start : finish };
 }
@@ -556,4 +570,256 @@ export function barSpan(row: BaselineRow): { start: string; finish: string } | n
 export function calendarDays(start: string | null, finish: string | null): number | null {
     if (start === null || finish === null) return null;
     return Math.max(0, dayNumber(finish) - dayNumber(start) + 1);
+}
+
+export type CompareStatus = "new" | "removed" | "early" | "same" | "slight" | "late";
+export type CompareFilter = "all" | "changed" | "late";
+
+/** A finish more than this many working days later than the baseline is a delay; up to it, a slight delay. */
+export const LATE_DAYS = 10;
+
+/** Dates and effort of one task on one side of the comparison. */
+export interface CompareSide {
+    start: string | null;
+    finish: string | null;
+    effort: number | null;
+}
+
+/** A task of the target of the comparison (the current plan or another baseline). */
+export interface CompareTarget extends CompareSide {
+    key: string;
+    taskId: string;
+    name: string;
+    kind: RowKind;
+}
+
+/** Row of the comparison. Its start and finish cover both sides, so the Gantt range and the search work as in a baseline. */
+export interface ComparisonRow extends BaselineRow {
+    status: CompareStatus;
+    base: CompareSide | null;
+    target: CompareSide | null;
+    /** Working days from the baseline date to the target date. Positive is later. Null when a side or a date is missing. */
+    startDays: number | null;
+    finishDays: number | null;
+    /** Target effort minus baseline effort, in hours. */
+    effortDelta: number | null;
+}
+
+export interface CompareTotals {
+    late: number;
+    slight: number;
+    early: number;
+    same: number;
+    added: number;
+    removed: number;
+    baseFinish: string | null;
+    targetFinish: string | null;
+    endWorkingDays: number | null;
+    endCalendarDays: number | null;
+}
+
+export interface Comparison {
+    rows: ComparisonRow[];
+    totals: CompareTotals;
+}
+
+function isWorkingDay(key: string): boolean {
+    const weekday = ((dayNumber(key) + 4) % 7 + 7) % 7;
+    return weekday !== 0 && weekday !== 6;
+}
+
+/** Working days (Monday to Friday) after `from` up to `to`, with sign: positive when `to` is later. Null when a date is missing. */
+export function workingDelta(from: string | null, to: string | null): number | null {
+    if (from === null || to === null) return null;
+    if (from === to) return 0;
+    const forward = from < to;
+    const first = forward ? from : to;
+    const second = forward ? to : from;
+    const days = workingDays(first, second) - (isWorkingDay(first) ? 1 : 0);
+    return forward ? days : -days;
+}
+
+/** Status of a task found on both sides, from the deviation of its finish. A missing deviation counts as unchanged. */
+export function deviationStatus(finishDays: number | null): CompareStatus {
+    if (finishDays === null || finishDays === 0) return "same";
+    if (finishDays < 0) return "early";
+    return finishDays > LATE_DAYS ? "late" : "slight";
+}
+
+/** Tasks of the current plan as the target of a comparison. A summary uses its own dates and effort. */
+export function planTargets(plan: PlanTask[]): CompareTarget[] {
+    return plan.map((task) => ({
+        key: `t:${task.id}`,
+        taskId: task.id,
+        name: task.name,
+        start: task.start,
+        finish: task.finish,
+        effort: task.effort,
+        kind: task.isSummary ? "summary" : task.isMilestone ? "milestone" : "task",
+    }));
+}
+
+/** Rows of another baseline (its synthesized summaries included) as the target of a comparison. */
+export function viewTargets(view: BaselineView): CompareTarget[] {
+    return view.rows.filter((row) => !row.group).map((row) => ({
+        key: row.key, taskId: row.taskId, name: row.name, start: row.start, finish: row.finish, effort: row.effort, kind: row.kind,
+    }));
+}
+
+interface Entry {
+    key: string;
+    taskId: string;
+    base: BaselineRow | null;
+    target: CompareTarget | null;
+    children: Entry[];
+}
+
+function side(source: CompareSide | null): CompareSide | null {
+    return source === null ? null : { start: source.start, finish: source.finish, effort: source.effort };
+}
+
+function comparisonRow(entry: Entry, parentKey: string | null, level: number, wbs: string): ComparisonRow {
+    const { base, target } = entry;
+    const baseSide = side(base);
+    const targetSide = side(target);
+    const startDays = base && target ? workingDelta(base.start, target.start) : null;
+    const finishDays = base && target ? workingDelta(base.finish, target.finish) : null;
+    const effortDelta = base && target && base.effort !== null && target.effort !== null
+        ? Math.round((target.effort - base.effort) * 100) / 100
+        : null;
+    const kind = target?.kind ?? base?.kind ?? "task";
+    return {
+        key: entry.key,
+        parentKey,
+        taskId: entry.taskId,
+        level,
+        wbs,
+        baselineWbs: base?.baselineWbs ?? "",
+        name: base?.name ?? target?.name ?? "",
+        start: earliest([base?.start ?? null, target?.start ?? null]),
+        finish: latest([base?.finish ?? null, target?.finish ?? null]),
+        durationDays: null,
+        effort: target?.effort ?? base?.effort ?? null,
+        cost: null,
+        kind,
+        synthesized: false,
+        counts: kind !== "summary",
+        hasChildren: entry.children.length > 0,
+        group: false,
+        status: !base ? "new" : !target ? "removed" : deviationStatus(finishDays),
+        base: baseSide,
+        target: targetSide,
+        startDays,
+        finishDays,
+        effortDelta,
+    };
+}
+
+/**
+ * Compares a baseline (`base`) with a target, task by task. They are paired by the current task they point to. A task only in the
+ * target is New; one only in the base is Removed; the others take their status from the working days between the two finishes.
+ * The hierarchy and the order are those of the current plan. Tasks outside the plan go last, in a group named `orphanLabel`.
+ */
+export function compareRows(base: BaselineView, targets: CompareTarget[], plan: PlanTask[], orphanLabel: string): Comparison {
+    const planIds = new Set(plan.map((task) => task.id));
+    const parents = parentMap(plan);
+    const order = planOrder(plan, parents);
+    const wbs = computeWbs(plan);
+    const orderOf = (entry: Entry): number => order.get(entry.taskId) ?? NO_SEQUENCE;
+
+    const entries: Entry[] = [];
+    const byTask = new Map<string, Entry>();
+    // When a task appears twice on one side, the first row is used.
+    for (const row of base.rows) {
+        if (row.group || (row.taskId !== "" && byTask.has(row.taskId))) continue;
+        const entry: Entry = { key: row.key, taskId: row.taskId, base: row, target: null, children: [] };
+        entries.push(entry);
+        if (row.taskId !== "") byTask.set(row.taskId, entry);
+    }
+    for (const target of targets) {
+        const found = target.taskId === "" ? undefined : byTask.get(target.taskId);
+        if (found) {
+            found.target ??= target;
+            continue;
+        }
+        const key = target.taskId === "" ? `n:${target.key}` : `t:${target.taskId}`;
+        const entry: Entry = { key, taskId: target.taskId, base: null, target, children: [] };
+        entries.push(entry);
+        if (target.taskId !== "") byTask.set(target.taskId, entry);
+    }
+
+    const top: Entry[] = [];
+    const lost: Entry[] = [];
+    for (const entry of entries) {
+        if (entry.taskId === "" || !planIds.has(entry.taskId)) {
+            lost.push(entry);
+            continue;
+        }
+        const parentId = parents.get(entry.taskId) ?? null;
+        const owner = parentId === null ? undefined : byTask.get(parentId);
+        if (owner && owner !== entry) owner.children.push(entry);
+        else top.push(entry);
+    }
+    const sortEntries = (list: Entry[]): void => {
+        list.sort((a, b) => orderOf(a) - orderOf(b));
+        for (const entry of list) sortEntries(entry.children);
+    };
+    sortEntries(top);
+    lost.sort((a, b) => compareWbs(a.base?.baselineWbs ?? "", b.base?.baselineWbs ?? "")
+        || (a.base?.name ?? a.target?.name ?? "").localeCompare(b.base?.name ?? b.target?.name ?? ""));
+
+    const rows: ComparisonRow[] = [];
+    const emit = (list: Entry[], parentKey: string | null, level: number, orphans: boolean): void => {
+        for (const entry of list) {
+            rows.push(comparisonRow(entry, parentKey, level, orphans ? "" : wbs.get(entry.taskId) ?? ""));
+            emit(entry.children, entry.key, level + 1, orphans);
+        }
+    };
+    emit(top, null, 0, false);
+    if (lost.length > 0) {
+        rows.push({
+            key: "group", parentKey: null, taskId: "", level: 0, wbs: "", baselineWbs: "", name: orphanLabel, start: null, finish: null,
+            durationDays: null, effort: null, cost: null, kind: "summary", synthesized: true, counts: false, hasChildren: true, group: true,
+            status: "same", base: null, target: null, startDays: null, finishDays: null, effortDelta: null,
+        });
+        emit(lost, "group", 1, true);
+    }
+    return { rows, totals: compareTotals(rows) };
+}
+
+/** Counters of the cards. Summaries and the group are left out: only tasks and milestones count. */
+export function compareTotals(rows: ComparisonRow[]): CompareTotals {
+    const counted = rows.filter((row) => row.counts);
+    const count = (status: CompareStatus): number => counted.filter((row) => row.status === status).length;
+    const baseFinish = latest(counted.map((row) => row.base?.finish ?? null));
+    const targetFinish = latest(counted.map((row) => row.target?.finish ?? null));
+    return {
+        late: count("late"),
+        slight: count("slight"),
+        early: count("early"),
+        same: count("same"),
+        added: count("new"),
+        removed: count("removed"),
+        baseFinish,
+        targetFinish,
+        endWorkingDays: workingDelta(baseFinish, targetFinish),
+        endCalendarDays: baseFinish !== null && targetFinish !== null ? dayNumber(targetFinish) - dayNumber(baseFinish) : null,
+    };
+}
+
+/** Rows that pass the filter, with their parents so the hierarchy stays. "changed" is everything but unchanged; "late" is slight plus late. */
+export function filterComparison(rows: ComparisonRow[], filter: CompareFilter): ComparisonRow[] {
+    if (filter === "all") return rows;
+    const passes = (row: ComparisonRow): boolean => (filter === "changed" ? row.status !== "same" : row.status === "slight" || row.status === "late");
+    const byKey = new Map(rows.map((row) => [row.key, row] as const));
+    const keep = new Set<string>();
+    for (const row of rows) {
+        if (!row.counts || !passes(row)) continue;
+        let current: ComparisonRow | undefined = row;
+        while (current && !keep.has(current.key)) {
+            keep.add(current.key);
+            current = current.parentKey === null ? undefined : byKey.get(current.parentKey);
+        }
+    }
+    return rows.filter((row) => keep.has(row.key));
 }

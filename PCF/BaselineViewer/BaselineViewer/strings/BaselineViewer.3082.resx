@@ -28,7 +28,6 @@
   <data name="TabTasks" xml:space="preserve"><value>Tareas</value></data>
   <data name="TabGantt" xml:space="preserve"><value>Gantt</value></data>
   <data name="TabCompare" xml:space="preserve"><value>Comparación</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Próximamente</value></data>
   <data name="Excel" xml:space="preserve"><value>Excel</value></data>
   <data name="Exporting" xml:space="preserve"><value>Exportando…</value></data>
   <data name="ExportError" xml:space="preserve"><value>No se ha podido crear el archivo de Excel.</value></data>
@@ -87,4 +86,44 @@
   <data name="GanttLabel" xml:space="preserve"><value>Diagrama de Gantt de la línea base</value></data>
   <data name="HelpGanttTitle" xml:space="preserve"><value>Gantt</value></data>
   <data name="HelpGantt" xml:space="preserve"><value>El Gantt dibuja la línea base elegida tal como se guardó, no el plan actual. Una barra redondeada es una tarea, una barra fina oscura con pequeños triángulos en los extremos es un resumen y un rombo es un hito. La línea roja discontinua marca hoy, cuando cae dentro del gráfico. Plegar un resumen y el buscador funcionan igual que en la pestaña Tareas y se comparten con ella: lo que pliegas o buscas allí es lo que ves aquí. Con los botones Mes, Trimestre y Año cambias la escala, y con Ir a hoy centras el gráfico en la fecha de hoy. Pasa el ratón por una barra para ver sus fechas, duración, esfuerzo y coste.</value></data>
+  <data name="CmpAgainst" xml:space="preserve"><value>frente a</value></data>
+  <data name="CmpCurrentPlan" xml:space="preserve"><value>Plan actual</value></data>
+  <data name="CmpShortCurrent" xml:space="preserve"><value>actual</value></data>
+  <data name="CmpCardEnd" xml:space="preserve"><value>Fin del proyecto</value></data>
+  <data name="CmpDaysUnit" xml:space="preserve"><value>días laborables</value></data>
+  <data name="CmpEndHint" xml:space="preserve"><value>LB {0} → {1} {2}</value></data>
+  <data name="CmpEndCalendar" xml:space="preserve"><value>{0} días naturales</value></data>
+  <data name="CmpCardLate" xml:space="preserve"><value>Retrasadas (&gt; 10 días)</value></data>
+  <data name="CmpCardSlight" xml:space="preserve"><value>Retraso leve (1–10 días)</value></data>
+  <data name="CmpCardEarly" xml:space="preserve"><value>Adelantadas</value></data>
+  <data name="CmpCardSame" xml:space="preserve"><value>Sin cambios</value></data>
+  <data name="CmpCardAddedRemoved" xml:space="preserve"><value>Nuevas / eliminadas</value></data>
+  <data name="CmpFilterLabel" xml:space="preserve"><value>Filtrar por estado</value></data>
+  <data name="CmpFilterAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="CmpFilterChanged" xml:space="preserve"><value>Solo cambiadas</value></data>
+  <data name="CmpFilterLate" xml:space="preserve"><value>Retrasadas</value></data>
+  <data name="CmpStatus_new" xml:space="preserve"><value>Nueva</value></data>
+  <data name="CmpStatus_removed" xml:space="preserve"><value>Eliminada</value></data>
+  <data name="CmpStatus_early" xml:space="preserve"><value>Adelantada</value></data>
+  <data name="CmpStatus_same" xml:space="preserve"><value>Sin cambios</value></data>
+  <data name="CmpStatus_slight" xml:space="preserve"><value>Retraso leve</value></data>
+  <data name="CmpStatus_late" xml:space="preserve"><value>Retraso</value></data>
+  <data name="CmpColFinishBase" xml:space="preserve"><value>Fin LB</value></data>
+  <data name="CmpColFinishCurrent" xml:space="preserve"><value>Fin actual</value></data>
+  <data name="CmpColFinishTarget" xml:space="preserve"><value>Fin destino</value></data>
+  <data name="CmpColDelta" xml:space="preserve"><value>Δ fin (d)</value></data>
+  <data name="CmpColStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="CmpXStartBase" xml:space="preserve"><value>Inicio LB</value></data>
+  <data name="CmpXFinishBase" xml:space="preserve"><value>Fin LB</value></data>
+  <data name="CmpXStartTarget" xml:space="preserve"><value>Inicio destino</value></data>
+  <data name="CmpXFinishTarget" xml:space="preserve"><value>Fin destino</value></data>
+  <data name="CmpXDeltaStart" xml:space="preserve"><value>Δ inicio (días lab.)</value></data>
+  <data name="CmpXDeltaFinish" xml:space="preserve"><value>Δ fin (días lab.)</value></data>
+  <data name="CmpXEffortBase" xml:space="preserve"><value>Esfuerzo LB (h)</value></data>
+  <data name="CmpXEffortTarget" xml:space="preserve"><value>Esfuerzo destino (h)</value></data>
+  <data name="CmpXDeltaEffort" xml:space="preserve"><value>Δ esfuerzo (h)</value></data>
+  <data name="CmpExcelSheet" xml:space="preserve"><value>Comparación</value></data>
+  <data name="CmpLegendHint" xml:space="preserve"><value>Barra fina gris: la línea base. Barra superior: {0}, coloreada según su estado. Una barra gris discontinua es una tarea que ya no está.</value></data>
+  <data name="HelpCompareTitle" xml:space="preserve"><value>Comparación</value></data>
+  <data name="HelpCompare" xml:space="preserve"><value>La pestaña Comparación enfrenta, tarea a tarea, la línea base elegida con el plan actual o, si lo eliges en la lista «frente a», con otra línea base del proyecto. Cada tarea se empareja con su equivalente y la diferencia de inicio y de fin se cuenta en días laborables (de lunes a viernes), positiva cuando el destino es posterior. El Gantt dibuja la línea base como una barra fina gris y, encima, el destino coloreado según su estado: verde si termina antes (adelantada), gris si no ha cambiado, ámbar si termina entre 1 y 10 días laborables después (retraso leve) y rojo si termina más de 10 días después (retraso). Una tarea que solo está en el destino es Nueva (azul) y una que solo está en la línea base es Eliminada (texto azul y barra gris discontinua). Las tarjetas de arriba cuentan solo tareas e hitos, nunca resúmenes, aunque los resúmenes sí muestran su propia desviación en la tabla. La tarjeta de fin del proyecto compara el fin más tardío de cada lado. Los botones filtran las filas, y el plegado y el buscador se comparten con las otras pestañas. El archivo de Excel contiene las filas que pasan el filtro y el buscador, con la diferencia de esfuerzo en horas.</value></data>
 </root>

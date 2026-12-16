@@ -16,6 +16,7 @@
   "dependencies": {
     "@fluentui/react-components": "9.46.2",
     "@griffel/react": "1.5.22",
+    "exceljs": "^4.4.0",
     "react": "16.14.0",
     "react-dom": "16.14.0"
   },

@@ -202,4 +202,24 @@
   <data name="CostOrigin" xml:space="preserve"><value>Actual cost source: MPP opening balance {0} · Project Operations {1}</value></data>
   <data name="CostOutside" xml:space="preserve"><value>Outside baseline {0}</value></data>
   <data name="HelpOutsideBaseline" xml:space="preserve"><value>Actual cost of tasks that are not in the current baseline. It is included in the total AC.</value></data>
+  <data name="ExportCosts" xml:space="preserve"><value>Export costs</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exporting…</value></data>
+  <data name="ExportExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="ExportCsvTasks" xml:space="preserve"><value>CSV – tasks</value></data>
+  <data name="ExportCsvMonthly" xml:space="preserve"><value>CSV – monthly baseline</value></data>
+  <data name="ExportJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="ExportError" xml:space="preserve"><value>The costs could not be exported.</value></data>
+  <data name="ExportMonthlyError" xml:space="preserve"><value>The monthly baseline could not be loaded, so it is empty in the file: {0}</value></data>
+  <data name="ExpColWbs" xml:space="preserve"><value>WBS</value></data>
+  <data name="ExpColPending" xml:space="preserve"><value>Pending (BAC − EV)</value></data>
+  <data name="ExpColPercent" xml:space="preserve"><value>% progress</value></data>
+  <data name="ExpColMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="ExpColExpense" xml:space="preserve"><value>Expense</value></data>
+  <data name="ExpColFixed" xml:space="preserve"><value>Fixed cost</value></data>
+  <data name="ExpColResidual" xml:space="preserve"><value>Residual cost</value></data>
+  <data name="ExpEac" xml:space="preserve"><value>EAC</value></data>
+  <data name="ExpValue" xml:space="preserve"><value>Value</value></data>
+  <data name="ExpSheetSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="ExpSheetTasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="ExpSheetMonthly" xml:space="preserve"><value>Monthly baseline</value></data>
 </root>

@@ -351,6 +351,68 @@ export async function loadLines(webAPI: ComponentFramework.WebApi, snapshotId: s
     });
 }
 
+export interface MonthlyBaselineRow {
+    wbs: string;
+    task: string;
+    /** yyyy-MM */
+    month: string;
+    labor: number | null;
+    material: number | null;
+    expense: number | null;
+    fixedCost: number;
+    residualCost: number;
+    total: number | null;
+    hours: number | null;
+}
+
+const MONTHLY_SELECT = [
+    "axz_periodstart", "axz_laborcost", "axz_materialcost", "axz_expensecost", "axz_fixedcost", "axz_residualcost", "axz_totalcost", "axz_effort",
+    "_axz_projecttaskbaselineid_value",
+].join(",");
+
+/** Baseline a saved snapshot was calculated against. Null when the snapshot has none. */
+export async function loadSnapshotBaselineId(webAPI: ComponentFramework.WebApi, snapshotId: string): Promise<string | null> {
+    const row = record(await webAPI.retrieveRecord("axz_evmsnapshot", snapshotId, "?$select=_axz_projectbaselineid_value"));
+    return guid(row._axz_projectbaselineid_value) || null;
+}
+
+/**
+ * Monthly baseline cost per task (axz_projecttaskbaselineperiod) of one baseline, loaded on demand when the user exports.
+ * Two paged queries: the periods (the task name comes from the lookup's formatted value) and the WBS of the baseline tasks.
+ * Rejects when a query fails, so the caller can report it.
+ */
+export async function loadMonthlyBaseline(
+    webAPI: ComponentFramework.WebApi, projectId: string, baselineId: string,
+): Promise<MonthlyBaselineRow[]> {
+    const [periods, taskBaselines] = await Promise.all([
+        allRecords(
+            webAPI,
+            "axz_projecttaskbaselineperiod",
+            `?$select=${MONTHLY_SELECT}&$filter=_axz_projectid_value eq ${projectId} and _axz_projectbaselineid_value eq ${baselineId}`,
+        ),
+        allRecords(webAPI, "axz_projecttaskbaseline", `?$select=axz_wbs&$filter=_axz_projectbaselineid_value eq ${baselineId}`),
+    ]);
+    const wbsByTask = new Map<string, string>();
+    for (const row of taskBaselines) wbsByTask.set(guid(row.axz_projecttaskbaselineid), text(row.axz_wbs));
+    return periods.flatMap((row) => {
+        const month = monthKey(row.axz_periodstart);
+        if (!month) return [];
+        const taskId = guid(row._axz_projecttaskbaselineid_value);
+        return [{
+            wbs: wbsByTask.get(taskId) ?? "",
+            task: formatted(row, "axz_projecttaskbaselineid"),
+            month,
+            labor: num(row.axz_laborcost),
+            material: num(row.axz_materialcost),
+            expense: num(row.axz_expensecost),
+            fixedCost: num(row.axz_fixedcost) ?? 0,
+            residualCost: num(row.axz_residualcost) ?? 0,
+            total: num(row.axz_totalcost),
+            hours: num(row.axz_effort),
+        }];
+    });
+}
+
 function pick(body: Record<string, unknown>, name: string): unknown {
     if (name in body) return body[name];
     const key = Object.keys(body).find((item) => item.toLowerCase() === name.toLowerCase());

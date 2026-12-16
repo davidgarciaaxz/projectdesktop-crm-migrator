@@ -202,4 +202,24 @@
   <data name="CostOrigin" xml:space="preserve"><value>Origen del coste real: saldo inicial MPP {0} · Project Operations {1}</value></data>
   <data name="CostOutside" xml:space="preserve"><value>Fuera de línea base {0}</value></data>
   <data name="HelpOutsideBaseline" xml:space="preserve"><value>Coste real de tareas que no están en la línea base vigente. Está incluido en el AC total.</value></data>
+  <data name="ExportCosts" xml:space="preserve"><value>Exportar costes</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exportando…</value></data>
+  <data name="ExportExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="ExportCsvTasks" xml:space="preserve"><value>CSV – tareas</value></data>
+  <data name="ExportCsvMonthly" xml:space="preserve"><value>CSV – línea base mensual</value></data>
+  <data name="ExportJson" xml:space="preserve"><value>JSON</value></data>
+  <data name="ExportError" xml:space="preserve"><value>No se han podido exportar los costes.</value></data>
+  <data name="ExportMonthlyError" xml:space="preserve"><value>No se ha podido cargar la línea base mensual, por lo que queda vacía en el fichero: {0}</value></data>
+  <data name="ExpColWbs" xml:space="preserve"><value>EDT</value></data>
+  <data name="ExpColPending" xml:space="preserve"><value>Pendiente (BAC − EV)</value></data>
+  <data name="ExpColPercent" xml:space="preserve"><value>% avance</value></data>
+  <data name="ExpColMonth" xml:space="preserve"><value>Mes</value></data>
+  <data name="ExpColExpense" xml:space="preserve"><value>Gasto</value></data>
+  <data name="ExpColFixed" xml:space="preserve"><value>Coste fijo</value></data>
+  <data name="ExpColResidual" xml:space="preserve"><value>Residual</value></data>
+  <data name="ExpEac" xml:space="preserve"><value>EAC</value></data>
+  <data name="ExpValue" xml:space="preserve"><value>Valor</value></data>
+  <data name="ExpSheetSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="ExpSheetTasks" xml:space="preserve"><value>Tareas</value></data>
+  <data name="ExpSheetMonthly" xml:space="preserve"><value>Línea base mensual</value></data>
 </root>

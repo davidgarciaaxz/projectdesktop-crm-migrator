@@ -17,6 +17,7 @@ import {
     makeStyles,
 } from "@fluentui/react-components";
 import { calculateEvm, loadDashboard, loadLines, openSnapshot, openSnapshotList } from "../api";
+import { CostExportFormat, exportCosts } from "../costExport";
 import { DEFAULT_CURRENCY, DashboardBundle, LiveResult } from "../models";
 import {
     EvmHeader,
@@ -101,6 +102,33 @@ const useStyles = makeStyles({
     },
     baseline: { margin: 0, color: palette.text, fontSize: "13px" },
     actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
+    exportWrap: { position: "relative", display: "inline-block" },
+    exportMenu: {
+        position: "absolute",
+        top: "100%",
+        right: 0,
+        zIndex: 10,
+        marginTop: "4px",
+        minWidth: "200px",
+        display: "flex",
+        flexDirection: "column",
+        padding: "4px",
+        backgroundColor: palette.card,
+        border: `1px solid ${palette.border}`,
+        borderRadius: "6px",
+        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+    },
+    exportItem: {
+        textAlign: "left",
+        padding: "6px 10px",
+        border: "none",
+        borderRadius: "4px",
+        backgroundColor: "transparent",
+        color: palette.text,
+        font: "inherit",
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.headerBg },
+    },
     section: { marginTop: "14px" },
     labelRow: { display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center", marginBottom: "8px" },
     label: { margin: 0, color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
@@ -165,6 +193,15 @@ const ZOOM_OPTIONS: { value: ZoomMode; label: string; months: number }[] = [
 
 const ZOOM_MIN_SPAN_MONTHS = 24;
 
+const EXPORT_MESSAGE_MS = 6000;
+
+const EXPORT_OPTIONS: { format: CostExportFormat; label: string }[] = [
+    { format: "xlsx", label: "ExportExcel" },
+    { format: "csv-tasks", label: "ExportCsvTasks" },
+    { format: "csv-monthly", label: "ExportCsvMonthly" },
+    { format: "json", label: "ExportJson" },
+];
+
 function monthNumber(value: string | null | undefined): number | null {
     const match = /^(\d{4})-(\d{2})/.exec(value ?? "");
     return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null;
@@ -226,6 +263,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [saveOpen, setSaveOpen] = React.useState(false);
     const [helpOpen, setHelpOpen] = React.useState(false);
     const [month, setMonth] = React.useState(currentMonth());
+    const [exportBusy, setExportBusy] = React.useState(false);
+    const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
+    const [exportMessage, setExportMessage] = React.useState<string | null>(null);
+    const exportTimer = React.useRef<number | undefined>(undefined);
     const pendingMonth = React.useRef<string | null>(null);
     const rootRef = React.useRef<HTMLDivElement>(null);
     const linesRef = React.useRef(lines);
@@ -356,6 +397,39 @@ export const Dashboard: React.FC<DashboardProps> = ({
         if (!opened) setBanner({ intent: "error", text: getString("PopupBlocked") });
     };
 
+    React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
+
+    const showExportMessage = (value: string): void => {
+        window.clearTimeout(exportTimer.current);
+        setExportMessage(value);
+        exportTimer.current = window.setTimeout(() => setExportMessage(null), EXPORT_MESSAGE_MS);
+    };
+
+    const exportCostFile = async (format: CostExportFormat): Promise<void> => {
+        setExportMenuOpen(false);
+        if (!header) return;
+        setExportBusy(true);
+        try {
+            const result = await exportCosts({
+                webAPI,
+                projectId,
+                projectName: bundle?.projectName ?? "",
+                header,
+                tasks: tasks ?? [],
+                snapshotId: mode === "live" && live ? null : selectedId,
+                currentBaselineId: bundle?.baselineId ?? null,
+                format,
+                getString,
+            });
+            if (result.monthlyError !== null) showExportMessage(fill(getString("ExportMonthlyError"), result.monthlyError));
+        } catch (reason: unknown) {
+            console.warn(`EvmDashboard: cost export failed: ${reason instanceof Error ? reason.message : String(reason)}`);
+            showExportMessage(getString("ExportError"));
+        } finally {
+            setExportBusy(false);
+        }
+    };
+
     const taskPercent = React.useCallback((value: number | null) => {
         if (value === null) return dash;
         const formattedValue = percent(value);
@@ -446,6 +520,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <Button appearance="secondary" disabled={loading || !header || busy !== null} onClick={printReport}>
                         {getString("PrintReport")}
                     </Button>
+                    <div
+                        className={styles.exportWrap}
+                        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExportMenuOpen(false); }}
+                    >
+                        <Button
+                            appearance="secondary"
+                            disabled={loading || !header || linesLoading || exportBusy || busy !== null}
+                            aria-haspopup="menu"
+                            aria-expanded={exportMenuOpen}
+                            onClick={() => setExportMenuOpen((value) => !value)}
+                        >
+                            {exportBusy ? getString("Exporting") : getString("ExportCosts")}
+                        </Button>
+                        {exportMenuOpen ? (
+                            <div className={styles.exportMenu} role="menu">
+                                {EXPORT_OPTIONS.map((option) => (
+                                    <button
+                                        key={option.format}
+                                        type="button"
+                                        role="menuitem"
+                                        className={styles.exportItem}
+                                        onClick={() => { void exportCostFile(option.format); }}
+                                    >
+                                        {getString(option.label)}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null}
+                    </div>
                     <Button data-noprint appearance="secondary" onClick={() => setHelpOpen(true)}>
                         {getString("HowCalculated")}
                     </Button>
@@ -456,6 +559,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
             {!loading && !blocked && !projectId ? <MessageBar intent="info"><MessageBarBody>{getString("NoProject")}</MessageBarBody></MessageBar> : null}
             {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
+            {exportMessage ? <div data-noprint><MessageBar intent="error"><MessageBarBody>{exportMessage}</MessageBarBody></MessageBar></div> : null}
             {banner ? <div data-noprint><MessageBar intent={banner.intent}><MessageBarBody>{banner.text}</MessageBarBody></MessageBar></div> : null}
             {header?.warnings.length ? <MessageBar intent="warning"><MessageBarBody>{header.warnings.join(" ")}</MessageBarBody></MessageBar> : null}
 

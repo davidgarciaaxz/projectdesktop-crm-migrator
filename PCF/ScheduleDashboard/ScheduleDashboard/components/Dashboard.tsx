@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Theme, makeStyles } from "@fluentui/react-components";
-import { OverdueCounts, ScheduleBundle, loadOverdueCounts, loadSchedule } from "../api";
+import { EvmDelta, OverdueCounts, ScheduleBundle, loadEvmDeltas, loadOverdueCounts, loadSchedule } from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import {
     ContractualItem,
@@ -149,6 +149,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [popupBlocked, setPopupBlocked] = React.useState(false);
     const [rules, setRules] = React.useState<ThresholdRules>({});
     const [counts, setCounts] = React.useState<Map<string, OverdueCounts> | null>(null);
+    const [deltas, setDeltas] = React.useState<Map<string, EvmDelta> | null>(null);
     const [loadingCounts, setLoadingCounts] = React.useState(false);
     const countsRun = React.useRef(0);
     const reportRef = React.useRef<HTMLDivElement>(null);
@@ -161,9 +162,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const run = ++countsRun.current;
         setLoadingCounts(true);
         const load = async (): Promise<void> => {
-            const result = await loadOverdueCounts(webApiRef.current, todayKey());
+            const [result, loadedDeltas] = await Promise.all([loadOverdueCounts(webApiRef.current, todayKey()), loadEvmDeltas(webApiRef.current)]);
             if (run !== countsRun.current) return;
             setCounts(result);
+            setDeltas(loadedDeltas);
             setLoadingCounts(false);
         };
         void load();
@@ -461,6 +463,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <PortfolioView
                             projects={projects}
                             counts={counts}
+                            deltas={deltas}
                             rules={rules}
                             locale={locale}
                             getString={getString}

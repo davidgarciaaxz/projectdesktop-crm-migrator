@@ -199,6 +199,65 @@ export async function loadOverdueCounts(webAPI: ComponentFramework.WebApi, today
     }
 }
 
+export interface EvmSnapshot {
+    projectId: string;
+    /** Day key (YYYY-MM-DD) of the snapshot month. */
+    periodStart: string;
+    cpi: number | null;
+    spi: number | null;
+}
+
+export interface EvmDelta {
+    cpi: number | null;
+    spi: number | null;
+    /** Day key of the previous snapshot, for the tooltip. Null when the project has fewer than two snapshots. */
+    previousMonth: string | null;
+}
+
+function difference(latest: number | null, previous: number | null): number | null {
+    return latest === null || previous === null ? null : latest - previous;
+}
+
+/** Pure: CPI/SPI change between the two most recent snapshots of each project. Projects with a single snapshot get null deltas. */
+export function computeEvmDeltas(snapshots: EvmSnapshot[]): Map<string, EvmDelta> {
+    const byProject = new Map<string, EvmSnapshot[]>();
+    for (const snapshot of snapshots) {
+        const list = byProject.get(snapshot.projectId);
+        if (list) list.push(snapshot);
+        else byProject.set(snapshot.projectId, [snapshot]);
+    }
+    const deltas = new Map<string, EvmDelta>();
+    for (const [projectId, list] of byProject) {
+        list.sort((a, b) => b.periodStart.localeCompare(a.periodStart));
+        const [latest, previous] = list;
+        deltas.set(projectId, previous
+            ? { cpi: difference(latest.cpi, previous.cpi), spi: difference(latest.spi, previous.spi), previousMonth: previous.periodStart }
+            : { cpi: null, spi: null, previousMonth: null });
+    }
+    return deltas;
+}
+
+/** CPI/SPI change versus the previous monthly EVM snapshot, per project id. Null when the query fails (the columns then show a dash). */
+export async function loadEvmDeltas(webAPI: ComponentFramework.WebApi): Promise<Map<string, EvmDelta> | null> {
+    try {
+        const rows = await allRecords(
+            webAPI,
+            "axz_evmsnapshot",
+            "?$select=_axz_projectid_value,axz_periodstart,axz_cpi,axz_spi&$filter=statecode eq 0&$orderby=axz_periodstart desc",
+        );
+        const snapshots: EvmSnapshot[] = [];
+        for (const row of rows) {
+            const projectId = guid(row._axz_projectid_value);
+            const periodStart = dayKey(row.axz_periodstart);
+            if (projectId !== "" && periodStart !== null) snapshots.push({ projectId, periodStart, cpi: num(row.axz_cpi), spi: num(row.axz_spi) });
+        }
+        return computeEvmDeltas(snapshots);
+    } catch (error) {
+        console.warn(`ScheduleDashboard: EVM snapshots query failed: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
 export async function loadSchedule(webAPI: ComponentFramework.WebApi, projectId: string): Promise<ScheduleBundle> {
     const [tasks, baseline, assignees, lastCutoffDate] = await Promise.all([
         tasksOf(webAPI, projectId), currentBaseline(webAPI, projectId), assigneesOf(webAPI, projectId), lastCutoffOf(webAPI, projectId),

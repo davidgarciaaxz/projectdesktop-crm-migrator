@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
-import { OverdueCounts } from "../api";
+import { EvmDelta, OverdueCounts } from "../api";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
@@ -11,7 +11,7 @@ import { palette, toneColor } from "./palette";
 import { ProjectItem } from "./ProjectList";
 
 type Metric = "spi" | "cpi";
-type SortColumn = "name" | "finish" | "cutoff" | "cpi" | "spi" | "tasks" | "milestones";
+type SortColumn = "name" | "finish" | "cutoff" | "cpi" | "deltaCpi" | "spi" | "deltaSpi" | "tasks" | "milestones";
 type SortValue = number | string | null;
 
 interface RangeFilter {
@@ -28,12 +28,15 @@ interface PortfolioRow {
     project: ProjectItem;
     tasks: number | null;
     milestones: number | null;
+    delta: EvmDelta | null;
 }
 
 interface PortfolioViewProps {
     projects: ProjectItem[];
     /** Overdue counters per project id. Null while loading or when they could not be read. */
     counts: Map<string, OverdueCounts> | null;
+    /** CPI/SPI change versus the previous EVM snapshot per project id. Null while loading or when the query failed. */
+    deltas: Map<string, EvmDelta> | null;
     rules: ThresholdRules;
     locale: string;
     getString: (key: string) => string;
@@ -44,7 +47,13 @@ const METRICS: Metric[] = ["spi", "cpi"];
 const TONES: Rag[] = ["green", "amber", "red", "neutral"];
 const TONE_KEYS: Record<Rag, string> = { green: "RangeGreen", amber: "RangeAmber", red: "RangeRed", neutral: "RangeNone" };
 const FILE_KIND = "Schedule";
-const NUMERIC_COLUMNS: SortColumn[] = ["cpi", "spi", "tasks", "milestones"];
+const NUMERIC_COLUMNS: SortColumn[] = ["cpi", "deltaCpi", "spi", "deltaSpi", "tasks", "milestones"];
+const DELTA_THRESHOLD = 0.005;
+const DELTA_UP = { symbol: "▲", color: "#107C10" };
+const DELTA_DOWN = { symbol: "▼", color: "#C50F1F" };
+const DELTA_FLAT = { symbol: "=", color: "#605E5C" };
+const DELTA_EXPORT_FORMAT = "+0.00;-0.00;0.00";
+const DELTA_EXPORT_COLUMNS = [4, 6];
 
 const useStyles = makeStyles({
     section: { marginTop: "14px" },
@@ -111,10 +120,22 @@ function sortValue(row: PortfolioRow, column: SortColumn): SortValue {
         case "finish": return row.project.finish;
         case "cutoff": return row.project.lastCutoff;
         case "cpi": return row.project.lastCpi;
+        case "deltaCpi": return row.delta?.cpi ?? null;
         case "spi": return row.project.lastSpi;
+        case "deltaSpi": return row.delta?.spi ?? null;
         case "tasks": return row.tasks;
         default: return row.milestones;
     }
+}
+
+function deltaStyle(value: number): { symbol: string; color: string } {
+    if (value > DELTA_THRESHOLD) return DELTA_UP;
+    return value < -DELTA_THRESHOLD ? DELTA_DOWN : DELTA_FLAT;
+}
+
+/** MM/yyyy of a YYYY-MM-DD day key. */
+function monthLabel(dayKeyValue: string): string {
+    return `${dayKeyValue.slice(5, 7)}/${dayKeyValue.slice(0, 4)}`;
 }
 
 /** Ascending order; missing values always go last whatever the direction. */
@@ -128,7 +149,7 @@ function compareRows(left: PortfolioRow, right: PortfolioRow, sort: SortState): 
     return sort.descending ? -order : order;
 }
 
-export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, rules, locale, getString, onOpenProject }) => {
+export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, deltas, rules, locale, getString, onOpenProject }) => {
     const styles = useStyles();
     const [filter, setFilter] = React.useState<RangeFilter | null>(null);
     const [sort, setSort] = React.useState<SortState>({ column: "name", descending: false });
@@ -142,7 +163,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         project,
         tasks: counts ? counts.get(project.id)?.tasks ?? 0 : null,
         milestones: counts ? counts.get(project.id)?.milestones ?? 0 : null,
-    })), [projects, counts]);
+        delta: deltas?.get(project.id) ?? null,
+    })), [projects, counts, deltas]);
 
     const ranges = METRICS.map((metric) => {
         const tally: Record<Rag, number> = { green: 0, amber: 0, red: 0, neutral: 0 };
@@ -178,18 +200,30 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         { column: "finish", label: getString("ColEnd") },
         { column: "cutoff", label: getString("ColLastCutoff") },
         { column: "cpi", label: "CPI" },
+        { column: "deltaCpi", label: getString("DeltaCpi") },
         { column: "spi", label: "SPI" },
+        { column: "deltaSpi", label: getString("DeltaSpi") },
         { column: "tasks", label: getString("KpiOverdueTasks") },
         { column: "milestones", label: getString("KpiOverdueMilestones") },
     ];
 
     const exportTable = (): void => {
         const header = columns.map((item) => item.label);
-        const lines = visible.map(({ project, tasks, milestones }) => [
+        const lines = visible.map(({ project, tasks, milestones, delta }) => [
             project.name, dayDate(project.finish), dayDate(project.lastCutoff),
-            roundedNumber(project.lastCpi), roundedNumber(project.lastSpi), tasks, milestones,
+            roundedNumber(project.lastCpi), roundedNumber(delta?.cpi ?? null), roundedNumber(project.lastSpi), roundedNumber(delta?.spi ?? null),
+            tasks, milestones,
         ]);
-        downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines);
+        const formats: Record<number, string> = {};
+        for (const index of DELTA_EXPORT_COLUMNS) formats[index] = DELTA_EXPORT_FORMAT;
+        downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines, formats);
+    };
+
+    const deltaCell = (value: number | null, previousMonth: string | null): JSX.Element => {
+        if (value === null) return <span>{dash}</span>;
+        const style = deltaStyle(value);
+        const title = previousMonth ? `${getString("DeltaTooltip")} (${monthLabel(previousMonth)})` : getString("DeltaTooltip");
+        return <span title={title} style={{ color: style.color, fontWeight: 600 }}>{`${style.symbol} ${index(style === DELTA_FLAT ? 0 : value)}`}</span>;
     };
 
     const cell = (value: string, tone?: Rag): JSX.Element => (
@@ -270,7 +304,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {visible.map(({ project, tasks, milestones }) => (
+                                    {visible.map(({ project, tasks, milestones, delta }) => (
                                         <tr
                                             key={project.id}
                                             className={styles.row}
@@ -291,7 +325,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                             <td className={styles.td}>{day(project.finish)}</td>
                                             <td className={styles.td}>{day(project.lastCutoff)}</td>
                                             <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.cpi ?? null, delta?.previousMonth ?? null)}</td>
                                             <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastSpi), toneOf(project, "spi", rules))}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.spi ?? null, delta?.previousMonth ?? null)}</td>
                                             <td className={`${styles.td} ${styles.num}`}>{whole(tasks)}</td>
                                             <td className={`${styles.td} ${styles.num}`}>{whole(milestones)}</td>
                                         </tr>

@@ -75,7 +75,9 @@ function download(buffer: ArrayBuffer, fileName: string): void {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function buildAndDownload(fileName: string, name: string, header: string[], rows: ExcelCell[][]): Promise<void> {
+async function buildAndDownload(
+    fileName: string, name: string, header: string[], rows: ExcelCell[][], formats: Record<number, string>,
+): Promise<void> {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(sheetName(name));
     sheet.columns = header.map((label, index) => ({ header: label, key: `c${index}`, width: columnWidth(label, rows, index) }));
@@ -83,7 +85,7 @@ async function buildAndDownload(fileName: string, name: string, header: string[]
         const added = sheet.addRow(row);
         row.forEach((cell, index) => {
             if (cell instanceof Date) added.getCell(index + 1).numFmt = DATE_FORMAT;
-            else if (typeof cell === "number") added.getCell(index + 1).numFmt = NUMBER_FORMAT;
+            else if (typeof cell === "number") added.getCell(index + 1).numFmt = formats[index] ?? NUMBER_FORMAT;
         });
     }
     sheet.getRow(1).font = { bold: true };
@@ -92,8 +94,10 @@ async function buildAndDownload(fileName: string, name: string, header: string[]
 }
 
 /** Builds and downloads a one-sheet .xlsx: bold header, real dates (dd/mm/yyyy), real numbers and approximate column widths. */
-export function downloadXlsx(fileName: string, name: string, header: string[], rows: ExcelCell[][]): void {
-    buildAndDownload(fileName, name, header, rows).catch((error: unknown) => {
+export function downloadXlsx(
+    fileName: string, name: string, header: string[], rows: ExcelCell[][], numberFormats: Record<number, string> = {},
+): void {
+    buildAndDownload(fileName, name, header, rows, numberFormats).catch((error: unknown) => {
         console.warn(`ScheduleDashboard: Excel export failed: ${error instanceof Error ? error.message : String(error)}`);
     });
 }

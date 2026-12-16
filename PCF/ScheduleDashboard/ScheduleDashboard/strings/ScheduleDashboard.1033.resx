@@ -126,4 +126,7 @@
   <data name="ColProject" xml:space="preserve"><value>Project</value></data>
   <data name="ColLastCutoff" xml:space="preserve"><value>Last cutoff</value></data>
   <data name="FilePortfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="DeltaCpi" xml:space="preserve"><value>Δ CPI</value></data>
+  <data name="DeltaSpi" xml:space="preserve"><value>Δ SPI</value></data>
+  <data name="DeltaTooltip" xml:space="preserve"><value>Change vs previous snapshot</value></data>
 </root>

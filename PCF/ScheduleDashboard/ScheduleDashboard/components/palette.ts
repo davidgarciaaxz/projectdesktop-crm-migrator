@@ -19,6 +19,7 @@ export const palette = {
     warning,
     bad,
     neutral: "#8A8886",
+    today: "#0F6CBD",
     // Surfaces
     paper: "#F5F7FB",
     card: "#FFFFFF",

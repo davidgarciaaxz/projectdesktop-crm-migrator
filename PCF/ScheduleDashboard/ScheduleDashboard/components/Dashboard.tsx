@@ -1,14 +1,18 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Theme, makeStyles } from "@fluentui/react-components";
-import { ScheduleBundle, loadSchedule } from "../api";
+import { OverdueCounts, ScheduleBundle, loadOverdueCounts, loadSchedule } from "../api";
+import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import {
     ContractualItem,
     FinishSlip,
     LONG_OVERDUE_DAYS,
+    MilestoneRow,
     OverdueItem,
     SlippedItem,
+    assigneesText,
     contractualAtRisk,
     latestEnd,
+    milestoneRows,
     overdueMilestones,
     overdueTasks,
     projectFinishSlip,
@@ -16,12 +20,17 @@ import {
     wbsMap,
     wbsOf,
 } from "../schedule";
-import { Rag, fill, todayKey } from "../util";
+import { Rag, fill, openRecordInNewTab, todayKey } from "../util";
 import { formatDay, formatNumber, formatPercent, formatSigned } from "./format";
+import { DownloadIcon } from "./DownloadIcon";
 import { KpiGrid, KpiItem } from "./KpiGrid";
+import { MilestoneTimeline } from "./MilestoneTimeline";
 import { palette } from "./palette";
+import { PortfolioView } from "./PortfolioView";
+import { openPrintReport } from "./print";
 import { ProjectItem, ProjectList } from "./ProjectList";
 import { Column, Grid } from "./Tables";
+import { ThresholdRules, loadThresholds } from "../thresholds";
 
 export interface DashboardProps {
     projects: ProjectItem[];
@@ -36,6 +45,7 @@ export interface DashboardProps {
 }
 
 type TaskTab = "overdue" | "slipped";
+type EvalMode = "today" | "close";
 
 interface Analysis {
     overdue: OverdueItem[];
@@ -46,9 +56,14 @@ interface Analysis {
     finishSlip: FinishSlip | null;
     currentFinish: string | null;
     wbs: Map<string, string>;
+    assignees: Map<string, string[]>;
+    timeline: MilestoneRow[];
+    today: string;
 }
 
 const MAX_ROWS = 15;
+const PRINT_MAX_ROWS = 12;
+const REPORT_FILE_KIND = "Schedule";
 const MIN_HEIGHT_PX = 640;
 
 const useStyles = makeStyles({
@@ -78,8 +93,11 @@ const useStyles = makeStyles({
     section: { marginTop: "14px" },
     label: { margin: "0 0 8px", color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
     box: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
-    soon: { margin: 0, color: palette.textMuted, fontSize: "13px" },
-    switch: { display: "flex", gap: "4px", marginBottom: "8px" },
+    switch: { display: "flex", gap: "4px", marginBottom: "8px", alignItems: "center" },
+    exportButton: { marginLeft: "auto" },
+    actions: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" },
+    modes: { display: "flex", gap: "4px", alignItems: "center" },
+    printOnly: { display: "none", margin: "0 0 6px", color: palette.text, fontSize: "12px", fontWeight: 600 },
     center: { display: "flex", justifyContent: "center", padding: "32px 0" },
 });
 
@@ -94,6 +112,9 @@ function analyze(bundle: ScheduleBundle, today: string): Analysis {
         finishSlip: projectFinishSlip(bundle.tasks, bundle.baselineTasks),
         currentFinish: latestEnd(bundle.tasks),
         wbs: wbsMap(bundle.baselineTasks),
+        assignees: bundle.assignees,
+        timeline: milestoneRows(bundle.tasks, bundle.baselineTasks, today),
+        today,
     };
 }
 
@@ -106,14 +127,47 @@ export const Dashboard: React.FC<DashboardProps> = ({
 }) => {
     const styles = useStyles();
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
+    const [portfolio, setPortfolio] = React.useState(false);
     const [bundle, setBundle] = React.useState<ScheduleBundle | null>(null);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const [tab, setTab] = React.useState<TaskTab>("overdue");
+    const [evalMode, setEvalMode] = React.useState<EvalMode>("today");
+    const [printing, setPrinting] = React.useState(false);
+    const [popupBlocked, setPopupBlocked] = React.useState(false);
+    const [rules, setRules] = React.useState<ThresholdRules>({});
+    const [counts, setCounts] = React.useState<Map<string, OverdueCounts> | null>(null);
+    const [loadingCounts, setLoadingCounts] = React.useState(false);
+    const countsRun = React.useRef(0);
+    const reportRef = React.useRef<HTMLDivElement>(null);
     const webApiRef = React.useRef(webAPI);
     webApiRef.current = webAPI;
     const dash = getString("Dash");
     const notAvailable = getString("NotAvailable");
+
+    const refreshCounts = (): void => {
+        const run = ++countsRun.current;
+        setLoadingCounts(true);
+        const load = async (): Promise<void> => {
+            const result = await loadOverdueCounts(webApiRef.current, todayKey());
+            if (run !== countsRun.current) return;
+            setCounts(result);
+            setLoadingCounts(false);
+        };
+        void load();
+    };
+
+    // Thresholds and per-project counters are loaded once at start; the Refresh button reloads the counters.
+    React.useEffect(() => {
+        let cancel = false;
+        const load = async (): Promise<void> => {
+            const loaded = await loadThresholds(webApiRef.current);
+            if (!cancel) setRules(loaded);
+        };
+        void load();
+        refreshCounts();
+        return () => { cancel = true; countsRun.current++; };
+    }, []);
 
     React.useEffect(() => {
         if (!selectedId) return;
@@ -137,17 +191,77 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return () => { cancel = true; };
     }, [selectedId]);
 
-    const analysis = React.useMemo(() => (bundle ? analyze(bundle, todayKey()) : null), [bundle]);
+    const cutoff = bundle?.lastCutoffDate ?? null;
+    const useCutoff = evalMode === "close" && cutoff !== null;
+    const evaluated = useCutoff && cutoff !== null ? cutoff : todayKey();
+    const analysis = React.useMemo(() => (bundle ? analyze(bundle, evaluated) : null), [bundle, evaluated]);
     const selected = projects.find((project) => project.id === selectedId) ?? null;
     const day = (value: string | null): string => formatDay(locale, value, dash);
     const whole = (value: number): string => formatNumber(locale, value, 0, dash);
+
+    const namedBaseline = bundle?.baseline?.name ?? "";
+    const baselineName = bundle ? (namedBaseline !== "" ? namedBaseline : getString("NoBaseline")) : dash;
+    const todayLabel = useCutoff
+        ? fill(getString("CutoffLabel"), `${evaluated.slice(8, 10)}/${evaluated.slice(5, 7)}`)
+        : getString("Today");
+
+    // The report is printed from a render with the print limits applied, so the copy of the DOM is already the one-page version.
+    React.useEffect(() => {
+        if (!printing) return;
+        const root = reportRef.current;
+        if (root && selected) {
+            const projectName = selected.name || dash;
+            const finishSlip = analysis?.finishSlip ?? null;
+            const opened = openPrintReport(root, {
+                title: getString("ReportTitle"),
+                windowTitle: `${projectName} - ${REPORT_FILE_KIND}`,
+                generatedAt: new Date(),
+                details: [
+                    `${getString("ProjectLabel")}: ${projectName}`,
+                    fill(getString("EvaluatedOn"), day(evaluated)),
+                    `${getString("BaselineLabel")}: ${baselineName}`,
+                    `${getString("BaselineFinish")}: ${day(finishSlip?.baselineFinish ?? null)}`,
+                    `${getString("CurrentFinish")}: ${day(analysis?.currentFinish ?? null)}`,
+                ],
+            });
+            setPopupBlocked(!opened);
+        }
+        setPrinting(false);
+    }, [printing]);
+
+    const selectProject = (id: string): void => {
+        setPortfolio(false);
+        setSelectedId(id);
+    };
 
     const openProject = (): void => {
         if (!selected) return;
         const run = async (): Promise<void> => {
             try {
+                await openRecordInNewTab(navigation, "msdyn_project", selected.id);
+            } catch {
+                // The platform already reports a form that cannot be opened.
+            }
+        };
+        void run();
+    };
+
+    const openTask = (taskId: string): void => {
+        const run = async (): Promise<void> => {
+            try {
                 // Invoked on the navigation object: extracting the method breaks the platform client API executor.
-                await navigation.openForm({ entityName: "msdyn_project", entityId: selected.id });
+                await navigation.openForm({ entityName: "msdyn_projecttask", entityId: taskId });
+            } catch {
+                // The platform already reports a form that cannot be opened.
+            }
+        };
+        void run();
+    };
+
+    const openMilestone = (taskId: string): void => {
+        const run = async (): Promise<void> => {
+            try {
+                await openRecordInNewTab(navigation, "msdyn_projecttask", taskId);
             } catch {
                 // The platform already reports a form that cannot be opened.
             }
@@ -201,6 +315,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const overdueColumns: Column[] = [
             { key: "wbs", label: getString("ColWbs"), fit: true },
             { key: "task", label: getString("ColTask") },
+            { key: "owner", label: getString("ColOwner") },
             { key: "end", label: getString("ColEnd"), fit: true },
             { key: "days", label: getString("ColDaysLate"), numeric: true },
             { key: "percent", label: getString("ColPercent"), numeric: true },
@@ -213,23 +328,41 @@ export const Dashboard: React.FC<DashboardProps> = ({
             { key: "days", label: getString("ColDays"), numeric: true },
         ];
         const items = tab === "overdue" ? data.overdue : data.slipped;
-        const shownItems = items.slice(0, MAX_ROWS);
+        const limit = printing ? PRINT_MAX_ROWS : MAX_ROWS;
+        const shownItems = items.slice(0, limit);
         const rows = tab === "overdue"
-            ? data.overdue.slice(0, MAX_ROWS).map((item) => [
-                wbsOf(data.wbs, item.task.id), item.task.name || dash, day(item.task.end), whole(item.days),
-                formatPercent(locale, item.task.percent ?? 0, dash),
+            ? data.overdue.slice(0, limit).map((item) => [
+                wbsOf(data.wbs, item.task.id), item.task.name || dash, assigneesText(data.assignees.get(item.task.id), dash),
+                day(item.task.end), whole(item.days), formatPercent(locale, item.task.percent ?? 0, dash),
             ])
-            : data.slipped.slice(0, MAX_ROWS).map((item) => [
+            : data.slipped.slice(0, limit).map((item) => [
                 wbsOf(data.wbs, item.task.id), item.task.name || dash, day(item.baselineFinish), day(item.task.end), whole(item.days),
             ]);
-        const daysColumn = tab === "overdue" ? 3 : 4;
+        const daysColumn = 4;
         const negative = shownItems.map(() => Array.from({ length: rows[0]?.length ?? 0 }, (_, index) => index === daysColumn));
-        const more = items.length > MAX_ROWS ? fill(getString("MoreRows"), whole(items.length - MAX_ROWS)) : undefined;
+        const exportTasks = (): void => {
+            const header = (tab === "overdue" ? overdueColumns : slippedColumns).map((column) => column.label);
+            const lines = tab === "overdue"
+                ? data.overdue.map((item) => [
+                    wbsOf(data.wbs, item.task.id), item.task.name, assigneesText(data.assignees.get(item.task.id), dash),
+                    dayDate(item.task.end), roundedNumber(item.days), roundedNumber(item.task.percent ?? 0),
+                ])
+                : data.slipped.map((item) => [
+                    wbsOf(data.wbs, item.task.id), item.task.name, dayDate(item.baselineFinish), dayDate(item.task.end),
+                    roundedNumber(item.days),
+                ]);
+            const kind = getString(tab === "overdue" ? "FileOverdue" : "FileSlipped");
+            downloadXlsx(exportFileName(selected?.name ?? "", kind), kind, header, lines);
+        };
+        const more = items.length > limit ? fill(getString("MoreRows"), whole(items.length - limit)) : undefined;
         return (
             <section className={styles.section}>
                 <h3 className={styles.label}>{getString("TasksTitle")}</h3>
                 <div className={styles.box}>
-                    <div className={styles.switch}>
+                    <p className={styles.printOnly} data-print-only="true">
+                        {fill(getString(tab === "overdue" ? "TabOverdue" : "TabSlipped"), whole(items.length))}
+                    </p>
+                    <div className={styles.switch} data-noprint="true">
                         <Button
                             size="small"
                             appearance={tab === "overdue" ? "primary" : "secondary"}
@@ -246,6 +379,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         >
                             {fill(getString("TabSlipped"), whole(data.slipped.length))}
                         </Button>
+                        <Button
+                            className={styles.exportButton}
+                            size="small"
+                            icon={<DownloadIcon />}
+                            title={getString("ExportHint")}
+                            disabled={items.length === 0}
+                            onClick={exportTasks}
+                        >
+                            {getString("Export")}
+                        </Button>
                     </div>
                     <Grid
                         columns={tab === "overdue" ? overdueColumns : slippedColumns}
@@ -253,14 +396,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         negative={negative}
                         empty={getString(tab === "overdue" ? "NoOverdueTasks" : "NoSlippedTasks")}
                         more={more}
+                        ids={shownItems.map((item) => item.task.id)}
+                        onOpen={openTask}
                     />
                 </div>
             </section>
         );
     };
 
-    const namedBaseline = bundle?.baseline?.name ?? "";
-    const baselineName = bundle ? (namedBaseline !== "" ? namedBaseline : getString("NoBaseline")) : dash;
     const pageHeight = height > 0 ? `${height}px` : `${MIN_HEIGHT_PX}px`;
     const pageWidth = width > 0 ? `${width}px` : "100%";
 
@@ -270,20 +413,48 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <ProjectList
                     projects={projects}
                     selectedId={selectedId}
+                    portfolio={portfolio}
                     loadingMore={loadingProjects}
-                    onSelect={setSelectedId}
+                    counts={counts}
+                    loadingCounts={loadingCounts}
+                    rules={rules}
+                    onRefresh={refreshCounts}
+                    onSelect={selectProject}
+                    onSelectPortfolio={() => setPortfolio(true)}
                     labels={{
                         title: fill(getString("ProjectsTitle"), whole(projects.length)),
+                        allProjects: fill(getString("AllProjects"), whole(projects.length)),
                         search: getString("SearchPlaceholder"),
                         empty: getString("NoProjects"),
                         noMatches: getString("NoMatches"),
                         loadingMore: getString("LoadingMore"),
-                        endOf: (finish) => fill(getString("EndLabel"), finish),
+                        endOf: (finish) => fill(getString("EndLabel"), day(finish)),
                         dash,
+                        refresh: getString("Refresh"),
+                        sortBy: getString("SortBy"),
+                        sortOptions: {
+                            name: getString("SortName"),
+                            overdueTasks: getString("SortOverdueTasks"),
+                            overdueMilestones: getString("SortOverdueMilestones"),
+                            spi: getString("SortLowestSpi"),
+                            cpi: getString("SortLowestCpi"),
+                        },
+                        overdueTasks: (count) => fill(getString("ChipOverdue"), whole(count)),
+                        overdueMilestones: (count) => fill(getString("ChipMilestones"), whole(count)),
                     }}
                 />
                 <div className={styles.panel}>
-                    {selected ? (
+                    {portfolio ? (
+                        <PortfolioView
+                            projects={projects}
+                            counts={counts}
+                            rules={rules}
+                            locale={locale}
+                            getString={getString}
+                            onOpenProject={selectProject}
+                        />
+                    ) : null}
+                    {!portfolio && selected ? (
                         <>
                             <div className={styles.bar}>
                                 <div>
@@ -292,23 +463,63 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                         {getString("BaselineLabel")}: {baselineName}
                                         {" · "}{getString("BaselineFinish")}: {day(analysis?.finishSlip?.baselineFinish ?? null)}
                                         {" · "}{getString("CurrentFinish")}: {day(analysis?.currentFinish ?? null)}
+                                        {bundle ? <>{" · "}{fill(getString("EvaluatedOn"), day(evaluated))}</> : null}
                                     </p>
                                 </div>
-                                <Button appearance="primary" onClick={openProject}>{getString("OpenProject")}</Button>
+                                <div className={styles.actions}>
+                                    <div className={styles.modes}>
+                                        <Button
+                                            size="small"
+                                            appearance={!useCutoff ? "primary" : "secondary"}
+                                            aria-pressed={!useCutoff}
+                                            onClick={() => setEvalMode("today")}
+                                        >
+                                            {getString("Today")}
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            appearance={useCutoff ? "primary" : "secondary"}
+                                            aria-pressed={useCutoff}
+                                            disabledFocusable={!bundle || cutoff === null}
+                                            title={bundle && cutoff === null ? getString("NoEvmSnapshot") : undefined}
+                                            onClick={() => setEvalMode("close")}
+                                        >
+                                            {getString("LastClose")}
+                                        </Button>
+                                    </div>
+                                    <Button disabled={!analysis || printing} onClick={() => { setPopupBlocked(false); setPrinting(true); }}>
+                                        {getString("ReportPdf")}
+                                    </Button>
+                                    <Button appearance="primary" onClick={openProject}>{getString("OpenProject")}</Button>
+                                </div>
                             </div>
+                            {popupBlocked ? (
+                                <MessageBar intent="warning"><MessageBarBody>{getString("PopupBlocked")}</MessageBarBody></MessageBar>
+                            ) : null}
                             {loading ? <div className={styles.center}><Spinner label={getString("LoadingProject")} /></div> : null}
                             {error ? (
                                 <MessageBar intent="error"><MessageBarBody>{getString("LoadError")}: {error}</MessageBarBody></MessageBar>
                             ) : null}
                             {analysis ? (
-                                <>
+                                <div ref={reportRef}>
                                     <KpiGrid items={kpis(analysis)} />
                                     <section className={styles.section}>
                                         <h3 className={styles.label}>{getString("MilestonesTitle")}</h3>
-                                        <div className={styles.box}><p className={styles.soon}>{getString("ComingSoon")}</p></div>
+                                        <div className={styles.box}>
+                                            <MilestoneTimeline
+                                                rows={analysis.timeline}
+                                                today={analysis.today}
+                                                todayLabel={todayLabel}
+                                                printing={printing}
+                                                locale={locale}
+                                                getString={getString}
+                                                projectName={selected.name}
+                                                onOpen={openMilestone}
+                                            />
+                                        </div>
                                     </section>
                                     {tasksSection(analysis)}
-                                </>
+                                </div>
                             ) : null}
                         </>
                     ) : null}

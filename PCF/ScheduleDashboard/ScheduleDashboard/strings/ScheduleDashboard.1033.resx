@@ -56,7 +56,18 @@
   <data name="FinishSlipHint" xml:space="preserve"><value>{0} → {1}</value></data>
   <data name="DaysShort" xml:space="preserve"><value>{0} d</value></data>
   <data name="MilestonesTitle" xml:space="preserve"><value>Milestones</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="MsPending" xml:space="preserve"><value>Pending ({0})</value></data>
+  <data name="MsAll" xml:space="preserve"><value>All ({0})</value></data>
+  <data name="LegendBaseline" xml:space="preserve"><value>Baseline</value></data>
+  <data name="LegendCurrent" xml:space="preserve"><value>Current date</value></data>
+  <data name="LegendContractual" xml:space="preserve"><value>Contractual date</value></data>
+  <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>This project has no milestones</value></data>
+  <data name="StatusCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="StatusOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="StatusAtRisk" xml:space="preserve"><value>At risk</value></data>
+  <data name="StatusLate" xml:space="preserve"><value>Late</value></data>
+  <data name="StatusOnTime" xml:space="preserve"><value>On time</value></data>
   <data name="TasksTitle" xml:space="preserve"><value>Tasks</value></data>
   <data name="TabOverdue" xml:space="preserve"><value>Overdue ({0})</value></data>
   <data name="TabSlipped" xml:space="preserve"><value>Slipped ({0})</value></data>
@@ -71,4 +82,44 @@
   <data name="MoreRows" xml:space="preserve"><value>and {0} more</value></data>
   <data name="NoOverdueTasks" xml:space="preserve"><value>No overdue tasks</value></data>
   <data name="NoSlippedTasks" xml:space="preserve"><value>No slipped tasks</value></data>
+  <data name="ColOwner" xml:space="preserve"><value>Assignee</value></data>
+  <data name="Export" xml:space="preserve"><value>Export</value></data>
+  <data name="ExportHint" xml:space="preserve"><value>Download the table as a CSV file for Excel</value></data>
+  <data name="FileOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="FileSlipped" xml:space="preserve"><value>Slipped</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="ColActual" xml:space="preserve"><value>Current</value></data>
+  <data name="ColContractual" xml:space="preserve"><value>Contractual</value></data>
+  <data name="ColDeviation" xml:space="preserve"><value>Deviation</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="LastClose" xml:space="preserve"><value>Last close</value></data>
+  <data name="NoEvmSnapshot" xml:space="preserve"><value>No EVM snapshot yet</value></data>
+  <data name="EvaluatedOn" xml:space="preserve"><value>Evaluated on {0}</value></data>
+  <data name="CutoffLabel" xml:space="preserve"><value>Cutoff {0}</value></data>
+  <data name="ReportPdf" xml:space="preserve"><value>Report (PDF)</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Schedule and milestones report</value></data>
+  <data name="ProjectLabel" xml:space="preserve"><value>Project</value></data>
+  <data name="PopupBlocked" xml:space="preserve"><value>The report window was blocked by the browser. Allow pop-ups for this site and try again.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="SortBy" xml:space="preserve"><value>Sort projects by</value></data>
+  <data name="SortName" xml:space="preserve"><value>Name</value></data>
+  <data name="SortOverdueTasks" xml:space="preserve"><value>Most overdue tasks</value></data>
+  <data name="SortOverdueMilestones" xml:space="preserve"><value>Most overdue milestones</value></data>
+  <data name="SortLowestSpi" xml:space="preserve"><value>Lowest SPI</value></data>
+  <data name="SortLowestCpi" xml:space="preserve"><value>Lowest CPI</value></data>
+  <data name="ChipOverdue" xml:space="preserve"><value>{0} overdue</value></data>
+  <data name="ChipMilestones" xml:space="preserve"><value>{0} milestones</value></data>
+  <data name="AllProjects" xml:space="preserve"><value>All projects ({0})</value></data>
+  <data name="PortfolioProjects" xml:space="preserve"><value>Projects</value></data>
+  <data name="PortfolioNoSnapshot" xml:space="preserve"><value>Projects without EVM snapshot</value></data>
+  <data name="PortfolioTable" xml:space="preserve"><value>Projects</value></data>
+  <data name="RangeTitle" xml:space="preserve"><value>Projects by range</value></data>
+  <data name="RangeGreen" xml:space="preserve"><value>green</value></data>
+  <data name="RangeAmber" xml:space="preserve"><value>amber</value></data>
+  <data name="RangeRed" xml:space="preserve"><value>red</value></data>
+  <data name="RangeNone" xml:space="preserve"><value>no data</value></data>
+  <data name="FilterLabel" xml:space="preserve"><value>Filter: {0} {1}</value></data>
+  <data name="ColProject" xml:space="preserve"><value>Project</value></data>
+  <data name="ColLastCutoff" xml:space="preserve"><value>Last cutoff</value></data>
+  <data name="FilePortfolio" xml:space="preserve"><value>Portfolio</value></data>
 </root>

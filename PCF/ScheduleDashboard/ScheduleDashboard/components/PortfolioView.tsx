@@ -1,0 +1,298 @@
+import * as React from "react";
+import { Button, makeStyles } from "@fluentui/react-components";
+import { OverdueCounts } from "../api";
+import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
+import { ThresholdRules, rag, ruleFor } from "../thresholds";
+import { Rag, fill } from "../util";
+import { DownloadIcon } from "./DownloadIcon";
+import { formatDay, formatNumber } from "./format";
+import { KpiGrid, KpiItem } from "./KpiGrid";
+import { palette, toneColor } from "./palette";
+import { ProjectItem } from "./ProjectList";
+
+type Metric = "spi" | "cpi";
+type SortColumn = "name" | "finish" | "cutoff" | "cpi" | "spi" | "tasks" | "milestones";
+type SortValue = number | string | null;
+
+interface RangeFilter {
+    metric: Metric;
+    tone: Rag;
+}
+
+interface SortState {
+    column: SortColumn;
+    descending: boolean;
+}
+
+interface PortfolioRow {
+    project: ProjectItem;
+    tasks: number | null;
+    milestones: number | null;
+}
+
+interface PortfolioViewProps {
+    projects: ProjectItem[];
+    /** Overdue counters per project id. Null while loading or when they could not be read. */
+    counts: Map<string, OverdueCounts> | null;
+    rules: ThresholdRules;
+    locale: string;
+    getString: (key: string) => string;
+    onOpenProject: (id: string) => void;
+}
+
+const METRICS: Metric[] = ["spi", "cpi"];
+const TONES: Rag[] = ["green", "amber", "red", "neutral"];
+const TONE_KEYS: Record<Rag, string> = { green: "RangeGreen", amber: "RangeAmber", red: "RangeRed", neutral: "RangeNone" };
+const FILE_KIND = "Schedule";
+const NUMERIC_COLUMNS: SortColumn[] = ["cpi", "spi", "tasks", "milestones"];
+
+const useStyles = makeStyles({
+    section: { marginTop: "14px" },
+    label: { margin: "0 0 8px", color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
+    box: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
+    barRow: { display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" },
+    barName: { flex: "0 0 36px", fontSize: "12px", fontWeight: 600 },
+    bar: { display: "flex", flex: "1 1 auto", minWidth: 0, height: "28px", borderRadius: "4px", overflow: "hidden", backgroundColor: palette.headerBg },
+    segment: {
+        minWidth: "28px",
+        padding: 0,
+        font: "inherit",
+        fontSize: "12px",
+        fontWeight: 700,
+        color: "#FFFFFF",
+        border: "none",
+        cursor: "pointer",
+        ":focus-visible": { outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.navy, outlineOffset: "-2px" },
+    },
+    segmentOn: { boxShadow: `inset 0 0 0 3px ${palette.navy}` },
+    legend: { display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px", color: palette.textMuted, fontSize: "11px" },
+    swatch: { display: "inline-block", width: "10px", height: "10px", marginRight: "4px", borderRadius: "2px" },
+    toolbar: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px", minHeight: "28px" },
+    filter: { fontSize: "12px", fontWeight: 600 },
+    wrap: { width: "100%", overflowX: "auto" },
+    table: { width: "100%", borderCollapse: "collapse", fontSize: "12px" },
+    th: { padding: 0, backgroundColor: palette.headerBg, borderBottom: `1px solid ${palette.border}`, textAlign: "left" },
+    thNum: { textAlign: "right" },
+    sortButton: {
+        width: "100%",
+        padding: "7px 8px",
+        font: "inherit",
+        fontWeight: 600,
+        color: palette.text,
+        backgroundColor: "transparent",
+        border: "none",
+        textAlign: "inherit",
+        whiteSpace: "nowrap",
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.soft },
+    },
+    td: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top" },
+    num: { textAlign: "right", whiteSpace: "nowrap" },
+    row: {
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.soft },
+        ":focus-visible": { backgroundColor: palette.soft, outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
+    },
+    empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
+});
+
+function toneOf(project: ProjectItem, metric: Metric, rules: ThresholdRules): Rag {
+    const value = metric === "spi" ? project.lastSpi : project.lastCpi;
+    return rag(value, ruleFor(rules, metric));
+}
+
+function sortValue(row: PortfolioRow, column: SortColumn): SortValue {
+    switch (column) {
+        case "name": return row.project.name;
+        case "finish": return row.project.finish;
+        case "cutoff": return row.project.lastCutoff;
+        case "cpi": return row.project.lastCpi;
+        case "spi": return row.project.lastSpi;
+        case "tasks": return row.tasks;
+        default: return row.milestones;
+    }
+}
+
+/** Ascending order; missing values always go last whatever the direction. */
+function compareRows(left: PortfolioRow, right: PortfolioRow, sort: SortState): number {
+    const a = sortValue(left, sort.column);
+    const b = sortValue(right, sort.column);
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    const order = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
+    return sort.descending ? -order : order;
+}
+
+export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, rules, locale, getString, onOpenProject }) => {
+    const styles = useStyles();
+    const [filter, setFilter] = React.useState<RangeFilter | null>(null);
+    const [sort, setSort] = React.useState<SortState>({ column: "name", descending: false });
+    const dash = getString("Dash");
+    const whole = (value: number | null): string => formatNumber(locale, value, 0, dash);
+    const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
+    const day = (value: string | null): string => formatDay(locale, value, dash);
+
+    const rows = React.useMemo<PortfolioRow[]>(() => projects.map((project) => ({
+        project,
+        tasks: counts ? counts.get(project.id)?.tasks ?? 0 : null,
+        milestones: counts ? counts.get(project.id)?.milestones ?? 0 : null,
+    })), [projects, counts]);
+
+    const ranges = METRICS.map((metric) => {
+        const tally: Record<Rag, number> = { green: 0, amber: 0, red: 0, neutral: 0 };
+        for (const project of projects) tally[toneOf(project, metric, rules)]++;
+        return { metric, tally };
+    });
+
+    const visible = React.useMemo(() => {
+        const matches = filter ? rows.filter((row) => toneOf(row.project, filter.metric, rules) === filter.tone) : rows;
+        return [...matches].sort((a, b) => compareRows(a, b, sort) || a.project.name.localeCompare(b.project.name));
+    }, [rows, filter, sort, rules]);
+
+    const sumOf = (pick: (row: PortfolioRow) => number | null): string => (counts ? whole(rows.reduce((sum, row) => sum + (pick(row) ?? 0), 0)) : dash);
+    const unsnapshotted = projects.filter((project) => project.lastCutoff === null).length;
+    const cards: KpiItem[] = [
+        { label: getString("PortfolioProjects"), value: whole(projects.length), tone: "neutral" },
+        { label: getString("KpiOverdueTasks"), value: sumOf((row) => row.tasks), tone: "neutral" },
+        { label: getString("KpiOverdueMilestones"), value: sumOf((row) => row.milestones), tone: "neutral" },
+        { label: getString("PortfolioNoSnapshot"), value: whole(unsnapshotted), tone: unsnapshotted > 0 ? "amber" : "green" },
+    ];
+
+    const toneName = (tone: Rag): string => getString(TONE_KEYS[tone]);
+    const metricName = (metric: Metric): string => metric.toUpperCase();
+    const toggle = (metric: Metric, tone: Rag): void => {
+        setFilter((current) => (current && current.metric === metric && current.tone === tone ? null : { metric, tone }));
+    };
+    const sortBy = (column: SortColumn): void => {
+        setSort((current) => ({ column, descending: current.column === column ? !current.descending : false }));
+    };
+
+    const columns: { column: SortColumn; label: string }[] = [
+        { column: "name", label: getString("ColProject") },
+        { column: "finish", label: getString("ColEnd") },
+        { column: "cutoff", label: getString("ColLastCutoff") },
+        { column: "cpi", label: "CPI" },
+        { column: "spi", label: "SPI" },
+        { column: "tasks", label: getString("KpiOverdueTasks") },
+        { column: "milestones", label: getString("KpiOverdueMilestones") },
+    ];
+
+    const exportTable = (): void => {
+        const header = columns.map((item) => item.label);
+        const lines = visible.map(({ project, tasks, milestones }) => [
+            project.name, dayDate(project.finish), dayDate(project.lastCutoff),
+            roundedNumber(project.lastCpi), roundedNumber(project.lastSpi), tasks, milestones,
+        ]);
+        downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines);
+    };
+
+    const cell = (value: string, tone?: Rag): JSX.Element => (
+        <span style={tone && tone !== "neutral" ? { color: toneColor(tone), fontWeight: 600 } : undefined}>{value}</span>
+    );
+
+    return (
+        <div>
+            <KpiGrid items={cards} />
+            <section className={styles.section}>
+                <h3 className={styles.label}>{getString("RangeTitle")}</h3>
+                <div className={styles.box}>
+                    {ranges.map(({ metric, tally }) => (
+                        <div key={metric} className={styles.barRow}>
+                            <span className={styles.barName}>{metricName(metric)}</span>
+                            <div className={styles.bar}>
+                                {TONES.filter((tone) => tally[tone] > 0).map((tone) => {
+                                    const active = filter?.metric === metric && filter.tone === tone;
+                                    const title = `${metricName(metric)} ${toneName(tone)}: ${tally[tone]}`;
+                                    return (
+                                        <button
+                                            key={tone}
+                                            type="button"
+                                            className={active ? `${styles.segment} ${styles.segmentOn}` : styles.segment}
+                                            style={{ flexGrow: tally[tone], flexBasis: 0, backgroundColor: toneColor(tone) }}
+                                            title={title}
+                                            aria-label={title}
+                                            aria-pressed={active}
+                                            onClick={() => toggle(metric, tone)}
+                                        >
+                                            {tally[tone]}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                    <div className={styles.legend}>
+                        {TONES.map((tone) => (
+                            <span key={tone}><span className={styles.swatch} style={{ backgroundColor: toneColor(tone) }} />{toneName(tone)}</span>
+                        ))}
+                    </div>
+                </div>
+            </section>
+            <section className={styles.section}>
+                <h3 className={styles.label}>{getString("PortfolioTable")}</h3>
+                <div className={styles.box}>
+                    <div className={styles.toolbar}>
+                        {filter ? (
+                            <Button size="small" appearance="subtle" className={styles.filter} onClick={() => setFilter(null)}>
+                                {`${fill(getString("FilterLabel"), metricName(filter.metric), toneName(filter.tone))} ✕`}
+                            </Button>
+                        ) : <span />}
+                        <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
+                            {getString("Export")}
+                        </Button>
+                    </div>
+                    {visible.length === 0 ? <p className={styles.empty}>{getString("NoMatches")}</p> : (
+                        <div className={styles.wrap}>
+                            <table className={styles.table}>
+                                <thead>
+                                    <tr>
+                                        {columns.map((item) => {
+                                            const numeric = NUMERIC_COLUMNS.includes(item.column);
+                                            const active = sort.column === item.column;
+                                            return (
+                                                <th
+                                                    key={item.column}
+                                                    className={numeric ? `${styles.th} ${styles.thNum}` : styles.th}
+                                                    aria-sort={active ? (sort.descending ? "descending" : "ascending") : "none"}
+                                                >
+                                                    <button type="button" className={styles.sortButton} onClick={() => sortBy(item.column)}>
+                                                        {item.label}{active ? (sort.descending ? " ▼" : " ▲") : ""}
+                                                    </button>
+                                                </th>
+                                            );
+                                        })}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visible.map(({ project, tasks, milestones }) => (
+                                        <tr
+                                            key={project.id}
+                                            className={styles.row}
+                                            tabIndex={0}
+                                            onClick={() => onOpenProject(project.id)}
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") {
+                                                    event.preventDefault();
+                                                    onOpenProject(project.id);
+                                                }
+                                            }}
+                                        >
+                                            <td className={styles.td}>{project.name || dash}</td>
+                                            <td className={styles.td}>{day(project.finish)}</td>
+                                            <td className={styles.td}>{day(project.lastCutoff)}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastSpi), toneOf(project, "spi", rules))}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{whole(tasks)}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{whole(milestones)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </section>
+        </div>
+    );
+};

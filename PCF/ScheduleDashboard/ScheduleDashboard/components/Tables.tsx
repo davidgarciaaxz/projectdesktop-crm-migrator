@@ -16,6 +16,11 @@ const useStyles = makeStyles({
     thNum: { textAlign: "right" },
     fit: { width: "1%", whiteSpace: "nowrap" },
     td: { padding: "6px 8px", borderBottomWidth: "1px", borderBottomStyle: "solid", borderBottomColor: palette.border, verticalAlign: "top" },
+    clickable: {
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.soft },
+        ":focus-visible": { backgroundColor: palette.soft, outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
+    },
     negative: { color: palette.bad },
     num: { textAlign: "right", whiteSpace: "nowrap" },
     empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
@@ -35,9 +40,12 @@ interface GridProps {
     negative?: boolean[][];
     empty: string;
     more?: string;
+    /** Record id of each row. With onOpen, a click or Enter on the row opens that record. */
+    ids?: string[];
+    onOpen?: (id: string) => void;
 }
 
-export const Grid: React.FC<GridProps> = ({ columns, rows, negative, empty, more }) => {
+export const Grid: React.FC<GridProps> = ({ columns, rows, negative, empty, more, ids, onOpen }) => {
     const styles = useStyles();
     if (rows.length === 0) return <p className={styles.empty}>{empty}</p>;
     const headClass = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", column.fit || column.numeric ? styles.fit : ""].join(" ").trim();
@@ -49,8 +57,22 @@ export const Grid: React.FC<GridProps> = ({ columns, rows, negative, empty, more
                     <tr>{columns.map((column) => <th key={column.key} className={headClass(column)}>{column.label}</th>)}</tr>
                 </thead>
                 <tbody>
-                    {rows.map((row, index) => (
-                        <tr key={index}>
+                    {rows.map((row, index) => {
+                        const id = ids?.[index];
+                        const open = onOpen && id ? (): void => onOpen(id) : undefined;
+                        return (
+                        <tr
+                            key={index}
+                            className={open ? styles.clickable : undefined}
+                            tabIndex={open ? 0 : undefined}
+                            onClick={open}
+                            onKeyDown={open ? (event) => {
+                                if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    open();
+                                }
+                            } : undefined}
+                        >
                             {row.map((cell, cellIndex) => (
                                 <td
                                     key={columns[cellIndex].key}
@@ -60,7 +82,8 @@ export const Grid: React.FC<GridProps> = ({ columns, rows, negative, empty, more
                                 </td>
                             ))}
                         </tr>
-                    ))}
+                        );
+                    })}
                 </tbody>
             </table>
             {more ? <p className={styles.more}>{more}</p> : null}

@@ -56,7 +56,18 @@
   <data name="FinishSlipHint" xml:space="preserve"><value>{0} → {1}</value></data>
   <data name="DaysShort" xml:space="preserve"><value>{0} d</value></data>
   <data name="MilestonesTitle" xml:space="preserve"><value>Hitos</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Próximamente</value></data>
+  <data name="MsPending" xml:space="preserve"><value>Pendientes ({0})</value></data>
+  <data name="MsAll" xml:space="preserve"><value>Todos ({0})</value></data>
+  <data name="LegendBaseline" xml:space="preserve"><value>Línea base</value></data>
+  <data name="LegendCurrent" xml:space="preserve"><value>Fecha actual</value></data>
+  <data name="LegendContractual" xml:space="preserve"><value>Fecha contractual</value></data>
+  <data name="Today" xml:space="preserve"><value>Hoy</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>Este proyecto no tiene hitos</value></data>
+  <data name="StatusCompleted" xml:space="preserve"><value>Completado</value></data>
+  <data name="StatusOverdue" xml:space="preserve"><value>Vencido</value></data>
+  <data name="StatusAtRisk" xml:space="preserve"><value>En riesgo</value></data>
+  <data name="StatusLate" xml:space="preserve"><value>Retrasado</value></data>
+  <data name="StatusOnTime" xml:space="preserve"><value>En plazo</value></data>
   <data name="TasksTitle" xml:space="preserve"><value>Tareas</value></data>
   <data name="TabOverdue" xml:space="preserve"><value>Vencidas ({0})</value></data>
   <data name="TabSlipped" xml:space="preserve"><value>Desplazadas ({0})</value></data>
@@ -71,4 +82,44 @@
   <data name="MoreRows" xml:space="preserve"><value>y {0} más</value></data>
   <data name="NoOverdueTasks" xml:space="preserve"><value>No hay tareas vencidas</value></data>
   <data name="NoSlippedTasks" xml:space="preserve"><value>No hay tareas desplazadas</value></data>
+  <data name="ColOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="Export" xml:space="preserve"><value>Exportar</value></data>
+  <data name="ExportHint" xml:space="preserve"><value>Descargar la tabla como CSV para Excel</value></data>
+  <data name="FileOverdue" xml:space="preserve"><value>Vencidas</value></data>
+  <data name="FileSlipped" xml:space="preserve"><value>Desplazadas</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="ColActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="ColContractual" xml:space="preserve"><value>Contractual</value></data>
+  <data name="ColDeviation" xml:space="preserve"><value>Desviación</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="LastClose" xml:space="preserve"><value>Último cierre</value></data>
+  <data name="NoEvmSnapshot" xml:space="preserve"><value>Aún no hay snapshot EVM</value></data>
+  <data name="EvaluatedOn" xml:space="preserve"><value>Evaluado a {0}</value></data>
+  <data name="CutoffLabel" xml:space="preserve"><value>Corte {0}</value></data>
+  <data name="ReportPdf" xml:space="preserve"><value>Informe (PDF)</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Informe de plazos e hitos</value></data>
+  <data name="ProjectLabel" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="PopupBlocked" xml:space="preserve"><value>El navegador ha bloqueado la ventana del informe. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="SortBy" xml:space="preserve"><value>Ordenar proyectos por</value></data>
+  <data name="SortName" xml:space="preserve"><value>Nombre</value></data>
+  <data name="SortOverdueTasks" xml:space="preserve"><value>Más tareas vencidas</value></data>
+  <data name="SortOverdueMilestones" xml:space="preserve"><value>Más hitos vencidos</value></data>
+  <data name="SortLowestSpi" xml:space="preserve"><value>SPI más bajo</value></data>
+  <data name="SortLowestCpi" xml:space="preserve"><value>CPI más bajo</value></data>
+  <data name="ChipOverdue" xml:space="preserve"><value>{0} vencidas</value></data>
+  <data name="ChipMilestones" xml:space="preserve"><value>{0} hitos</value></data>
+  <data name="AllProjects" xml:space="preserve"><value>Todos los proyectos ({0})</value></data>
+  <data name="PortfolioProjects" xml:space="preserve"><value>Proyectos</value></data>
+  <data name="PortfolioNoSnapshot" xml:space="preserve"><value>Proyectos sin snapshot EVM</value></data>
+  <data name="PortfolioTable" xml:space="preserve"><value>Proyectos</value></data>
+  <data name="RangeTitle" xml:space="preserve"><value>Proyectos por rango</value></data>
+  <data name="RangeGreen" xml:space="preserve"><value>verde</value></data>
+  <data name="RangeAmber" xml:space="preserve"><value>ámbar</value></data>
+  <data name="RangeRed" xml:space="preserve"><value>rojo</value></data>
+  <data name="RangeNone" xml:space="preserve"><value>sin dato</value></data>
+  <data name="FilterLabel" xml:space="preserve"><value>Filtro: {0} {1}</value></data>
+  <data name="ColProject" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="ColLastCutoff" xml:space="preserve"><value>Último corte</value></data>
+  <data name="FilePortfolio" xml:space="preserve"><value>Cartera</value></data>
 </root>

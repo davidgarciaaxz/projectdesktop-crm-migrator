@@ -3,6 +3,7 @@ import * as React from "react";
 import { Dashboard } from "./components/Dashboard";
 import { ProjectItem } from "./components/ProjectList";
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
+import { dayKey, num, todayKey } from "./util";
 
 const PAGE_SIZE = 250;
 const MAX_PROJECTS = 5000;
@@ -35,7 +36,10 @@ export class ScheduleDashboard implements ComponentFramework.ReactControl<IInput
             return {
                 id: row.getRecordId().replace(/[{}]/g, "").toLowerCase(),
                 name: row.getFormattedValue("msdyn_subject") || "",
-                finish: row.getFormattedValue("msdyn_finish") || "",
+                finish: finishKey(row.getValue("msdyn_finish")),
+                lastCpi: numberOf(row, "axz_lastcpi"),
+                lastSpi: numberOf(row, "axz_lastspi"),
+                lastCutoff: finishKey(row.getValue("axz_lastcutoffdate")),
             };
         });
         const language = context.userSettings.languageId ?? 1033;
@@ -59,4 +63,15 @@ export class ScheduleDashboard implements ComponentFramework.ReactControl<IInput
     public destroy(): void {
         // The React tree is released by the host.
     }
+}
+
+/** Numeric view column, or null when the view does not include it or it is empty. */
+function numberOf(row: ComponentFramework.PropertyHelper.DataSetApi.EntityRecord, column: string): number | null {
+    return num(row.getValue(column));
+}
+
+/** Raw dataset value (Date or ISO string) as a local calendar day, or null when empty. */
+function finishKey(value: unknown): string | null {
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : todayKey(value);
+    return dayKey(value);
 }

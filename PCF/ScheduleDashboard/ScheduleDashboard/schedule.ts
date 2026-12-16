@@ -139,6 +139,71 @@ export function wbsOf(map: Map<string, string>, taskId: string): string {
     return map.get(taskId) ?? NO_WBS;
 }
 
+export type MilestoneStatus = "completed" | "overdue" | "atRisk" | "late" | "onTime";
+
+export interface MilestoneRow {
+    id: string;
+    name: string;
+    wbs: string;
+    baselineDate: string | null;
+    currentDate: string;
+    contractualDate: string | null;
+    percent: number;
+    /** Current date minus baseline date in calendar days. Null without a baseline row. */
+    deviationDays: number | null;
+    status: MilestoneStatus;
+}
+
+function milestoneStatus(
+    percent: number, currentDate: string, contractualDate: string | null, deviationDays: number | null, today: string,
+): MilestoneStatus {
+    if (percent >= 100) return "completed";
+    if (currentDate < today) return "overdue";
+    if (contractualDate !== null && currentDate > contractualDate) return "atRisk";
+    if (deviationDays !== null && deviationDays > 0) return "late";
+    return "onTime";
+}
+
+const STATUS_PRIORITY: Record<MilestoneStatus, number> = { overdue: 0, atRisk: 1, late: 2, onTime: 3, completed: 4 };
+
+/** Assignee names of a task: up to two, then "Name1, Name2 +N". The dash when there are none. */
+export function assigneesText(names: string[] | undefined, dash: string): string {
+    const unique: string[] = [];
+    for (const name of names ?? []) if (name !== "" && !unique.includes(name)) unique.push(name);
+    if (unique.length === 0) return dash;
+    if (unique.length <= 2) return unique.join(", ");
+    return `${unique[0]}, ${unique[1]} +${unique.length - 2}`;
+}
+
+/** One row per milestone with a current finish date, sorted by status priority and then by that date. */
+export function milestoneRows(tasks: ProjectTask[], baselineRows: BaselineTask[] | null, today: string): MilestoneRow[] {
+    const baseline = new Map<string, BaselineTask>();
+    for (const row of baselineRows ?? []) baseline.set(row.taskId, row);
+    const items: { row: MilestoneRow; sequence: number }[] = [];
+    for (const task of tasks) {
+        if (!task.isMilestone || task.end === null) continue;
+        const source = baseline.get(task.id);
+        const baselineDate = source?.finish ?? null;
+        const percent = task.percent ?? 0;
+        const deviationDays = baselineDate === null ? null : diff(task.end, baselineDate);
+        const status = milestoneStatus(percent, task.end, task.contractualDate, deviationDays, today);
+        const wbs = source && source.wbs !== "" ? source.wbs : NO_WBS;
+        items.push({
+            row: {
+                id: task.id, name: task.name, wbs, baselineDate, currentDate: task.end, contractualDate: task.contractualDate,
+                percent, deviationDays, status,
+            },
+            sequence: task.displaySequence ?? 0,
+        });
+    }
+    items.sort((a, b) => (
+        STATUS_PRIORITY[a.row.status] - STATUS_PRIORITY[b.row.status]
+        || diff(a.row.currentDate, b.row.currentDate)
+        || a.sequence - b.sequence
+    ));
+    return items.map((item) => item.row);
+}
+
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(`schedule selfCheck failed: ${message}`);
 }
@@ -190,4 +255,39 @@ export function selfCheck(): void {
     check(projectFinishSlip([slipping, same], []) === null, "empty baseline must return null");
     const finish = projectFinishSlip([slipping, same], baseline);
     check(finish !== null && finish.days === 5 && finish.baselineFinish === "2026-06-05", "finish deviation must be latest finish minus latest baseline finish");
+
+    const ms = (over: Partial<ProjectTask>): ProjectTask => task({ isMilestone: true, ...over });
+    const msDone = ms({ end: "2026-06-01", percent: 100 });
+    const msOverdue = ms({ end: "2026-06-10", percent: 0 });
+    const msRisk = ms({ end: "2026-07-10", contractualDate: "2026-07-01" });
+    const msLate = ms({ end: "2026-07-20" });
+    const msOnTime = ms({ end: "2026-07-25" });
+    const msNoBaseline = ms({ end: "2026-08-01" });
+    const msBaseline: BaselineTask[] = [
+        { taskId: msDone.id, wbs: "2.1", start: null, finish: "2026-06-01" },
+        { taskId: msOverdue.id, wbs: "2.2", start: null, finish: "2026-06-10" },
+        { taskId: msRisk.id, wbs: "2.3", start: null, finish: "2026-07-05" },
+        { taskId: msLate.id, wbs: "2.4", start: null, finish: "2026-07-15" },
+        { taskId: msOnTime.id, wbs: "2.5", start: null, finish: "2026-07-25" },
+    ];
+    const msOverdueEarly = ms({ end: "2026-06-05", percent: 0 });
+    msBaseline.push({ taskId: msOverdueEarly.id, wbs: "2.6", start: null, finish: "2026-06-05" });
+    const rows = milestoneRows([msNoBaseline, msOnTime, msLate, late, msRisk, msOverdue, msDone, msOverdueEarly], msBaseline, today);
+    check(rows.length === 7, "only milestones must produce a row");
+    check(
+        rows.map((row) => row.status).join() === "overdue,overdue,atRisk,late,onTime,onTime,completed",
+        "milestones must be sorted overdue, atRisk, late, onTime, completed",
+    );
+    check(rows[0].id === msOverdueEarly.id && rows[1].id === msOverdue.id, "milestones of the same status must be sorted by ascending date");
+    check(rows[4].id === msOnTime.id && rows[5].id === msNoBaseline.id, "on-time milestones must be sorted by ascending date");
+    check(rows[6].status === "completed", "a milestone at 100% must be completed even when its date has passed");
+    check(rows[1].status === "overdue" && rows[1].deviationDays === 0, "a past milestone below 100% must be overdue");
+    check(rows[2].status === "atRisk" && rows[2].deviationDays === 5, "a milestone after its contractual date must be at risk");
+    check(rows[3].status === "late" && rows[3].deviationDays === 5 && rows[3].wbs === "2.4", "a milestone after its baseline must be late");
+    check(rows[4].status === "onTime" && rows[4].deviationDays === 0, "a milestone on its baseline date must be on time");
+    check(rows[5].deviationDays === null && rows[5].wbs === NO_WBS && rows[5].baselineDate === null, "no baseline row must give null deviation");
+    check(assigneesText(undefined, "-") === "-" && assigneesText([], "-") === "-", "no assignments must give the dash");
+    check(assigneesText(["Ann", "Ann", "Bob"], "-") === "Ann, Bob", "assignee names must be unique");
+    check(assigneesText(["Ann", "Bob", "Cy", "Di"], "-") === "Ann, Bob +2", "more than two assignees must show the count of the rest");
+    check(milestoneRows([msRisk], null, today)[0].status === "atRisk", "contractual risk must not need a baseline");
 }

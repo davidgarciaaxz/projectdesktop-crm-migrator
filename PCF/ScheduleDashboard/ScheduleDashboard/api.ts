@@ -12,6 +12,11 @@ const TASK_SELECT = [
 
 const BASELINE_TASK_SELECT = "_axz_projecttaskid_value,axz_wbs,axz_start,axz_finish";
 
+const ASSIGNMENT_SELECT = "_msdyn_taskid_value,_msdyn_bookableresourceid_value,_msdyn_projectteamid_value";
+const FORMATTED = "@OData.Community.Display.V1.FormattedValue";
+const TEAM_MEMBER_NAME_KEY = `_msdyn_projectteamid_value${FORMATTED}`;
+const RESOURCE_NAME_KEY = `_msdyn_bookableresourceid_value${FORMATTED}`;
+
 export interface BaselineInfo {
     id: string;
     name: string;
@@ -22,13 +27,17 @@ export interface ScheduleBundle {
     tasks: ProjectTask[];
     baseline: BaselineInfo | null;
     baselineTasks: BaselineTask[] | null;
+    /** Resource names per task id. Empty when the assignments could not be loaded. */
+    assignees: Map<string, string[]>;
+    /** Cutoff date (day key) of the last EVM snapshot of the project. Null when it has none or could not be read. */
+    lastCutoffDate: string | null;
 }
 
 function record(value: unknown): Record<string, unknown> {
     return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
-async function allRecords(webAPI: ComponentFramework.WebApi, entity: string, query: string): Promise<Record<string, unknown>[]> {
+export async function allRecords(webAPI: ComponentFramework.WebApi, entity: string, query: string): Promise<Record<string, unknown>[]> {
     const rows: Record<string, unknown>[] = [];
     let next = query;
     for (let page = 0; page < PAGE_CAP && next; page++) {
@@ -104,8 +113,95 @@ async function baselineTasksOf(webAPI: ComponentFramework.WebApi, baselineId: st
     })).filter((row) => row.taskId !== "");
 }
 
+/** Project team member names per task (bookable resource name when the member is missing). A failed query is logged and leaves the map empty so the rest of the panel keeps working. */
+async function assigneesOf(webAPI: ComponentFramework.WebApi, projectId: string): Promise<Map<string, string[]>> {
+    const byTask = new Map<string, string[]>();
+    try {
+        const rows = await allRecords(
+            webAPI,
+            "msdyn_resourceassignment",
+            `?$select=${ASSIGNMENT_SELECT}&$filter=_msdyn_projectid_value eq ${projectId}`,
+        );
+        for (const row of rows) {
+            const taskId = guid(row._msdyn_taskid_value);
+            const name = text(row[TEAM_MEMBER_NAME_KEY]) || text(row[RESOURCE_NAME_KEY]);
+            if (taskId === "" || name === "") continue;
+            const names = byTask.get(taskId);
+            if (names) names.push(name);
+            else byTask.set(taskId, [name]);
+        }
+    } catch (error) {
+        console.warn(`ScheduleDashboard: assignments query failed: ${error instanceof Error ? error.message : String(error)}`);
+        byTask.clear();
+    }
+    return byTask;
+}
+
+/** Cutoff date of the project's last EVM snapshot. A failed query is logged and treated as "no snapshot yet". */
+async function lastCutoffOf(webAPI: ComponentFramework.WebApi, projectId: string): Promise<string | null> {
+    try {
+        const row = record(await webAPI.retrieveRecord("msdyn_project", projectId, "?$select=axz_lastcutoffdate"));
+        return dayKey(row.axz_lastcutoffdate);
+    } catch (error) {
+        console.warn(`ScheduleDashboard: cutoff date query failed: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
+export interface OverdueCounts {
+    tasks: number;
+    milestones: number;
+}
+
+function overdueFetchXml(milestone: boolean, today: string): string {
+    return [
+        "<fetch aggregate=\"true\"><entity name=\"msdyn_projecttask\">",
+        "<attribute name=\"msdyn_projecttaskid\" alias=\"total\" aggregate=\"count\" />",
+        "<attribute name=\"msdyn_project\" alias=\"project\" groupby=\"true\" />",
+        "<filter type=\"and\">",
+        "<condition attribute=\"msdyn_summary\" operator=\"eq\" value=\"0\" />",
+        `<condition attribute="msdyn_ismilestone" operator="eq" value="${milestone ? 1 : 0}" />`,
+        `<condition attribute="msdyn_scheduledend" operator="lt" value="${today}" />`,
+        "<filter type=\"or\">",
+        "<condition attribute=\"axz_pmpercentcomplete\" operator=\"lt\" value=\"100\" />",
+        "<condition attribute=\"axz_pmpercentcomplete\" operator=\"null\" />",
+        "</filter></filter></entity></fetch>",
+    ].join("");
+}
+
+async function countsByProject(webAPI: ComponentFramework.WebApi, milestone: boolean, today: string): Promise<Map<string, number>> {
+    const result = await webAPI.retrieveMultipleRecords("msdyn_projecttask", `?fetchXml=${encodeURIComponent(overdueFetchXml(milestone, today))}`);
+    const byProject = new Map<string, number>();
+    for (const entity of result.entities) {
+        const row = record(entity);
+        const projectId = guid(row.project);
+        if (projectId !== "") byProject.set(projectId, num(row.total) ?? 0);
+    }
+    return byProject;
+}
+
+/**
+ * Overdue tasks and milestones per project id, as of `today` (YYYY-MM-DD). Security roles already limit the rows.
+ * Null when either query fails, so the list shows no counters and keeps working.
+ */
+export async function loadOverdueCounts(webAPI: ComponentFramework.WebApi, today: string): Promise<Map<string, OverdueCounts> | null> {
+    try {
+        const [tasks, milestones] = await Promise.all([countsByProject(webAPI, false, today), countsByProject(webAPI, true, today)]);
+        const merged = new Map<string, OverdueCounts>();
+        for (const id of new Set([...tasks.keys(), ...milestones.keys()])) {
+            merged.set(id, { tasks: tasks.get(id) ?? 0, milestones: milestones.get(id) ?? 0 });
+        }
+        return merged;
+    } catch (error) {
+        console.warn(`ScheduleDashboard: overdue counts query failed: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
 export async function loadSchedule(webAPI: ComponentFramework.WebApi, projectId: string): Promise<ScheduleBundle> {
-    const [tasks, baseline] = await Promise.all([tasksOf(webAPI, projectId), currentBaseline(webAPI, projectId)]);
+    const [tasks, baseline, assignees, lastCutoffDate] = await Promise.all([
+        tasksOf(webAPI, projectId), currentBaseline(webAPI, projectId), assigneesOf(webAPI, projectId), lastCutoffOf(webAPI, projectId),
+    ]);
     const baselineTasks = baseline ? await baselineTasksOf(webAPI, baseline.id) : null;
-    return { tasks, baseline, baselineTasks };
+    return { tasks, baseline, baselineTasks, assignees, lastCutoffDate };
 }

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>PROA Import</value></data>
+  <data name="Control_Description" xml:space="preserve"><value>Import a PROA project plan (Microsoft Project XML)</value></data>
+  <data name="Property_Analysis_Display" xml:space="preserve"><value>Analysis</value></data>
+  <data name="Property_Analysis_Desc" xml:space="preserve"><value>Analysis result of the imported plan</value></data>
+  <data name="Step_File" xml:space="preserve"><value>File</value></data>
+  <data name="Step_Checks" xml:space="preserve"><value>Checks</value></data>
+  <data name="Step_Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Step_Confirm" xml:space="preserve"><value>Confirm and create</value></data>
+  <data name="Step_ComingSoon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="File_Title" xml:space="preserve"><value>Select the PROA plan</value></data>
+  <data name="File_DropHint" xml:space="preserve"><value>Drag and drop the Microsoft Project XML file here</value></data>
+  <data name="File_Or" xml:space="preserve"><value>or</value></data>
+  <data name="File_Select" xml:space="preserve"><value>Select file</value></data>
+  <data name="File_Reading" xml:space="preserve"><value>Reading and analyzing the file…</value></data>
+  <data name="File_Name" xml:space="preserve"><value>File</value></data>
+  <data name="File_Size" xml:space="preserve"><value>Size</value></data>
+  <data name="File_SizeKb" xml:space="preserve"><value>{0} KB</value></data>
+  <data name="File_Hash" xml:space="preserve"><value>SHA-256</value></data>
+  <data name="File_NotXml" xml:space="preserve"><value>The selected file is not an XML file (.xml).</value></data>
+  <data name="File_ReadError" xml:space="preserve"><value>The file could not be read.</value></data>
+  <data name="File_Blocking" xml:space="preserve"><value>The file cannot be imported</value></data>
+  <data name="Msg_InvalidXml" xml:space="preserve"><value>The file is not a valid XML.</value></data>
+  <data name="Msg_NotMspdi" xml:space="preserve"><value>It is not a Microsoft Project XML (MSPDI).</value></data>
+  <data name="Msg_NoTasks" xml:space="preserve"><value>The XML has no tasks.</value></data>
+  <data name="Msg_NoProaSheet" xml:space="preserve"><value>Task 0 does not contain the PROA project sheet: the header name is used.</value></data>
+  <data name="Msg_DupUid" xml:space="preserve"><value>{0} tasks with a repeated UID.</value></data>
+  <data name="Msg_LevelJumps" xml:space="preserve"><value>{0} level jumps in the hierarchy.</value></data>
+  <data name="Nav_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Nav_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Nav_DownloadJson" xml:space="preserve"><value>Download JSON</value></data>
+  <data name="Checks_Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Checks_Code" xml:space="preserve"><value>Code</value></data>
+  <data name="Checks_Template" xml:space="preserve"><value>Source template</value></data>
+  <data name="Checks_None" xml:space="preserve"><value>—</value></data>
+  <data name="Card_Tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="Card_Summaries" xml:space="preserve"><value>Summary tasks</value></data>
+  <data name="Card_Leaf" xml:space="preserve"><value>Leaf tasks</value></data>
+  <data name="Card_Milestones" xml:space="preserve"><value>Milestones</value></data>
+  <data name="Card_Links" xml:space="preserve"><value>Links</value></data>
+  <data name="Card_Levels" xml:space="preserve"><value>Levels</value></data>
+  <data name="Card_Notes" xml:space="preserve"><value>Tasks with notes</value></data>
+  <data name="Card_Warnings" xml:space="preserve"><value>Warnings</value></data>
+  <data name="Checks_ListTitle" xml:space="preserve"><value>Checks</value></data>
+  <data name="Checks_Blocks" xml:space="preserve"><value>Top-level blocks</value></data>
+  <data name="Checks_BlockTasks" xml:space="preserve"><value>{0} tasks</value></data>
+  <data name="Checks_Ficha" xml:space="preserve"><value>PROA project sheet (read only)</value></data>
+  <data name="Checks_HasErrors" xml:space="preserve"><value>The file has errors. You can download the JSON, but the import cannot continue until they are fixed.</value></data>
+  <data name="Status_ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Status_warn" xml:space="preserve"><value>Warning</value></data>
+  <data name="Status_err" xml:space="preserve"><value>Error</value></data>
+  <data name="Status_info" xml:space="preserve"><value>Info</value></data>
+  <data name="Check_Format_Title" xml:space="preserve"><value>Microsoft Project format (MSPDI)</value></data>
+  <data name="Check_Format_Template" xml:space="preserve"><value>Source template: «{0}»</value></data>
+  <data name="Check_Sheet_Title" xml:space="preserve"><value>PROA project sheet</value></data>
+  <data name="Check_Sheet_Found" xml:space="preserve"><value>{0} values read</value></data>
+  <data name="Check_Sheet_Missing" xml:space="preserve"><value>Not found: the header name is used</value></data>
+  <data name="Check_Hierarchy_Title" xml:space="preserve"><value>Task hierarchy</value></data>
+  <data name="Check_Hierarchy_Bad" xml:space="preserve"><value>{0} repeated UIDs, {1} level jumps</value></data>
+  <data name="Check_Hierarchy_Ok" xml:space="preserve"><value>{0} tasks in {1} levels</value></data>
+  <data name="Check_Limit_Title" xml:space="preserve"><value>3,000 task limit</value></data>
+  <data name="Check_Limit_Detail" xml:space="preserve"><value>{0} tasks</value></data>
+  <data name="Check_Links_Title" xml:space="preserve"><value>Consistent links</value></data>
+  <data name="Check_Links_Bad" xml:space="preserve"><value>{0} to missing tasks, {1} cycles</value></data>
+  <data name="Check_Links_Ok" xml:space="preserve"><value>{0} links, no cycles</value></data>
+  <data name="Check_SumLinks_Title" xml:space="preserve"><value>Links with summary tasks</value></data>
+  <data name="Check_SumLinks_Warn" xml:space="preserve"><value>{0} of {1} affect summary tasks</value></data>
+  <data name="Check_SumLinks_None" xml:space="preserve"><value>None</value></data>
+  <data name="Check_Max20_Title" xml:space="preserve"><value>Maximum 20 predecessors per task</value></data>
+  <data name="Check_Max20_Warn" xml:space="preserve"><value>{0} tasks exceed it (max. {1}); Bridge will be applied</value></data>
+  <data name="Check_Max20_Ok" xml:space="preserve"><value>Met</value></data>
+  <data name="Check_Redundant_Title" xml:space="preserve"><value>Redundant links</value></data>
+  <data name="Check_Redundant_Warn" xml:space="preserve"><value>{0} with their own summary task and {1} duplicates: they are discarded</value></data>
+  <data name="Check_Redundant_None" xml:space="preserve"><value>None</value></data>
+  <data name="Check_Lags_Title" xml:space="preserve"><value>Link lags</value></data>
+  <data name="Check_Lags_Warn" xml:space="preserve"><value>{0} links with lag; they will be converted</value></data>
+  <data name="Check_Lags_None" xml:space="preserve"><value>None</value></data>
+  <data name="Check_Notes_Title" xml:space="preserve"><value>Task notes</value></data>
+  <data name="Check_Notes_Detail" xml:space="preserve"><value>{0} tasks with notes</value></data>
+  <data name="Check_Notes_DetailTrim" xml:space="preserve"><value>{0} tasks with notes; {1} will be trimmed</value></data>
+  <data name="Check_NotImported_Title" xml:space="preserve"><value>Template data that is not imported</value></data>
+  <data name="Check_NotImported_Detail" xml:space="preserve"><value>Assignments, resources, costs and views (they do not match PROA tasks)</value></data>
+  <data name="Review_Locale" xml:space="preserve"><value>en-US</value></data>
+  <data name="Review_Open" xml:space="preserve"><value>View task detail</value></data>
+  <data name="Review_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Review_Search" xml:space="preserve"><value>Search by name or WBS</value></data>
+  <data name="Review_FilterAll" xml:space="preserve"><value>All ({0})</value></data>
+  <data name="Review_FilterSummary" xml:space="preserve"><value>Summaries ({0})</value></data>
+  <data name="Review_FilterMilestone" xml:space="preserve"><value>Milestones ({0})</value></data>
+  <data name="Review_FilterWarnings" xml:space="preserve"><value>With warnings ({0})</value></data>
+  <data name="Review_FilterNotes" xml:space="preserve"><value>With notes ({0})</value></data>
+  <data name="Review_ExpandAll" xml:space="preserve"><value>Expand all</value></data>
+  <data name="Review_CollapseAll" xml:space="preserve"><value>Collapse all</value></data>
+  <data name="Review_ColWbs" xml:space="preserve"><value>WBS</value></data>
+  <data name="Review_ColTask" xml:space="preserve"><value>Task</value></data>
+  <data name="Review_ColType" xml:space="preserve"><value>Type</value></data>
+  <data name="Review_ColPreds" xml:space="preserve"><value>Pred.</value></data>
+  <data name="Review_ColNotes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Review_ColWarnings" xml:space="preserve"><value>Warnings</value></data>
+  <data name="Review_TypeSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="Review_TypeMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="Review_TypeTask" xml:space="preserve"><value>Task</value></data>
+  <data name="Review_WarnManyPreds" xml:space="preserve"><value>&gt;20 predecessors</value></data>
+  <data name="Review_WarnSummaryLink" xml:space="preserve"><value>Link with summary</value></data>
+  <data name="Review_WarnLag" xml:space="preserve"><value>Lag</value></data>
+  <data name="Review_Truncated" xml:space="preserve"><value>Showing {0} of {1}; use search or filters</value></data>
+  <data name="Review_DetailInfo" xml:space="preserve"><value>PROA UID {0} · level {1} · {2}</value></data>
+  <data name="Review_Preds" xml:space="preserve"><value>Predecessors ({0})</value></data>
+  <data name="Review_Succs" xml:space="preserve"><value>Successors ({0})</value></data>
+  <data name="Review_Notes" xml:space="preserve"><value>Notes → description</value></data>
+  <data name="Review_NoSelection" xml:space="preserve"><value>Select a task to see its detail.</value></data>
+  <data name="Review_NoResults" xml:space="preserve"><value>No tasks match.</value></data>
+</root>

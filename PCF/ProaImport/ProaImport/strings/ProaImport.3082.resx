@@ -128,8 +128,7 @@
   <data name="Project_TechLead" xml:space="preserve"><value>Responsable técnico</value></data>
   <data name="Project_UserSearchHint" xml:space="preserve"><value>Escribe al menos 2 caracteres para buscar</value></data>
   <data name="Project_UserNoResults" xml:space="preserve"><value>No se han encontrado usuarios</value></data>
-  <data name="Project_LoginFound" xml:space="preserve"><value>Encontrado a partir del login de PROA «{0}»</value></data>
-  <data name="Project_LoginNotFound" xml:space="preserve"><value>Login de PROA «{0}» no encontrado: selecciona el usuario</value></data>
+  <data name="Project_DefaultCurrentUser" xml:space="preserve"><value>Por defecto, el usuario que importa. Puedes cambiarlo.</value></data>
   <data name="Project_Calendar" xml:space="preserve"><value>Calendario</value></data>
   <data name="Project_CalendarPlaceholder" xml:space="preserve"><value>Selecciona un calendario</value></data>
   <data name="Project_Portfolio" xml:space="preserve"><value>Portfolio</value></data>
@@ -141,6 +140,9 @@
   <data name="Project_OptMilestones" xml:space="preserve"><value>Crear hitos (hijos de HITOS CONTRACTUALES)</value></data>
   <data name="Project_OptNotes" xml:space="preserve"><value>Notas de PROA como descripción de la tarea</value></data>
   <data name="Project_OptSummaryLinks" xml:space="preserve"><value>Vínculos con tareas resumen</value></data>
+  <data name="Project_OptMilestonesHelp" xml:space="preserve"><value>Las tareas que cuelgan de «HITOS CONTRACTUALES» (por ejemplo KOM, PDR, CDR, Aceptación) se crean como hitos en Project Operations: duración cero y marcadas como hito. Si lo desactivas, se crean como tareas normales.</value></data>
+  <data name="Project_OptNotesHelp" xml:space="preserve"><value>Las notas de cada tarea en PROA se copian en la descripción de la tarea en Project Operations, sin líneas repetidas y recortadas a 2.000 caracteres. Si lo desactivas, las tareas se crean sin descripción.</value></data>
+  <data name="Project_OptSummaryLinksHelp" xml:space="preserve"><value>PROA también enlaza tareas resumen (en este fichero, {0} de {1} vínculos). «Importar tal cual» crea esas dependencias igual que en PROA. «No importar» crea solo los vínculos entre tareas normales y descarta los que afectan a un resumen; las fechas del plan pueden cambiar.</value></data>
   <data name="Project_SumLinksImport" xml:space="preserve"><value>Importar tal cual</value></data>
   <data name="Project_SumLinksSkip" xml:space="preserve"><value>No importar</value></data>
   <data name="Project_FichaTitle" xml:space="preserve"><value>Ficha PROA (solo lectura)</value></data>
@@ -155,4 +157,38 @@
   <data name="Project_Missing" xml:space="preserve"><value>Faltan campos obligatorios: {0}</value></data>
   <data name="Data_MockInfo" xml:space="preserve"><value>Sin conexión a Dataverse: datos de ejemplo (entorno de pruebas). Motivo: {0}</value></data>
   <data name="Data_Error" xml:space="preserve"><value>Error de Dataverse: {0}</value></data>
+  <data name="Nav_Create" xml:space="preserve"><value>Crear petición</value></data>
+  <data name="Nav_Retry" xml:space="preserve"><value>Reintentar creación</value></data>
+  <data name="Nav_Refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="Confirm_SecProject" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="Confirm_SecFile" xml:space="preserve"><value>Fichero</value></data>
+  <data name="Confirm_SecContent" xml:space="preserve"><value>Contenido</value></data>
+  <data name="Confirm_SecOptions" xml:space="preserve"><value>Opciones</value></data>
+  <data name="Confirm_Yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="Confirm_No" xml:space="preserve"><value>No</value></data>
+  <data name="Confirm_StepCreating" xml:space="preserve"><value>Creando el registro de la petición…</value></data>
+  <data name="Confirm_StepAttaching" xml:space="preserve"><value>Adjuntando el JSON…</value></data>
+  <data name="Confirm_StepQueueing" xml:space="preserve"><value>Poniendo la petición en cola…</value></data>
+  <data name="Confirm_StepOpening" xml:space="preserve"><value>Abriendo la petición…</value></data>
+  <data name="Confirm_RetryHint" xml:space="preserve"><value>La petición se ha guardado como borrador pero no se ha podido poner en cola. Pulsa «Reintentar creación» para volver a intentarlo.</value></data>
+  <data name="Track_Title" xml:space="preserve"><value>Petición de importación</value></data>
+  <data name="Track_Loading" xml:space="preserve"><value>Cargando…</value></data>
+  <data name="Track_Status_Draft" xml:space="preserve"><value>Borrador</value></data>
+  <data name="Track_Status_Pending" xml:space="preserve"><value>Pendiente</value></data>
+  <data name="Track_Status_Importing" xml:space="preserve"><value>Importando</value></data>
+  <data name="Track_Status_Failed" xml:space="preserve"><value>Fallida</value></data>
+  <data name="Track_Status_Completed" xml:space="preserve"><value>Completada</value></data>
+  <data name="Track_Status_Cancelled" xml:space="preserve"><value>Cancelada</value></data>
+  <data name="Track_WaitingWorker" xml:space="preserve"><value>Esperando al proceso de importación (proa-worker)…</value></data>
+  <data name="Track_Importing" xml:space="preserve"><value>Importando…</value></data>
+  <data name="Track_NoErrorMessage" xml:space="preserve"><value>La importación ha fallado sin mensaje de error. Revisa el registro.</value></data>
+  <data name="Track_Started" xml:space="preserve"><value>Inicio</value></data>
+  <data name="Track_Finished" xml:space="preserve"><value>Fin</value></data>
+  <data name="Track_Duration" xml:space="preserve"><value>Duración</value></data>
+  <data name="Track_ProcessedBy" xml:space="preserve"><value>Procesado por</value></data>
+  <data name="Track_Log" xml:space="preserve"><value>Registro</value></data>
+  <data name="Track_Cancel" xml:space="preserve"><value>Cancelar petición</value></data>
+  <data name="Track_CancelConfirm" xml:space="preserve"><value>¿Cancelar esta petición? Se eliminará el JSON adjunto y la importación no se ejecutará.</value></data>
+  <data name="Track_Retry" xml:space="preserve"><value>Reintentar</value></data>
+  <data name="Track_OpenProject" xml:space="preserve"><value>Abrir proyecto</value></data>
 </root>

@@ -128,8 +128,7 @@
   <data name="Project_TechLead" xml:space="preserve"><value>Technical lead</value></data>
   <data name="Project_UserSearchHint" xml:space="preserve"><value>Type at least 2 characters to search</value></data>
   <data name="Project_UserNoResults" xml:space="preserve"><value>No users found</value></data>
-  <data name="Project_LoginFound" xml:space="preserve"><value>Found from the PROA login «{0}»</value></data>
-  <data name="Project_LoginNotFound" xml:space="preserve"><value>PROA login «{0}» not found: select the user</value></data>
+  <data name="Project_DefaultCurrentUser" xml:space="preserve"><value>Defaults to the importing user. You can change it.</value></data>
   <data name="Project_Calendar" xml:space="preserve"><value>Calendar</value></data>
   <data name="Project_CalendarPlaceholder" xml:space="preserve"><value>Select a calendar</value></data>
   <data name="Project_Portfolio" xml:space="preserve"><value>Portfolio</value></data>
@@ -141,6 +140,9 @@
   <data name="Project_OptMilestones" xml:space="preserve"><value>Create milestones (children of HITOS CONTRACTUALES)</value></data>
   <data name="Project_OptNotes" xml:space="preserve"><value>PROA notes as task description</value></data>
   <data name="Project_OptSummaryLinks" xml:space="preserve"><value>Links with summary tasks</value></data>
+  <data name="Project_OptMilestonesHelp" xml:space="preserve"><value>Tasks under «HITOS CONTRACTUALES» (for example KOM, PDR, CDR, Acceptance) are created as milestones in Project Operations: zero duration and flagged as milestone. If you turn it off, they are created as regular tasks.</value></data>
+  <data name="Project_OptNotesHelp" xml:space="preserve"><value>The notes of each PROA task are copied to the task description in Project Operations, without repeated lines and trimmed to 2,000 characters. If you turn it off, tasks are created without a description.</value></data>
+  <data name="Project_OptSummaryLinksHelp" xml:space="preserve"><value>PROA also links summary tasks (in this file, {0} of {1} links). «Import as is» creates those dependencies as in PROA. «Do not import» only creates links between regular tasks and drops those involving a summary task; plan dates may change.</value></data>
   <data name="Project_SumLinksImport" xml:space="preserve"><value>Import as is</value></data>
   <data name="Project_SumLinksSkip" xml:space="preserve"><value>Do not import</value></data>
   <data name="Project_FichaTitle" xml:space="preserve"><value>PROA project sheet (read only)</value></data>
@@ -155,4 +157,38 @@
   <data name="Project_Missing" xml:space="preserve"><value>Required fields missing: {0}</value></data>
   <data name="Data_MockInfo" xml:space="preserve"><value>No Dataverse connection: sample data (test environment). Reason: {0}</value></data>
   <data name="Data_Error" xml:space="preserve"><value>Dataverse error: {0}</value></data>
+  <data name="Nav_Create" xml:space="preserve"><value>Create request</value></data>
+  <data name="Nav_Retry" xml:space="preserve"><value>Retry creation</value></data>
+  <data name="Nav_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Confirm_SecProject" xml:space="preserve"><value>Project</value></data>
+  <data name="Confirm_SecFile" xml:space="preserve"><value>File</value></data>
+  <data name="Confirm_SecContent" xml:space="preserve"><value>Content</value></data>
+  <data name="Confirm_SecOptions" xml:space="preserve"><value>Options</value></data>
+  <data name="Confirm_Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Confirm_No" xml:space="preserve"><value>No</value></data>
+  <data name="Confirm_StepCreating" xml:space="preserve"><value>Creating the request record…</value></data>
+  <data name="Confirm_StepAttaching" xml:space="preserve"><value>Attaching the JSON…</value></data>
+  <data name="Confirm_StepQueueing" xml:space="preserve"><value>Queueing the request…</value></data>
+  <data name="Confirm_StepOpening" xml:space="preserve"><value>Opening the request…</value></data>
+  <data name="Confirm_RetryHint" xml:space="preserve"><value>The request was saved as a draft but could not be queued. Use "Retry creation" to try again.</value></data>
+  <data name="Track_Title" xml:space="preserve"><value>Import request</value></data>
+  <data name="Track_Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Track_Status_Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="Track_Status_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Track_Status_Importing" xml:space="preserve"><value>Importing</value></data>
+  <data name="Track_Status_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Track_Status_Completed" xml:space="preserve"><value>Completed</value></data>
+  <data name="Track_Status_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Track_WaitingWorker" xml:space="preserve"><value>Waiting for the import process (proa-worker)…</value></data>
+  <data name="Track_Importing" xml:space="preserve"><value>Importing…</value></data>
+  <data name="Track_NoErrorMessage" xml:space="preserve"><value>The import failed without an error message. Check the log.</value></data>
+  <data name="Track_Started" xml:space="preserve"><value>Started</value></data>
+  <data name="Track_Finished" xml:space="preserve"><value>Finished</value></data>
+  <data name="Track_Duration" xml:space="preserve"><value>Duration</value></data>
+  <data name="Track_ProcessedBy" xml:space="preserve"><value>Processed by</value></data>
+  <data name="Track_Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Track_Cancel" xml:space="preserve"><value>Cancel request</value></data>
+  <data name="Track_CancelConfirm" xml:space="preserve"><value>Cancel this request? The attached JSON will be deleted and the import will not run.</value></data>
+  <data name="Track_Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Track_OpenProject" xml:space="preserve"><value>Open project</value></data>
 </root>

@@ -156,6 +156,60 @@ export interface ProjectOptions {
     summaryLinks: "import" | "skip";
 }
 
+/** Data of a new axz_proaimport record (empty strings are omitted when it is created). */
+export interface ImportRecord {
+    name: string;
+    fileName: string;
+    fileSize: number;
+    fileHash: string;
+    /** Compact JSON of the analysis. */
+    analysis: string;
+    projectName: string;
+    projectCode: string;
+    /** yyyy-mm-dd */
+    startDate: string;
+    projectType: string;
+    securityClassification: string;
+    offerStatus: string;
+    projectManagerLogin: string;
+    technicalLeadLogin: string;
+    /** ISO date-time; empty when the PROA sheet date is not valid. */
+    exportDate: string;
+    exportAuthor: string;
+    template: string;
+    /** JSON of the chosen options. */
+    options: string;
+    taskCount: number;
+    dependencyCount: number;
+    warningCount: number;
+    projectManagerId: string;
+    technicalLeadId: string;
+    workHourTemplateId: string;
+    portfolioId: string;
+}
+
+export interface ImportStatus {
+    id: string;
+    name: string;
+    statuscode: number;
+    statecode: number;
+    log: string;
+    errorMessage: string;
+    taskCount: number;
+    dependencyCount: number;
+    warningCount: number;
+    startedOn: string;
+    completedOn: string;
+    processedBy: string;
+    projectId: string;
+    /** Formatted name of the created project (lookup). */
+    projectDisplayName: string;
+    projectName: string;
+    projectCode: string;
+    fileName: string;
+    createdOn: string;
+}
+
 export interface ProjectForm {
     name: string;
     code: string;

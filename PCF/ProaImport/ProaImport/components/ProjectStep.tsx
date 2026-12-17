@@ -19,8 +19,9 @@ import {
 import { DataService } from "../data/dataService";
 import { buildJson } from "../proa/analyzer";
 import { downloadJson } from "../proa/download";
-import { CODE_PATTERN, DEFAULT_TEMPLATE_NAME, missingFields } from "../proa/projectForm";
-import { DuplicateInfo, NamedRef, ProaFileInfo, ProaModel, ProjectForm, Translate, UserRef } from "../proa/types";
+import { buildProaForm, CODE_PATTERN, DEFAULT_TEMPLATE_NAME, fichaSummary, missingFields } from "../proa/projectForm";
+import { DuplicateInfo, NamedRef, ProaFileInfo, ProaModel, ProjectForm, Translate } from "../proa/types";
+import { DuplicateAlerts } from "./DuplicateAlerts";
 import { StepHeader } from "./StepHeader";
 import { UserPicker } from "./UserPicker";
 
@@ -33,24 +34,33 @@ export interface IProjectStepProps {
     mockReason: string;
     onChange: (updater: (form: ProjectForm) => ProjectForm) => void;
     onBack: () => void;
-}
-
-interface LoginLookup {
-    login: string;
-    found: boolean;
+    onNext: () => void;
 }
 
 const NARROW_WIDTH = 700;
 const DUPLICATE_DEBOUNCE_MS = 500;
 const FULL_ROW: React.CSSProperties = { gridColumn: "1 / -1" };
+const OPTION_ROW: React.CSSProperties = { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalXS };
+
+const HelpButton: React.FC<{ text: string }> = ({ text }) => (
+    <Tooltip content={text} relationship="description" withArrow positioning="after">
+        <Button
+            appearance="transparent"
+            size="small"
+            aria-label={text}
+            icon={
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+                    <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.2" />
+                    <circle cx="8" cy="4.9" r="0.9" fill="currentColor" />
+                    <path d="M8 7.2v4.3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                </svg>
+            }
+        />
+    </Tooltip>
+);
 
 function errorMessage(e: unknown): string {
     return e instanceof Error ? e.message : String(e);
-}
-
-function fichaValue(ficha: Record<string, string>, pattern: RegExp): string {
-    const key = Object.keys(ficha).find((k) => pattern.test(k));
-    return key ? ficha[key] : "";
 }
 
 function useIsNarrow(ref: React.RefObject<HTMLDivElement>): boolean {
@@ -67,7 +77,17 @@ function useIsNarrow(ref: React.RefObject<HTMLDivElement>): boolean {
     return narrow;
 }
 
-export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, form, dataService, mockReason, onChange, onBack }) => {
+export const ProjectStep: React.FC<IProjectStepProps> = ({
+    t,
+    model,
+    fileInfo,
+    form,
+    dataService,
+    mockReason,
+    onChange,
+    onBack,
+    onNext,
+}) => {
     const { ficha } = model;
     const containerRef = React.useRef<HTMLDivElement>(null);
     const narrow = useIsNarrow(containerRef);
@@ -76,8 +96,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
 
     const [templates, setTemplates] = React.useState<NamedRef[]>([]);
     const [loadingTemplates, setLoadingTemplates] = React.useState(false);
-    const [managerLookup, setManagerLookup] = React.useState<LoginLookup | null>(null);
-    const [leadLookup, setLeadLookup] = React.useState<LoginLookup | null>(null);
     const [duplicates, setDuplicates] = React.useState<DuplicateInfo | null>(null);
     const [duplicatesError, setDuplicatesError] = React.useState("");
     const [errors, setErrors] = React.useState<string[]>([]);
@@ -111,35 +129,28 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
         };
     }, [dataService, onChange, addError]);
 
+    // Project manager and technical lead default to the importing user (the PROA logins belong to the template).
     React.useEffect(() => {
-        if (!dataService) return undefined;
+        if (!dataService || (entryForm.projectManager && entryForm.technicalLead)) return undefined;
         let cancelled = false;
-        const resolve = async (
-            login: string,
-            alreadySet: boolean,
-            setLookup: (lookup: LoginLookup) => void,
-            assign: (f: ProjectForm, user: UserRef) => ProjectForm,
-        ): Promise<void> => {
-            if (!login || alreadySet) return;
+        const run = async (): Promise<void> => {
             try {
-                const user = await dataService.findUserByLogin(login);
+                const user = await dataService.getCurrentUser();
                 if (cancelled) return;
-                if (user) onChange((f) => assign(f, user));
-                setLookup({ login, found: !!user });
+                onChange((f) => ({
+                    ...f,
+                    projectManager: f.projectManager ?? user,
+                    technicalLead: f.technicalLead ?? user,
+                }));
             } catch (e) {
                 if (!cancelled) addError(errorMessage(e));
             }
         };
-        void resolve(ficha["JEFE DE PROYECTO"] || "", !!entryForm.projectManager, setManagerLookup, (f, u) =>
-            f.projectManager ? f : { ...f, projectManager: u },
-        );
-        void resolve(ficha["RESPONSABLE TECNICO"] || "", !!entryForm.technicalLead, setLeadLookup, (f, u) =>
-            f.technicalLead ? f : { ...f, technicalLead: u },
-        );
+        void run();
         return () => {
             cancelled = true;
         };
-    }, [dataService, onChange, addError, ficha, entryForm]);
+    }, [dataService, onChange, addError, entryForm]);
 
     React.useEffect(() => {
         const name = form.name.trim();
@@ -169,13 +180,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
 
     const formatDate = (iso: string): string => (iso ? new Date(iso).toLocaleDateString(t("Review_Locale")) : "");
 
-    const loginHint = (lookup: LoginLookup | null): { hint?: string; warning?: string } => {
-        if (!lookup) return {};
-        return lookup.found ? { hint: t("Project_LoginFound", lookup.login) } : { warning: t("Project_LoginNotFound", lookup.login) };
-    };
-    const manager = loginHint(managerLookup);
-    const lead = loginHint(leadLookup);
-
     const pickPortfolio = async (): Promise<void> => {
         if (!dataService) return;
         try {
@@ -187,35 +191,19 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
     };
 
     const onDownload = (): void => {
-        const json = buildJson(model, fileInfo.name, {
-            name: form.name.trim(),
-            code: form.code.trim(),
-            startDate: form.startDate,
-            projectManagerId: form.projectManager?.id ?? "",
-            projectManagerLogin: ficha["JEFE DE PROYECTO"] || "",
-            projectManagerName: form.projectManager?.fullName ?? "",
-            technicalLeadId: form.technicalLead?.id ?? "",
-            technicalLeadLogin: ficha["RESPONSABLE TECNICO"] || "",
-            technicalLeadName: form.technicalLead?.fullName ?? "",
-            workHourTemplateId: form.workHourTemplate?.id ?? "",
-            workHourTemplateName: form.workHourTemplate?.name ?? "",
-            portfolioId: form.portfolio?.id ?? "",
-            portfolioName: form.portfolio?.name ?? "",
-            description: form.description,
-            options: form.options,
-            fileHash: fileInfo.hash,
-        });
+        const json = buildJson(model, fileInfo.name, buildProaForm(model, form, fileInfo.hash));
         downloadJson(JSON.stringify(json, null, 1), `${form.code.trim() || form.name.trim()}-proa.json`);
     };
 
     const missing = missingFields(form).map((key) => t(key));
     const codeWarning = form.code.trim() && !CODE_PATTERN.test(form.code.trim()) ? t("Project_CodeFormatWarn") : undefined;
+    const summary = fichaSummary(ficha);
     const ficha1: [string, string][] = [
-        ["Project_FichaType", fichaValue(ficha, /^TIPO/)],
-        ["Project_FichaSecurity", fichaValue(ficha, /SEGURIDAD/)],
-        ["Project_FichaOffer", fichaValue(ficha, /OFERTA/)],
+        ["Project_FichaType", summary.type],
+        ["Project_FichaSecurity", summary.security],
+        ["Project_FichaOffer", summary.offer],
         ["Project_FichaExportDate", formatDate(model.exp)],
-        ["Project_FichaExportAuthor", fichaValue(ficha, /AUTOR|EXPORTADO POR|USUARIO/)],
+        ["Project_FichaExportAuthor", summary.author],
     ];
 
     return (
@@ -226,13 +214,9 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
             >
                 <Button onClick={onBack}>{t("Nav_Back")}</Button>
                 <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
-                <Tooltip content={t("Step_ComingSoon")} relationship="description">
-                    <span>
-                        <Button appearance="primary" disabled>
-                            {t("Nav_Next")}
-                        </Button>
-                    </span>
-                </Tooltip>
+                <Button appearance="primary" disabled={missing.length > 0 || model.hasErr} onClick={onNext}>
+                    {t("Nav_Next")}
+                </Button>
             </StepHeader>
 
             {dataService?.isMock && (
@@ -260,7 +244,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
                 </Field>
                 <Field
                     label={t("Project_Code")}
-                    required
                     hint={model.code ? t("Project_CodeFromFile") : t("Project_CodeNotInXml")}
                     validationState={codeWarning ? "warning" : "none"}
                     validationMessage={codeWarning}
@@ -296,8 +279,7 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
                     label={t("Project_Manager")}
                     required
                     value={form.projectManager}
-                    hint={manager.hint}
-                    warning={manager.warning}
+                    hint={t("Project_DefaultCurrentUser")}
                     onSelect={(u) => update({ projectManager: u })}
                     onError={addError}
                 />
@@ -306,8 +288,7 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
                     dataService={dataService}
                     label={t("Project_TechLead")}
                     value={form.technicalLead}
-                    hint={lead.hint}
-                    warning={lead.warning}
+                    hint={t("Project_DefaultCurrentUser")}
                     onSelect={(u) => update({ technicalLead: u })}
                     onError={addError}
                 />
@@ -340,17 +321,30 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
 
                 <div style={{ ...FULL_ROW, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalXS }}>
                     <Text weight="semibold">{t("Project_Options")}</Text>
-                    <Switch
-                        label={t("Project_OptMilestones")}
-                        checked={form.options.milestones}
-                        onChange={(_e, d) => update({ options: { ...form.options, milestones: d.checked } })}
-                    />
-                    <Switch
-                        label={t("Project_OptNotes")}
-                        checked={form.options.notesToDescription}
-                        onChange={(_e, d) => update({ options: { ...form.options, notesToDescription: d.checked } })}
-                    />
-                    <Field label={t("Project_OptSummaryLinks")}>
+                    <div style={OPTION_ROW}>
+                        <Switch
+                            label={t("Project_OptMilestones")}
+                            checked={form.options.milestones}
+                            onChange={(_e, d) => update({ options: { ...form.options, milestones: d.checked } })}
+                        />
+                        <HelpButton text={t("Project_OptMilestonesHelp")} />
+                    </div>
+                    <div style={OPTION_ROW}>
+                        <Switch
+                            label={t("Project_OptNotes")}
+                            checked={form.options.notesToDescription}
+                            onChange={(_e, d) => update({ options: { ...form.options, notesToDescription: d.checked } })}
+                        />
+                        <HelpButton text={t("Project_OptNotesHelp")} />
+                    </div>
+                    <Field
+                        label={
+                            <span style={OPTION_ROW}>
+                                {t("Project_OptSummaryLinks")}
+                                <HelpButton text={t("Project_OptSummaryLinksHelp", model.stats.sumLinks, model.stats.links)} />
+                            </span>
+                        }
+                    >
                         <RadioGroup
                             layout="horizontal"
                             value={form.options.summaryLinks}
@@ -393,21 +387,7 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
                     <MessageBarBody>{t("Data_Error", duplicatesError)}</MessageBarBody>
                 </MessageBar>
             )}
-            {duplicates && duplicates.projects.length > 0 && (
-                <MessageBar intent="warning">
-                    <MessageBarBody>
-                        {t("Project_DupProjects", duplicates.projects.map((p) => `${p.name} (${formatDate(p.createdOn)})`).join("; "))}
-                    </MessageBarBody>
-                </MessageBar>
-            )}
-            {duplicates?.imports.map((i) => (
-                <MessageBar key={i.id} intent="warning">
-                    <MessageBarBody>
-                        {t("Project_DupImport", i.name || t("Project_Unnamed"), formatDate(i.completedOn), i.projectName || t("Project_Unnamed"))}
-                    </MessageBarBody>
-                </MessageBar>
-            ))}
-
+            <DuplicateAlerts t={t} duplicates={duplicates} />
         </div>
     );
 };

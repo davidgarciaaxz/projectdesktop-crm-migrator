@@ -2,6 +2,7 @@ import { Theme, webLightTheme } from "@fluentui/react-components";
 import * as React from "react";
 import { Dashboard } from "./components/Dashboard";
 import { ProjectItem } from "./components/ProjectList";
+import { DimensionValue, PORTFOLIO_DIMENSIONS } from "./dimensions";
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
 import { dayKey, num, todayKey } from "./util";
 
@@ -31,6 +32,7 @@ export class ScheduleDashboard implements ComponentFramework.ReactControl<IInput
         const hasMore = dataset.paging.hasNextPage && count < MAX_PROJECTS;
         // Each loaded page triggers a new updateView, which asks for the next one until the view is complete.
         if (!dataset.loading && hasMore) dataset.paging.loadNextPage();
+        const columns = new Set(dataset.columns.map((column) => column.name));
         const projects: ProjectItem[] = dataset.sortedRecordIds.slice(0, MAX_PROJECTS).map((id) => {
             const row = dataset.records[id];
             return {
@@ -40,6 +42,7 @@ export class ScheduleDashboard implements ComponentFramework.ReactControl<IInput
                 lastCpi: numberOf(row, "axz_lastcpi"),
                 lastSpi: numberOf(row, "axz_lastspi"),
                 lastCutoff: finishKey(row.getValue("axz_lastcutoffdate")),
+                dimensions: dimensionsOf(row, columns),
             };
         });
         const language = context.userSettings.languageId ?? 1033;
@@ -63,6 +66,24 @@ export class ScheduleDashboard implements ComponentFramework.ReactControl<IInput
     public destroy(): void {
         // The React tree is released by the host.
     }
+}
+
+/** Lookup value of every portfolio dimension; null when the view lacks the column, the value is empty or it cannot be read. */
+function dimensionsOf(row: ComponentFramework.PropertyHelper.DataSetApi.EntityRecord, columns: Set<string>): Record<string, DimensionValue> {
+    const result: Record<string, DimensionValue> = {};
+    for (const dimension of PORTFOLIO_DIMENSIONS) {
+        result[dimension.key] = null;
+        if (!columns.has(dimension.column)) continue;
+        try {
+            const ref = row.getValue(dimension.column) as ComponentFramework.EntityReference | null;
+            if (ref?.id?.guid) {
+                result[dimension.key] = { id: ref.id.guid.toLowerCase(), name: ref.name || row.getFormattedValue(dimension.column) || "" };
+            }
+        } catch {
+            result[dimension.key] = null;
+        }
+    }
+    return result;
 }
 
 /** Numeric view column, or null when the view does not include it or it is empty. */

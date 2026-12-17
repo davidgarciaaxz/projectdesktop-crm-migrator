@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button, Input, Select, Tooltip, makeStyles, tokens } from "@fluentui/react-components";
 import { OverdueCounts } from "../api";
+import { DimensionValue } from "../dimensions";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { palette, toneColor } from "./palette";
 
@@ -14,6 +15,8 @@ export interface ProjectItem {
     lastSpi: number | null;
     /** Cutoff day of the last EVM snapshot; null when the view does not include it or it is empty. */
     lastCutoff: string | null;
+    /** Lookup value per portfolio dimension key; null when the view does not include the column or it is empty. */
+    dimensions: Record<string, DimensionValue>;
 }
 
 export type SortKey = "name" | "overdueTasks" | "overdueMilestones" | "spi" | "cpi";

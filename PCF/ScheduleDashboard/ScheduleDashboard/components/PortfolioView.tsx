@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Button, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, Select, makeStyles, tokens } from "@fluentui/react-components";
 import { EvmDelta, OverdueCounts } from "../api";
+import { PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, groupProjects } from "../dimensions";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
@@ -48,6 +49,7 @@ const METRICS: Metric[] = ["spi", "cpi"];
 const TONES: Rag[] = ["green", "amber", "red", "neutral"];
 const TONE_KEYS: Record<Rag, string> = { green: "RangeGreen", amber: "RangeAmber", red: "RangeRed", neutral: "RangeNone" };
 const FILE_KIND = "Schedule";
+const NO_GROUP = "";
 const NUMERIC_COLUMNS: SortColumn[] = ["cpi", "deltaCpi", "spi", "deltaSpi", "tasks", "milestones"];
 const DELTA_THRESHOLD = 0.005;
 const DELTA_UP = { symbol: "▲", color: "#107C10" };
@@ -108,6 +110,13 @@ const useStyles = makeStyles({
     link: { color: tokens.colorBrandForegroundLink },
     underline: { textDecorationLine: "underline" },
     filterButton: { cursor: "pointer" },
+    groupBy: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 600 },
+    groupRow: {
+        cursor: "pointer",
+        ":hover": { backgroundColor: palette.soft },
+        ":focus-visible": { outlineWidth: "2px", outlineStyle: "solid", outlineColor: palette.tealText },
+    },
+    groupCell: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, backgroundColor: palette.headerBg, fontWeight: 700 },
     empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
 });
 
@@ -156,6 +165,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
     const [filter, setFilter] = React.useState<RangeFilter | null>(null);
     const [sort, setSort] = React.useState<SortState>({ column: "name", descending: false });
     const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
+    const [groupKey, setGroupKey] = React.useState<string>(NO_GROUP);
+    const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
+    const spanish = locale.toLowerCase().startsWith("es");
+    const unassignedLabel = spanish ? "(Sin asignar)" : "(Unassigned)";
     const dash = getString("Dash");
     const whole = (value: number | null): string => formatNumber(locale, value, 0, dash);
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
@@ -178,6 +191,23 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         const matches = filter ? rows.filter((row) => toneOf(row.project, filter.metric, rules) === filter.tone) : rows;
         return [...matches].sort((a, b) => compareRows(a, b, sort) || a.project.name.localeCompare(b.project.name));
     }, [rows, filter, sort, rules]);
+
+    const dimension = PORTFOLIO_DIMENSIONS.find((item) => item.key === groupKey) ?? null;
+    const groups = React.useMemo(
+        () => (dimension ? groupProjects(visible, (row) => row.project.dimensions[dimension.key] ?? null) : null),
+        [visible, dimension],
+    );
+    const changeGroup = (value: string): void => {
+        setGroupKey(value);
+        setCollapsed(new Set());
+    };
+    const toggleGroup = (key: string): void => {
+        setCollapsed((current) => {
+            const next = new Set(current);
+            if (!next.delete(key)) next.add(key);
+            return next;
+        });
+    };
 
     const sumOf = (pick: (row: PortfolioRow) => number | null): string => (counts ? whole(rows.reduce((sum, row) => sum + (pick(row) ?? 0), 0)) : dash);
     const unsnapshotted = projects.filter((project) => project.lastCutoff === null).length;
@@ -232,6 +262,35 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         <span style={tone && tone !== "neutral" ? { color: toneColor(tone), fontWeight: 600 } : undefined}>{value}</span>
     );
 
+    const projectRow = ({ project, tasks, milestones, delta }: PortfolioRow): JSX.Element => (
+        <tr
+            key={project.id}
+            className={styles.row}
+            tabIndex={0}
+            onMouseEnter={() => setHoveredRow(project.id)}
+            onMouseLeave={() => setHoveredRow(null)}
+            onClick={() => onOpenProject(project.id)}
+            onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    onOpenProject(project.id);
+                }
+            }}
+        >
+            <td className={hoveredRow === project.id ? `${styles.td} ${styles.link} ${styles.underline}` : `${styles.td} ${styles.link}`} data-link="true">
+                {project.name || dash}
+            </td>
+            <td className={styles.td}>{day(project.finish)}</td>
+            <td className={styles.td}>{day(project.lastCutoff)}</td>
+            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>
+            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.cpi ?? null, delta?.previousMonth ?? null)}</td>
+            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastSpi), toneOf(project, "spi", rules))}</td>
+            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.spi ?? null, delta?.previousMonth ?? null)}</td>
+            <td className={`${styles.td} ${styles.num}`}>{whole(tasks)}</td>
+            <td className={`${styles.td} ${styles.num}`}>{whole(milestones)}</td>
+        </tr>
+    );
+
     return (
         <div>
             <KpiGrid items={cards} />
@@ -280,6 +339,15 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                             </Button>
                         ) : <span />}
                         <div className={styles.toolActions}>
+                            <label className={styles.groupBy}>
+                                {spanish ? "Agrupar por" : "Group by"}
+                                <Select size="small" value={groupKey} onChange={(_event, data) => changeGroup(data.value)}>
+                                    <option value={NO_GROUP}>{spanish ? "Ninguno" : "None"}</option>
+                                    {PORTFOLIO_DIMENSIONS.map((item) => (
+                                        <option key={item.key} value={item.key}>{spanish ? item.labelEs : item.labelEn}</option>
+                                    ))}
+                                </Select>
+                            </label>
                             <HelpDialog getString={getString} />
                             <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
                                 {getString("Export")}
@@ -309,34 +377,30 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {visible.map(({ project, tasks, milestones, delta }) => (
-                                        <tr
-                                            key={project.id}
-                                            className={styles.row}
-                                            tabIndex={0}
-                                            onMouseEnter={() => setHoveredRow(project.id)}
-                                            onMouseLeave={() => setHoveredRow(null)}
-                                            onClick={() => onOpenProject(project.id)}
-                                            onKeyDown={(event) => {
-                                                if (event.key === "Enter") {
-                                                    event.preventDefault();
-                                                    onOpenProject(project.id);
-                                                }
-                                            }}
-                                        >
-                                            <td className={hoveredRow === project.id ? `${styles.td} ${styles.link} ${styles.underline}` : `${styles.td} ${styles.link}`} data-link="true">
-                                                {project.name || dash}
-                                            </td>
-                                            <td className={styles.td}>{day(project.finish)}</td>
-                                            <td className={styles.td}>{day(project.lastCutoff)}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.cpi ?? null, delta?.previousMonth ?? null)}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastSpi), toneOf(project, "spi", rules))}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.spi ?? null, delta?.previousMonth ?? null)}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{whole(tasks)}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{whole(milestones)}</td>
-                                        </tr>
-                                    ))}
+                                    {groups === null ? visible.map(projectRow) : groups.map((group) => {
+                                        const open = !collapsed.has(group.key);
+                                        return (
+                                            <React.Fragment key={group.key}>
+                                                <tr
+                                                    className={styles.groupRow}
+                                                    tabIndex={0}
+                                                    aria-expanded={open}
+                                                    onClick={() => toggleGroup(group.key)}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === "Enter" || event.key === " ") {
+                                                            event.preventDefault();
+                                                            toggleGroup(group.key);
+                                                        }
+                                                    }}
+                                                >
+                                                    <td className={styles.groupCell} colSpan={columns.length}>
+                                                        {`${open ? "▼" : "▶"} ${group.key === UNASSIGNED_KEY ? unassignedLabel : group.name || dash} (${group.projects.length})`}
+                                                    </td>
+                                                </tr>
+                                                {open ? group.projects.map(projectRow) : null}
+                                            </React.Fragment>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>

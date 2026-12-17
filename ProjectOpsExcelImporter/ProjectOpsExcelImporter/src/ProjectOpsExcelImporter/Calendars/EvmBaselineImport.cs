@@ -89,6 +89,18 @@ public static class EvmBaselineMapper
     private const string ImmutabilityErrorText = "no se puede modificar";
 
     /// <summary>
+    /// Valor del parámetro opcional "tag" con el que el plugin de líneas base permite crear, modificar o borrar axz_projecttaskbaselineperiod
+    /// de una línea base bloqueada. Copia de BaselineLock.MaintenanceTag (no se referencia el proyecto del plugin). Nunca se envía en cabecera ni tareas.
+    /// </summary>
+    public const string BaselineMaintenanceTag = "axz-baseline-maintenance";
+
+    /// <summary>Añade ?tag=BaselineMaintenanceTag a la URL solo si la entidad es axz_projecttaskbaselineperiod; cabecera y tareas quedan sin tag.</summary>
+    public static string WithMaintenanceTag(string entity, string url)
+        => entity.Equals(EvmEntities.Period, StringComparison.OrdinalIgnoreCase)
+            ? $"{url}{(url.Contains('?') ? "&" : "?")}tag={Uri.EscapeDataString(BaselineMaintenanceTag)}"
+            : url;
+
+    /// <summary>
     /// Decide si la cabecera se crea o se reutiliza: coincide el axz_source (MPP Migration), el axz_mppbaselinenumber y, si savedOn no es null,
     /// el axz_baselinedate (al minuto, en UTC, convirtiendo savedOn igual que al escribirlo). Con savedOn null solo cuentan número y source.
     /// </summary>
@@ -680,7 +692,8 @@ public sealed class DataverseEvmBaselineService : IEvmBaselineService
     public async Task CreateAsync(string entity, IReadOnlyList<EvmRecord> records, CancellationToken ct)
     {
         if (records.Count == 0) return;
-        var set = await SetAsync(entity, ct).ConfigureAwait(false);
+        // Cada petición interna del lote lleva el tag (solo en meses), no la envolvente.
+        var set = EvmBaselineMapper.WithMaintenanceTag(entity, await SetAsync(entity, ct).ConfigureAwait(false));
         var requests = new List<(string EntitySet, JsonObject Body)>();
         foreach (var record in records)
         {
@@ -700,14 +713,15 @@ public sealed class DataverseEvmBaselineService : IEvmBaselineService
         if (entity.Equals(EvmEntities.Task, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"{entity} es inmutable: no se actualiza.");
         var set = await SetAsync(entity, ct).ConfigureAwait(false);
-        await _client.PatchAsync($"{set}({record.Id:D})", await BodyAsync(entity, record, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        await _client.PatchAsync(EvmBaselineMapper.WithMaintenanceTag(entity, $"{set}({record.Id:D})"), await BodyAsync(entity, record, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(string entity, Guid id, CancellationToken ct)
     {
         if (!entity.Equals(EvmEntities.Period, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"{entity} es inmutable: no se borra.");
-        await _client.DeleteAsync($"{await SetAsync(entity, ct).ConfigureAwait(false)}({id:D})", ct).ConfigureAwait(false);
+        var url = $"{await SetAsync(entity, ct).ConfigureAwait(false)}({id:D})";
+        await _client.DeleteAsync(EvmBaselineMapper.WithMaintenanceTag(entity, url), ct).ConfigureAwait(false);
     }
 
     private static int? Int(JsonNode? node) => node is JsonValue v && v.TryGetValue<int>(out var number) ? number : null;

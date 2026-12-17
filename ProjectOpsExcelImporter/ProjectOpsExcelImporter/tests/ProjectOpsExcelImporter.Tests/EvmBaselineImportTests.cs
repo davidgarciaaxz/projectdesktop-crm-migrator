@@ -436,6 +436,20 @@ public class EvmBaselineImportTests
         Assert.Empty(second.WithDifferences);
     }
 
+    // ---- Tag de mantenimiento de líneas base ----
+
+    [Theory]
+    [InlineData("axz_projecttaskbaselineperiod", "axz_projecttaskbaselineperiods", "axz_projecttaskbaselineperiods?tag=axz-baseline-maintenance")]
+    [InlineData("axz_projecttaskbaselineperiod", "axz_projecttaskbaselineperiods(1c1a6c2a)", "axz_projecttaskbaselineperiods(1c1a6c2a)?tag=axz-baseline-maintenance")]
+    [InlineData("axz_projecttaskbaselineperiod", "x?$select=a", "x?$select=a&tag=axz-baseline-maintenance")]
+    [InlineData("axz_projectbaseline", "axz_projectbaselines(1c1a6c2a)", "axz_projectbaselines(1c1a6c2a)")]
+    [InlineData("axz_projecttaskbaseline", "axz_projecttaskbaselines", "axz_projecttaskbaselines")]
+    public void El_tag_de_mantenimiento_solo_se_envia_en_los_meses(string entity, string url, string expected)
+    {
+        Assert.Equal("axz-baseline-maintenance", EvmBaselineMapper.BaselineMaintenanceTag);
+        Assert.Equal(expected, EvmBaselineMapper.WithMaintenanceTag(entity, url));
+    }
+
     // ---- Error de inmutabilidad ----
 
     [Theory]

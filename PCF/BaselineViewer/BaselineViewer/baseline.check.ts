@@ -21,6 +21,7 @@ import {
     workingDays as workingDaysWith,
     workingDelta,
 } from "./baseline";
+import { isAvailableBlock } from "./api";
 import { dayKey, workingDays } from "./util";
 
 function check(condition: boolean, message: string): void {
@@ -186,6 +187,13 @@ function compareCheck(): void {
     check(workingDelta("2025-03-08", "2025-03-09") === 0, "Saturday to Sunday is 0 working days");
     check(workingDelta("2025-03-07", "2025-03-14") === 5 && workingDelta("2025-03-03", "2025-03-03") === 0, "a week is 5 working days");
     check(workingDelta(null, "2025-03-03") === null, "a missing date has no deviation");
+
+    // Blocks of ExpandCalendar: numbers and enum names are both accepted.
+    check(isAvailableBlock(0, -1) && isAvailableBlock(0, 0) && isAvailableBlock(0, null), "numeric available blocks");
+    check(isAvailableBlock("Available", "Unspecified") && isAvailableBlock("Available", "Schedulable"), "text available blocks");
+    check(isAvailableBlock("Available", undefined) && isAvailableBlock(0, "Schedulable"), "missing or mixed sub-code");
+    check(!isAvailableBlock(1, 0) && !isAvailableBlock("Busy", "Schedulable"), "a busy block is not working time");
+    check(!isAvailableBlock("Available", "Holiday") && !isAvailableBlock(0, 4) && !isAvailableBlock(null, null), "other sub-codes do not count");
 
     // Project calendar: holidays and extra working days replace the Monday to Friday rule.
     const holidays = new Set(["2026-12-25", "2027-01-01"]);

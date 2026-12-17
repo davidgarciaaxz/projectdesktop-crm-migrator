@@ -146,14 +146,28 @@ function clientUrl(): string {
 interface TimeInfoRow {
     Start?: string | null;
     End?: string | null;
-    TimeCode?: number | null;
-    SubCode?: number | null;
+    TimeCode?: number | string | null;
+    SubCode?: number | string | null;
 }
 
 const CALENDAR_CHUNK_MONTHS = 12;
 const TIME_AVAILABLE = 0;
 const SUBCODE_UNSPECIFIED = -1;
 const SUBCODE_SCHEDULABLE = 0;
+
+/**
+ * True for a block that is available working time (the rule of CalculateEvmPlugin): TimeCode Available and SubCode Unspecified or
+ * Schedulable. The Web API sends the enum names ("Available", "Schedulable"); the numbers (0, -1 and 0) are accepted too.
+ * A missing SubCode counts as unspecified.
+ */
+export function isAvailableBlock(timeCode: number | string | null | undefined, subCode: number | string | null | undefined): boolean {
+    const codeOk = timeCode === TIME_AVAILABLE || (typeof timeCode === "string" && timeCode.trim().toLowerCase() === "available");
+    if (!codeOk) return false;
+    if (subCode === null || subCode === undefined) return true;
+    if (typeof subCode === "number") return subCode === SUBCODE_UNSPECIFIED || subCode === SUBCODE_SCHEDULABLE;
+    const name = subCode.trim().toLowerCase();
+    return name === "unspecified" || name === "schedulable";
+}
 const workingDaysCache = new Map<string, Promise<Set<string>>>();
 
 /** Day key `months` months after `key`. */
@@ -173,8 +187,8 @@ async function expandCalendar(calendarId: string, from: string, to: string): Pro
     // A day before and a day after, so a block that crosses midnight in the user's time zone is not cut.
     const start = localMidnight(from, -1).toISOString();
     const end = localMidnight(to, 2).toISOString();
-    const url = `${clientUrl()}/api/data/v9.2/ExpandCalendar(CalendarId=@p1,Start=@p2,End=@p3)`
-        + `?@p1=${calendarId}&@p2=${encodeURIComponent(start)}&@p3=${encodeURIComponent(end)}`;
+    const url = `${clientUrl()}/api/data/v9.2/calendars(${calendarId})/Microsoft.Dynamics.CRM.ExpandCalendar(Start=@s,End=@e)`
+        + `?@s=${encodeURIComponent(start)}&@e=${encodeURIComponent(end)}`;
     const response = await fetch(url, { method: "GET", headers: { Accept: "application/json", "OData-Version": "4.0" }, credentials: "same-origin" });
     if (!response.ok) throw new Error(`ExpandCalendar failed (${response.status}).`);
     const body = (await response.json()) as { result?: TimeInfoRow[]; value?: TimeInfoRow[] };
@@ -182,8 +196,7 @@ async function expandCalendar(calendarId: string, from: string, to: string): Pro
     if (!Array.isArray(blocks)) throw new Error("ExpandCalendar returned no blocks.");
     const days = new Set<string>();
     for (const block of blocks) {
-        const subCode = block.SubCode ?? SUBCODE_UNSPECIFIED;
-        if (block.TimeCode !== TIME_AVAILABLE || (subCode !== SUBCODE_UNSPECIFIED && subCode !== SUBCODE_SCHEDULABLE)) continue;
+        if (!isAvailableBlock(block.TimeCode, block.SubCode)) continue;
         const first = new Date(block.Start ?? "");
         const last = new Date(block.End ?? "");
         if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime()) || last <= first) continue;

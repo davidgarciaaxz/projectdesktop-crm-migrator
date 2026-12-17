@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ProjectOpsExcelImporter.Calendars;
+using ProjectOpsExcelImporter.Proa;
 
 namespace ProjectOpsExcelImporter;
 
@@ -100,6 +101,7 @@ public static class Program
                 // Offline (sin Dataverse): perfil.csv (una fila por JSON de MppReader) y fingerprints.csv junto a él.
                 return ProjectProfileCommand.Run(Required(options, "input"), Required(options, "out"));
             }
+            if (command == "proa-import") return await RunProaImportAsync(options, cts.Token).ConfigureAwait(false);
             if (command == "tasks-preview")
             {
                 // Sin Dataverse: mapeo de tareas, atributos exactos y tareas que atraviesan CalendarExceptions.
@@ -542,6 +544,34 @@ public static class Program
         finally { client?.Dispose(); }
     }
 
+    /// <summary>proa-import: crea un proyecto (tareas y dependencias) desde el JSON del PCF "PROA Import". Con --dry-run true no se conecta a Dataverse.</summary>
+    private static async Task<int> RunProaImportAsync(IReadOnlyDictionary<string, string> options, CancellationToken cancellationToken)
+    {
+        var jsonPath = Required(options, "json");
+        var dryRun = IsTrue(options, "dry-run");
+        AppSettings settings;
+        if (options.TryGetValue("config", out var configPath)) settings = AppSettings.Load(configPath);
+        else if (dryRun) settings = new AppSettings();
+        else throw new ArgumentException("Falta --config.");
+        var calendar = settings.CalendarImport;
+        // Tasks and dependencies are on by default; the config limits (max tasks, ids, lag conversion) do not apply to this command.
+        calendar.ImportTasks = true;
+        calendar.ImportDependencies = true;
+        calendar.TaskMaxCount = null;
+        calendar.TaskUniqueIds = null;
+        calendar.DependencyMaxCount = null;
+        calendar.ConvertLags = false;
+        ApplyTaskOptions(options, settings);
+        calendar.Validate();
+        var payload = ProaPayloadReader.Read(jsonPath);
+        if (dryRun) return ProaImportCommand.RunDryRun(payload, calendar.DurationRules, Console.Out);
+        var proaOptions = new ProaImportOptions(IsTrue(options, "verbose"), calendar.ImportTasks, calendar.ImportDependencies);
+        return await ProaImportCommand.RunAsync(payload, settings, proaOptions, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsTrue(IReadOnlyDictionary<string, string> options, string key)
+        => options.TryGetValue(key, out var value) && value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Opciones de la fase de tareas: --tasks true|false, --max-tasks N, --task-ids 12,45. Las unidades de duración vienen de AppSettings.</summary>
     private static void ApplyTaskOptions(IReadOnlyDictionary<string, string> options, AppSettings settings)
     {
@@ -723,6 +753,7 @@ public static class Program
     assignment-work-test --json fichero.json --config appsettings.json --task-ids 532,533 [--execute true]   (EXPERIMENTAL: esfuerzo de las asignaciones de esas tareas vía msdyn_PssUpdateV2; sin --execute true es dry-run)
     operationset-abandon --config appsettings.json --operation-set-id <guid>   (EXPERIMENTAL: abandona un OperationSet y muestra su estado)
     assignment-create-test --config appsettings.json --project-id <guid> --members "Nombre A;Nombre B" --efforts 56,16 [--execute true] [--delete true]   (EXPERIMENTAL: tarea de prueba con dos asignaciones y msdyn_effort al crearlas; --delete borra la tarea de prueba)
+    proa-import --json export-proa.json --config appsettings.json [--dry-run true] [--verbose true] [--tasks true|false] [--dependencies true|false]   (crea el proyecto, las tareas y las dependencias desde el JSON del PCF "PROA Import"; con --dry-run true solo lee el JSON y muestra el mapeo, sin conectar a Dataverse; --verbose true muestra el detalle de los importadores)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
     import ... [--labor-adjust-granularity Month|Year|Task]   (por defecto Year: una línea de ajuste por tarea y año natural; Month = por tarea y mes; Task = una por tarea; el importe se reparte por las horas planificadas de PO; al cambiar de granularidad se borran las líneas de la anterior)

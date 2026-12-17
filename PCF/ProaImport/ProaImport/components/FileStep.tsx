@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Button, MessageBar, MessageBarBody, Spinner, Text, tokens } from "@fluentui/react-components";
+import { StepHeader } from "./StepHeader";
 import { analyzeXml, sha256Hex } from "../proa/analyzer";
 import { ProaAnalysis, ProaFileInfo, Translate } from "../proa/types";
 
@@ -66,9 +67,11 @@ export const FileStep: React.FC<IFileStepProps> = ({ t, fileInfo, analysis, onAn
 
     return (
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM }}>
-            <Text size={500} weight="semibold">
-                {t("File_Title")}
-            </Text>
+            <StepHeader title={t("File_Title")}>
+                <Button appearance="primary" disabled={!canContinue || busy} onClick={onNext}>
+                    {t("Nav_Next")}
+                </Button>
+            </StepHeader>
             <div
                 onDragOver={(e) => {
                     e.preventDefault();
@@ -135,11 +138,6 @@ export const FileStep: React.FC<IFileStepProps> = ({ t, fileInfo, analysis, onAn
                     </div>
                 </div>
             )}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <Button appearance="primary" disabled={!canContinue || busy} onClick={onNext}>
-                    {t("Nav_Next")}
-                </Button>
-            </div>
         </div>
     );
 };

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { FluentProvider, webLightTheme, tokens } from "@fluentui/react-components";
 import { IInputs } from "../generated/ManifestTypes";
-import { createDataService, DataService } from "../data/dataService";
+import { createDataService, DataServiceResult } from "../data/dataService";
 import { createInitialForm } from "../proa/projectForm";
 import { ProaAnalysis, ProaFileInfo, ProaModel, ProjectForm, Translate } from "../proa/types";
 import { StepIndicator } from "./StepIndicator";
@@ -18,7 +18,7 @@ export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
     const [fileInfo, setFileInfo] = React.useState<ProaFileInfo | null>(null);
     const [analysis, setAnalysis] = React.useState<ProaAnalysis | null>(null);
     const [form, setForm] = React.useState<ProjectForm | null>(null);
-    const [dataService, setDataService] = React.useState<DataService | null>(null);
+    const [dataResult, setDataResult] = React.useState<DataServiceResult | null>(null);
     const contextRef = React.useRef(context);
     const resources = context.resources;
     const t = React.useCallback<Translate>(
@@ -31,8 +31,8 @@ export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
     React.useEffect(() => {
         let cancelled = false;
         const init = async (): Promise<void> => {
-            const service = await createDataService(contextRef.current);
-            if (!cancelled) setDataService(service);
+            const result = await createDataService(contextRef.current);
+            if (!cancelled) setDataResult(result);
         };
         void init();
         return () => {
@@ -71,7 +71,8 @@ export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
                 model={model}
                 fileInfo={fileInfo}
                 form={form}
-                dataService={dataService}
+                dataService={dataResult?.service ?? null}
+                mockReason={dataResult?.mockReason ?? ""}
                 onChange={onFormChange}
                 onBack={() => setStep(2)}
             />

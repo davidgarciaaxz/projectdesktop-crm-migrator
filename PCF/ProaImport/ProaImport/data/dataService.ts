@@ -154,12 +154,39 @@ class MockDataService implements DataService {
     }
 }
 
+export interface DataServiceResult {
+    service: DataService;
+    isMock: boolean;
+    mockReason: string;
+}
+
+function describeError(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (typeof error === "object" && error !== null) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === "string" && message) return message;
+        try {
+            return JSON.stringify(error);
+        } catch {
+            return "unknown error";
+        }
+    }
+    return typeof error === "string" ? error : "unknown error";
+}
+
+function toMock(reason: string, error?: unknown): DataServiceResult {
+    console.error("[ProaImport] Dataverse no disponible:", error ?? reason);
+    return { service: new MockDataService(), isMock: true, mockReason: reason };
+}
+
 /** Uses Dataverse when a cheap read works; otherwise falls back to sample data. */
-export async function createDataService(context: Ctx): Promise<DataService> {
+export async function createDataService(context: Ctx): Promise<DataServiceResult> {
+    const webApi = context.webAPI as Ctx["webAPI"] | undefined;
+    if (!webApi) return toMock("webAPI no disponible");
     try {
-        await context.webAPI.retrieveMultipleRecords("systemuser", "?$select=systemuserid&$top=1");
-        return new DataverseDataService(context);
-    } catch {
-        return new MockDataService();
+        await webApi.retrieveMultipleRecords("systemuser", "?$select=systemuserid&$top=1");
+        return { service: new DataverseDataService(context), isMock: false, mockReason: "" };
+    } catch (error) {
+        return toMock(describeError(error), error);
     }
 }

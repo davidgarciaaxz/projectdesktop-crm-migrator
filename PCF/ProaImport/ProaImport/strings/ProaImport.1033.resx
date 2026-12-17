@@ -153,6 +153,6 @@
   <data name="Project_DupImport" xml:space="preserve"><value>This file was already imported: {0} on {1} (project {2})</value></data>
   <data name="Project_Unnamed" xml:space="preserve"><value>(no name)</value></data>
   <data name="Project_Missing" xml:space="preserve"><value>Required fields missing: {0}</value></data>
-  <data name="Data_MockInfo" xml:space="preserve"><value>No Dataverse connection: sample data (test environment)</value></data>
+  <data name="Data_MockInfo" xml:space="preserve"><value>No Dataverse connection: sample data (test environment). Reason: {0}</value></data>
   <data name="Data_Error" xml:space="preserve"><value>Dataverse error: {0}</value></data>
 </root>

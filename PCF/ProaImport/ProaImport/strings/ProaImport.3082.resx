@@ -153,6 +153,6 @@
   <data name="Project_DupImport" xml:space="preserve"><value>Este fichero ya se importó: {0} el {1} (proyecto {2})</value></data>
   <data name="Project_Unnamed" xml:space="preserve"><value>(sin nombre)</value></data>
   <data name="Project_Missing" xml:space="preserve"><value>Faltan campos obligatorios: {0}</value></data>
-  <data name="Data_MockInfo" xml:space="preserve"><value>Sin conexión a Dataverse: datos de ejemplo (entorno de pruebas)</value></data>
+  <data name="Data_MockInfo" xml:space="preserve"><value>Sin conexión a Dataverse: datos de ejemplo (entorno de pruebas). Motivo: {0}</value></data>
   <data name="Data_Error" xml:space="preserve"><value>Error de Dataverse: {0}</value></data>
 </root>

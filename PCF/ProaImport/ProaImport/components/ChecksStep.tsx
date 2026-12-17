@@ -3,6 +3,7 @@ import { Badge, Button, MessageBar, MessageBarBody, Text, tokens } from "@fluent
 import { buildJson } from "../proa/analyzer";
 import { downloadJson } from "../proa/download";
 import { CheckStatus, ProaCheck, ProaFileInfo, ProaModel, Translate } from "../proa/types";
+import { StepHeader } from "./StepHeader";
 import { TaskReview } from "./TaskReview";
 
 export interface IChecksStepProps {
@@ -108,6 +109,13 @@ export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onB
 
     return (
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL }}>
+            <StepHeader title={t("Step_Checks")}>
+                <Button onClick={onBack}>{t("Nav_Back")}</Button>
+                <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
+                <Button appearance="primary" disabled={model.hasErr} onClick={onNext}>
+                    {t("Nav_Next")}
+                </Button>
+            </StepHeader>
             <div style={{ display: "flex", gap: tokens.spacingHorizontalXXL, flexWrap: "wrap" }}>
                 {(
                     [
@@ -172,13 +180,6 @@ export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onB
                 </div>
             </Section>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: tokens.spacingHorizontalM }}>
-                <Button onClick={onBack}>{t("Nav_Back")}</Button>
-                <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
-                <Button appearance="primary" disabled={model.hasErr} onClick={onNext}>
-                    {t("Nav_Next")}
-                </Button>
-            </div>
         </div>
     );
 };

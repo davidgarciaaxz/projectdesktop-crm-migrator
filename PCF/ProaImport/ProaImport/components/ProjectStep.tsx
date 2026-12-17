@@ -21,6 +21,7 @@ import { buildJson } from "../proa/analyzer";
 import { downloadJson } from "../proa/download";
 import { CODE_PATTERN, DEFAULT_TEMPLATE_NAME, missingFields } from "../proa/projectForm";
 import { DuplicateInfo, NamedRef, ProaFileInfo, ProaModel, ProjectForm, Translate, UserRef } from "../proa/types";
+import { StepHeader } from "./StepHeader";
 import { UserPicker } from "./UserPicker";
 
 export interface IProjectStepProps {
@@ -29,6 +30,7 @@ export interface IProjectStepProps {
     fileInfo: ProaFileInfo;
     form: ProjectForm;
     dataService: DataService | null;
+    mockReason: string;
     onChange: (updater: (form: ProjectForm) => ProjectForm) => void;
     onBack: () => void;
 }
@@ -65,7 +67,7 @@ function useIsNarrow(ref: React.RefObject<HTMLDivElement>): boolean {
     return narrow;
 }
 
-export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, form, dataService, onChange, onBack }) => {
+export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, form, dataService, mockReason, onChange, onBack }) => {
     const { ficha } = model;
     const containerRef = React.useRef<HTMLDivElement>(null);
     const narrow = useIsNarrow(containerRef);
@@ -190,10 +192,10 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
             code: form.code.trim(),
             startDate: form.startDate,
             projectManagerId: form.projectManager?.id ?? "",
-            projectManagerLogin: form.projectManager?.login ?? "",
+            projectManagerLogin: ficha["JEFE DE PROYECTO"] || "",
             projectManagerName: form.projectManager?.fullName ?? "",
             technicalLeadId: form.technicalLead?.id ?? "",
-            technicalLeadLogin: form.technicalLead?.login ?? "",
+            technicalLeadLogin: ficha["RESPONSABLE TECNICO"] || "",
             technicalLeadName: form.technicalLead?.fullName ?? "",
             workHourTemplateId: form.workHourTemplate?.id ?? "",
             workHourTemplateName: form.workHourTemplate?.name ?? "",
@@ -218,13 +220,24 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
 
     return (
         <div ref={containerRef} style={{ width: "100%", display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL }}>
-            <Text size={500} weight="semibold">
-                {t("Project_Title")}
-            </Text>
+            <StepHeader
+                title={t("Project_Title")}
+                below={missing.length > 0 ? <Text size={200}>{t("Project_Missing", missing.join(", "))}</Text> : undefined}
+            >
+                <Button onClick={onBack}>{t("Nav_Back")}</Button>
+                <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
+                <Tooltip content={t("Step_ComingSoon")} relationship="description">
+                    <span>
+                        <Button appearance="primary" disabled>
+                            {t("Nav_Next")}
+                        </Button>
+                    </span>
+                </Tooltip>
+            </StepHeader>
 
             {dataService?.isMock && (
                 <MessageBar intent="info">
-                    <MessageBarBody>{t("Data_MockInfo")}</MessageBarBody>
+                    <MessageBarBody>{t("Data_MockInfo", mockReason)}</MessageBarBody>
                 </MessageBar>
             )}
             {errors.map((message) => (
@@ -395,20 +408,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({ t, model, fileInfo, f
                 </MessageBar>
             ))}
 
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: tokens.spacingVerticalS }}>
-                <div style={{ display: "flex", gap: tokens.spacingHorizontalM }}>
-                    <Button onClick={onBack}>{t("Nav_Back")}</Button>
-                    <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
-                    <Tooltip content={t("Step_ComingSoon")} relationship="description">
-                        <span>
-                            <Button appearance="primary" disabled>
-                                {t("Nav_Next")}
-                            </Button>
-                        </span>
-                    </Tooltip>
-                </div>
-                {missing.length > 0 && <Text size={200}>{t("Project_Missing", missing.join(", "))}</Text>}
-            </div>
         </div>
     );
 };

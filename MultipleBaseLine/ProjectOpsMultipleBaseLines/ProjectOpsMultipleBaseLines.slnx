@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ProjectOpsMultipleBaseLines.WebResources/ProjectOpsMultipleBaseLines.WebResources.csproj" Id="a376dc64-6791-45c7-a11f-1c20f7681093" />
+  <Project Path="src/ProjectOpsMultipleBaseLines.Domain/ProjectOpsMultipleBaseLines.Domain.csproj" />
+  <Project Path="src/ProjectOpsMultipleBaseLines/ProjectOpsMultipleBaseLines.csproj" />
+  <Project Path="tests/ProjectOpsMultipleBaseLines.Tests/ProjectOpsMultipleBaseLines.Tests.csproj" />
+</Solution>

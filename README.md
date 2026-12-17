@@ -33,6 +33,9 @@ Importador de datos Excel para operaciones de proyectos.
 #### **MPPReader**
 Lector de archivos Microsoft Project (.mpp).
 
+#### **MultipleBaseLine**
+Fotografías del proyecto (cabecera, tareas, dependencias, asignaciones y periodos) y plugin que impide modificar una línea base cerrada. Código en `MultipleBaseLine/`.
+
 ---
 
 ## 🚀 Quick Start

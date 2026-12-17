@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Axazure.ProjectOps.MultipleBaseLines</RootNamespace>
+    <AssemblyName>Axazure.ProjectOps.MultipleBaseLines</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>baseline.snk</AssemblyOriginatorKeyFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.59" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\ProjectOpsMultipleBaseLines.Domain\*.cs" Link="Domain\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

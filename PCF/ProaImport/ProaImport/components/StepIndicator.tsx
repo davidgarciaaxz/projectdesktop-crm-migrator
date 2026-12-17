@@ -8,7 +8,7 @@ export interface IStepIndicatorProps {
 }
 
 const STEP_KEYS = ["Step_File", "Step_Checks", "Step_Project", "Step_Confirm"];
-const ENABLED_STEPS = 2;
+const ENABLED_STEPS = 3;
 
 export const StepIndicator: React.FC<IStepIndicatorProps> = ({ current, t }) => (
     <div style={{ display: "flex", gap: tokens.spacingHorizontalL, flexWrap: "wrap", marginBottom: tokens.spacingVerticalL }}>

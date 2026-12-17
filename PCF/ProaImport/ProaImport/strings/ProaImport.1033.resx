@@ -115,4 +115,44 @@
   <data name="Review_Notes" xml:space="preserve"><value>Notes → description</value></data>
   <data name="Review_NoSelection" xml:space="preserve"><value>Select a task to see its detail.</value></data>
   <data name="Review_NoResults" xml:space="preserve"><value>No tasks match.</value></data>
+  <data name="Project_Title" xml:space="preserve"><value>Project data</value></data>
+  <data name="Project_Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Project_Name" xml:space="preserve"><value>Project name</value></data>
+  <data name="Project_Code" xml:space="preserve"><value>Code</value></data>
+  <data name="Project_CodeFromFile" xml:space="preserve"><value>From the file name</value></data>
+  <data name="Project_CodeNotInXml" xml:space="preserve"><value>Not found in the XML</value></data>
+  <data name="Project_CodeFormatWarn" xml:space="preserve"><value>The code does not match the expected format (I-0000 or I-0000.1)</value></data>
+  <data name="Project_StartDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="Project_StartDateHint" xml:space="preserve"><value>The XML date is from the template and is not used</value></data>
+  <data name="Project_Manager" xml:space="preserve"><value>Project manager</value></data>
+  <data name="Project_TechLead" xml:space="preserve"><value>Technical lead</value></data>
+  <data name="Project_UserSearchHint" xml:space="preserve"><value>Type at least 2 characters to search</value></data>
+  <data name="Project_UserNoResults" xml:space="preserve"><value>No users found</value></data>
+  <data name="Project_LoginFound" xml:space="preserve"><value>Found from the PROA login «{0}»</value></data>
+  <data name="Project_LoginNotFound" xml:space="preserve"><value>PROA login «{0}» not found: select the user</value></data>
+  <data name="Project_Calendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="Project_CalendarPlaceholder" xml:space="preserve"><value>Select a calendar</value></data>
+  <data name="Project_Portfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="Project_PortfolioNone" xml:space="preserve"><value>No portfolio selected</value></data>
+  <data name="Project_PortfolioSelect" xml:space="preserve"><value>Select…</value></data>
+  <data name="Project_PortfolioRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Project_Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Project_Options" xml:space="preserve"><value>Options</value></data>
+  <data name="Project_OptMilestones" xml:space="preserve"><value>Create milestones (children of HITOS CONTRACTUALES)</value></data>
+  <data name="Project_OptNotes" xml:space="preserve"><value>PROA notes as task description</value></data>
+  <data name="Project_OptSummaryLinks" xml:space="preserve"><value>Links with summary tasks</value></data>
+  <data name="Project_SumLinksImport" xml:space="preserve"><value>Import as is</value></data>
+  <data name="Project_SumLinksSkip" xml:space="preserve"><value>Do not import</value></data>
+  <data name="Project_FichaTitle" xml:space="preserve"><value>PROA project sheet (read only)</value></data>
+  <data name="Project_FichaType" xml:space="preserve"><value>Project type</value></data>
+  <data name="Project_FichaSecurity" xml:space="preserve"><value>Security classification</value></data>
+  <data name="Project_FichaOffer" xml:space="preserve"><value>Offer status</value></data>
+  <data name="Project_FichaExportDate" xml:space="preserve"><value>Export date</value></data>
+  <data name="Project_FichaExportAuthor" xml:space="preserve"><value>Exported by</value></data>
+  <data name="Project_DupProjects" xml:space="preserve"><value>A project with the same name already exists: {0}</value></data>
+  <data name="Project_DupImport" xml:space="preserve"><value>This file was already imported: {0} on {1} (project {2})</value></data>
+  <data name="Project_Unnamed" xml:space="preserve"><value>(no name)</value></data>
+  <data name="Project_Missing" xml:space="preserve"><value>Required fields missing: {0}</value></data>
+  <data name="Data_MockInfo" xml:space="preserve"><value>No Dataverse connection: sample data (test environment)</value></data>
+  <data name="Data_Error" xml:space="preserve"><value>Dataverse error: {0}</value></data>
 </root>

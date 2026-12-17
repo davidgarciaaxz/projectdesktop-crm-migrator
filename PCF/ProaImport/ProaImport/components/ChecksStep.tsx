@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Badge, Button, MessageBar, MessageBarBody, Text, tokens } from "@fluentui/react-components";
 import { buildJson } from "../proa/analyzer";
+import { downloadJson } from "../proa/download";
 import { CheckStatus, ProaCheck, ProaFileInfo, ProaModel, Translate } from "../proa/types";
 import { TaskReview } from "./TaskReview";
 
@@ -9,6 +10,7 @@ export interface IChecksStepProps {
     model: ProaModel;
     fileInfo: ProaFileInfo;
     onBack: () => void;
+    onNext: () => void;
 }
 
 type BadgeColor = "success" | "warning" | "danger" | "informative";
@@ -29,15 +31,6 @@ const cardStyle: React.CSSProperties = {
     flexDirection: "column",
 };
 
-function downloadJson(content: string, fileName: string): void {
-    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-}
-
 const Section: React.FC<{ title: string; action?: React.ReactNode; children: React.ReactNode }> = ({ title, action, children }) => (
     <div style={{ display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: tokens.spacingHorizontalM }}>
@@ -50,7 +43,7 @@ const Section: React.FC<{ title: string; action?: React.ReactNode; children: Rea
     </div>
 );
 
-export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onBack }) => {
+export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onBack, onNext }) => {
     const { stats, ficha } = model;
     const [showReview, setShowReview] = React.useState(false);
     const reviewButton = (
@@ -182,7 +175,7 @@ export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onB
             <div style={{ display: "flex", justifyContent: "flex-end", gap: tokens.spacingHorizontalM }}>
                 <Button onClick={onBack}>{t("Nav_Back")}</Button>
                 <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
-                <Button appearance="primary" disabled>
+                <Button appearance="primary" disabled={model.hasErr} onClick={onNext}>
                     {t("Nav_Next")}
                 </Button>
             </div>

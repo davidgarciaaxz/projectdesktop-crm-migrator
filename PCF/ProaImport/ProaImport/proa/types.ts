@@ -89,6 +89,16 @@ export interface ProaForm {
     projectManagerLogin: string;
     technicalLeadLogin: string;
     fileHash: string;
+    projectManagerId?: string;
+    projectManagerName?: string;
+    technicalLeadId?: string;
+    technicalLeadName?: string;
+    workHourTemplateId?: string;
+    workHourTemplateName?: string;
+    portfolioId?: string;
+    portfolioName?: string;
+    description?: string;
+    options?: ProjectOptions;
 }
 
 export interface ProaJsonTask {
@@ -121,4 +131,40 @@ export interface ProaFileInfo {
     name: string;
     sizeBytes: number;
     hash: string;
+}
+
+export interface UserRef {
+    id: string;
+    fullName: string;
+    login: string;
+    email: string;
+}
+
+export interface NamedRef {
+    id: string;
+    name: string;
+}
+
+export interface DuplicateInfo {
+    projects: { id: string; name: string; createdOn: string }[];
+    imports: { id: string; name: string; completedOn: string; projectId: string; projectName: string }[];
+}
+
+export interface ProjectOptions {
+    milestones: boolean;
+    notesToDescription: boolean;
+    summaryLinks: "import" | "skip";
+}
+
+export interface ProjectForm {
+    name: string;
+    code: string;
+    /** yyyy-mm-dd */
+    startDate: string;
+    projectManager: UserRef | null;
+    technicalLead: UserRef | null;
+    workHourTemplate: NamedRef | null;
+    portfolio: NamedRef | null;
+    description: string;
+    options: ProjectOptions;
 }

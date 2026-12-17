@@ -1,19 +1,25 @@
 import * as React from "react";
 import { FluentProvider, webLightTheme, tokens } from "@fluentui/react-components";
 import { IInputs } from "../generated/ManifestTypes";
-import { ProaAnalysis, ProaFileInfo, ProaModel, Translate } from "../proa/types";
+import { createDataService, DataService } from "../data/dataService";
+import { createInitialForm } from "../proa/projectForm";
+import { ProaAnalysis, ProaFileInfo, ProaModel, ProjectForm, Translate } from "../proa/types";
 import { StepIndicator } from "./StepIndicator";
 import { FileStep } from "./FileStep";
 import { ChecksStep } from "./ChecksStep";
+import { ProjectStep } from "./ProjectStep";
 
 export interface IProaImportAppProps {
     context: ComponentFramework.Context<IInputs>;
 }
 
 export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
-    const [step, setStep] = React.useState<1 | 2>(1);
+    const [step, setStep] = React.useState<1 | 2 | 3>(1);
     const [fileInfo, setFileInfo] = React.useState<ProaFileInfo | null>(null);
     const [analysis, setAnalysis] = React.useState<ProaAnalysis | null>(null);
+    const [form, setForm] = React.useState<ProjectForm | null>(null);
+    const [dataService, setDataService] = React.useState<DataService | null>(null);
+    const contextRef = React.useRef(context);
     const resources = context.resources;
     const t = React.useCallback<Translate>(
         (key, ...params) =>
@@ -22,9 +28,54 @@ export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
     );
     const model: ProaModel | null = analysis ? analysis.model : null;
 
+    React.useEffect(() => {
+        let cancelled = false;
+        const init = async (): Promise<void> => {
+            const service = await createDataService(contextRef.current);
+            if (!cancelled) setDataService(service);
+        };
+        void init();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     const onAnalyzed = (info: ProaFileInfo | null, result: ProaAnalysis | null): void => {
         setFileInfo(info);
         setAnalysis(result);
+        setForm(result?.model ? createInitialForm(result.model) : null);
+    };
+
+    const onFormChange = React.useCallback((updater: (f: ProjectForm) => ProjectForm): void => {
+        setForm((prev) => (prev ? updater(prev) : prev));
+    }, []);
+
+    const renderStep = (): React.ReactNode => {
+        if (step === 1 || !model || !fileInfo) {
+            return (
+                <FileStep
+                    t={t}
+                    fileInfo={fileInfo}
+                    analysis={analysis}
+                    onAnalyzed={onAnalyzed}
+                    onNext={() => setStep(2)}
+                />
+            );
+        }
+        if (step === 2 || !form) {
+            return <ChecksStep t={t} model={model} fileInfo={fileInfo} onBack={() => setStep(1)} onNext={() => setStep(3)} />;
+        }
+        return (
+            <ProjectStep
+                t={t}
+                model={model}
+                fileInfo={fileInfo}
+                form={form}
+                dataService={dataService}
+                onChange={onFormChange}
+                onBack={() => setStep(2)}
+            />
+        );
     };
 
     return (
@@ -41,17 +92,7 @@ export const ProaImportApp: React.FC<IProaImportAppProps> = ({ context }) => {
                 }}
             >
                 <StepIndicator current={step} t={t} />
-                {step === 1 || !model || !fileInfo ? (
-                    <FileStep
-                        t={t}
-                        fileInfo={fileInfo}
-                        analysis={analysis}
-                        onAnalyzed={onAnalyzed}
-                        onNext={() => setStep(2)}
-                    />
-                ) : (
-                    <ChecksStep t={t} model={model} fileInfo={fileInfo} onBack={() => setStep(1)} />
-                )}
+                {renderStep()}
             </div>
         </FluentProvider>
     );

@@ -9,7 +9,8 @@ namespace ProjectOpsExcelImporter.Calendars;
 // Las fechas van en la misma entidad que el % para que el plugin PreOperation de Dataverse (que rellena las vacías) las respete.
 
 /// <summary>ActualStart / ActualFinish son las fechas a enviar (null = no enviar ese campo).</summary>
-public sealed record PlannedPmProgress(PlannedTask Task, decimal? Mpp, decimal Value, DateOnly? ActualStart = null, DateOnly? ActualFinish = null);
+public sealed record PlannedPmProgress(
+    PlannedTask Task, decimal? Mpp, decimal Value, DateOnly? ActualStart = null, DateOnly? ActualFinish = null, bool WorkFallback = false);
 
 /// <summary>Valores actuales en Dataverse de una tarea (null = vacío).</summary>
 public sealed record PmProgressCurrent(decimal? Percent, DateOnly? ActualStart, DateOnly? ActualFinish);
@@ -17,7 +18,8 @@ public sealed record PmProgressCurrent(decimal? Percent, DateOnly? ActualStart, 
 /// <summary>Cambios a enviar de una tarea; Percent / ActualStart / ActualFinish null = no se envía ese campo.</summary>
 public sealed record PmProgressUpdate(Guid TaskId, decimal? Percent, DateOnly? ActualStart, DateOnly? ActualFinish);
 
-public sealed record PmProgressSummary(bool Skipped, int WithProgress, int Complete, int Updated, int Equal, int PercentUpdated = 0, int StartUpdated = 0, int FinishUpdated = 0);
+public sealed record PmProgressSummary(
+    bool Skipped, int WithProgress, int Complete, int Updated, int Equal, int PercentUpdated = 0, int StartUpdated = 0, int FinishUpdated = 0, int WorkFallback = 0);
 
 public interface IPmProgressService
 {
@@ -44,7 +46,7 @@ public static class PmProgressPlanner
     /// Una entrada por tarea importada (hojas y resúmenes). Las partes de Split llevan el % de la tarea original (su padre); los puentes de Bridge no se escriben.
     /// Un % ausente en el MPP se escribe como 0. Fechas: ActualStart si existe; ActualFinish solo si existe y el % es 100; si no, null (no se envía).
     /// </summary>
-    public static List<PlannedPmProgress> Build(MppProject project, TaskPlan plan)
+    public static List<PlannedPmProgress> Build(MppProject project, TaskPlan plan, PmProgressSourceKind progressSource = PmProgressSourceKind.Duration)
     {
         var byUid = project.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First());
         var list = new List<PlannedPmProgress>();
@@ -53,9 +55,13 @@ public static class PmProgressPlanner
             if (t.Source.LinkLimitBridge is not null) continue;
             var isPart = t.Source.DurationLimitSplit?.StartsWith("part", StringComparison.Ordinal) == true;
             var source = isPart && byUid.TryGetValue(t.Source.ParentUniqueId, out var original) ? original : t.Source;
-            var mpp = source.PercentComplete;
+            var useWork = progressSource == PmProgressSourceKind.Work;
+            var fallback = useWork && source.PercentWorkComplete is null;
+            var mpp = useWork && !fallback ? source.PercentWorkComplete : source.PercentComplete;
             var value = Clamp(mpp ?? 0m);
-            list.Add(new PlannedPmProgress(t, mpp, value, source.ActualStart, value >= 100m ? source.ActualFinish : null));
+            // axz_actualfinish solo con 100 % por duración (PercentComplete), con independencia del origen elegido para el %.
+            var finished = Clamp(source.PercentComplete ?? 0m) >= 100m;
+            list.Add(new PlannedPmProgress(t, mpp, value, source.ActualStart, finished ? source.ActualFinish : null, fallback));
         }
         return list;
     }
@@ -85,7 +91,7 @@ public sealed class ProjectPmProgressImporter
         }
 
         var plan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
-        var items = PmProgressPlanner.Build(project, plan);
+        var items = PmProgressPlanner.Build(project, plan, _settings.PmProgressSource);
         var withDates = await _service.DateFieldsExistAsync(ct).ConfigureAwait(false);
         if (!withDates)
         {
@@ -124,9 +130,12 @@ public sealed class ProjectPmProgressImporter
         var equal = results.Values.Count(r => r == "Reused");
         var sent = changes.Values.Where(c => results[c.TaskId] is "Updated" or "Would update").ToList();
         var summary = new PmProgressSummary(false, items.Count(i => i.Value > 0), items.Count(i => i.Value >= 100m), updated, equal,
-            sent.Count(c => c.Percent is not null), sent.Count(c => c.ActualStart is not null), sent.Count(c => c.ActualFinish is not null));
+            sent.Count(c => c.Percent is not null), sent.Count(c => c.ActualStart is not null), sent.Count(c => c.ActualFinish is not null),
+            items.Count(i => i.WorkFallback));
         _out.WriteLine();
         _out.WriteLine("[PM progress summary]");
+        Line("Source", _settings.PmProgressSource == PmProgressSourceKind.Work ? "work" : "duration");
+        if (summary.WorkFallback > 0) Line("Work % missing", $"{summary.WorkFallback} task(s) without PercentWorkComplete: PercentComplete used");
         Line("Tasks", $"{items.Count} (bridges are not written)");
         Line("With % > 0", summary.WithProgress.ToString());
         Line("At 100 %", summary.Complete.ToString());

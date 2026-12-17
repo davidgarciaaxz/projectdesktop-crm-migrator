@@ -92,7 +92,7 @@ public sealed class ProjectEvmOpeningImporter
         if (withoutUniqueId > 0) Line("WARNING", $"{withoutUniqueId} task(s) without uniqueId in the file: they cannot be loaded.");
         foreach (var t in file.Tasks.Where(t => t.UniqueId is not null))
         {
-            var row = ToRow(t, taskMap, poTasks);
+            var row = ToRow(t, taskMap, poTasks, _settings.PmProgressSource);
             if (row.ActualCost == 0m && row.Work == 0m)
             {
                 omitted++;
@@ -176,7 +176,7 @@ public sealed class ProjectEvmOpeningImporter
         return summary;
     }
 
-    private static EvmOpeningRow ToRow(EvmActualsTask t, IReadOnlyDictionary<int, Guid> taskMap, IReadOnlySet<Guid> poTasks)
+    private static EvmOpeningRow ToRow(EvmActualsTask t, IReadOnlyDictionary<int, Guid> taskMap, IReadOnlySet<Guid> poTasks, PmProgressSourceKind source)
     {
         var uniqueId = t.UniqueId!.Value;
         var outline = Cut(string.IsNullOrWhiteSpace(t.OutlineNumber) ? t.Wbs : t.OutlineNumber, OutlineMaxLength);
@@ -186,7 +186,7 @@ public sealed class ProjectEvmOpeningImporter
         Guid? poTaskId = taskMap.TryGetValue(uniqueId, out var mapped) && poTasks.Contains(mapped) ? mapped : null;
         return new EvmOpeningRow(uniqueId, Cut(label, NameMaxLength), outline, taskName, EvmBaselineMapper.Round(t.ActualCost), EvmBaselineMapper.Round(t.ActualLaborCost),
             EvmBaselineMapper.Round(t.ActualMaterialCost), EvmBaselineMapper.Round(t.ActualFixedCost), EvmBaselineMapper.Round(t.ActualWork),
-            EvmBaselineMapper.Round(t.PercentComplete), poTaskId);
+            EvmBaselineMapper.Round(source == PmProgressSourceKind.Work ? t.PercentWorkComplete : t.PercentComplete), poTaskId);
     }
 
     private static EvmOpeningRecord Record(EvmOpeningRow row, Guid projectId, EvmOpeningProject project, string cutoff, int source, string fileName, bool forUpdate)

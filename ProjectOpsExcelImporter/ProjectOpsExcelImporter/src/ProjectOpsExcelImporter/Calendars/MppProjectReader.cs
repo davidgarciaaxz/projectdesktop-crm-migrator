@@ -245,8 +245,10 @@ public sealed record MppTask
     public DateTime? Finish { get; init; }
     public decimal? DurationValue { get; init; }
     public string? DurationUnits { get; init; }
-    /// <summary>PercentComplete del MPP (0-100). Solo lo usa assignment-work-test; la importación no lo envía.</summary>
+    /// <summary>PercentComplete del MPP (0-100, % completado por duración). Lo usa --progresspm (por defecto) y assignment-work-test.</summary>
     public decimal? PercentComplete { get; init; }
+    /// <summary>PercentWorkComplete del MPP (0-100, % trabajo completado). Lo usa --progresspm con --progresspm-source work.</summary>
+    public decimal? PercentWorkComplete { get; init; }
     /// <summary>ActualStart del MPP: solo la fecha (yyyy-MM-dd), sin conversión de zona horaria. Lo usa --progresspm.</summary>
     public DateOnly? ActualStart { get; init; }
     /// <summary>ActualFinish del MPP: solo la fecha (yyyy-MM-dd), sin conversión de zona horaria. Lo usa --progresspm.</summary>
@@ -427,6 +429,7 @@ public static class MppProjectReader
             DurationValue = durationValue,
             DurationUnits = durationUnits,
             PercentComplete = t.TryGetProperty("PercentComplete", out var pc) && pc.ValueKind == JsonValueKind.Number && pc.TryGetDecimal(out var pcValue) ? pcValue : null,
+            PercentWorkComplete = t.TryGetProperty("PercentWorkComplete", out var pwc) && pwc.ValueKind == JsonValueKind.Number && pwc.TryGetDecimal(out var pwcValue) ? pwcValue : null,
             ActualStart = DatePart(t, "ActualStart"),
             ActualFinish = DatePart(t, "ActualFinish"),
             Notes = Str(t, "Notes"),

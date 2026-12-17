@@ -29,30 +29,32 @@ public class PmProgressTests
 {
     private static readonly Guid ProjectId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-    private static object Task(int uid, decimal? percent, string? actualStart, string? actualFinish)
+    private static object Task(int uid, decimal? percent, string? actualStart, string? actualFinish, decimal? workPercent = null)
         => new
         {
             Id = uid, UniqueId = uid, Guid = $"00000000-0000-0000-0000-{uid:000000000000}", Name = $"Tarea {uid}", OutlineLevel = 2, ParentUniqueId = 1,
             IsSummary = false, IsMilestone = false, IsNull = false, IsProjectSummaryTask = false, IsActive = true,
             Start = "2026-11-16T09:00:00", Finish = "2026-11-17T09:00:00", Duration = new { Value = 1m, Units = "Days" },
-            PercentComplete = percent, ActualStart = actualStart, ActualFinish = actualFinish
+            PercentComplete = percent, PercentWorkComplete = workPercent, ActualStart = actualStart, ActualFinish = actualFinish
         };
 
     private static MppProject Parse(params object[] leaves)
         => MppProjectReader.Parse(Build([Calendar(1, "A", WeekDays("09:00-13:00", "15:00-19:00"))],
             tasks: [TaskRow(1, "Fase", 1, 0, summary: true), .. leaves]));
 
-    private static CalendarImportSettings Settings() => new() { ImportTasks = true };
+    private static CalendarImportSettings Settings(PmProgressSourceKind source = PmProgressSourceKind.Duration)
+        => new() { ImportTasks = true, PmProgressSource = source };
 
     private static Guid IdOf(MppProject project, int uid)
         => TaskImportPlanner.Build(project, Settings().DurationRules, new TaskSelection(), ProjectId).Tasks.First(t => t.Source.UniqueId == uid).TaskId;
 
-    private static async Task<(FakePmProgress Service, PmProgressSummary Summary, string Output)> RunAsync(MppProject project, Action<FakePmProgress>? arrange = null)
+    private static async Task<(FakePmProgress Service, PmProgressSummary Summary, string Output)> RunAsync(
+        MppProject project, Action<FakePmProgress>? arrange = null, PmProgressSourceKind source = PmProgressSourceKind.Duration)
     {
         var service = new FakePmProgress();
         arrange?.Invoke(service);
         var writer = new StringWriter();
-        var summary = await new ProjectPmProgressImporter(service, Settings(), writer).RunAsync(ProjectId, project, false, CancellationToken.None);
+        var summary = await new ProjectPmProgressImporter(service, Settings(source), writer).RunAsync(ProjectId, project, false, CancellationToken.None);
         return (service, summary, writer.ToString());
     }
 
@@ -157,6 +159,24 @@ public class PmProgressTests
         Assert.Null(sent.ActualStart);
         Assert.Equal(new DateOnly(2026, 10, 30), sent.ActualFinish);
         Assert.Equal((0, 0, 1), (summary.PercentUpdated, summary.StartUpdated, summary.FinishUpdated));
+    }
+
+    [Fact]
+    public async Task Con_origen_Work_se_escribe_PercentWorkComplete()
+    {
+        var project = Parse(Task(2, 61m, null, null, workPercent: 87m));
+        var (service, _, _) = await RunAsync(project, s => Exists(s, project, 2, 0m), PmProgressSourceKind.Work);
+
+        Assert.Equal(87m, Assert.Single(service.Sent).Percent);
+    }
+
+    [Fact]
+    public async Task Con_origen_Duration_por_defecto_se_escribe_PercentComplete()
+    {
+        var project = Parse(Task(2, 61m, null, null, workPercent: 87m));
+        var (service, _, _) = await RunAsync(project, s => Exists(s, project, 2, 0m));
+
+        Assert.Equal(61m, Assert.Single(service.Sent).Percent);
     }
 
     [Fact]

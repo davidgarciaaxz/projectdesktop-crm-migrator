@@ -46,6 +46,13 @@ public sealed class CalendarTemplateMapping
     public Guid? Id { get; set; }
 }
 
+/// <summary>Campo del MPP que se usa como avance: Duration = % completado (PercentComplete), Work = % trabajo completado (PercentWorkComplete).</summary>
+public enum PmProgressSourceKind
+{
+    Duration,
+    Work
+}
+
 public sealed class CalendarImportSettings
 {
     public const string ModeExpand = "Expand";
@@ -117,6 +124,8 @@ public sealed class CalendarImportSettings
     public bool ImportProgress { get; set; }
     /// <summary>--progresspm: escribe el PercentComplete del MPP (0-100) en axz_pmpercentcomplete, el ActualStart en axz_actualstart y el ActualFinish (solo con 100 %) en axz_actualfinish de msdyn_projecttask, sin vaciar fechas existentes. Independiente de ImportProgress.</summary>
     public bool ImportPmProgress { get; set; }
+    /// <summary>--progresspm-source: Duration (predeterminado, PercentComplete del MPP) o Work (PercentWorkComplete, % trabajo completado). Afecta a --progresspm y a --evmopening.</summary>
+    public PmProgressSourceKind PmProgressSource { get; set; } = PmProgressSourceKind.Duration;
     /// <summary>--evmbaseline: ruta del "&lt;proyecto&gt;.evm-baseline.json" con la línea base del valor ganado del MPP. Vacío = la fase [EVMbaseline] no se ejecuta.</summary>
     public string? EvmBaselinePath { get; set; }
     /// <summary>--materials: crea las líneas de estimación de coste de las asignaciones de recursos Material (una por mes). Por defecto false.</summary>

@@ -24,6 +24,8 @@ public sealed record EvmActualsTask
     public string? Wbs { get; init; }
     public string? Name { get; init; }
     public decimal PercentComplete { get; init; }
+    /// <summary>% trabajo completado (0-100, "percentWorkComplete"); si el fichero no lo trae vale 0.</summary>
+    public decimal PercentWorkComplete { get; init; }
     /// <summary>Horas.</summary>
     public decimal ActualWork { get; init; }
     public decimal ActualCost { get; init; }

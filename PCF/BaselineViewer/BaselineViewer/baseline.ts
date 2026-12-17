@@ -1,4 +1,20 @@
-import { dayNumber, workingDays } from "./util";
+import { dayNumber, workingDays as weekdaysBetween } from "./util";
+
+/** True when the day key (YYYY-MM-DD) is a working day. Without one, Monday to Friday are. */
+export type WorkingDayTest = (key: string) => boolean;
+
+const DAY_MS_BASE = 86400000;
+
+/** Working days between two day keys, both included. Without `isWorking`, Monday to Friday. Zero when the finish is before the start. */
+export function workingDays(start: string, finish: string, isWorking?: WorkingDayTest): number {
+    if (!isWorking) return weekdaysBetween(start, finish);
+    const last = dayNumber(finish);
+    let days = 0;
+    for (let current = dayNumber(start); current <= last; current++) {
+        if (isWorking(new Date(current * DAY_MS_BASE).toISOString().slice(0, 10))) days++;
+    }
+    return days;
+}
 
 export const STATUS_COMPLETED = 2;
 export const STATUS_APPROVED = 4;
@@ -224,8 +240,8 @@ function newNode(
 }
 
 /** Values of a node: its own baseline row, or the aggregate of its children for a synthesized summary. Children are resolved first. */
-function resolve(node: Node): void {
-    for (const child of node.children) resolve(child);
+function resolve(node: Node, isWorking?: WorkingDayTest): void {
+    for (const child of node.children) resolve(child, isWorking);
     const record = node.record;
     if (record) {
         node.start = record.start;
@@ -234,14 +250,14 @@ function resolve(node: Node): void {
         node.cost = recordCost(record);
         if (node.milestone) node.durationDays = 0;
         else if (record.duration !== null) node.durationDays = record.duration;
-        else node.durationDays = record.start !== null && record.finish !== null ? workingDays(record.start, record.finish) : null;
+        else node.durationDays = record.start !== null && record.finish !== null ? workingDays(record.start, record.finish, isWorking) : null;
         return;
     }
     node.start = earliest(node.children.map((child) => child.start));
     node.finish = latest(node.children.map((child) => child.finish));
     node.effort = sum(node.children.map((child) => child.effort));
     node.cost = sum(node.children.map((child) => child.cost));
-    node.durationDays = node.start !== null && node.finish !== null ? workingDays(node.start, node.finish) : null;
+    node.durationDays = node.start !== null && node.finish !== null ? workingDays(node.start, node.finish, isWorking) : null;
 }
 
 /** Parent of every plan task. Tasks whose parent is missing or that close a cycle are roots (null). */
@@ -343,7 +359,9 @@ export function totalsOf(rows: BaselineRow[]): BaselineTotals {
  * the sum of effort and cost of their children. A row that is itself a summary is used as it is. Order and WBS are those of the current
  * plan. Rows whose current task no longer exists go last, under a group named `orphanLabel`.
  */
-export function buildView(records: BaselineTaskRecord[], plan: PlanTask[], orphanLabel: string): BaselineView {
+export function buildView(
+    records: BaselineTaskRecord[], plan: PlanTask[], orphanLabel: string, isWorking?: WorkingDayTest,
+): BaselineView {
     const planById = new Map(plan.map((task) => [task.id, task] as const));
     const parents = parentMap(plan);
     const order = planOrder(plan, parents);
@@ -392,7 +410,7 @@ export function buildView(records: BaselineTaskRecord[], plan: PlanTask[], orpha
         group.children = orphans.sort((a, b) => compareWbs(a.record?.wbs ?? "", b.record?.wbs ?? "") || a.name.localeCompare(b.name));
         top.push(group);
     }
-    for (const node of top) resolve(node);
+    for (const node of top) resolve(node, isWorking);
 
     const rows: BaselineRow[] = [];
     flatten(top, null, 0, wbs, rows);
@@ -623,19 +641,19 @@ export interface Comparison {
     totals: CompareTotals;
 }
 
-function isWorkingDay(key: string): boolean {
+function isWeekday(key: string): boolean {
     const weekday = ((dayNumber(key) + 4) % 7 + 7) % 7;
     return weekday !== 0 && weekday !== 6;
 }
 
-/** Working days (Monday to Friday) after `from` up to `to`, with sign: positive when `to` is later. Null when a date is missing. */
-export function workingDelta(from: string | null, to: string | null): number | null {
+/** Working days after `from` up to `to`, with sign: positive when `to` is later. Monday to Friday without `isWorking`. Null when a date is missing. */
+export function workingDelta(from: string | null, to: string | null, isWorking?: WorkingDayTest): number | null {
     if (from === null || to === null) return null;
     if (from === to) return 0;
     const forward = from < to;
     const first = forward ? from : to;
     const second = forward ? to : from;
-    const days = workingDays(first, second) - (isWorkingDay(first) ? 1 : 0);
+    const days = workingDays(first, second, isWorking) - ((isWorking ?? isWeekday)(first) ? 1 : 0);
     return forward ? days : -days;
 }
 
@@ -678,12 +696,14 @@ function side(source: CompareSide | null): CompareSide | null {
     return source === null ? null : { start: source.start, finish: source.finish, effort: source.effort };
 }
 
-function comparisonRow(entry: Entry, parentKey: string | null, level: number, wbs: string): ComparisonRow {
+function comparisonRow(
+    entry: Entry, parentKey: string | null, level: number, wbs: string, isWorking?: WorkingDayTest,
+): ComparisonRow {
     const { base, target } = entry;
     const baseSide = side(base);
     const targetSide = side(target);
-    const startDays = base && target ? workingDelta(base.start, target.start) : null;
-    const finishDays = base && target ? workingDelta(base.finish, target.finish) : null;
+    const startDays = base && target ? workingDelta(base.start, target.start, isWorking) : null;
+    const finishDays = base && target ? workingDelta(base.finish, target.finish, isWorking) : null;
     const effortDelta = base && target && base.effort !== null && target.effort !== null
         ? Math.round((target.effort - base.effort) * 100) / 100
         : null;
@@ -720,7 +740,9 @@ function comparisonRow(entry: Entry, parentKey: string | null, level: number, wb
  * target is New; one only in the base is Removed; the others take their status from the working days between the two finishes.
  * The hierarchy and the order are those of the current plan. Tasks outside the plan go last, in a group named `orphanLabel`.
  */
-export function compareRows(base: BaselineView, targets: CompareTarget[], plan: PlanTask[], orphanLabel: string): Comparison {
+export function compareRows(
+    base: BaselineView, targets: CompareTarget[], plan: PlanTask[], orphanLabel: string, isWorking?: WorkingDayTest,
+): Comparison {
     const planIds = new Set(plan.map((task) => task.id));
     const parents = parentMap(plan);
     const order = planOrder(plan, parents);
@@ -771,7 +793,7 @@ export function compareRows(base: BaselineView, targets: CompareTarget[], plan: 
     const rows: ComparisonRow[] = [];
     const emit = (list: Entry[], parentKey: string | null, level: number, orphans: boolean): void => {
         for (const entry of list) {
-            rows.push(comparisonRow(entry, parentKey, level, orphans ? "" : wbs.get(entry.taskId) ?? ""));
+            rows.push(comparisonRow(entry, parentKey, level, orphans ? "" : wbs.get(entry.taskId) ?? "", isWorking));
             emit(entry.children, entry.key, level + 1, orphans);
         }
     };
@@ -784,11 +806,11 @@ export function compareRows(base: BaselineView, targets: CompareTarget[], plan: 
         });
         emit(lost, "group", 1, true);
     }
-    return { rows, totals: compareTotals(rows) };
+    return { rows, totals: compareTotals(rows, isWorking) };
 }
 
 /** Counters of the cards. Summaries and the group are left out: only tasks and milestones count. */
-export function compareTotals(rows: ComparisonRow[]): CompareTotals {
+export function compareTotals(rows: ComparisonRow[], isWorking?: WorkingDayTest): CompareTotals {
     const counted = rows.filter((row) => row.counts);
     const count = (status: CompareStatus): number => counted.filter((row) => row.status === status).length;
     const baseFinish = latest(counted.map((row) => row.base?.finish ?? null));
@@ -802,7 +824,7 @@ export function compareTotals(rows: ComparisonRow[]): CompareTotals {
         removed: count("removed"),
         baseFinish,
         targetFinish,
-        endWorkingDays: workingDelta(baseFinish, targetFinish),
+        endWorkingDays: workingDelta(baseFinish, targetFinish, isWorking),
         endCalendarDays: baseFinish !== null && targetFinish !== null ? dayNumber(targetFinish) - dayNumber(baseFinish) : null,
     };
 }

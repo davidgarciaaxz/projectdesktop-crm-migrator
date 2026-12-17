@@ -18,6 +18,7 @@ import {
     timeScale,
     viewTargets,
     visibleRows,
+    workingDays as workingDaysWith,
     workingDelta,
 } from "./baseline";
 import { dayKey, workingDays } from "./util";
@@ -185,6 +186,23 @@ function compareCheck(): void {
     check(workingDelta("2025-03-08", "2025-03-09") === 0, "Saturday to Sunday is 0 working days");
     check(workingDelta("2025-03-07", "2025-03-14") === 5 && workingDelta("2025-03-03", "2025-03-03") === 0, "a week is 5 working days");
     check(workingDelta(null, "2025-03-03") === null, "a missing date has no deviation");
+
+    // Project calendar: holidays and extra working days replace the Monday to Friday rule.
+    const holidays = new Set(["2026-12-25", "2027-01-01"]);
+    const calendar = (key: string): boolean => {
+        const weekday = new Date(`${key}T00:00:00Z`).getUTCDay();
+        return weekday !== 0 && weekday !== 6 && !holidays.has(key);
+    };
+    const saturdayWorks = (key: string): boolean => key === "2025-03-08" || calendar(key);
+    check(workingDelta("2026-12-21", "2026-12-28") === 5, "without a calendar, a week is 5 working days");
+    check(workingDelta("2026-12-21", "2026-12-28", calendar) === 4, "a weekday holiday does not count");
+    check(workingDaysWith("2026-12-21", "2026-12-25", calendar) === 4, "working days skip the holiday");
+    check(workingDelta("2025-03-07", "2025-03-10", saturdayWorks) === 2, "a Saturday marked as working counts");
+    check(workingDelta("2025-03-07", "2025-03-10") === 1, "without a predicate it stays Monday to Friday");
+    check(workingDaysWith("2025-03-07", "2025-03-10") === 2, "workingDays without a predicate stays Monday to Friday");
+    check(workingDelta("2026-12-17", "2027-01-01") === 11, "17/12/2026 to 01/01/2027 without a calendar");
+    check(workingDelta("2026-12-17", "2027-01-01", calendar) === 9, "17/12/2026 to 01/01/2027 with 25/12 and 01/01 as holidays");
+    check(workingDelta("2026-12-31", "2027-01-04", calendar) === 1, "01/01 is not a working day: Thursday to Monday is 1");
 
     // Thresholds: 10 working days is a slight delay, 11 is a delay.
     check(deviationStatus(-1) === "early" && deviationStatus(0) === "same", "ahead and unchanged");

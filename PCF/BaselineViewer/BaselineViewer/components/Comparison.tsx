@@ -23,6 +23,8 @@ interface ComparisonProps {
     planTarget: boolean;
     /** Changes when the baseline or the target changes: the chart starts again. */
     resetKey: string;
+    /** Which rule counts the working days. Null while the project calendar loads. */
+    calendarNote: string | null;
     getString: (key: string) => string;
     locale: string;
 }
@@ -74,7 +76,7 @@ function signed(locale: string, value: number | null, dash: string): string {
 
 export const Comparison: React.FC<ComparisonProps> = ({
     comparison, shown, filter, onFilter, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll,
-    targetName, planTarget, resetKey, getString, locale,
+    targetName, planTarget, resetKey, calendarNote, getString, locale,
 }) => {
     const styles = useStyles();
     const dash = getString("Dash");
@@ -171,6 +173,7 @@ export const Comparison: React.FC<ComparisonProps> = ({
                     ))}
                 </div>
                 <p className={styles.legendHint}>{fill(getString("CmpLegendHint"), targetName)}</p>
+                {calendarNote ? <p className={styles.legendHint}>{calendarNote}</p> : null}
             </div>
         </>
     );

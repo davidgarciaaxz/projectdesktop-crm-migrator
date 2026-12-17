@@ -118,3 +118,106 @@ export async function loadProjectName(webAPI: ComponentFramework.WebApi, project
         return "";
     }
 }
+
+/** Calendar of the project (msdyn_project.msdyn_calendarid, a GUID kept as text). An empty text when the project has none. */
+export async function loadProjectCalendarId(webAPI: ComponentFramework.WebApi, projectId: string): Promise<string> {
+    const row = await webAPI.retrieveRecord("msdyn_project", checkedId(projectId), "?$select=msdyn_calendarid");
+    const id = guid(row.msdyn_calendarid);
+    return isGuid(id) ? id : "";
+}
+
+interface XrmLike {
+    Utility?: { getGlobalContext?: () => { getClientUrl?: () => string } };
+}
+
+/** Organization url, from Xrm.Utility.getGlobalContext() of the form (or of its parent window). */
+function clientUrl(): string {
+    const hosts: unknown[] = [window];
+    try { hosts.push(window.parent); } catch { /* a cross-origin parent is left out */ }
+    for (const host of hosts) {
+        try {
+            const url = (host as { Xrm?: XrmLike }).Xrm?.Utility?.getGlobalContext?.().getClientUrl?.();
+            if (typeof url === "string" && url !== "") return url.replace(/\/+$/, "");
+        } catch { /* try the next host */ }
+    }
+    return window.location.origin;
+}
+
+interface TimeInfoRow {
+    Start?: string | null;
+    End?: string | null;
+    TimeCode?: number | null;
+    SubCode?: number | null;
+}
+
+const CALENDAR_CHUNK_MONTHS = 12;
+const TIME_AVAILABLE = 0;
+const SUBCODE_UNSPECIFIED = -1;
+const SUBCODE_SCHEDULABLE = 0;
+const workingDaysCache = new Map<string, Promise<Set<string>>>();
+
+/** Day key `months` months after `key`. */
+export function addMonths(key: string, months: number): string {
+    const [year, month, day] = key.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1 + months, day));
+    return date.toISOString().slice(0, 10);
+}
+
+function localMidnight(key: string, offsetDays: number): Date {
+    const [year, month, day] = key.split("-").map(Number);
+    return new Date(year, month - 1, day + offsetDays);
+}
+
+/** Working days of one ExpandCalendar call: the days that have an available block (the rule of CalculateEvmPlugin). */
+async function expandCalendar(calendarId: string, from: string, to: string): Promise<Set<string>> {
+    // A day before and a day after, so a block that crosses midnight in the user's time zone is not cut.
+    const start = localMidnight(from, -1).toISOString();
+    const end = localMidnight(to, 2).toISOString();
+    const url = `${clientUrl()}/api/data/v9.2/ExpandCalendar(CalendarId=@p1,Start=@p2,End=@p3)`
+        + `?@p1=${calendarId}&@p2=${encodeURIComponent(start)}&@p3=${encodeURIComponent(end)}`;
+    const response = await fetch(url, { method: "GET", headers: { Accept: "application/json", "OData-Version": "4.0" }, credentials: "same-origin" });
+    if (!response.ok) throw new Error(`ExpandCalendar failed (${response.status}).`);
+    const body = (await response.json()) as { result?: TimeInfoRow[]; value?: TimeInfoRow[] };
+    const blocks = body.result ?? body.value;
+    if (!Array.isArray(blocks)) throw new Error("ExpandCalendar returned no blocks.");
+    const days = new Set<string>();
+    for (const block of blocks) {
+        const subCode = block.SubCode ?? SUBCODE_UNSPECIFIED;
+        if (block.TimeCode !== TIME_AVAILABLE || (subCode !== SUBCODE_UNSPECIFIED && subCode !== SUBCODE_SCHEDULABLE)) continue;
+        const first = new Date(block.Start ?? "");
+        const last = new Date(block.End ?? "");
+        if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime()) || last <= first) continue;
+        for (let day = new Date(first.getFullYear(), first.getMonth(), first.getDate()); day < last; day.setDate(day.getDate() + 1)) {
+            days.add(dayKey(day.toISOString()) ?? "");
+        }
+    }
+    days.delete("");
+    return days;
+}
+
+/**
+ * Working days (day keys YYYY-MM-DD) of a calendar between two day keys, both included. ExpandCalendar is asked in chunks of at most
+ * 12 months and the results are joined. The answer is cached per calendar and range while the control is open. It fails when the call
+ * fails or the calendar has no working day in the range: the caller then uses Monday to Friday.
+ */
+export function loadWorkingDays(calendarId: string, from: string, to: string): Promise<Set<string>> {
+    const cacheKey = `${calendarId}|${from}|${to}`;
+    const cached = workingDaysCache.get(cacheKey);
+    if (cached) return cached;
+    const run = async (): Promise<Set<string>> => {
+        const id = guid(calendarId);
+        if (!isGuid(id)) throw new Error("Invalid calendar id.");
+        const days = new Set<string>();
+        for (let chunk = from; chunk <= to; chunk = addMonths(chunk, CALENDAR_CHUNK_MONTHS)) {
+            const next = addMonths(chunk, CALENDAR_CHUNK_MONTHS);
+            const last = next <= to ? next : to;
+            for (const day of await expandCalendar(id, chunk, last)) days.add(day);
+        }
+        if (days.size === 0) throw new Error("The calendar has no working days in the range.");
+        return days;
+    };
+    const promise = run();
+    workingDaysCache.set(cacheKey, promise);
+    promise.catch(() => workingDaysCache.delete(cacheKey));
+    return promise;
+}

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles } from "@fluentui/react-components";
-import { loadBaselineTasks, loadBaselines, loadPlanTasks, loadProjectName } from "../api";
+import { addMonths, loadBaselineTasks, loadBaselines, loadPlanTasks, loadProjectCalendarId, loadProjectName, loadWorkingDays } from "../api";
 import {
     BaselineInfo,
     BaselineRow,
@@ -9,6 +9,7 @@ import {
     ComparisonRow,
     PlanTask,
     SortValue,
+    WorkingDayTest,
     buildView,
     calendarDays,
     compareRows,
@@ -48,6 +49,7 @@ const KNOWN_STATUS = [1, 2, 3, 4, 5];
 const KNOWN_SOURCE = [1, 2];
 const BASELINE_WBS_COLUMN = 2;
 const WBS_COLUMNS = [0, BASELINE_WBS_COLUMN];
+const CALENDAR_MARGIN_MONTHS = 1;
 
 const useStyles = makeStyles({
     page: {
@@ -163,6 +165,10 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     const [baselines, setBaselines] = React.useState<BaselineInfo[]>([]);
     const [plan, setPlan] = React.useState<PlanTask[]>([]);
     const [projectName, setProjectName] = React.useState("");
+    /** Calendar of the project: null until it is read, an empty text when the project has none or it could not be read. */
+    const [calendarId, setCalendarId] = React.useState<string | null>(null);
+    /** Working days of one calendar range. `days` is null when the calendar could not be expanded. */
+    const [calendarResult, setCalendarResult] = React.useState<{ key: string; days: Set<string> | null } | null>(null);
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
     const [loaded, setLoaded] = React.useState<{ id: string; rows: BaselineTaskRecord[] } | null>(null);
     const [tasksError, setTasksError] = React.useState<string | null>(null);
@@ -186,13 +192,21 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         setError(null);
         const load = async (): Promise<void> => {
             try {
-                const [list, tasks, name] = await Promise.all([
-                    loadBaselines(webAPI, projectId), loadPlanTasks(webAPI, projectId), loadProjectName(webAPI, projectId),
+                const [list, tasks, name, calendar] = await Promise.all([
+                    loadBaselines(webAPI, projectId),
+                    loadPlanTasks(webAPI, projectId),
+                    loadProjectName(webAPI, projectId),
+                    loadProjectCalendarId(webAPI, projectId).catch((reason: unknown) => {
+                        console.warn(`BaselineViewer: project calendar query failed: ${errorText(reason, "unknown error")}`);
+                        return "";
+                    }),
                 ]);
                 if (cancel) return;
                 setBaselines(list);
                 setPlan(tasks);
                 setProjectName(name);
+                setCalendarId(calendar);
+                setCalendarResult(null);
                 setSelectedId(defaultBaselineId(list));
                 setLoaded(null);
                 setTargetId(PLAN_TARGET);
@@ -245,20 +259,66 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
 
     React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
 
+    // Calendar range: from the earliest start to the latest finish of the baseline and of its target, one month more on each side.
+    const calendarRange = React.useMemo(() => {
+        if (!calendarId || !loaded || loaded.id !== selectedId) return null;
+        const dates: (string | null)[] = loaded.rows.flatMap((row) => [row.start, row.finish]);
+        if (target === PLAN_TARGET) dates.push(...plan.flatMap((task) => [task.start, task.finish]));
+        else if (targetLoaded && targetLoaded.id === target) dates.push(...targetLoaded.rows.flatMap((row) => [row.start, row.finish]));
+        const known = dates.filter((date): date is string => date !== null).sort();
+        if (known.length === 0) return null;
+        return {
+            from: addMonths(known[0], -CALENDAR_MARGIN_MONTHS),
+            to: addMonths(known[known.length - 1], CALENDAR_MARGIN_MONTHS),
+        };
+    }, [calendarId, loaded, selectedId, target, targetLoaded, plan]);
+    const calendarKey = calendarRange && calendarId ? `${calendarId}|${calendarRange.from}|${calendarRange.to}` : "";
+
+    // The grid does not wait for the calendar: it uses Monday to Friday until the working days arrive, and is calculated again then.
+    React.useEffect(() => {
+        if (!calendarRange || !calendarId) return undefined;
+        let cancel = false;
+        const load = async (): Promise<void> => {
+            try {
+                const days = await loadWorkingDays(calendarId, calendarRange.from, calendarRange.to);
+                if (!cancel) setCalendarResult({ key: calendarKey, days });
+            } catch (reason: unknown) {
+                console.warn(`BaselineViewer: project calendar could not be expanded: ${errorText(reason, "unknown error")}`);
+                if (!cancel) setCalendarResult({ key: calendarKey, days: null });
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [calendarKey]);
+
+    const calendarDaysSet = calendarResult && calendarResult.key === calendarKey ? calendarResult.days : null;
+    const isWorking = React.useMemo<WorkingDayTest | undefined>(
+        () => (calendarDaysSet ? (key: string) => calendarDaysSet.has(key) : undefined),
+        [calendarDaysSet],
+    );
+    // Null while the calendar loads: the note appears once it is known which rule is applied.
+    const calendarNote = calendarId === null ? null
+        : calendarId === "" || (calendarResult?.key === calendarKey && calendarResult.days === null) ? getString("CmpCalendarFallback")
+            : calendarDaysSet ? getString("CmpCalendarProject") : null;
+
     const orphanLabel = getString("OrphanGroup");
     const view = React.useMemo(
-        () => (loaded && loaded.id === selectedId ? buildView(loaded.rows, plan, orphanLabel) : null),
-        [loaded, selectedId, plan, orphanLabel],
+        () => (loaded && loaded.id === selectedId ? buildView(loaded.rows, plan, orphanLabel, isWorking) : null),
+        [loaded, selectedId, plan, orphanLabel, isWorking],
     );
     const targetView = React.useMemo(
-        () => (target !== PLAN_TARGET && targetLoaded && targetLoaded.id === target ? buildView(targetLoaded.rows, plan, orphanLabel) : null),
-        [target, targetLoaded, plan, orphanLabel],
+        () => (
+            target !== PLAN_TARGET && targetLoaded && targetLoaded.id === target
+                ? buildView(targetLoaded.rows, plan, orphanLabel, isWorking)
+                : null
+        ),
+        [target, targetLoaded, plan, orphanLabel, isWorking],
     );
     const comparison = React.useMemo(() => {
         if (!view) return null;
-        if (target === PLAN_TARGET) return compareRows(view, planTargets(plan), plan, orphanLabel);
-        return targetView ? compareRows(view, viewTargets(targetView), plan, orphanLabel) : null;
-    }, [view, target, targetView, plan, orphanLabel]);
+        if (target === PLAN_TARGET) return compareRows(view, planTargets(plan), plan, orphanLabel, isWorking);
+        return targetView ? compareRows(view, viewTargets(targetView), plan, orphanLabel, isWorking) : null;
+    }, [view, target, targetView, plan, orphanLabel, isWorking]);
     const cmpFiltered = React.useMemo(() => (comparison ? filterComparison(comparison.rows, cmpFilter) : []), [comparison, cmpFilter]);
     const searching = query.trim() !== "";
     const cmpShown = React.useMemo(() => visibleRows(cmpFiltered, collapsed, query), [cmpFiltered, collapsed, query]);
@@ -516,6 +576,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                                 targetName={targetName}
                                 planTarget={target === PLAN_TARGET}
                                 resetKey={`${selectedId ?? ""}|${target}`}
+                                calendarNote={calendarNote}
                                 getString={getString}
                                 locale={locale}
                             />

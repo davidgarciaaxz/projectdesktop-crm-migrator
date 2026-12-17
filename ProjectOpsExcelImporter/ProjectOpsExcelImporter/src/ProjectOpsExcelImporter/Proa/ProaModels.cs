@@ -75,9 +75,15 @@ public static class ProaPayloadReader
     public static ProaPayload Read(string path)
     {
         if (!System.IO.File.Exists(path)) throw new FileNotFoundException($"No se encuentra el fichero JSON: {path}");
+        return Parse(System.IO.File.ReadAllText(path));
+    }
+
+    /// <summary>Deserializes the payload from JSON text (same options as <see cref="Read"/>).</summary>
+    public static ProaPayload Parse(string json)
+    {
         try
         {
-            return JsonSerializer.Deserialize<ProaPayload>(System.IO.File.ReadAllText(path), Options)
+            return JsonSerializer.Deserialize<ProaPayload>(json.TrimStart('﻿'), Options)
                    ?? throw new InvalidDataException("El JSON está vacío.");
         }
         catch (JsonException ex)

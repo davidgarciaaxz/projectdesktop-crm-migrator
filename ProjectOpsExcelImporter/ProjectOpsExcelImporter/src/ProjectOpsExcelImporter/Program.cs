@@ -102,6 +102,7 @@ public static class Program
                 return ProjectProfileCommand.Run(Required(options, "input"), Required(options, "out"));
             }
             if (command == "proa-import") return await RunProaImportAsync(options, cts.Token).ConfigureAwait(false);
+            if (command == "proa-worker") return await RunProaWorkerAsync(options, cts.Token).ConfigureAwait(false);
             if (command == "tasks-preview")
             {
                 // Sin Dataverse: mapeo de tareas, atributos exactos y tareas que atraviesan CalendarExceptions.
@@ -569,6 +570,30 @@ public static class Program
         return await ProaImportCommand.RunAsync(payload, settings, proaOptions, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>proa-worker: procesa la cola axz_proaimport (Pending) con la misma lógica que proa-import. Por defecto una petición y termina.</summary>
+    private static async Task<int> RunProaWorkerAsync(IReadOnlyDictionary<string, string> options, CancellationToken cancellationToken)
+    {
+        var settings = AppSettings.Load(Required(options, "config"));
+        var calendar = settings.CalendarImport;
+        // Same configuration as proa-import: tasks and dependencies on, config limits do not apply.
+        calendar.ImportTasks = true;
+        calendar.ImportDependencies = true;
+        calendar.TaskMaxCount = null;
+        calendar.TaskUniqueIds = null;
+        calendar.DependencyMaxCount = null;
+        calendar.ConvertLags = false;
+        ApplyTaskOptions(options, settings);
+        calendar.Validate();
+        var interval = 30;
+        if (options.TryGetValue("interval", out var intervalText))
+            interval = int.TryParse(intervalText, out var seconds) && seconds >= 1 ? seconds : throw new ArgumentException("--interval debe ser un entero >= 1.");
+        Guid? requestId = null;
+        if (options.TryGetValue("id", out var idText))
+            requestId = Guid.TryParse(idText, out var parsedId) ? parsedId : throw new ArgumentException("--id no es un GUID válido.");
+        var workerOptions = new ProaWorkerOptions(IsTrue(options, "watch"), interval, requestId, IsTrue(options, "verbose"));
+        return await ProaWorkerCommand.RunAsync(settings, workerOptions, cancellationToken).ConfigureAwait(false);
+    }
+
     private static bool IsTrue(IReadOnlyDictionary<string, string> options, string key)
         => options.TryGetValue(key, out var value) && value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
@@ -754,6 +779,7 @@ public static class Program
     operationset-abandon --config appsettings.json --operation-set-id <guid>   (EXPERIMENTAL: abandona un OperationSet y muestra su estado)
     assignment-create-test --config appsettings.json --project-id <guid> --members "Nombre A;Nombre B" --efforts 56,16 [--execute true] [--delete true]   (EXPERIMENTAL: tarea de prueba con dos asignaciones y msdyn_effort al crearlas; --delete borra la tarea de prueba)
     proa-import --json export-proa.json --config appsettings.json [--dry-run true] [--verbose true] [--tasks true|false] [--dependencies true|false]   (crea el proyecto, las tareas y las dependencias desde el JSON del PCF "PROA Import"; con --dry-run true solo lee el JSON y muestra el mapeo, sin conectar a Dataverse; --verbose true muestra el detalle de los importadores)
+    proa-worker --config appsettings.json [--once true] [--watch true] [--interval 30] [--id <guid>] [--verbose true]   (procesa la cola de Dataverse axz_proaimport en estado Pending con la lógica de proa-import; por defecto una petición y termina; --watch true repite y espera --interval segundos si no hay pendientes (Ctrl+C para parar); --id procesa solo esa petición si está en Pending; --verbose true muestra el log completo en consola; código de salida 1 si la última petición procesada falló)
     tasks-preview --json fichero.json --config appsettings.json [--max-tasks N] [--task-ids 12,45]   (sin Dataverse: mapeo de tareas y tareas que atraviesan CalendarExceptions)
     import ... [--labor-costs true|false]   (por defecto false: coste de mano de obra con la dimensión de precio axz_mppcostrateid; implica --tasks true; implica --tasks, --resources y --work; crea las listas de coste "MPP Coste yyyy" (asociadas a la unidad organizativa), los perfiles axz_mppcostrate y las líneas de precio de rol, pone el perfil al crear los miembros del equipo e informa de la validación del coste frente a msdyn_plannedcost; idempotente; con --dry-run no escribe)
     import ... [--labor-adjust-granularity Month|Year|Task]   (por defecto Year: una línea de ajuste por tarea y año natural; Month = por tarea y mes; Task = una por tarea; el importe se reparte por las horas planificadas de PO; al cambiar de granularidad se borran las líneas de la anterior)

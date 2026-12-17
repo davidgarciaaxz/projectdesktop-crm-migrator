@@ -291,7 +291,7 @@ public sealed class DataverseClient : IDisposable
     }
 
     /// <summary>PATCH sobre un registro existente (If-Match: * evita que actúe como upsert/creación). En dry-run, se omite.</summary>
-    public async Task PatchAsync(string relativeUrl, JsonObject body, CancellationToken cancellationToken)
+    public async Task PatchAsync(string relativeUrl, JsonObject body, CancellationToken cancellationToken, string? ifMatch = null)
     {
         if (_dryRun)
         {
@@ -303,7 +303,7 @@ public sealed class DataverseClient : IDisposable
         {
             Content = new StringContent(body.ToJsonString(JsonDefaults.Options), Encoding.UTF8, "application/json")
         };
-        request.Headers.TryAddWithoutValidation("If-Match", "*");
+        request.Headers.TryAddWithoutValidation("If-Match", ifMatch ?? "*");   // ifMatch = @odata.etag leído: 412 si el registro cambió
         await SendJsonAsync(request, cancellationToken).ConfigureAwait(false);
     }
 

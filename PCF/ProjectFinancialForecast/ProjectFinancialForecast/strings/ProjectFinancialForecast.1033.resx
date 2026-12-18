@@ -32,12 +32,12 @@
   <data name="saveProject" xml:space="preserve"><value>Save the project to see its financial forecast</value></data>
   <data name="loading" xml:space="preserve"><value>Loading forecast...</value></data>
   <data name="errorMessage" xml:space="preserve"><value>The forecast could not be loaded: {0}</value></data>
-  <data name="noData" xml:space="preserve"><value>This project has no material or expense estimates</value></data>
+  <data name="noData" xml:space="preserve"><value>This project has no estimate lines or planned labour.</value></data>
   <data name="noDataFiltered" xml:space="preserve"><value>No estimate lines match the selected filters</value></data>
   <data name="noAmount" xml:space="preserve"><value>There is no estimated amount for the selected measure.</value></data>
   <data name="quarterPrefix" xml:space="preserve"><value>Q</value></data>
   <data name="groupBy" xml:space="preserve"><value>Group by</value></data>
-  <data name="thenBy" xml:space="preserve"><value>Then by</value></data>
+  <data name="thenBy" xml:space="preserve"><value>Break down by</value></data>
   <data name="none" xml:space="preserve"><value>(none)</value></data>
   <data name="measure" xml:space="preserve"><value>Measure</value></data>
   <data name="measureCost" xml:space="preserve"><value>Cost</value></data>
@@ -46,14 +46,16 @@
   <data name="kindAll" xml:space="preserve"><value>All</value></data>
   <data name="kindMaterial" xml:space="preserve"><value>Materials</value></data>
   <data name="kindExpense" xml:space="preserve"><value>Expenses</value></data>
-  <data name="fieldProduct" xml:space="preserve"><value>Product</value></data>
+  <data name="kindLabour" xml:space="preserve"><value>Labour</value></data>
+  <data name="labourLoadError" xml:space="preserve"><value>Labour could not be loaded:</value></data>
+  <data name="fieldProduct" xml:space="preserve"><value>Product / resource</value></data>
   <data name="fieldTask" xml:space="preserve"><value>Task</value></data>
   <data name="fieldType" xml:space="preserve"><value>Type</value></data>
   <data name="noTask" xml:space="preserve"><value>(no task)</value></data>
   <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="kpiTotalCost" xml:space="preserve"><value>Total cost</value></data>
   <data name="kpiTotalSales" xml:space="preserve"><value>Total sales</value></data>
-  <data name="kpiLines" xml:space="preserve"><value>Estimate lines</value></data>
+  <data name="kpiLines" xml:space="preserve"><value>Lines</value></data>
   <data name="kpiTopMonth" xml:space="preserve"><value>Peak month</value></data>
   <data name="kpiPeriod" xml:space="preserve"><value>Period</value></data>
   <data name="chartTitle" xml:space="preserve"><value>Evolution by month</value></data>
@@ -67,4 +69,30 @@
   <data name="collapseGroup" xml:space="preserve"><value>Collapse</value></data>
   <data name="monthsShort" xml:space="preserve"><value>Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec</value></data>
   <data name="monthsLong" xml:space="preserve"><value>January,February,March,April,May,June,July,August,September,October,November,December</value></data>
+  <data name="howCalculated" xml:space="preserve"><value>How is it calculated?</value></data>
+  <data name="howCalculatedTitle" xml:space="preserve"><value>How the forecast is calculated</value></data>
+  <data name="howMaterials" xml:space="preserve"><value>Estimate lines of the project. Each line adds its full cost or sales amount in the month of its start date (local date).</value></data>
+  <data name="howLabour" xml:space="preserve"><value>Resource assignments of the project plan, calculated day by day with the role price list (cost or sales). It matches the estimated labour cost shown by Project Operations.</value></data>
+  <data name="howPeriods" xml:space="preserve"><value>Months in the Madrid time zone. When the range exceeds 36 months, the chart groups by quarter.</value></data>
+  <data name="howCumulative" xml:space="preserve"><value>Percentage of the total of the filtered data reached at the end of each month.</value></data>
+  <data name="howExcluded" xml:space="preserve"><value>Estimate lines without start date, assignments without planned work and groups whose total is zero.</value></data>
+  <data name="howMaterialsTitle" xml:space="preserve"><value>Materials and expenses</value></data>
+  <data name="howLabourTitle" xml:space="preserve"><value>Labour</value></data>
+  <data name="howLabourFormula" xml:space="preserve"><value>Planned hours × role price in force that day</value></data>
+  <data name="howPeriodsTitle" xml:space="preserve"><value>Periods</value></data>
+  <data name="howCumulativeTitle" xml:space="preserve"><value>Cumulative line</value></data>
+  <data name="howExcludedTitle" xml:space="preserve"><value>Not included</value></data>
+  <data name="close" xml:space="preserve"><value>Close</value></data>
+  <data name="exportExcel" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exportError" xml:space="preserve"><value>The Excel file could not be generated:</value></data>
+  <data name="sheetForecast" xml:space="preserve"><value>Forecast</value></data>
+  <data name="sheetDetail" xml:space="preserve"><value>Detail</value></data>
+  <data name="generatedOn" xml:space="preserve"><value>Generated</value></data>
+  <data name="colDate" xml:space="preserve"><value>Date</value></data>
+  <data name="colQuantity" xml:space="preserve"><value>Hours / quantity</value></data>
+  <data name="colUnitPrice" xml:space="preserve"><value>Unit price</value></data>
+  <data name="colAmount" xml:space="preserve"><value>Amount</value></data>
+  <data name="resetZoom" xml:space="preserve"><value>Reset zoom</value></data>
+  <data name="zoomRange" xml:space="preserve"><value>Zoom:</value></data>
+  <data name="zoomHint" xml:space="preserve"><value>Drag over the chart or click a year to zoom in.</value></data>
 </root>

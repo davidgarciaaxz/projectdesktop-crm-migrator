@@ -1,4 +1,4 @@
-import { CLASS_EXPENSE, CLASS_MATERIAL, EstimateRow, TYPE_COST } from "./model";
+import { CLASS_EXPENSE, CLASS_MATERIAL, EstimateRow, LabourApiResult, LabourApiRow, TYPE_COST } from "./model";
 
 const ENTITY = "msdyn_estimateline";
 const PAGE_SIZE = 5000;
@@ -56,5 +56,75 @@ export async function loadEstimateRows(webAPI: ComponentFramework.WebApi, projec
         const next: string | undefined = page.nextLink;
         options = next ? next.substring(next.indexOf("?")) : undefined;
     }
+    return rows;
+}
+
+// ---------- Planned labour (custom API axz_GetFinancialForecast) ----------
+
+const MEASURE_COST = 1;
+const MEASURE_SALES = 2;
+const GRANULARITY_MONTH = 1;
+const FORECAST_FUNCTION = "Microsoft.Dynamics.CRM.axz_GetFinancialForecast";
+const PERIOD_PATTERN = /^(\d{4})-(\d{2})$/;
+
+async function readErrorMessage(response: Response): Promise<string> {
+    try {
+        const body = (await response.json()) as { error?: { message?: string } };
+        if (body.error?.message) return body.error.message;
+    } catch {
+        // The body is not JSON; fall back to the HTTP status.
+    }
+    return `HTTP ${response.status} ${response.statusText}`.trim();
+}
+
+// context.webAPI does not support functions, so the bound function is called with a same-origin fetch.
+async function callForecastApi(projectId: string, measure: number): Promise<LabourApiRow[]> {
+    const url = `/api/data/v9.2/msdyn_projects(${projectId})/${FORECAST_FUNCTION}(Measure=${measure},Granularity=${GRANULARITY_MONTH})`;
+    const response = await fetch(url, {
+        method: "GET",
+        headers: { "Accept": "application/json", "OData-Version": "4.0", "OData-MaxVersion": "4.0" },
+        credentials: "same-origin",
+    });
+    if (!response.ok) throw new Error(await readErrorMessage(response));
+    const body = (await response.json()) as { ResultJson?: string };
+    if (typeof body.ResultJson !== "string" || body.ResultJson === "") return [];
+    return (JSON.parse(body.ResultJson) as LabourApiResult).rows ?? [];
+}
+
+const textOr = (value: string | null | undefined, fallback: string): string => (value !== null && value !== undefined && value !== "" ? value : fallback);
+
+function toLabourRow(item: LabourApiRow, measure: number, noTaskText: string): EstimateRow | null {
+    const match = PERIOD_PATTERN.exec(item.period ?? "");
+    if (match === null) return null;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, 1);
+    const hours = Number(item.hours ?? 0);
+    const amount = Number(item.amount ?? 0);
+    return {
+        id: `${measure}-${item.period}-${item.taskId}-${item.projectTeamId}`,
+        amount,
+        date,
+        endDate: date,
+        kind: "Labour",
+        isCost: measure === MEASURE_COST,
+        product: textOr(item.member, "—"),
+        task: textOr(item.taskName, noTaskText),
+        taskId: item.taskId ?? null,
+        estimateId: null,
+        quantity: hours,
+        price: hours === 0 ? 0 : amount / hours,
+        hours,
+    };
+}
+
+export async function loadLabourRows(projectId: string, noTaskText: string): Promise<EstimateRow[]> {
+    if (!GUID_PATTERN.test(projectId)) throw new Error("Invalid project id");
+    const [cost, sales] = await Promise.all([callForecastApi(projectId, MEASURE_COST), callForecastApi(projectId, MEASURE_SALES)]);
+    const rows: EstimateRow[] = [];
+    [{ measure: MEASURE_COST, items: cost }, { measure: MEASURE_SALES, items: sales }].forEach(({ measure, items }) => {
+        items.forEach((item) => {
+            const row = toLabourRow(item, measure, noTaskText);
+            if (row !== null) rows.push(row);
+        });
+    });
     return rows;
 }

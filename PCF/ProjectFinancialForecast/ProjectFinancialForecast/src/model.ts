@@ -1,7 +1,7 @@
 export const CLASS_MATERIAL = 192350002;
 export const CLASS_EXPENSE = 192350001;export const TYPE_COST = 192350000;
 
-export type RowKind = "Material" | "Expense";
+export type RowKind = "Material" | "Expense" | "Labour";
 export type GroupField = "product" | "task" | "kind";
 export type ThenField = GroupField | "none";
 export type Measure = "cost" | "sales";
@@ -21,6 +21,32 @@ export interface EstimateRow {
     estimateId: string | null;
     quantity: number;
     price: number;
+    hours?: number;
+}
+
+// ---------- axz_GetFinancialForecast response ----------
+
+export interface LabourApiRow {
+    period: string;
+    taskId: string | null;
+    taskName: string | null;
+    projectTeamId: string | null;
+    member: string | null;
+    roleId: string | null;
+    role: string | null;
+    hours: number;
+    amount: number;
+}
+
+export interface LabourApiResult {
+    projectId: string;
+    measure: number;
+    granularity: number;
+    timeZone: string;
+    rows: LabourApiRow[];
+    totals: { hours: number; amount: number };
+    assignments: number;
+    warnings: string[];
 }
 
 export interface ForecastSettings {
@@ -44,7 +70,7 @@ export const format = (template: string, ...args: (string | number)[]): string =
 const GROUP_VALUES: readonly GroupField[] = ["product", "task", "kind"];
 const THEN_VALUES: readonly ThenField[] = ["none", "product", "task", "kind"];
 const MEASURE_VALUES: readonly Measure[] = ["cost", "sales"];
-const KIND_VALUES: readonly KindFilter[] = ["all", "Material", "Expense"];
+const KIND_VALUES: readonly KindFilter[] = ["all", "Material", "Expense", "Labour"];
 
 const storageKey = (field: string): string => `axz_pff_${field}`;
 
@@ -107,7 +133,8 @@ export function filterRows(rows: EstimateRow[], settings: ForecastSettings): Est
 function groupLabel(row: EstimateRow, field: GroupField, t: Translate): string {
     if (field === "product") return row.product;
     if (field === "task") return row.task;
-    return row.kind === "Material" ? t("kindMaterial") : t("kindExpense");
+    if (row.kind === "Material") return t("kindMaterial");
+    return row.kind === "Labour" ? t("kindLabour") : t("kindExpense");
 }
 
 export interface PivotNode {
@@ -137,6 +164,9 @@ function accumulate(node: PivotNode, row: EstimateRow): void {
 
 const byLabel = (a: PivotNode, b: PivotNode): number => a.label.localeCompare(b.label);
 
+const ZERO_TOLERANCE = 0.005;
+const isZero = (value: number): boolean => Math.abs(value) < ZERO_TOLERANCE;
+
 export function buildPivot(rows: EstimateRow[], groupBy: GroupField, thenBy: ThenField, t: Translate): PivotData {
     const roots = Object.create(null) as Record<string, PivotNode>;
     const children = Object.create(null) as Record<string, PivotNode>;
@@ -162,8 +192,12 @@ export function buildPivot(rows: EstimateRow[], groupBy: GroupField, thenBy: The
         }
         accumulate(child, row);
     });
-    const list = Object.keys(roots).map((k) => roots[k]).sort(byLabel);
-    list.forEach((root) => root.children.sort(byLabel));
+    // Groups whose total in the selected measure is zero are hidden at both levels (the totals row is unaffected).
+    // Colours are assigned by index afterwards, so removing them here leaves no gaps.
+    const list = Object.keys(roots).map((k) => roots[k]).filter((root) => !isZero(root.total)).sort(byLabel);
+    list.forEach((root) => {
+        root.children = root.children.filter((child) => !isZero(child.total)).sort(byLabel);
+    });
     const years = Object.keys(totalRow.years).map(Number).sort((a, b) => a - b);
     return { roots: list, totalRow, years };
 }
@@ -238,7 +272,15 @@ export function buildKpis(rows: EstimateRow[], pivot: PivotData): Kpis {
         if (from === null || r.date < from) from = r.date;
         if (to === null || r.date > to) to = r.date;
     });
-    return { total: pivot.totalRow.total, lines: rows.length, topMonthIndex, topMonthValue, from, to };
+    // Material/expense lines count one each; labour counts distinct members whose total amount is not zero.
+    const labourTotals = Object.create(null) as Record<string, number>;
+    let lines = 0;
+    rows.forEach((r) => {
+        if (r.kind === "Labour") labourTotals[r.product] = (labourTotals[r.product] ?? 0) + r.amount;
+        else lines++;
+    });
+    lines += Object.keys(labourTotals).filter((member) => !isZero(labourTotals[member])).length;
+    return { total: pivot.totalRow.total, lines, topMonthIndex, topMonthValue, from, to };
 }
 
 export function niceMax(value: number): number {

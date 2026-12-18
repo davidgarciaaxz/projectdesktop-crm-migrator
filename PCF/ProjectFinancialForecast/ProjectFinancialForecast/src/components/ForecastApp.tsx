@@ -1,11 +1,18 @@
 import * as React from "react";
-import { Button, Field, FluentProvider, MessageBar, MessageBarBody, Select, Spinner, Text, Theme, tokens } from "@fluentui/react-components";
-import { ArrowClockwise16Regular } from "@fluentui/react-icons";
-import { loadEstimateRows } from "../dataService";
+import {
+    Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, FluentProvider, MessageBar, MessageBarBody,
+    Select, Spinner, Text, Theme, tokens,
+} from "@fluentui/react-components";
+import {
+    ArrowClockwise16Regular, ArrowDownload16Regular, ArrowTrendingLines20Regular, Box20Regular, CalendarLtr20Regular, Filter20Regular,
+    Info16Regular, PeopleTeam20Regular,
+} from "@fluentui/react-icons";
+import { loadEstimateRows, loadLabourRows } from "../dataService";
 import {
     EstimateRow, ForecastSettings, GroupField, KindFilter, Measure, ThenField, buildKpis, buildPivot, createFormatters, filterRows,
     format, loadSettings, normalizeSettings, saveSettings,
 } from "../model";
+import { ExportLabels, exportForecastToExcel } from "../exportExcel";
 import { ForecastChart } from "./ForecastChart";
 import { PivotTable } from "./PivotTable";
 
@@ -17,6 +24,22 @@ export interface ForecastAppProps {
     theme: Theme;
     width: number;
 }
+
+const HOW_SECTIONS: { icon: React.ComponentType<{ style?: React.CSSProperties }>; titleKey: string; textKey: string }[] = [
+    { icon: Box20Regular, titleKey: "howMaterialsTitle", textKey: "howMaterials" },
+    { icon: PeopleTeam20Regular, titleKey: "howLabourTitle", textKey: "howLabour" },
+    { icon: CalendarLtr20Regular, titleKey: "howPeriodsTitle", textKey: "howPeriods" },
+    { icon: ArrowTrendingLines20Regular, titleKey: "howCumulativeTitle", textKey: "howCumulative" },
+    { icon: Filter20Regular, titleKey: "howExcludedTitle", textKey: "howExcluded" },
+];
+
+const HOW_FORMULA_STYLE: React.CSSProperties = {
+    display: "inline-block",
+    marginTop: "4px",
+    padding: "6px 10px",
+    background: tokens.colorNeutralBackground3,
+    borderRadius: tokens.borderRadiusMedium,
+};
 
 const card: React.CSSProperties = {
     flex: "1 1 180px",
@@ -44,17 +67,29 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
     const [rows, setRows] = React.useState<EstimateRow[]>([]);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
+    const [labourError, setLabourError] = React.useState<string | null>(null);
     const [reloadKey, setReloadKey] = React.useState(0);
+    const [helpOpen, setHelpOpen] = React.useState(false);
+    const [exportError, setExportError] = React.useState<string | null>(null);
 
     React.useEffect(() => {
         if (projectId === "") return undefined;
         let cancelled = false;
         setLoading(true);
         setError(null);
+        setLabourError(null);
         const load = async (): Promise<void> => {
             try {
-                const result = await loadEstimateRows(latest.current.webAPI, projectId, latest.current.getString("noTask"));
-                if (!cancelled) setRows(result);
+                const noTask = latest.current.getString("noTask");
+                const labourPromise = loadLabourRows(projectId, noTask).then(
+                    (labour) => ({ labour, failure: null as string | null }),
+                    (e: unknown) => ({ labour: [] as EstimateRow[], failure: e instanceof Error ? e.message : String(e) })
+                );
+                const [estimates, labourResult] = await Promise.all([loadEstimateRows(latest.current.webAPI, projectId, noTask), labourPromise]);
+                if (!cancelled) {
+                    setRows([...estimates, ...labourResult.labour]);
+                    setLabourError(labourResult.failure);
+                }
             } catch (e: unknown) {
                 if (!cancelled) setError(e instanceof Error ? e.message : String(e));
             } finally {
@@ -85,6 +120,48 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
     const groupFields: GroupField[] = ["product", "task", "kind"];
     const monthNames = t("monthsLong").split(",");
 
+    const handleExport = async (): Promise<void> => {
+        setExportError(null);
+        try {
+            const kindKeys: Record<KindFilter, string> = { all: "kindAll", Material: "kindMaterial", Expense: "kindExpense", Labour: "kindLabour" };
+            const labels: ExportLabels = {
+                title: t("controlName"),
+                measure: t("measure"),
+                type: t("typeLabel"),
+                generated: t("generatedOn"),
+                sheetForecast: t("sheetForecast"),
+                sheetDetail: t("sheetDetail"),
+                colType: t("fieldType"),
+                colProduct: t("fieldProduct"),
+                colTask: t("fieldTask"),
+                colDate: t("colDate"),
+                colQuantity: t("colQuantity"),
+                colUnitPrice: t("colUnitPrice"),
+                colAmount: t("colAmount"),
+                total: t("total"),
+                measureValue: t(settings.measure === "cost" ? "measureCost" : "measureSales"),
+                typeValue: t(kindKeys[settings.kind]),
+                groupByLabel: fieldLabel(settings.groupBy),
+                thenByLabel: settings.thenBy === "none" ? "" : fieldLabel(settings.thenBy),
+                kindMaterial: t("kindMaterial"),
+                kindExpense: t("kindExpense"),
+                kindLabour: t("kindLabour"),
+            };
+            const now = new Date();
+            const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+            await exportForecastToExcel({
+                rows: filtered,
+                groupBy: settings.groupBy,
+                thenBy: settings.thenBy,
+                measure: settings.measure,
+                labels,
+                fileName: `PrevisionEconomica_${stamp}.xlsx`,
+            });
+        } catch (e: unknown) {
+            setExportError(e instanceof Error ? e.message : String(e));
+        }
+    };
+
     const renderBody = (): React.ReactNode => {
         if (projectId === "") return <MessageBar intent="info"><MessageBarBody>{t("saveProject")}</MessageBarBody></MessageBar>;
         if (loading) return <Spinner label={t("loading")} />;
@@ -104,7 +181,17 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                 </div>
                 {kpis.total === 0 && <MessageBar intent="info"><MessageBarBody>{t("noAmount")}</MessageBarBody></MessageBar>}
                 {kpis.total !== 0 && <Text weight="semibold" size={400}>{t("chartTitle")}</Text>}
-                {kpis.total !== 0 && <ForecastChart pivot={pivot} width={width - 24} fmt={fmt} t={t} />}
+                {kpis.total !== 0 && (
+                    <ForecastChart
+                        pivot={pivot}
+                        width={width - 24}
+                        fmt={fmt}
+                        t={t}
+                        resetZoomLabel={t("resetZoom")}
+                        zoomRangeLabel={t("zoomRange")}
+                        zoomHintLabel={t("zoomHint")}
+                    />
+                )}
                 {kpis.total !== 0 && <Text weight="semibold" size={400}>{t("tableTitle")}</Text>}
                 {kpis.total !== 0 && <PivotTable pivot={pivot} fmt={fmt} t={t} />}
             </>
@@ -137,12 +224,58 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                             <option value="all">{t("kindAll")}</option>
                             <option value="Material">{t("kindMaterial")}</option>
                             <option value="Expense">{t("kindExpense")}</option>
+                            <option value="Labour">{t("kindLabour")}</option>
                         </Select>
                     </Field>
                     <Button icon={<ArrowClockwise16Regular />} disabled={loading || projectId === ""} onClick={() => setReloadKey((k) => k + 1)}>
                         {t("refresh")}
                     </Button>
+                    <Button
+                        appearance="secondary"
+                        icon={<ArrowDownload16Regular />}
+                        disabled={loading || projectId === "" || filtered.length === 0}
+                        onClick={() => { void handleExport(); }}
+                    >
+                        {t("exportExcel")}
+                    </Button>
+                    <Button appearance="secondary" icon={<Info16Regular />} onClick={() => setHelpOpen(true)}>
+                        {t("howCalculated")}
+                    </Button>
+                    <Dialog open={helpOpen} onOpenChange={(_e, d) => setHelpOpen(d.open)}>
+                        <DialogSurface style={{ maxWidth: "640px" }}>
+                            <DialogBody>
+                                <DialogTitle>{t("howCalculatedTitle")}</DialogTitle>
+                                <DialogContent>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL }}>
+                                        {HOW_SECTIONS.map(({ icon: SectionIcon, titleKey, textKey }) => (
+                                            <div key={titleKey} style={{ display: "flex", alignItems: "flex-start", gap: tokens.spacingHorizontalM }}>
+                                                <SectionIcon style={{ flexShrink: 0, color: tokens.colorBrandForeground1 }} />
+                                                <div>
+                                                    <Text weight="semibold" size={400} style={{ display: "block" }}>{t(titleKey)}</Text>
+                                                    {titleKey === "howLabourTitle" && (
+                                                        <Text weight="semibold" style={HOW_FORMULA_STYLE}>{t("howLabourFormula")}</Text>
+                                                    )}
+                                                    <Text size={300} style={{ display: "block", marginTop: "2px", color: tokens.colorNeutralForeground2 }}>
+                                                        {t(textKey)}
+                                                    </Text>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </DialogContent>
+                                <DialogActions>
+                                    <Button appearance="secondary" onClick={() => setHelpOpen(false)}>{t("close")}</Button>
+                                </DialogActions>
+                            </DialogBody>
+                        </DialogSurface>
+                    </Dialog>
                 </div>
+                {labourError !== null && !loading && error === null && projectId !== "" && (
+                    <MessageBar intent="warning"><MessageBarBody>{`${t("labourLoadError")} ${labourError}`}</MessageBarBody></MessageBar>
+                )}
+                {exportError !== null && (
+                    <MessageBar intent="error"><MessageBarBody>{`${t("exportError")} ${exportError}`}</MessageBarBody></MessageBar>
+                )}
                 {renderBody()}
             </div>
         </FluentProvider>

@@ -32,12 +32,12 @@
   <data name="saveProject" xml:space="preserve"><value>Guarda el proyecto para ver su previsión económica</value></data>
   <data name="loading" xml:space="preserve"><value>Cargando previsión...</value></data>
   <data name="errorMessage" xml:space="preserve"><value>No se pudo cargar la previsión: {0}</value></data>
-  <data name="noData" xml:space="preserve"><value>Este proyecto no tiene estimaciones de material ni de gasto</value></data>
+  <data name="noData" xml:space="preserve"><value>Este proyecto no tiene estimaciones ni mano de obra planificada.</value></data>
   <data name="noDataFiltered" xml:space="preserve"><value>Ninguna línea de estimación cumple los filtros seleccionados</value></data>
   <data name="noAmount" xml:space="preserve"><value>No hay importe estimado para la medida seleccionada.</value></data>
   <data name="quarterPrefix" xml:space="preserve"><value>T</value></data>
   <data name="groupBy" xml:space="preserve"><value>Agrupar por</value></data>
-  <data name="thenBy" xml:space="preserve"><value>Luego por</value></data>
+  <data name="thenBy" xml:space="preserve"><value>Desglosar por</value></data>
   <data name="none" xml:space="preserve"><value>(ninguno)</value></data>
   <data name="measure" xml:space="preserve"><value>Medida</value></data>
   <data name="measureCost" xml:space="preserve"><value>Coste</value></data>
@@ -46,14 +46,16 @@
   <data name="kindAll" xml:space="preserve"><value>Todos</value></data>
   <data name="kindMaterial" xml:space="preserve"><value>Materiales</value></data>
   <data name="kindExpense" xml:space="preserve"><value>Gastos</value></data>
-  <data name="fieldProduct" xml:space="preserve"><value>Producto</value></data>
+  <data name="kindLabour" xml:space="preserve"><value>Mano de obra</value></data>
+  <data name="labourLoadError" xml:space="preserve"><value>No se pudo cargar la mano de obra:</value></data>
+  <data name="fieldProduct" xml:space="preserve"><value>Producto / recurso</value></data>
   <data name="fieldTask" xml:space="preserve"><value>Tarea</value></data>
   <data name="fieldType" xml:space="preserve"><value>Tipo</value></data>
   <data name="noTask" xml:space="preserve"><value>(sin tarea)</value></data>
   <data name="refresh" xml:space="preserve"><value>Refrescar</value></data>
   <data name="kpiTotalCost" xml:space="preserve"><value>Coste total</value></data>
   <data name="kpiTotalSales" xml:space="preserve"><value>Venta total</value></data>
-  <data name="kpiLines" xml:space="preserve"><value>Líneas de estimación</value></data>
+  <data name="kpiLines" xml:space="preserve"><value>Líneas</value></data>
   <data name="kpiTopMonth" xml:space="preserve"><value>Mes con más importe</value></data>
   <data name="kpiPeriod" xml:space="preserve"><value>Periodo</value></data>
   <data name="chartTitle" xml:space="preserve"><value>Evolución por mes</value></data>
@@ -67,4 +69,30 @@
   <data name="collapseGroup" xml:space="preserve"><value>Plegar</value></data>
   <data name="monthsShort" xml:space="preserve"><value>ene,feb,mar,abr,may,jun,jul,ago,sep,oct,nov,dic</value></data>
   <data name="monthsLong" xml:space="preserve"><value>enero,febrero,marzo,abril,mayo,junio,julio,agosto,septiembre,octubre,noviembre,diciembre</value></data>
+  <data name="howCalculated" xml:space="preserve"><value>¿Cómo se calcula?</value></data>
+  <data name="howCalculatedTitle" xml:space="preserve"><value>Cómo se calcula la previsión</value></data>
+  <data name="howMaterials" xml:space="preserve"><value>Líneas de estimación del proyecto. Cada línea suma su importe de coste o de venta completo en el mes de su fecha de inicio (fecha local).</value></data>
+  <data name="howLabour" xml:space="preserve"><value>Asignaciones de recursos de la planificación del proyecto, calculadas día a día con la tarifa del rol (coste o venta). Coincide con el coste estimado de mano de obra que muestra Project Operations.</value></data>
+  <data name="howPeriods" xml:space="preserve"><value>Meses según la zona horaria de Madrid. Si el rango supera 36 meses, el gráfico agrupa por trimestres.</value></data>
+  <data name="howCumulative" xml:space="preserve"><value>Porcentaje del total de los datos filtrados alcanzado al cierre de cada mes.</value></data>
+  <data name="howExcluded" xml:space="preserve"><value>Líneas de estimación sin fecha de inicio, asignaciones sin trabajo planificado y grupos con total cero.</value></data>
+  <data name="howMaterialsTitle" xml:space="preserve"><value>Materiales y gastos</value></data>
+  <data name="howLabourTitle" xml:space="preserve"><value>Mano de obra</value></data>
+  <data name="howLabourFormula" xml:space="preserve"><value>Horas planificadas × precio del rol vigente ese día</value></data>
+  <data name="howPeriodsTitle" xml:space="preserve"><value>Periodos</value></data>
+  <data name="howCumulativeTitle" xml:space="preserve"><value>Línea de acumulado</value></data>
+  <data name="howExcludedTitle" xml:space="preserve"><value>Qué no se incluye</value></data>
+  <data name="close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="exportExcel" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="exportError" xml:space="preserve"><value>No se pudo generar el Excel:</value></data>
+  <data name="sheetForecast" xml:space="preserve"><value>Previsión</value></data>
+  <data name="sheetDetail" xml:space="preserve"><value>Detalle</value></data>
+  <data name="generatedOn" xml:space="preserve"><value>Generado</value></data>
+  <data name="colDate" xml:space="preserve"><value>Fecha</value></data>
+  <data name="colQuantity" xml:space="preserve"><value>Horas / cantidad</value></data>
+  <data name="colUnitPrice" xml:space="preserve"><value>Precio unitario</value></data>
+  <data name="colAmount" xml:space="preserve"><value>Importe</value></data>
+  <data name="resetZoom" xml:space="preserve"><value>Quitar zoom</value></data>
+  <data name="zoomRange" xml:space="preserve"><value>Zoom:</value></data>
+  <data name="zoomHint" xml:space="preserve"><value>Arrastra sobre el gráfico o haz clic en un año para ampliar.</value></data>
 </root>

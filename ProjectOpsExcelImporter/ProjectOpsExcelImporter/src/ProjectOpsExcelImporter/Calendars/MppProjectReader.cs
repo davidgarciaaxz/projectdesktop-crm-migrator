@@ -188,6 +188,8 @@ public sealed record MppResourceAssignment
     public Guid? ResourceGuid { get; init; }
     public string? ResourceName { get; init; }
     public bool ResourceMissing { get; init; }
+    /// <summary>Work, Material o Cost (ResourceType del JSON; null si falta).</summary>
+    public string? ResourceType { get; init; }
     /// <summary>Trabajo de la asignación en horas (Work, ActualWork, RemainingWork). Solo lo usa la prueba assignment-work-test; la importación no lo envía.</summary>
     public decimal? WorkHours { get; init; }
     public decimal? ActualWorkHours { get; init; }
@@ -253,6 +255,9 @@ public sealed record MppTask
     public DateOnly? ActualStart { get; init; }
     /// <summary>ActualFinish del MPP: solo la fecha (yyyy-MM-dd), sin conversión de zona horaria. Lo usa --progresspm.</summary>
     public DateOnly? ActualFinish { get; init; }
+    /// <summary>ActualWork (horas) y ActualCost del MPP; solo los usa la regla del inicio real del proyecto.</summary>
+    public decimal? ActualWorkHours { get; init; }
+    public decimal? ActualCost { get; init; }
     /// <summary>Calendario propio de la tarea (null si no tiene).</summary>
     public int? CalendarUniqueId { get; init; }
     public bool IgnoreResourceCalendar { get; init; }
@@ -432,6 +437,8 @@ public static class MppProjectReader
             PercentWorkComplete = t.TryGetProperty("PercentWorkComplete", out var pwc) && pwc.ValueKind == JsonValueKind.Number && pwc.TryGetDecimal(out var pwcValue) ? pwcValue : null,
             ActualStart = DatePart(t, "ActualStart"),
             ActualFinish = DatePart(t, "ActualFinish"),
+            ActualWorkHours = AnyHours(t, "ActualWork"),
+            ActualCost = NumberOf(t, "ActualCost"),
             Notes = Str(t, "Notes"),
             CalendarUniqueId = Int(t, "CalendarUniqueId"),
             IgnoreResourceCalendar = Bool(t, "IgnoreResourceCalendar"),
@@ -470,6 +477,7 @@ public static class MppProjectReader
         ResourceGuid = Str(a, "ResourceGuid") is { } rg && System.Guid.TryParse(rg, out var resourceGuid) ? resourceGuid : null,
         ResourceName = Str(a, "ResourceName"),
         ResourceMissing = Bool(a, "ResourceMissing"),
+        ResourceType = Str(a, "ResourceType"),
         WorkHours = Hours(a, "Work"),
         ActualWorkHours = Hours(a, "ActualWork"),
         RemainingWorkHours = Hours(a, "RemainingWork"),

@@ -503,16 +503,35 @@ public sealed class ProjectImportOrchestrator
             Line("Project Operations", sabanaResult, 6, 20);
             foreach (var w in sabana.Warnings) Line("WARNING", w, 6, 20);
 
-            // Inicio real del proyecto = "Comienzo" de la primera fila del MPP (la tarea resumen del proyecto), en msdyn_actualstart.
-            var summaryStart = project.Tasks.FirstOrDefault(t => t.IsProjectSummaryTask)?.Start;
-            if (summaryStart is { } mppStart)
+            // Inicio real del proyecto = primer real (tramos ActualRegularWork) más temprano de las tareas hoja activas, en msdyn_actualstart.
+            // Sin ninguna tarea con real, se usa el "Comienzo" de la primera fila del MPP (la tarea resumen del proyecto).
+            var summaryTask = project.Tasks.FirstOrDefault(t => t.IsProjectSummaryTask);
+            var summaryStart = summaryTask?.Start;
+            var actualStartRule = ProjectActualStartRule.Evaluate(project);
+            var chosenStart = actualStartRule.Start ?? summaryStart;
+            if (chosenStart is { } mppStart)
             {
                 try
                 {
                     const int timeZoneCode = 105;  // Madrid
                     var utcStart = TimeZoneHelper.ConvertMppToUtc(mppStart, timeZoneCode);
                     var actual = await _projects.EnsureProjectActualStartAsync(proj.ProjectId.Value, utcStart, cancellationToken).ConfigureAwait(false);
-                    Line("Actual start", $"{TimeZoneHelper.FormatMppWithUtcFull(mppStart, timeZoneCode)} (MPP first row 'Comienzo') -> msdyn_actualstart: {(actual.Changed ? $"SET (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
+                    var summaryText = summaryStart is { } ss ? $"summary 'Comienzo' {ProjectActualStartRule.Format(ss)}" : "no summary task";
+                    var basis = actualStartRule.First is { } f
+                        ? $"{(f.FromTimephased ? "first timephased actual" : "task ActualStart, no timephased")}, task UID {f.TaskUid} '{f.TaskName}'; "
+                          + $"first work actual {(actualStartRule.FirstWorkActual is { } fw ? ProjectActualStartRule.Format(fw) : "none")}; {summaryText}"
+                        : $"no task with actuals, using {summaryText}";
+                    Line("Actual start", $"MPP {ProjectActualStartRule.Format(mppStart)} ({basis}) -> msdyn_actualstart: {(actual.Changed ? $"SET (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
+                    if (ProjectActualStartRule.ProjectWarning(actualStartRule, project.StartDate) is { } projectWarning)
+                    {
+                        Line("WARNING", projectWarning);
+                        warnings.Add(projectWarning);
+                    }
+                    if (ProjectActualStartRule.TaskWarning(actualStartRule) is { } taskWarning)
+                    {
+                        Line("WARNING", taskWarning);
+                        warnings.Add(taskWarning);
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not CalendarImportException)
                 {

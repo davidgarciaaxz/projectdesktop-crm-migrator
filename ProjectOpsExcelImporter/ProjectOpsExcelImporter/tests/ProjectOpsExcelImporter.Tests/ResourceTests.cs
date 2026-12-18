@@ -339,6 +339,32 @@ public class ProjectActualStartTests
             : [TaskRow(1, "Primera", 1, 0, "2026-11-16T08:00:00", "2026-11-17T17:00:00")],
         start: "2026-10-05T09:00:00");
 
+    private static object Leaf(int uid, string name, string? actualStart = null)
+        => new
+        {
+            Id = uid, UniqueId = uid, Guid = $"00000000-0000-0000-0000-{uid:000000000000}", Name = name, OutlineLevel = 1, ParentUniqueId = 0,
+            IsSummary = false, IsMilestone = false, IsNull = false, IsProjectSummaryTask = false, IsActive = true,
+            Start = "2026-11-16T08:00:00", Finish = "2026-11-17T17:00:00", Duration = new { Value = 1m, Units = "Days" }, ActualStart = actualStart
+        };
+
+    private static object ActualAssignment(int uid, int taskUid, string resourceType, string firstSegmentStart)
+        => new
+        {
+            UniqueId = uid, TaskUniqueId = taskUid, ResourceType = resourceType,
+            Timephased = new
+            {
+                ActualRegularWork = new object[]
+                {
+                    new { Start = firstSegmentStart, Finish = "2026-12-31T16:21:36", TotalAmount = "54336 m", AmountPerHour = "67920 m" },
+                    new { Start = "2026-12-31T16:21:36", Finish = "2027-03-31T16:21:36", TotalAmount = "0 m", AmountPerHour = "0 m" }
+                }
+            }
+        };
+
+    private static string JsonWithActuals(string projectStart, object[] leaves, object[] assignments) => Build([Calendar(1, "TBT", Tbt())],
+        tasks: [TaskRow(0, "PROYECTO", 0, 0, "2024-08-19T15:33:00", "2031-02-10T13:00:00", 1004, summary: true, projectSummary: true), .. leaves],
+        start: projectStart, resourceAssignments: assignments);
+
     [Fact]
     public async Task El_comienzo_de_la_primera_fila_del_MPP_se_guarda_en_msdyn_actualstart_del_proyecto_y_no_el_StartDate()
     {
@@ -347,7 +373,41 @@ public class ProjectActualStartTests
         var write = Assert.Single(projects.ActualStartWrites);
         Assert.Equal(new DateTime(2026, 9, 28, 7, 0, 0, DateTimeKind.Utc), write.Start);    // 09:00 Madrid (UTC+2): comienzo de la tarea 0, no el StartDate del proyecto (05/10)
         Assert.Contains("Actual start", output);
-        Assert.Contains("msdyn_actualstart: SET", output);
+        Assert.Contains("(no task with actuals, using summary 'Comienzo' 2026-09-28 09:00) -> msdyn_actualstart: SET", output);   // sin reales: regla anterior
+    }
+
+    [Fact]
+    public async Task El_inicio_real_es_el_primer_tramo_real_mas_temprano_y_un_ActualStart_tecleado_con_error_solo_genera_aviso_de_tarea()
+    {
+        var json = JsonWithActuals("2025-10-01T09:00:00",
+            [Leaf(1, "A", actualStart: "2025-08-18"), Leaf(2, "B")],
+            [ActualAssignment(1, 1, "Work", "2026-08-17T09:00:00"), ActualAssignment(2, 2, "Work", "2025-10-02T09:00:00")]);
+
+        var (output, projects) = await RunAsync(json);
+
+        var write = Assert.Single(projects.ActualStartWrites);
+        Assert.Equal(new DateTime(2025, 10, 2, 7, 0, 0, DateTimeKind.Utc), write.Start);    // 09:00 Madrid (UTC+2) del primer tramo de B; no el 18/08/2025 de A
+        Assert.Contains("MPP 2025-10-02 09:00 (first timephased actual, task UID 2 'B'; first work actual 2025-10-02 09:00; "
+            + "summary 'Comienzo' 2024-08-19 15:33) -> msdyn_actualstart: SET (before empty)", output);
+        Assert.Contains("1 task(s) have an ActualStart more than 30 days before their first timephased actual: "
+            + "UID 1 'A' ActualStart 2025-08-18, first timephased 2026-08-17 09:00", output);
+        Assert.DoesNotContain("days before the project start date", output);
+    }
+
+    [Fact]
+    public async Task Un_real_de_coste_muy_anterior_a_la_Fecha_de_comienzo_se_respeta_y_avisa_con_el_primer_real_de_trabajo()
+    {
+        var json = JsonWithActuals("2025-05-02T09:00:00",
+            [Leaf(1, "Coste de viaje"), Leaf(2, "Trabajo")],
+            [ActualAssignment(1, 1, "Cost", "2024-08-19T15:33:00"), ActualAssignment(2, 2, "Work", "2024-11-12T11:45:00")]);
+
+        var (output, projects) = await RunAsync(json);
+
+        var write = Assert.Single(projects.ActualStartWrites);
+        Assert.Equal(new DateTime(2024, 8, 19, 13, 33, 0, DateTimeKind.Utc), write.Start);  // 15:33 Madrid (UTC+2)
+        Assert.Contains("(first timephased actual, task UID 1 'Coste de viaje'; first work actual 2024-11-12 11:45;", output);
+        Assert.Contains("msdyn_actualstart 2024-08-19 15:33 is 255 days before the project start date 2025-05-02 09:00; first work actual 2024-11-12 11:45; "
+            + "2 task(s) with actuals before the start date: UID 1 'Coste de viaje' 2024-08-19 15:33 (Cost); UID 2 'Trabajo' 2024-11-12 11:45 (Work)", output);
     }
 
     [Fact]

@@ -38,7 +38,7 @@ export function fichaSummary(ficha: Record<string, string>): FichaSummary {
     };
 }
 
-/** Form data of the JSON sent to the importer (shared by "Download JSON" and the request payload). */
+/** Form data of the JSON sent to the importer (request payload). */
 export function buildProaForm(model: ProaModel, form: ProjectForm, fileHash: string): ProaForm {
     return {
         name: form.name.trim(),

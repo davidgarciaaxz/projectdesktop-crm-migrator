@@ -1,7 +1,5 @@
 import * as React from "react";
 import { Badge, Button, MessageBar, MessageBarBody, Text, tokens } from "@fluentui/react-components";
-import { buildJson } from "../proa/analyzer";
-import { downloadJson } from "../proa/download";
 import { LimitIssue, LinkLimits, MAX_LINKS_PER_PROJECT, MAX_LINKS_PER_TASK, MAX_OUTLINE_LEVELS, MAX_TASKS } from "../proa/limits";
 import { CheckStatus, ProaCheck, ProaFileInfo, ProaModel, Translate } from "../proa/types";
 import { StepHeader } from "./StepHeader";
@@ -137,7 +135,7 @@ const LimitsBlock: React.FC<{ t: Translate; limits: LinkLimits }> = ({ t, limits
     );
 };
 
-export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onBack, onNext }) => {
+export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, onBack, onNext }) => {
     const { stats, ficha } = model;
     // Strict: the default option ("Import as is") decides; the "skip" variant is only checked again when creating the project.
     const limitsBlocked = model.limits.errors.length > 0;
@@ -157,18 +155,6 @@ export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onB
         ["Card_Notes", stats.notes],
         ["Card_Warnings", stats.warn],
     ];
-
-    const onDownload = (): void => {
-        const json = buildJson(model, fileInfo.name, {
-            name: model.projName,
-            code: model.code,
-            startDate: "",
-            projectManagerLogin: ficha["JEFE DE PROYECTO"] || "",
-            technicalLeadLogin: ficha["RESPONSABLE TECNICO"] || "",
-            fileHash: fileInfo.hash,
-        });
-        downloadJson(JSON.stringify(json, null, 1), `${model.code || model.projName}-proa.json`);
-    };
 
     const renderCheck = (c: ProaCheck): React.ReactNode => {
         const detail = c.detailKey ? t(c.detailKey, ...c.params) : "";
@@ -211,7 +197,6 @@ export const ChecksStep: React.FC<IChecksStepProps> = ({ t, model, fileInfo, onB
             )}
             <StepHeader title={t("Step_Checks")}>
                 <Button onClick={onBack}>{t("Nav_Back")}</Button>
-                <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
                 <Button appearance="primary" disabled={model.hasErr || limitsBlocked} onClick={onNext}>
                     {t("Nav_Next")}
                 </Button>

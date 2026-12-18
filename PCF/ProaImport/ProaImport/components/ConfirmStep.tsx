@@ -2,7 +2,6 @@ import * as React from "react";
 import { Button, MessageBar, MessageBarBody, Spinner, Text, tokens } from "@fluentui/react-components";
 import { DataService } from "../data/dataService";
 import { buildJson } from "../proa/analyzer";
-import { downloadJson } from "../proa/download";
 import { buildImportRecord } from "../proa/importRecord";
 import { IMPORT_ENTITY, STATUS_PENDING } from "../proa/importStatus";
 import { buildProaForm, missingFields } from "../proa/projectForm";
@@ -111,10 +110,6 @@ export const ConfirmStep: React.FC<IConfirmStepProps> = ({
     const buildPayload = (compact: boolean): string =>
         JSON.stringify(buildJson(model, fileInfo.name, buildProaForm(model, form, fileInfo.hash)), null, compact ? undefined : 1);
 
-    const onDownload = (): void => {
-        downloadJson(buildPayload(false), `${form.code.trim() || form.name.trim()}-proa.json`);
-    };
-
     const onCreate = async (): Promise<void> => {
         if (!dataService || !canCreate) return;
         setError("");
@@ -201,9 +196,6 @@ export const ConfirmStep: React.FC<IConfirmStepProps> = ({
             >
                 <Button disabled={busy || !!createdId} onClick={onBack}>
                     {t("Nav_Back")}
-                </Button>
-                <Button disabled={busy} onClick={onDownload}>
-                    {t("Nav_DownloadJson")}
                 </Button>
                 <Button appearance="primary" disabled={!canCreate} onClick={() => void onCreate()}>
                     {createdId ? t("Nav_Retry") : t("Nav_Create")}

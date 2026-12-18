@@ -17,9 +17,7 @@ import {
     tokens,
 } from "@fluentui/react-components";
 import { DataService } from "../data/dataService";
-import { buildJson } from "../proa/analyzer";
-import { downloadJson } from "../proa/download";
-import { buildProaForm, CODE_PATTERN, DEFAULT_TEMPLATE_NAME, fichaSummary, missingFields } from "../proa/projectForm";
+import { CODE_PATTERN, DEFAULT_TEMPLATE_NAME, fichaSummary, missingFields } from "../proa/projectForm";
 import { DuplicateInfo, NamedRef, ProaFileInfo, ProaModel, ProjectForm, Translate } from "../proa/types";
 import { DuplicateAlerts } from "./DuplicateAlerts";
 import { StepHeader } from "./StepHeader";
@@ -190,11 +188,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({
         }
     };
 
-    const onDownload = (): void => {
-        const json = buildJson(model, fileInfo.name, buildProaForm(model, form, fileInfo.hash));
-        downloadJson(JSON.stringify(json, null, 1), `${form.code.trim() || form.name.trim()}-proa.json`);
-    };
-
     const missing = missingFields(form).map((key) => t(key));
     const codeWarning = form.code.trim() && !CODE_PATTERN.test(form.code.trim()) ? t("Project_CodeFormatWarn") : undefined;
     const summary = fichaSummary(ficha);
@@ -213,7 +206,6 @@ export const ProjectStep: React.FC<IProjectStepProps> = ({
                 below={missing.length > 0 ? <Text size={200}>{t("Project_Missing", missing.join(", "))}</Text> : undefined}
             >
                 <Button onClick={onBack}>{t("Nav_Back")}</Button>
-                <Button onClick={onDownload}>{t("Nav_DownloadJson")}</Button>
                 <Button appearance="primary" disabled={missing.length > 0 || model.hasErr} onClick={onNext}>
                     {t("Nav_Next")}
                 </Button>

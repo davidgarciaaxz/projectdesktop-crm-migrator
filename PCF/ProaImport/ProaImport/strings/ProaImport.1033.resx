@@ -33,7 +33,6 @@
   <data name="Msg_LevelJumps" xml:space="preserve"><value>{0} level jumps in the hierarchy.</value></data>
   <data name="Nav_Back" xml:space="preserve"><value>Back</value></data>
   <data name="Nav_Next" xml:space="preserve"><value>Next</value></data>
-  <data name="Nav_DownloadJson" xml:space="preserve"><value>Download JSON</value></data>
   <data name="Checks_Project" xml:space="preserve"><value>Project</value></data>
   <data name="Checks_Code" xml:space="preserve"><value>Code</value></data>
   <data name="Checks_Template" xml:space="preserve"><value>Source template</value></data>

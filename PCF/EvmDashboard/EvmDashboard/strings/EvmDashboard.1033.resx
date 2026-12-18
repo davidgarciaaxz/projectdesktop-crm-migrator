@@ -38,6 +38,8 @@
   <data name="Save" xml:space="preserve"><value>Save snapshot</value></data>
   <data name="Calculating" xml:space="preserve"><value>Calculating…</value></data>
   <data name="Saving" xml:space="preserve"><value>Saving…</value></data>
+  <data name="SavingProgress" xml:space="preserve"><value>Calculating and saving the snapshot… {0} s</value></data>
+  <data name="SavingHint" xml:space="preserve"><value>Large projects can take a minute or two. Do not close this window.</value></data>
   <data name="CalculatedNow" xml:space="preserve"><value>Calculated now</value></data>
   <data name="SnapshotOf" xml:space="preserve"><value>Snapshot of {0}</value></data>
   <data name="Cost" xml:space="preserve"><value>Cost</value></data>

@@ -104,6 +104,7 @@ const useStyles = makeStyles({
         border: `1px solid ${palette.border}`,
     },
     baseline: { margin: 0, color: palette.text, fontSize: "13px" },
+    savingHint: { margin: 0, color: palette.textMuted, fontSize: "12px" },
     actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
     exportWrap: { position: "relative", display: "inline-block" },
     exportMenu: {
@@ -264,6 +265,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [banner, setBanner] = React.useState<Banner | null>(null);
     const [busy, setBusy] = React.useState<"calc" | "save" | null>(null);
     const [saveOpen, setSaveOpen] = React.useState(false);
+    const [savingSeconds, setSavingSeconds] = React.useState(0);
+
+    React.useEffect(() => {
+        if (busy !== "save") return undefined;
+        setSavingSeconds(0);
+        const timer = window.setInterval(() => setSavingSeconds((value) => value + 1), 1000);
+        return () => window.clearInterval(timer);
+    }, [busy]);
     const [helpOpen, setHelpOpen] = React.useState(false);
     const [month, setMonth] = React.useState(currentMonth());
     const [exportBusy, setExportBusy] = React.useState(false);
@@ -370,7 +379,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 setDetail(false);
             } else if (outcome.notice.code === "saved") {
                 pendingMonth.current = reportingMonth;
-                setSaveOpen(false);
                 setReloadToken((value) => value + 1);
             }
             setBanner(next);
@@ -378,6 +386,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const detail = reason instanceof Error ? reason.message : (reason as { message?: unknown } | null)?.message;
             setBanner({ intent: "error", text: typeof detail === "string" && detail ? detail : getString("LoadError") });
         } finally {
+            if (save) setSaveOpen(false);
             setBusy(null);
         }
     };
@@ -748,12 +757,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             </p>
                             <label className={styles.baseline}>
                                 {getString("SaveMonth")}
-                                <input className={styles.month} type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+                                <input className={styles.month} type="month" value={month} disabled={busy === "save"} onChange={(event) => setMonth(event.target.value)} />
                             </label>
                             {saveRelation === "future" ? <p className={styles.baseline} role="alert">{getString("SaveFutureMonth")}</p> : null}
+                            {busy === "save" ? (
+                                <>
+                                    <Spinner size="small" label={fill(getString("SavingProgress"), String(savingSeconds))} />
+                                    <p className={styles.savingHint}>{getString("SavingHint")}</p>
+                                </>
+                            ) : null}
                         </DialogContent>
                         <DialogActions>
-                            <Button appearance="secondary" onClick={() => setSaveOpen(false)}>{getString("Cancel")}</Button>
+                            <Button appearance="secondary" disabled={busy === "save"} onClick={() => setSaveOpen(false)}>{getString("Cancel")}</Button>
                             <Button appearance="primary" disabled={!month || saveRelation === "future" || busy !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
                         </DialogActions>
                     </DialogBody>

@@ -317,7 +317,7 @@ public class ResourcePlannerTests
 
 public class ProjectActualStartTests
 {
-    private static async Task<(string Output, FakeProjects Projects)> RunAsync(string json, FakeProjects? projects = null, string? statePath = null, bool importProgress = false)
+    private static async Task<(string Output, FakeProjects Projects)> RunAsync(string json, FakeProjects? projects = null, string? statePath = null, bool importProgress = false, bool dryRun = false)
     {
         var parsed = MppProjectReader.Parse(json);
         var normalized = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(parsed));
@@ -328,7 +328,7 @@ public class ProjectActualStartTests
         var writer = new StringWriter();
         var orchestrator = new ProjectImportOrchestrator(settings, templates, projects, new FakeCalendars { Pattern = normalized.CanonicalPattern }, new ImportStateService(), writer, (_, _) => Task.CompletedTask);
         statePath ??= Path.Combine(Files.TempDir(), "state.json");
-        await orchestrator.RunAsync(new CalendarImportRequest("x.json", "x.schema.json", statePath, new string('A', 64), parsed), CancellationToken.None);
+        await orchestrator.RunAsync(new CalendarImportRequest("x.json", "x.schema.json", statePath, new string('A', 64), parsed, dryRun), CancellationToken.None);
         return (writer.ToString(), projects);
     }
 
@@ -436,6 +436,23 @@ public class ProjectActualStartTests
         Assert.Equal(2, projects.ActualStartWrites.Count);
         Assert.Equal(new DateTime(2026, 9, 28, 7, 0, 0, DateTimeKind.Utc), projects.ActualStarts[projects.Existing.Single()]);   // 09:00 Madrid (UTC+2)
         Assert.Contains("SET (before 2026-10-05 09:00)", output);
+    }
+
+    [Fact]
+    public async Task En_dry_run_un_msdyn_actualstart_distinto_solo_informa_WOULD_SET_sin_escribir_ni_fallar()
+    {
+        var json = JsonWithActuals("2025-10-01T09:00:00", [Leaf(1, "A")], [ActualAssignment(1, 1, "Work", "2025-10-01T09:00:00")]);
+        var projects = new FakeProjects();
+        var statePath = Path.Combine(Files.TempDir(), "state.json");
+        await RunAsync(json, projects, statePath);
+        var projectId = projects.Existing.Single();
+        projects.ActualStarts[projectId] = new DateTime(2025, 8, 18, 7, 0, 0, DateTimeKind.Utc);
+
+        var (output, _) = await RunAsync(json, projects, statePath, dryRun: true);
+
+        Assert.Contains("WOULD SET (before 2025-08-18", output);
+        Assert.Single(projects.ActualStartWrites);                                          // solo la escritura de la primera ejecución
+        Assert.Equal(new DateTime(2025, 8, 18, 7, 0, 0, DateTimeKind.Utc), projects.ActualStarts[projectId]);
     }
 
     [Fact]

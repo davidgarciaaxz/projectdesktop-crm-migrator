@@ -149,10 +149,11 @@ internal sealed class FakeProjects : IProjectOperationsProjectService
     }
     public Dictionary<Guid, DateTime> ActualStarts { get; } = [];
     public List<(Guid ProjectId, DateTime Start)> ActualStartWrites { get; } = [];
-    public Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken ct)
+    public Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken ct, bool dryRun = false)
     {
         ActualStarts.TryGetValue(projectId, out var before);
         if (ActualStarts.TryGetValue(projectId, out var current) && current == actualStart) return Task.FromResult(new ProjectActualStartResult(current, false));
+        if (dryRun) return Task.FromResult(new ProjectActualStartResult(before == default ? null : before, true));
         ActualStartWrites.Add((projectId, actualStart));
         ActualStarts[projectId] = actualStart;
         return Task.FromResult(new ProjectActualStartResult(before == default ? null : before, true));

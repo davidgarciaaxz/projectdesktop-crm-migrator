@@ -196,7 +196,7 @@ public sealed class DataverseProjectOperationsProjectService : IProjectOperation
         return target is null ? ProjectSabanaOutcome.Cleared : ProjectSabanaOutcome.Updated;
     }
 
-    public async Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken cancellationToken)
+    public async Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken cancellationToken, bool dryRun = false)
     {
         const string attribute = "msdyn_actualstart";
         var target = DateTime.SpecifyKind(actualStart, DateTimeKind.Utc);
@@ -208,6 +208,7 @@ public sealed class DataverseProjectOperationsProjectService : IProjectOperation
         }
         var before = await ReadAsync().ConfigureAwait(false);
         if (before == target) return new ProjectActualStartResult(before, false);
+        if (dryRun) return new ProjectActualStartResult(before, true);   // dry-run: no se escribe ni se comprueba la relectura
         await _client.PatchAsync($"msdyn_projects({projectId:D})", new System.Text.Json.Nodes.JsonObject
         {
             [attribute] = target.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)

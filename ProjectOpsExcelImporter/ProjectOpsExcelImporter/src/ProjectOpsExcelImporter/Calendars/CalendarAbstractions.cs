@@ -72,7 +72,7 @@ public interface IProjectOperationsProjectService
     /// Guarda en msdyn_actualstart del proyecto el "Comienzo" de la primera fila del MPP (la tarea resumen del proyecto). Idempotente: si ya tiene ese valor no escribe.
     /// Se envía igual que el inicio de las tareas (sin zona horaria, que Dataverse lee como UTC).
     /// </summary>
-    Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken cancellationToken);
+    Task<ProjectActualStartResult> EnsureProjectActualStartAsync(Guid projectId, DateTime actualStart, CancellationToken cancellationToken, bool dryRun = false);
     /// <summary>
     /// Pone msdyn_allowpercentcompleteupdate = true en el proyecto ("Permitir actualización del porcentaje completado"): un proyecto nuevo nace con false y así no se
     /// puede importar el avance de las tareas. Idempotente: si ya está en true no escribe. No se revierte al terminar.

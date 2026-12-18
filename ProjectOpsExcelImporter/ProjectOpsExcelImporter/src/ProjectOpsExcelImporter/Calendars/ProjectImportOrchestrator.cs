@@ -515,13 +515,13 @@ public sealed class ProjectImportOrchestrator
                 {
                     const int timeZoneCode = 105;  // Madrid
                     var utcStart = TimeZoneHelper.ConvertMppToUtc(mppStart, timeZoneCode);
-                    var actual = await _projects.EnsureProjectActualStartAsync(proj.ProjectId.Value, utcStart, cancellationToken).ConfigureAwait(false);
+                    var actual = await _projects.EnsureProjectActualStartAsync(proj.ProjectId.Value, utcStart, cancellationToken, request.DryRun).ConfigureAwait(false);
                     var summaryText = summaryStart is { } ss ? $"summary 'Comienzo' {ProjectActualStartRule.Format(ss)}" : "no summary task";
                     var basis = actualStartRule.First is { } f
                         ? $"{(f.FromTimephased ? "first timephased actual" : "task ActualStart, no timephased")}, task UID {f.TaskUid} '{f.TaskName}'; "
                           + $"first work actual {(actualStartRule.FirstWorkActual is { } fw ? ProjectActualStartRule.Format(fw) : "none")}; {summaryText}"
                         : $"no task with actuals, using {summaryText}";
-                    Line("Actual start", $"MPP {ProjectActualStartRule.Format(mppStart)} ({basis}) -> msdyn_actualstart: {(actual.Changed ? $"SET (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
+                    Line("Actual start", $"MPP {ProjectActualStartRule.Format(mppStart)} ({basis}) -> msdyn_actualstart: {(actual.Changed ? $"{(request.DryRun ? "WOULD SET" : "SET")} (before {(actual.Before is { } b0 ? b0.ToString("yyyy-MM-dd HH:mm") : "empty")})" : "REUSED (already equal)")}");
                     if (ProjectActualStartRule.ProjectWarning(actualStartRule, project.StartDate) is { } projectWarning)
                     {
                         Line("WARNING", projectWarning);

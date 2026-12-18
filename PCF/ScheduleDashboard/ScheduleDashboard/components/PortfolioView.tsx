@@ -1,7 +1,9 @@
 import * as React from "react";
-import { Button, Select, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, Dropdown, Option, Select, makeStyles, tokens } from "@fluentui/react-components";
 import { EvmDelta, OverdueCounts } from "../api";
-import { PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, groupProjects } from "../dimensions";
+import {
+    DimensionFilters, DimensionValue, PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, applyDimensionFilters, dimensionOptions, groupProjects,
+} from "../dimensions";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
@@ -118,7 +120,14 @@ const useStyles = makeStyles({
     },
     groupCell: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, backgroundColor: palette.headerBg, fontWeight: 700 },
     empty: { color: palette.textMuted, fontSize: "13px", margin: "8px 0" },
+    filterBar: { display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "10px", marginBottom: "12px" },
+    filterItem: { display: "flex", flexDirection: "column", gap: "2px", fontSize: "12px", fontWeight: 600 },
+    filterDropdown: { minWidth: "150px", maxWidth: "220px" },
 });
+
+function projectDimensions(project: ProjectItem): Record<string, DimensionValue> {
+    return project.dimensions;
+}
 
 function toneOf(project: ProjectItem, metric: Metric, rules: ThresholdRules): Rag {
     const value = metric === "spi" ? project.lastSpi : project.lastCpi;
@@ -174,16 +183,26 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
     const day = (value: string | null): string => formatDay(locale, value, dash);
 
-    const rows = React.useMemo<PortfolioRow[]>(() => projects.map((project) => ({
+    const [dimensionFilters, setDimensionFilters] = React.useState<DimensionFilters>({});
+    const dimensionFilterActive = Object.values(dimensionFilters).some((keys) => keys.length > 0);
+    // Option counts use the whole list; everything else in the Schedule view works on the list filtered by dimensions.
+    const optionsByDimension = React.useMemo(
+        () => PORTFOLIO_DIMENSIONS.map((item) => ({ item, options: dimensionOptions(projects, item.key, projectDimensions) })),
+        [projects],
+    );
+    const scoped = React.useMemo(() => applyDimensionFilters(projects, dimensionFilters, projectDimensions), [projects, dimensionFilters]);
+    const selectDimension = (dimKey: string, keys: string[]): void => setDimensionFilters((current) => ({ ...current, [dimKey]: keys }));
+
+    const rows = React.useMemo<PortfolioRow[]>(() => scoped.map((project) => ({
         project,
         tasks: counts ? counts.get(project.id)?.tasks ?? 0 : null,
         milestones: counts ? counts.get(project.id)?.milestones ?? 0 : null,
         delta: deltas?.get(project.id) ?? null,
-    })), [projects, counts, deltas]);
+    })), [scoped, counts, deltas]);
 
     const ranges = METRICS.map((metric) => {
         const tally: Record<Rag, number> = { green: 0, amber: 0, red: 0, neutral: 0 };
-        for (const project of projects) tally[toneOf(project, metric, rules)]++;
+        for (const project of scoped) tally[toneOf(project, metric, rules)]++;
         return { metric, tally };
     });
 
@@ -210,9 +229,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
     };
 
     const sumOf = (pick: (row: PortfolioRow) => number | null): string => (counts ? whole(rows.reduce((sum, row) => sum + (pick(row) ?? 0), 0)) : dash);
-    const unsnapshotted = projects.filter((project) => project.lastCutoff === null).length;
+    const unsnapshotted = scoped.filter((project) => project.lastCutoff === null).length;
     const cards: KpiItem[] = [
-        { label: getString("PortfolioProjects"), value: whole(projects.length), tone: "neutral" },
+        { label: getString("PortfolioProjects"), value: whole(scoped.length), tone: "neutral" },
         { label: getString("KpiOverdueTasks"), value: sumOf((row) => row.tasks), tone: "neutral" },
         { label: getString("KpiOverdueMilestones"), value: sumOf((row) => row.milestones), tone: "neutral" },
         { label: getString("PortfolioNoSnapshot"), value: whole(unsnapshotted), tone: unsnapshotted > 0 ? "amber" : "green" },
@@ -293,6 +312,43 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
 
     return (
         <div>
+            <div className={styles.filterBar}>
+                {optionsByDimension.map(({ item, options }) => {
+                    const label = spanish ? item.labelEs : item.labelEn;
+                    const selectedKeys = dimensionFilters[item.key] ?? [];
+                    const optionLabel = (key: string, name: string): string => (key === UNASSIGNED_KEY ? unassignedLabel : name || dash);
+                    const single = selectedKeys.length === 1 ? options.find((option) => option.key === selectedKeys[0]) : undefined;
+                    let shown = spanish ? "Todos" : "All";
+                    if (selectedKeys.length > 1 || (selectedKeys.length === 1 && !single)) {
+                        shown = spanish ? `${selectedKeys.length} seleccionados` : `${selectedKeys.length} selected`;
+                    } else if (single) {
+                        shown = optionLabel(single.key, single.name);
+                    }
+                    return (
+                        <label key={item.key} className={styles.filterItem}>
+                            {label}
+                            <Dropdown
+                                multiselect
+                                inlinePopup
+                                size="small"
+                                className={styles.filterDropdown}
+                                aria-label={label}
+                                value={shown}
+                                selectedOptions={selectedKeys}
+                                onOptionSelect={(_event, data) => selectDimension(item.key, data.selectedOptions)}
+                            >
+                                {options.map((option) => {
+                                    const text = `${optionLabel(option.key, option.name)} (${option.count})`;
+                                    return <Option key={option.key} value={option.key} text={text}>{text}</Option>;
+                                })}
+                            </Dropdown>
+                        </label>
+                    );
+                })}
+                <Button size="small" disabled={!dimensionFilterActive} onClick={() => setDimensionFilters({})}>
+                    {spanish ? "Limpiar filtros" : "Clear filters"}
+                </Button>
+            </div>
             <KpiGrid items={cards} />
             <section className={styles.section}>
                 <h3 className={styles.label}>{getString("RangeTitle")}</h3>
@@ -354,7 +410,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                             </Button>
                         </div>
                     </div>
-                    {visible.length === 0 ? <p className={styles.empty}>{getString("NoMatches")}</p> : (
+                    {visible.length === 0 ? (
+                        <p className={styles.empty}>
+                            {dimensionFilterActive || filter
+                                ? (spanish ? "Ningún proyecto cumple los filtros" : "No projects match the filters")
+                                : getString("NoMatches")}
+                        </p>
+                    ) : (
                         <div className={styles.wrap}>
                             <table className={styles.table}>
                                 <thead>

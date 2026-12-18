@@ -39,9 +39,51 @@ export function groupProjects<T>(projects: T[], getValue: (project: T) => Dimens
         }
         group.projects.push(project);
     }
-    return [...groups.values()].sort((a, b) => {
-        if (a.key === UNASSIGNED_KEY) return b.key === UNASSIGNED_KEY ? 0 : 1;
-        if (b.key === UNASSIGNED_KEY) return -1;
-        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    return [...groups.values()].sort(compareEntries);
+}
+
+/** Selected keys per dimension key: value id or UNASSIGNED_KEY. A dimension without selection does not filter. */
+export type DimensionFilters = Record<string, string[]>;
+
+export interface DimensionOption {
+    key: string;
+    name: string;
+    count: number;
+}
+
+/** Sorted by name, the "(Sin asignar)" entry always last. */
+function compareEntries(a: { key: string; name: string }, b: { key: string; name: string }): number {
+    if (a.key === UNASSIGNED_KEY) return b.key === UNASSIGNED_KEY ? 0 : 1;
+    if (b.key === UNASSIGNED_KEY) return -1;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+}
+
+/** Distinct values of one dimension present in the list, with the number of projects of each; "(Sin asignar)" only if some project has none. */
+export function dimensionOptions<T>(projects: T[], dimKey: string, getDims: (project: T) => Record<string, DimensionValue>): DimensionOption[] {
+    const options = new Map<string, DimensionOption>();
+    for (const project of projects) {
+        const value = getDims(project)[dimKey] ?? null;
+        const key = value ? value.id : UNASSIGNED_KEY;
+        const option = options.get(key);
+        if (option) option.count++;
+        else options.set(key, { key, name: value ? value.name : UNASSIGNED_NAME, count: 1 });
+    }
+    return [...options.values()].sort(compareEntries);
+}
+
+/** OR inside a dimension, AND between dimensions. */
+export function applyDimensionFilters<T>(
+    projects: T[],
+    filters: DimensionFilters,
+    getDims: (project: T) => Record<string, DimensionValue>,
+): T[] {
+    const active = Object.entries(filters).filter(([, keys]) => keys.length > 0);
+    if (active.length === 0) return projects;
+    return projects.filter((project) => {
+        const dims = getDims(project);
+        return active.every(([dimKey, keys]) => {
+            const value = dims[dimKey] ?? null;
+            return keys.includes(value ? value.id : UNASSIGNED_KEY);
+        });
     });
 }

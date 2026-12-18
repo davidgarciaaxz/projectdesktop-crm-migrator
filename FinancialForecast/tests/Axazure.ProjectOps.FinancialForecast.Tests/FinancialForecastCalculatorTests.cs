@@ -27,6 +27,7 @@ namespace Axazure.ProjectOps.FinancialForecast.Tests
             Run("4 23:30 UTC counts on next local day", LateUtcStart);
             Run("5 From/To filter", DateRangeFilter);
             Run("6 malformed JSON", MalformedJson);
+            Run("7 empty planned work ignored silently", EmptyPlannedWork);
             Console.WriteLine(_failed == 0 ? "ALL TESTS PASSED" : _failed + " TEST(S) FAILED");
             return _failed == 0 ? 0 : 1;
         }
@@ -113,13 +114,24 @@ namespace Axazure.ProjectOps.FinancialForecast.Tests
             Eq("2030-10-07", r.Rows[2].Period, "last (ToDate inclusive)");
         }
 
+        static void EmptyPlannedWork()
+        {
+            foreach (var empty in new[] { "[]", null, "", "   " })
+            {
+                var r = Calc(1, 1, empty, LinproContour);
+                Eq(0, r.Rows.Count, "rows for '" + empty + "'");
+                Eq(0, r.Warnings.Count, "warnings for '" + empty + "'");
+            }
+        }
+
         static void MalformedJson()
         {
-            foreach (var bad in new[] { null, "", "   ", "null", "[{\"Start\":", "not json" })
+            foreach (var bad in new[] { "null", "[{\"Start\":", "not json" })
             {
                 var r = Calc(1, 1, bad, LinproContour);
                 Eq(0, r.Rows.Count, "rows for '" + bad + "'");
                 Eq(1, r.Warnings.Count, "warnings for '" + bad + "'");
+                Check(r.Warnings[0].Contains("planned work is malformed"), "warning text: " + r.Warnings[0]);
             }
             var c = Calc(1, 1, LinproWork, "{broken");
             Eq(0, c.Rows.Count, "rows with bad contour");

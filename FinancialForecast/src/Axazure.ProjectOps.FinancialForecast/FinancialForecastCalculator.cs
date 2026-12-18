@@ -101,6 +101,7 @@ namespace Axazure.ProjectOps.FinancialForecast
             foreach (var a in assignments ?? new ForecastAssignment[0])
             {
                 res.Assignments++;
+                if (string.IsNullOrWhiteSpace(a.PlannedWorkJson) || a.PlannedWorkJson.Trim() == "[]") continue;
                 List<PriceBand> bands = null;
                 if (measure != 3)
                 {
@@ -108,7 +109,7 @@ namespace Axazure.ProjectOps.FinancialForecast
                     if (bands == null) { Warn(res, "Assignment " + a.Id.ToString("D") + " ignored: price contour is empty or malformed."); continue; }
                 }
                 var work = ParseWork(a.PlannedWorkJson);
-                if (work == null) { Warn(res, "Assignment " + a.Id.ToString("D") + " ignored: planned work is empty or malformed."); continue; }
+                if (work == null) { Warn(res, "Assignment " + a.Id.ToString("D") + " ignored: planned work is malformed."); continue; }
 
                 foreach (var w in work)
                 {

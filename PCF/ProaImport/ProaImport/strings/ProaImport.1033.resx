@@ -191,4 +191,42 @@
   <data name="Track_CancelConfirm" xml:space="preserve"><value>Cancel this request? The attached JSON will be deleted and the import will not run.</value></data>
   <data name="Track_Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Track_OpenProject" xml:space="preserve"><value>Open project</value></data>
+  <data name="Limits_Title" xml:space="preserve"><value>Project Operations limits</value></data>
+  <data name="Limits_CardTasks" xml:space="preserve"><value>Final tasks</value></data>
+  <data name="Limits_CardLevels" xml:space="preserve"><value>Levels</value></data>
+  <data name="Limits_CardLinks" xml:space="preserve"><value>Final links</value></data>
+  <data name="Limits_CardMaxLinks" xml:space="preserve"><value>Max. links per task</value></data>
+  <data name="Limits_CardBridges" xml:space="preserve"><value>Bridges added</value></data>
+  <data name="Limits_CardDuplicates" xml:space="preserve"><value>Duplicates discarded</value></data>
+  <data name="Limits_Summary" xml:space="preserve"><value>{0} links in the plan; {1} with a summary task replaced by its subtasks; {2} discarded as duplicate or redundant.</value></data>
+  <data name="Limits_Ok" xml:space="preserve"><value>The plan meets the Project Operations limits.</value></data>
+  <data name="Limits_More" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="Limit_TaskCount_Title" xml:space="preserve"><value>Number of tasks</value></data>
+  <data name="Limit_TaskCount_Item" xml:space="preserve"><value>The plan would have {0} tasks (bridges included); the limit is {1}.</value></data>
+  <data name="Limit_OutlineLevels_Title" xml:space="preserve"><value>Outline levels</value></data>
+  <data name="Limit_OutlineLevels_Item" xml:space="preserve"><value>{0} "{1}": level {2}; the limit is {3}.</value></data>
+  <data name="Limit_SuccessorLinksPerProject_Title" xml:space="preserve"><value>Links per project</value></data>
+  <data name="Limit_SuccessorLinksPerProject_Item" xml:space="preserve"><value>The plan would have {0} links; the limit is {1}.</value></data>
+  <data name="Limit_LinksPerTask_Title" xml:space="preserve"><value>Links per task</value></data>
+  <data name="Limit_LinksPerTask_Item" xml:space="preserve"><value>{0} "{1}": {2} links (predecessors + successors); the limit is {3}.</value></data>
+  <data name="Limit_Reason_summary" xml:space="preserve"><value>No bridge possible: it is a summary task.</value></data>
+  <data name="Limit_Reason_uid" xml:space="preserve"><value>No bridge possible: its identifier is too high to generate the bridges.</value></data>
+  <data name="Limit_Reason_bothSides" xml:space="preserve"><value>No bridge possible: {0} predecessors and {1} successors; both sides cannot be bridged.</value></data>
+  <data name="Limit_DependencyCycle_Title" xml:space="preserve"><value>Dependency cycle</value></data>
+  <data name="Limit_DependencyCycle_Item" xml:space="preserve"><value>Cycle after replacing summary tasks by their subtasks: {0}.</value></data>
+  <data name="Limit_DependencyCycle_Details" xml:space="preserve"><value>Plan links that cause it (fix them in PROA):</value></data>
+  <data name="Limit_Bridge_Title" xml:space="preserve"><value>Tasks with more than 20 links (bridge milestones are added)</value></data>
+  <data name="Limit_Bridge_Item" xml:space="preserve"><value>{0} "{1}": {2} predecessors + {3} successors → {4} 0-day bridge milestone(s).</value></data>
+  <data name="Limit_HierarchyDiscarded_Title" xml:space="preserve"><value>Links from a summary to its own subtask (discarded)</value></data>
+  <data name="Limit_HierarchyDiscarded_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": a summary task cannot be linked to its own subtask.</value></data>
+  <data name="Limit_HierarchyClosing_Title" xml:space="preserve"><value>Links from a summary to its closing subtask (discarded)</value></data>
+  <data name="Limit_HierarchyClosing_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": discarded; {2} is treated as the closing task of {0}.</value></data>
+  <data name="Limit_SummaryFallback_Title" xml:space="preserve"><value>Summary tasks without subtasks other than the closing ones</value></data>
+  <data name="Limit_SummaryFallback_Item" xml:space="preserve"><value>{0} "{1}": {2} "{3}" is used as predecessor.</value></data>
+  <data name="Limit_PairDuplicate_Title" xml:space="preserve"><value>Task pairs with several links</value></data>
+  <data name="Limit_PairDuplicate_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": only one link per pair is allowed; {4} with lag {5} is kept and {6} with lag {7} is discarded.</value></data>
+  <data name="Limit_SelfLinks_Title" xml:space="preserve"><value>Links discarded after replacing summary tasks</value></data>
+  <data name="Limit_SelfLinks_Item" xml:space="preserve"><value>{0} links discarded: after replacing the summary task, predecessor and successor are the same task.</value></data>
+  <data name="Confirm_LimitsBlocked" xml:space="preserve"><value>The project cannot be created: the plan exceeds Project Operations limits. Fix it in PROA and upload the XML again.</value></data>
+  <data name="Limits_CannotContinue" xml:space="preserve"><value>Cannot continue: the plan exceeds Project Operations limits. Fix it in PROA and upload the XML again.</value></data>
 </root>

@@ -1,3 +1,5 @@
+import { LinkLimits } from "./limits";
+
 export type CheckStatus = "ok" | "warn" | "err" | "info";
 
 export type Translate = (key: string, ...params: (string | number)[]) => string;
@@ -75,6 +77,10 @@ export interface ProaModel {
     checks: ProaCheck[];
     hasErr: boolean;
     stats: ProaStats;
+    /** Project Operations limits resolved on the final link set (same figures as the importer; errors block the creation). */
+    limits: LinkLimits;
+    /** The same limits resolved with options.summaryLinks = "skip". */
+    limitsSkip: LinkLimits;
 }
 
 export interface ProaAnalysis {

@@ -191,4 +191,42 @@
   <data name="Track_CancelConfirm" xml:space="preserve"><value>¿Cancelar esta petición? Se eliminará el JSON adjunto y la importación no se ejecutará.</value></data>
   <data name="Track_Retry" xml:space="preserve"><value>Reintentar</value></data>
   <data name="Track_OpenProject" xml:space="preserve"><value>Abrir proyecto</value></data>
+  <data name="Limits_Title" xml:space="preserve"><value>Límites de Project Operations</value></data>
+  <data name="Limits_CardTasks" xml:space="preserve"><value>Tareas finales</value></data>
+  <data name="Limits_CardLevels" xml:space="preserve"><value>Niveles</value></data>
+  <data name="Limits_CardLinks" xml:space="preserve"><value>Vínculos finales</value></data>
+  <data name="Limits_CardMaxLinks" xml:space="preserve"><value>Máx. vínculos por tarea</value></data>
+  <data name="Limits_CardBridges" xml:space="preserve"><value>Puentes añadidos</value></data>
+  <data name="Limits_CardDuplicates" xml:space="preserve"><value>Duplicados descartados</value></data>
+  <data name="Limits_Summary" xml:space="preserve"><value>{0} vínculos en el plan; {1} con un resumen sustituido por sus subtareas; {2} descartados por duplicados o redundantes.</value></data>
+  <data name="Limits_Ok" xml:space="preserve"><value>El plan cumple los límites de Project Operations.</value></data>
+  <data name="Limits_More" xml:space="preserve"><value>y {0} más</value></data>
+  <data name="Limit_TaskCount_Title" xml:space="preserve"><value>Número de tareas</value></data>
+  <data name="Limit_TaskCount_Item" xml:space="preserve"><value>El plan tendría {0} tareas (puentes incluidos); el límite es {1}.</value></data>
+  <data name="Limit_OutlineLevels_Title" xml:space="preserve"><value>Niveles de esquema</value></data>
+  <data name="Limit_OutlineLevels_Item" xml:space="preserve"><value>{0} "{1}": nivel {2}; el límite es {3}.</value></data>
+  <data name="Limit_SuccessorLinksPerProject_Title" xml:space="preserve"><value>Vínculos por proyecto</value></data>
+  <data name="Limit_SuccessorLinksPerProject_Item" xml:space="preserve"><value>El plan tendría {0} vínculos; el límite es {1}.</value></data>
+  <data name="Limit_LinksPerTask_Title" xml:space="preserve"><value>Vínculos por tarea</value></data>
+  <data name="Limit_LinksPerTask_Item" xml:space="preserve"><value>{0} "{1}": {2} vínculos (predecesoras + sucesoras); el límite es {3}.</value></data>
+  <data name="Limit_Reason_summary" xml:space="preserve"><value>Sin puente posible: es una tarea resumen.</value></data>
+  <data name="Limit_Reason_uid" xml:space="preserve"><value>Sin puente posible: su identificador es demasiado alto para generar los puentes.</value></data>
+  <data name="Limit_Reason_bothSides" xml:space="preserve"><value>Sin puente posible: {0} predecesoras y {1} sucesoras; no se pueden puentear los dos lados.</value></data>
+  <data name="Limit_DependencyCycle_Title" xml:space="preserve"><value>Ciclo de dependencias</value></data>
+  <data name="Limit_DependencyCycle_Item" xml:space="preserve"><value>Ciclo tras sustituir los resúmenes por sus subtareas: {0}.</value></data>
+  <data name="Limit_DependencyCycle_Details" xml:space="preserve"><value>Vínculos del plan que lo provocan (corrígelos en PROA):</value></data>
+  <data name="Limit_Bridge_Title" xml:space="preserve"><value>Tareas con más de 20 vínculos (se añaden hitos puente)</value></data>
+  <data name="Limit_Bridge_Item" xml:space="preserve"><value>{0} "{1}": {2} predecesoras + {3} sucesoras → {4} hito(s) puente de 0 días.</value></data>
+  <data name="Limit_HierarchyDiscarded_Title" xml:space="preserve"><value>Vínculos de un resumen con su propia subtarea (descartados)</value></data>
+  <data name="Limit_HierarchyDiscarded_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": un resumen no puede vincularse con su propia subtarea.</value></data>
+  <data name="Limit_HierarchyClosing_Title" xml:space="preserve"><value>Vínculos de un resumen con su subtarea de cierre (descartados)</value></data>
+  <data name="Limit_HierarchyClosing_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": descartado; {2} se trata como tarea de cierre de {0}.</value></data>
+  <data name="Limit_SummaryFallback_Title" xml:space="preserve"><value>Resúmenes sin subtareas distintas de las de cierre</value></data>
+  <data name="Limit_SummaryFallback_Item" xml:space="preserve"><value>{0} "{1}": se usa {2} "{3}" como predecesora.</value></data>
+  <data name="Limit_PairDuplicate_Title" xml:space="preserve"><value>Pares de tareas con varios vínculos</value></data>
+  <data name="Limit_PairDuplicate_Item" xml:space="preserve"><value>{0} "{1}" → {2} "{3}": solo se admite un vínculo por par; se conserva {4} con retardo {5} y se descarta {6} con retardo {7}.</value></data>
+  <data name="Limit_SelfLinks_Title" xml:space="preserve"><value>Vínculos descartados tras sustituir resúmenes</value></data>
+  <data name="Limit_SelfLinks_Item" xml:space="preserve"><value>{0} vínculos descartados: al sustituir el resumen, predecesora y sucesora son la misma tarea.</value></data>
+  <data name="Confirm_LimitsBlocked" xml:space="preserve"><value>No se puede crear el proyecto: el plan incumple límites de Project Operations. Corrígelo en PROA y vuelve a cargar el XML.</value></data>
+  <data name="Limits_CannotContinue" xml:space="preserve"><value>No se puede continuar: el plan incumple límites de Project Operations. Corrígelo en PROA y vuelve a cargar el XML.</value></data>
 </root>

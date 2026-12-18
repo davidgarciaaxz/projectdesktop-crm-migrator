@@ -3,11 +3,14 @@ import {
     ProaCheck,
     ProaForm,
     ProaJson,
+    ProaJsonDependency,
+    ProaJsonTask,
     ProaLink,
     ProaMessage,
     ProaModel,
     ProaTask,
 } from "./types";
+import { resolveLinkLimits } from "./limits";
 
 const NS = "http://schemas.microsoft.com/project";
 const MAX_TASKS = 3000;
@@ -254,6 +257,8 @@ export function analyzeXml(xmlText: string, fileName: string): ProaAnalysis {
         template: names[1] ?? "",
         checks,
         hasErr: checks.some((c) => c.status === "err"),
+        limits: resolveLinkLimits(tasks.map(toJsonTask), toJsonDependencies(links)),
+        limitsSkip: resolveLinkLimits(tasks.map(toJsonTask), toJsonDependencies(links), { skipSummaryLinks: true }),
         stats: {
             tasks: tasks.length,
             summ: tasks.filter((t) => t.summary).length,
@@ -271,26 +276,35 @@ export function analyzeXml(xmlText: string, fileName: string): ProaAnalysis {
     return { model, msgs };
 }
 
+/** A task exactly as it goes in the payload, without its notes (the limits do not use them). */
+export function toJsonTask(t: ProaTask): Omit<ProaJsonTask, "notes"> {
+    return {
+        uid: Number(t.uid),
+        parentUid: t.parent ? Number(t.parent.uid) : null,
+        level: t.level,
+        name: t.name,
+        summary: t.summary,
+        milestone: t.milestone,
+    };
+}
+
+/** The dependencies exactly as they go in the payload (MSPDI lags are tenths of a minute). */
+export function toJsonDependencies(links: ProaLink[]): ProaJsonDependency[] {
+    return links.map((l) => ({
+        predecessorUid: Number(l.p.uid),
+        successorUid: Number(l.s.uid),
+        type: "FS",
+        lagMinutes: l.lag / 10,
+    }));
+}
+
 export function buildJson(model: ProaModel, fileName: string, form: ProaForm): ProaJson {
     return {
         source: "PROA",
         file: fileName,
         template: model.template,
         project: { ...form, proa: model.ficha },
-        tasks: model.tasks.map((t) => ({
-            uid: Number(t.uid),
-            parentUid: t.parent ? Number(t.parent.uid) : null,
-            level: t.level,
-            name: t.name,
-            summary: t.summary,
-            milestone: t.milestone,
-            notes: dedupe(t.notes),
-        })),
-        dependencies: model.links.map((l) => ({
-            predecessorUid: Number(l.p.uid),
-            successorUid: Number(l.s.uid),
-            type: "FS",
-            lagMinutes: l.lag / 10,
-        })),
+        tasks: model.tasks.map((t) => ({ ...toJsonTask(t), notes: dedupe(t.notes) })),
+        dependencies: toJsonDependencies(model.links),
     };
 }

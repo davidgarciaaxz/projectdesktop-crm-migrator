@@ -104,7 +104,9 @@ export const ConfirmStep: React.FC<IConfirmStepProps> = ({
 
     const busy = phase !== "idle";
     const missing = missingFields(form).map((key) => t(key));
-    const canCreate = !!dataService && missing.length === 0 && !model.hasErr && !busy;
+    const limits = form.options.summaryLinks === "skip" ? model.limitsSkip : model.limits;
+    const limitsBlocked = limits.errors.length > 0;
+    const canCreate = !!dataService && missing.length === 0 && !model.hasErr && !limitsBlocked && !busy;
 
     const buildPayload = (compact: boolean): string =>
         JSON.stringify(buildJson(model, fileInfo.name, buildProaForm(model, form, fileInfo.hash)), null, compact ? undefined : 1);
@@ -216,6 +218,11 @@ export const ConfirmStep: React.FC<IConfirmStepProps> = ({
             {model.hasErr && (
                 <MessageBar intent="error">
                     <MessageBarBody>{t("Checks_HasErrors")}</MessageBarBody>
+                </MessageBar>
+            )}
+            {limitsBlocked && (
+                <MessageBar intent="error">
+                    <MessageBarBody>{t("Confirm_LimitsBlocked")}</MessageBarBody>
                 </MessageBar>
             )}
             {phase !== "idle" && <Spinner size="tiny" label={t(PHASE_LABEL[phase])} labelPosition="after" />}

@@ -121,6 +121,8 @@
   <data name="Msg_Saved" xml:space="preserve"><value>Snapshot saved</value></data>
   <data name="SaveTitle" xml:space="preserve"><value>Save snapshot</value></data>
   <data name="SaveHelp" xml:space="preserve"><value>Figures are calculated as of today and stored against the reporting month. If that month already exists, you will be asked to confirm before overwriting it.</value></data>
+  <data name="SaveHelpPast" xml:space="preserve"><value>Planned value is calculated up to {0} (last day of the month). Earned value and actual cost use the current progress and actuals. If that month already exists, you will be asked to confirm before overwriting it.</value></data>
+  <data name="SaveFutureMonth" xml:space="preserve"><value>A future month cannot be saved.</value></data>
   <data name="SaveMonth" xml:space="preserve"><value>Reporting month</value></data>
   <data name="SaveConfirm" xml:space="preserve"><value>Save</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
@@ -182,7 +184,7 @@
   <data name="HowCalculated" xml:space="preserve"><value>How it is calculated</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Indices are calculated on project totals, never as an average of tasks. If the divisor is 0, the index is left empty.</value></data>
   <data name="LegendColors" xml:space="preserve"><value>Colours: green, amber and red according to the configured EVM thresholds. Grey = no threshold configured for that indicator.</value></data>
-  <data name="LegendCalcSave" xml:space="preserve"><value>Calculate EVM: calculates as of today without saving. Save snapshot: calculates as of today and stores it in the reporting month (asks for confirmation if it already exists).</value></data>
+  <data name="LegendCalcSave" xml:space="preserve"><value>Calculate EVM: calculates as of today without saving. Save snapshot: calculates as of today and stores it in the reporting month (asks for confirmation if it already exists). For a past reporting month the cutoff is the last day of that month.</value></data>
   <data name="LegendCutoff" xml:space="preserve"><value>Review date = cutoff date of the snapshot shown. Progress (% complete) has no history: save the snapshot at each month-end close.</value></data>
   <data name="LegendVariances" xml:space="preserve"><value>Task variances: CV = EV − AC, SV = EV − PV. Negative = worse than plan.</value></data>
   <data name="LegendRiskScore" xml:space="preserve"><value>Risks: Score = probability level × impact level (1-25), same scale as the risk matrix. Severity: 1-4 Low, 5-9 Medium, 10-16 High, 17-25 Critical. Showstoppers are listed first.</value></data>

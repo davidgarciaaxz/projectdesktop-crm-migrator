@@ -136,6 +136,34 @@ export function reportingMonthIso(month: string): string {
     return `${month}-01T12:00:00Z`;
 }
 
+export type MonthRelation = "past" | "current" | "future";
+
+/** Compares a yyyy-MM month with the current month in the browser's local time. */
+export function monthRelation(month: string, now = new Date()): MonthRelation {
+    const current = currentMonth(now);
+    if (month === current) return "current";
+    return month < current ? "past" : "future";
+}
+
+/** Last day of a yyyy-MM month as yyyy-MM-dd. */
+export function lastDayOfMonth(month: string): string {
+    const year = Number(month.slice(0, 4));
+    const monthNumber = Number(month.slice(5, 7));
+    const day = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+/** CutoffDate sent to axz_CalculateEVM: last day of a closed month at 12:00 UTC; null for the current month. */
+export function cutoffDateIso(month: string, now = new Date()): string | null {
+    return monthRelation(month, now) === "past" ? `${lastDayOfMonth(month)}T12:00:00Z` : null;
+}
+
+/** Last day of a yyyy-MM month as dd/MM/yyyy. */
+export function lastDayOfMonthText(month: string): string {
+    const day = lastDayOfMonth(month);
+    return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+}
+
 export function fill(template: string, ...args: string[]): string {
     return template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)] ?? "");
 }

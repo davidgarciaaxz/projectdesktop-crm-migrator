@@ -121,6 +121,8 @@
   <data name="Msg_Saved" xml:space="preserve"><value>Snapshot guardado</value></data>
   <data name="SaveTitle" xml:space="preserve"><value>Guardar snapshot</value></data>
   <data name="SaveHelp" xml:space="preserve"><value>Las cifras se calculan a fecha de hoy y se guardan en el mes de reporte. Si ese mes ya existe, se te pedirá confirmación para sobrescribirlo.</value></data>
+  <data name="SaveHelpPast" xml:space="preserve"><value>El valor planificado se calcula hasta el {0} (último día del mes). El valor ganado y el coste real usan el avance y los reales actuales. Si ese mes ya existe, se te pedirá confirmación para sobrescribirlo.</value></data>
+  <data name="SaveFutureMonth" xml:space="preserve"><value>No se puede guardar un mes futuro.</value></data>
   <data name="SaveMonth" xml:space="preserve"><value>Mes de reporte</value></data>
   <data name="SaveConfirm" xml:space="preserve"><value>Guardar</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
@@ -182,7 +184,7 @@
   <data name="HowCalculated" xml:space="preserve"><value>Cómo se calcula</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Los índices se calculan sobre los totales del proyecto, nunca como media de las tareas. Si el divisor es 0, el índice queda vacío.</value></data>
   <data name="LegendColors" xml:space="preserve"><value>Colores: verde, ámbar y rojo según los umbrales EVM configurados. Gris = sin umbral configurado para ese indicador.</value></data>
-  <data name="LegendCalcSave" xml:space="preserve"><value>Calcular EVM: calcula a fecha de hoy sin guardar. Guardar snapshot: calcula a fecha de hoy y lo guarda en el mes de reporte (si ya existe, pide confirmación).</value></data>
+  <data name="LegendCalcSave" xml:space="preserve"><value>Calcular EVM: calcula a fecha de hoy sin guardar. Guardar snapshot: calcula a fecha de hoy y lo guarda en el mes de reporte (si ya existe, pide confirmación). En un mes de reporte pasado el corte es el último día de ese mes.</value></data>
   <data name="LegendCutoff" xml:space="preserve"><value>Fecha de revisión = fecha de corte del snapshot mostrado. El avance (% completado) no tiene histórico: guarda el snapshot al cierre de cada mes.</value></data>
   <data name="LegendVariances" xml:space="preserve"><value>Desviaciones por tarea: CV = EV − AC, SV = EV − PV. Negativo = peor que el plan.</value></data>
   <data name="LegendRiskScore" xml:space="preserve"><value>Riesgos: Puntuación = nivel de probabilidad × nivel de impacto (1-25), con la misma escala que la matriz de riesgos. Gravedad: 1-4 Bajo, 5-9 Medio, 10-16 Alto, 17-25 Crítico. Los showstopper se muestran primero.</value></data>

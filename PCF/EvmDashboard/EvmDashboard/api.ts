@@ -71,6 +71,8 @@ interface ExecuteRequest {
 export interface CalculateRequest {
     save: boolean;
     month: string;
+    /** Optional cutoff (ISO date-time) sent as CutoffDate; omitted when not informed. */
+    cutoffDate?: string | null;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -433,7 +435,8 @@ async function errorText(response: Response): Promise<string> {
 export async function calculateEvm(projectId: string, input: CalculateRequest): Promise<CalculateOutcome> {
     const clientUrl = (globalThis as unknown as XrmHost).Xrm?.Utility?.getGlobalContext?.().getClientUrl?.();
     if (!clientUrl) throw new Error("axz_CalculateEVM requires a model-driven app");
-    const payload = { ReportingMonth: reportingMonthIso(input.month), SaveSnapshot: input.save, Source: 1, SkipIfExists: false };
+    const payload: Record<string, unknown> = { ReportingMonth: reportingMonthIso(input.month), SaveSnapshot: input.save, Source: 1, SkipIfExists: false };
+    if (input.cutoffDate) payload.CutoffDate = input.cutoffDate;
     const response = await fetch(`${clientUrl}/api/data/v9.2/msdyn_projects(${projectId})/Microsoft.Dynamics.CRM.axz_CalculateEVM`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json", "OData-MaxVersion": "4.0", "OData-Version": "4.0" },

@@ -27,6 +27,9 @@ import {
     UnitMode,
     costSummary,
     currentMonth,
+    cutoffDateIso,
+    lastDayOfMonthText,
+    monthRelation,
     eacDeviation,
     eacHours,
     fill,
@@ -340,6 +343,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const rules = indexThresholds(bundle?.thresholds ?? []);
     const tone = (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours", value: number | null): Rag => rag(value, ruleFor(rules, key));
 
+    const saveRelation = month ? monthRelation(month) : "current";
+
     const run = async (save: boolean, reportingMonth: string) => {
         if (save) {
             const monthIndex = monthNumber(reportingMonth);
@@ -356,7 +361,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         setBusy(save ? "save" : "calc");
         setBanner(null);
         try {
-            const outcome = await calculateEvm(projectId, { save, month: reportingMonth });
+            const cutoffDate = save ? cutoffDateIso(reportingMonth) : null;
+            const outcome = await calculateEvm(projectId, { save, month: reportingMonth, cutoffDate });
             const next = noticeBanner(outcome.notice, getString);
             if (outcome.notice.code === "calculated" && outcome.live) {
                 setLive(outcome.live);
@@ -737,15 +743,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <DialogBody>
                         <DialogTitle>{getString("SaveTitle")}</DialogTitle>
                         <DialogContent className={styles.stack}>
-                            <p className={styles.baseline}>{getString("SaveHelp")}</p>
+                            <p className={styles.baseline}>
+                                {saveRelation === "past" ? fill(getString("SaveHelpPast"), lastDayOfMonthText(month)) : getString("SaveHelp")}
+                            </p>
                             <label className={styles.baseline}>
                                 {getString("SaveMonth")}
                                 <input className={styles.month} type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
                             </label>
+                            {saveRelation === "future" ? <p className={styles.baseline} role="alert">{getString("SaveFutureMonth")}</p> : null}
                         </DialogContent>
                         <DialogActions>
                             <Button appearance="secondary" onClick={() => setSaveOpen(false)}>{getString("Cancel")}</Button>
-                            <Button appearance="primary" disabled={!month || busy !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
+                            <Button appearance="primary" disabled={!month || saveRelation === "future" || busy !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
                         </DialogActions>
                     </DialogBody>
                 </DialogSurface>

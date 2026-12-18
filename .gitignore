@@ -63,3 +63,5 @@ CLAUDE.md
 .vscode/settings.json
 .mcp.json
 # END axazure-playbook-context
+
+output/

@@ -15,6 +15,21 @@ public class ProaUserMessagesTests
         Assert.Equal(2000, ProaUserMessages.Truncate(new string('x', 5000)).Length);
     }
 
+    [Fact]
+    public void FromViolations_con_12_tareas_sobre_el_limite_de_vinculos_lista_10_y_termina_con_y_2_mas()
+    {
+        var violations = Enumerable.Range(1, 12)
+            .Select(uid => new PlatformLimitViolation("LinksPerTask", uid, $"T{uid}", "25 links (predecessors + successors)", "20 links")).ToList();
+
+        var message = Assert.Single(ProaUserMessages.FromViolations(violations));
+
+        for (var uid = 1; uid <= 10; uid++) Assert.Contains($"{uid} \"T{uid}\"", message);
+        Assert.DoesNotContain("11 \"T11\"", message);
+        Assert.DoesNotContain("12 \"T12\"", message);
+        Assert.Contains("12 tarea(s)", message);
+        Assert.Contains(" y 2 más. No se ha creado nada en Dataverse.", message);
+    }
+
     private static string LagWarning(decimal lag, string units)
     {
         var tasks = new[] { new MppTask { UniqueId = 1, Name = "A" }, new MppTask { UniqueId = 2, Name = "B" } };

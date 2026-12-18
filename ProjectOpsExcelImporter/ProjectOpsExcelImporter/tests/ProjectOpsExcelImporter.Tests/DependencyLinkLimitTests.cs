@@ -80,12 +80,12 @@ public class DependencyLinkLimitTests
     [Fact]
     public void Sin_violaciones_el_resultado_es_el_mismo_que_antes()
     {
-        // Fase (1, resumen) con A (2), B (3), C (4); vínculos 2->3 y 1->3 (el segundo se sustituye por 4->3).
+        // Fase (1, resumen) con A (2), B (3), C (4) y una tarea externa (5); vínculos 2->3 y 1->5 (el segundo se sustituye por 4->5).
         var project = new MppProject
         {
             Title = "P", ProjectGuid = Guid.NewGuid(),
-            Tasks = [MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 1)],
-            Dependencies = [Link(1, 2, 3), Link(2, 1, 3)]
+            Tasks = [MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 1), MppTaskOf(5, 0)],
+            Dependencies = [Link(1, 2, 3), Link(2, 1, 5)]
         };
         var taskPlan = TaskImportPlanner.Build(project, Rules, new TaskSelection(), ProjectId);
         var before = DependencyImportPlanner.Build(project, taskPlan, Rules, new CalendarImportSettings(), ProjectId);
@@ -94,7 +94,7 @@ public class DependencyLinkLimitTests
         var (final, bridged, violations) = ProaMapper.ResolveLinkLimits(project, Rules, warnings);
         Assert.Empty(bridged);
         Assert.Empty(violations);
-        Assert.Equal([(2, 3), (4, 3)], final.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId)));
+        Assert.Equal([(2, 3), (4, 5)], final.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId)));
         Assert.Equal(before.Dependencies.Select(d => (d.Predecessor.Source.UniqueId, d.Successor.Source.UniqueId)),
             final.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId)));
 
@@ -105,10 +105,10 @@ public class DependencyLinkLimitTests
     [Fact]
     public void Un_vinculo_que_tras_sustituir_queda_de_una_tarea_consigo_misma_se_descarta_y_los_duplicados_se_unen()
     {
-        // Fase (1) con A (2) y B (3). 3->1: la sucesora Fase pasa a A (2) y 3->2 es válido; 2->1 pasaría a 2->2 (autodependencia).
+        // Fase (1) con A (2) y B (3); X (4) fuera. 4->1 pasa a 4->2 y duplica a 4->2. Las autodependencias solo salían de vínculos resumen-subtarea, que ya se descartan antes.
         var tasks = new[] { MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 0) };
-        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [Link(1, 2, 1), Link(2, 4, 1), Link(3, 4, 2)]);
-        Assert.Equal(1, result.SelfLinks);
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [Link(1, 4, 1), Link(2, 4, 2)]);
+        Assert.Equal(0, result.SelfLinks);
         Assert.Equal(1, result.Duplicates);                                   // 4->1 (=> 4->2) y 4->2
         Assert.Equal([(4, 2)], result.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId)));
     }
@@ -246,6 +246,120 @@ public class DependencyLinkLimitTests
     {
         Assert.Null(DependencyImportPlanner.FindCycle([(1, 2), (2, 3), (1, 3)]));
         Assert.Equal([5, 5], DependencyImportPlanner.FindCycle([(5, 5)]));
+    }
+
+    /// <summary>722 (resumen) > 723 (resumen: 724, 725, 726 DDP) y 727 (resumen: 729, 728 DDP); 716 y 750 fuera. Vínculos del caso real PROA CDS_RPA.</summary>
+    private static MppProject RealCase()
+    {
+        var tasks = new List<MppTask>
+        {
+            MppTaskOf(716, 0), MppTaskOf(722, 0, true), MppTaskOf(723, 722, true), MppTaskOf(724, 723), MppTaskOf(725, 723), MppTaskOf(726, 723),
+            MppTaskOf(727, 722, true), MppTaskOf(729, 727), MppTaskOf(728, 727), MppTaskOf(750, 0)
+        };
+        var links = new List<MppDependency>
+        {
+            Link(1, 723, 726), Link(2, 727, 726), Link(3, 723, 728), Link(4, 727, 728), Link(5, 726, 750), Link(6, 728, 750), Link(7, 716, 722)
+        };
+        return new MppProject { Title = "P", ProjectGuid = Guid.NewGuid(), Tasks = tasks, Dependencies = links };
+    }
+
+    private static List<(int Pred, int Succ)> Pairs(IEnumerable<MppDependency> links) => links.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId)).ToList();
+
+    [Fact]
+    public void Caso_real_PROA_un_resumen_y_su_propia_subtarea_no_generan_ciclo_y_cada_DDP_espera_a_las_pruebas_de_la_otra_fase()
+    {
+        var project = RealCase();
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(project.Tasks, project.Dependencies);
+
+        var pairs = Pairs(result.Dependencies);
+        Assert.Null(DependencyImportPlanner.FindCycle(pairs));
+        Assert.DoesNotContain(pairs, p => p.Pred == p.Succ);
+        Assert.DoesNotContain((726, 728), pairs);
+        Assert.DoesNotContain((728, 726), pairs);
+        Assert.Contains((729, 726), pairs);                         // última prueba de 727 -> DDP 726
+        Assert.Contains((725, 728), pairs);                         // última prueba de 723 -> DDP 728
+        Assert.Contains((726, 750), pairs);
+        Assert.Contains((728, 750), pairs);
+        Assert.Contains((716, 724), pairs);                         // 716 -> 722 sigue entrando por la primera subtarea
+        Assert.Equal(5, pairs.Count);
+        Assert.Equal(2, result.DiscardedSummaryLinks);
+        var discarded = result.Warnings.Where(w => w.StartsWith("Vínculo descartado", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, discarded.Count);
+        Assert.Contains("Vínculo descartado 723 \"T723\" → 726 \"T726\": un resumen no puede vincularse con su propia subtarea; 726 se trata como tarea de cierre de 723.", discarded);
+        Assert.Contains("Vínculo descartado 727 \"T727\" → 728 \"T728\": un resumen no puede vincularse con su propia subtarea; 728 se trata como tarea de cierre de 727.", discarded);
+    }
+
+    [Fact]
+    public void Caso_real_PROA_pasa_el_mapeo_sin_violaciones_y_el_importador_no_lo_transforma_otra_vez()
+    {
+        var warnings = new List<string>();
+        var (final, _, violations) = ProaMapper.ResolveLinkLimits(RealCase(), Rules, warnings);
+
+        Assert.Empty(violations);
+        Assert.Equal(2, warnings.Count(w => w.StartsWith("Vínculo descartado", StringComparison.Ordinal)));
+        var taskPlan = TaskImportPlanner.Build(final, Rules, new TaskSelection(), ProjectId);
+        var plan = DependencyImportPlanner.Build(final, taskPlan, Rules, new CalendarImportSettings(), ProjectId);
+        Assert.Empty(plan.Substituted);
+        Assert.Empty(plan.Skipped);
+        Assert.Equal(final.Dependencies.Count, plan.Dependencies.Count);
+    }
+
+    [Fact]
+    public void Un_vinculo_de_descendiente_a_ancestro_se_descarta_con_aviso_y_no_marca_tarea_de_cierre()
+    {
+        var tasks = new[] { MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 0) };
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [Link(1, 3, 1), Link(2, 1, 4)]);
+
+        var warning = Assert.Single(result.Warnings);
+        Assert.Equal("Vínculo descartado 3 \"T3\" → 1 \"T1\": un resumen no puede vincularse con su propia subtarea.", warning);
+        Assert.Equal([(3, 4)], Pairs(result.Dependencies));                    // sin tarea de cierre: 1 se sustituye por su última subtarea (3)
+    }
+
+    [Fact]
+    public void El_resultado_del_caso_real_es_idempotente()
+    {
+        var project = RealCase();
+
+        var first = DependencyImportPlanner.SubstituteSummaryLinks(project.Tasks, project.Dependencies);
+        var second = DependencyImportPlanner.SubstituteSummaryLinks(project.Tasks, first.Dependencies);
+
+        Assert.Equal(first.Dependencies, second.Dependencies);
+        Assert.Empty(second.Substituted);
+        Assert.Empty(second.Warnings);
+        Assert.Equal(0, second.DiscardedSummaryLinks);
+        Assert.Equal(first.Dependencies, DependencyImportPlanner.SubstituteSummaryLinks(project.Tasks, project.Dependencies).Dependencies);      // determinista
+    }
+
+    [Fact]
+    public void Un_resumen_con_solo_su_tarea_de_cierre_usa_el_comportamiento_anterior_y_avisa()
+    {
+        var tasks = new[] { MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 0) };
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [Link(1, 1, 2), Link(2, 1, 3)]);
+
+        Assert.Equal([(2, 3)], Pairs(result.Dependencies));
+        Assert.Contains(result.Warnings, w => w.StartsWith("Resumen 1 \"T1\" sin subtareas distintas de sus tareas de cierre", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Sin_vinculos_entre_resumen_y_descendiente_el_resultado_es_el_de_antes_y_no_hay_avisos()
+    {
+        // Fase (1) con A (2) -> B (3) y C (4); 5 antes de la fase y 6 después: 5 -> 1 entra por A, 1 -> 6 sale por C.
+        var project = new MppProject
+        {
+            Title = "P", ProjectGuid = Guid.NewGuid(),
+            Tasks = [MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 1), MppTaskOf(5, 0), MppTaskOf(6, 0)],
+            Dependencies = [Link(1, 2, 3), Link(2, 5, 1), Link(3, 1, 6)]
+        };
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(project.Tasks, project.Dependencies);
+
+        Assert.Equal([(2, 3), (5, 2), (4, 6)], Pairs(result.Dependencies));
+        Assert.Empty(result.Warnings);
+        Assert.Equal(0, result.DiscardedSummaryLinks);
+        Assert.Equal(2, result.Substituted.Count);
     }
 
     private static async Task<(FakeTasks Tasks, MppProject Project)> ProjectWithLinksAsync(int taskCount, params object[] dependencies)

@@ -78,6 +78,9 @@ public static class DependencyImportPlanner
     /// (la final como predecesora, la inicial como sucesora) y elimina los vínculos duplicados. Es idempotente: tras aplicarla ningún extremo es un resumen con
     /// hijos, así que volver a aplicarla (p. ej. en <see cref="Build"/>) no cambia nada. Los vínculos con una tarea que no está en <paramref name="tasks"/> se dejan igual.
     /// Un vínculo que tras sustituir queda de una tarea consigo misma se descarta (Project Operations no admite autodependencias).
+    /// Antes de sustituir, un vínculo entre un resumen y cualquiera de sus descendientes (en cualquier dirección) se descarta con aviso; si va del resumen a la subtarea,
+    /// esa subtarea es "de cierre" del resumen y, cuando el resumen hace de predecesora, se sustituye por sus subtareas finales sin contar las de cierre
+    /// (ver <see cref="SummaryLinkResolver"/>). Sin vínculos entre resumen y descendiente el resultado es el de siempre.
     /// Después deduplica por par (predecesora, sucesora): Project Operations admite un solo vínculo por par (E_DUPPRED), ver <see cref="DeduplicateByPair"/>.
     /// </summary>
     public static SummaryLinkSubstitution SubstituteSummaryLinks(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies)
@@ -91,6 +94,7 @@ public static class DependencyImportPlanner
         int duplicates = 0, selfLinks = 0;
         foreach (var d in all.OrderBy(x => x.RelationUniqueId))
         {
+            if (resolver.IsDiscarded(d)) continue;
             var current = d;
             var changed = false;
             if (resolver.TryGet(d.PredecessorUniqueId, out var predecessor) && resolver.TryGet(d.SuccessorUniqueId, out var successor))
@@ -119,7 +123,11 @@ public static class DependencyImportPlanner
         var (kept, pairWarnings) = DeduplicateByPair(result, uid => names.GetValueOrDefault(uid) ?? "?");
         var keptIds = kept.Select(k => k.RelationUniqueId).ToHashSet();
         var finalSubstituted = substituted.Where(x => keptIds.Contains(x.Original.RelationUniqueId)).ToList();
-        return new SummaryLinkSubstitution(kept, finalSubstituted, duplicates, selfLinks) { PairDuplicates = result.Count - kept.Count, Warnings = pairWarnings };
+        var warnings = resolver.DiscardWarnings.Concat(resolver.FallbackWarnings).Concat(pairWarnings).ToList();
+        return new SummaryLinkSubstitution(kept, finalSubstituted, duplicates, selfLinks)
+        {
+            PairDuplicates = result.Count - kept.Count, DiscardedSummaryLinks = resolver.DiscardWarnings.Count, Warnings = warnings
+        };
     }
 
     private static readonly TaskDurationRules DefaultLagRules = new();
@@ -261,10 +269,12 @@ public static class DependencyImportPlanner
         var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc, string Reason)>();
         var seen = new HashSet<Guid>();
         var converter = settings.ConvertLags ? new LagConverter(project, settings, []) : null;
-        var resolver = new SummaryLinkResolver(taskPlan.Tasks.Select(t => t.Source), project.Dependencies);
+        // Sin la regla resumen-descendiente: en este punto los vínculos ya llegan resueltos por SubstituteSummaryLinks (PROA) y un MPP no los contiene.
+        var resolver = new SummaryLinkResolver(taskPlan.Tasks.Select(t => t.Source), project.Dependencies, applyHierarchyRule: false);
 
         foreach (var d in project.Dependencies.OrderBy(x => x.RelationUniqueId))
         {
+
             if (!byUid.TryGetValue(d.PredecessorUniqueId, out var predecessor) || !byUid.TryGetValue(d.SuccessorUniqueId, out var successor))
             {
                 skipped.Add(new SkippedDependency(d, "una de las tareas no está seleccionada o no es importable"));
@@ -314,40 +324,121 @@ public sealed record SummaryLinkSubstitution(IReadOnlyList<MppDependency> Depend
     /// <summary>Vínculos descartados por repetir el par (predecesora, sucesora) con distinto tipo o retardo.</summary>
     public int PairDuplicates { get; init; }
 
-    /// <summary>Un aviso por cada vínculo descartado por par duplicado.</summary>
+    /// <summary>Vínculos descartados por unir un resumen con uno de sus descendientes.</summary>
+    public int DiscardedSummaryLinks { get; init; }
+
+    /// <summary>Un aviso por cada vínculo descartado (resumen con su propia subtarea, o par duplicado) y por cada resumen sin subtareas distintas de las de cierre.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
-/// <summary>Resuelve, sobre la jerarquía de tareas y los vínculos originales, la subtarea final/inicial que sustituye a un resumen (lógica pura).</summary>
+/// <summary>
+/// Resuelve, sobre la jerarquía de tareas y los vínculos originales, la subtarea final/inicial que sustituye a un resumen (lógica pura).
+/// Los vínculos entre un resumen y un descendiente suyo se descartan; si van del resumen al descendiente, éste es tarea "de cierre" del resumen
+/// y se excluye (con todo su subárbol) al calcular las subtareas finales del resumen.
+/// </summary>
 internal sealed class SummaryLinkResolver
 {
+    private static readonly IReadOnlySet<int> NoExclusions = new HashSet<int>();
     private readonly Dictionary<int, MppTask> _byUid = [];
     private readonly ILookup<int, MppTask> _children;
     private readonly ILookup<int, int> _successorsOf;
     private readonly ILookup<int, int> _predecessorsOf;
+    private readonly HashSet<MppDependency> _discarded = [];
+    private readonly Dictionary<int, HashSet<int>> _closure = [];
+    private readonly List<string> _discardWarnings = [];
+    private readonly List<string> _fallbackWarnings = [];
+    private readonly HashSet<int> _fallbackWarned = [];
 
-    public SummaryLinkResolver(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies)
+    public SummaryLinkResolver(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies, bool applyHierarchyRule = true)
     {
         var list = tasks.ToList();
         foreach (var t in list) _byUid.TryAdd(t.UniqueId, t);
         _children = list.ToLookup(t => t.ParentUniqueId);
-        var links = dependencies.ToList();
+        var all = dependencies.ToList();
+        if (applyHierarchyRule)
+            foreach (var d in all.OrderBy(x => x.RelationUniqueId)) ClassifyHierarchyLink(d);
+        var links = all.Where(d => !_discarded.Contains(d)).ToList();
         _successorsOf = links.ToLookup(d => d.PredecessorUniqueId, d => d.SuccessorUniqueId);
         _predecessorsOf = links.ToLookup(d => d.SuccessorUniqueId, d => d.PredecessorUniqueId);
     }
 
+    /// <summary>Avisos de los vínculos descartados por unir un resumen con un descendiente suyo, en orden de RelationUniqueId.</summary>
+    public IReadOnlyList<string> DiscardWarnings => _discardWarnings;
+
+    /// <summary>Avisos de los resúmenes que, sin sus tareas de cierre, se han quedado sin subtareas (se usa el cálculo anterior). Se rellena al llamar a <see cref="FinalSubtask"/>.</summary>
+    public IReadOnlyList<string> FallbackWarnings => _fallbackWarnings;
+
+    public bool IsDiscarded(MppDependency dependency) => _discarded.Contains(dependency);
+
+    private void ClassifyHierarchyLink(MppDependency d)
+    {
+        if (!_byUid.TryGetValue(d.PredecessorUniqueId, out var pred) || !_byUid.TryGetValue(d.SuccessorUniqueId, out var succ)) return;
+        var ancestorToDescendant = pred.IsSummary && IsWithin(succ.UniqueId, pred.UniqueId);
+        var descendantToAncestor = succ.IsSummary && IsWithin(pred.UniqueId, succ.UniqueId);
+        if (!ancestorToDescendant && !descendantToAncestor) return;
+
+        _discarded.Add(d);
+        var warning = $"Vínculo descartado {pred.UniqueId} \"{pred.Name}\" → {succ.UniqueId} \"{succ.Name}\": un resumen no puede vincularse con su propia subtarea";
+        if (ancestorToDescendant)
+        {
+            if (!_closure.TryGetValue(pred.UniqueId, out var closing)) _closure[pred.UniqueId] = closing = [];
+            closing.Add(succ.UniqueId);
+            warning += $"; {succ.UniqueId} se trata como tarea de cierre de {pred.UniqueId}";
+        }
+        _discardWarnings.Add(warning + ".");
+    }
+
     public bool TryGet(int uniqueId, out MppTask task) => _byUid.TryGetValue(uniqueId, out task!);
 
-    /// <summary>Si es resumen, su última subtarea final (sin sucesora dentro del resumen); si no, la propia tarea.</summary>
+    /// <summary>
+    /// Si es resumen, su última subtarea final (sin sucesora dentro del resumen), sin contar sus tareas de cierre ni los descendientes de éstas (también en los resúmenes anidados).
+    /// Si al quitarlas no queda ninguna subtarea, usa el cálculo sin exclusiones y avisa. Si no es resumen, la propia tarea.
+    /// </summary>
     public MppTask FinalSubtask(MppTask task)
     {
         if (!task.IsSummary) return task;
-        var children = _children[task.UniqueId].ToList();
-        if (children.Count == 0) return task;
+        var result = Final(task, _closure.TryGetValue(task.UniqueId, out var own) ? own : NoExclusions, useClosure: true);
+        if (result is not null) return result;
+
+        var fallback = Final(task, NoExclusions, useClosure: false) ?? task;
+        if (_fallbackWarned.Add(task.UniqueId))
+            _fallbackWarnings.Add($"Resumen {task.UniqueId} \"{task.Name}\" sin subtareas distintas de sus tareas de cierre: se usa {fallback.UniqueId} \"{fallback.Name}\" como predecesora.");
+        return fallback;
+    }
+
+    /// <summary>Subtarea final del resumen sin las tareas excluidas; null si todas sus subtareas quedan excluidas.</summary>
+    private MppTask? Final(MppTask task, IReadOnlySet<int> excluded, bool useClosure)
+    {
+        if (!task.IsSummary) return task;
+        var all = _children[task.UniqueId].ToList();
+        if (all.Count == 0) return task;
+        var children = excluded.Count == 0 ? all : all.Where(c => !IsExcluded(c.UniqueId, excluded)).ToList();
+        if (children.Count == 0) return null;
         MppTask? last = null;
         foreach (var child in children)
-            if (!_successorsOf[child.UniqueId].Any(s => IsWithin(s, task.UniqueId))) last = FinalSubtask(child);
+        {
+            var inner = Final(child, useClosure ? WithClosureOf(excluded, child.UniqueId) : excluded, useClosure);
+            if (inner is not null && !_successorsOf[child.UniqueId].Any(s => IsWithin(s, task.UniqueId) && !IsExcluded(s, excluded))) last = inner;
+        }
         return last ?? children[^1];
+    }
+
+    private IReadOnlySet<int> WithClosureOf(IReadOnlySet<int> excluded, int summaryUid)
+    {
+        if (!_closure.TryGetValue(summaryUid, out var own)) return excluded;
+        var merged = new HashSet<int>(excluded);
+        merged.UnionWith(own);
+        return merged;
+    }
+
+    /// <summary>La tarea, o alguno de sus ascendientes, está en el conjunto de excluidas.</summary>
+    private bool IsExcluded(int taskUid, IReadOnlySet<int> excluded)
+    {
+        if (excluded.Count == 0) return false;
+        var visited = new HashSet<int>();
+        for (var current = _byUid.GetValueOrDefault(taskUid); current is not null && visited.Add(current.UniqueId); current = _byUid.GetValueOrDefault(current.ParentUniqueId))
+            if (excluded.Contains(current.UniqueId)) return true;
+        return false;
     }
 
     /// <summary>Si es resumen, su primera subtarea inicial (sin predecesora dentro del resumen); si no, la propia tarea.</summary>

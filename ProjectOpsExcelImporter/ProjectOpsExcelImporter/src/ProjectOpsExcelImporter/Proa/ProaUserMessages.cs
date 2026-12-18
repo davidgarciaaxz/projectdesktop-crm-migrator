@@ -11,12 +11,32 @@ public static class ProaUserMessages
 {
     public const int DefaultMaxLength = 2000;
 
-    /// <summary>One message per violation of the platform limits or of the link set found while mapping; nothing has been created yet.</summary>
+    public const int MaxListedTasks = 10;
+    private const string NothingCreated = "No se ha creado nada en Dataverse.";
+
+    /// <summary>
+    /// Messages for the violations of the platform limits or of the link set found while mapping; nothing has been created yet.
+    /// The tasks over the links-per-task limit go in a single message that lists the first <see cref="MaxListedTasks"/> and ends with "y N más".
+    /// </summary>
     public static IReadOnlyList<string> FromViolations(IReadOnlyList<PlatformLimitViolation> violations)
-        => violations.Select(v => v.Rule == ProaMapper.CycleRule
+    {
+        var messages = violations.Where(v => v.Rule != LinksPerTaskRule).Select(v => v.Rule == ProaMapper.CycleRule
             ? $"Ciclo de dependencias en el conjunto final de vínculos (tras sustituir las tareas resumen por sus subtareas): {v.Value}. " +
-              "Project Operations no admite ciclos; corrige las dependencias en el plan. No se ha creado nada en Dataverse."
-            : $"Límite de Project Operations: {PlatformLimits.Format(v)}. No se ha creado nada en Dataverse.").ToList();
+              $"Project Operations no admite ciclos; corrige las dependencias en el plan. {NothingCreated}"
+            : $"Límite de Project Operations: {PlatformLimits.Format(v)}. {NothingCreated}").ToList();
+
+        var overLimit = violations.Where(v => v.Rule == LinksPerTaskRule).ToList();
+        if (overLimit.Count > 0)
+        {
+            var listed = overLimit.Take(MaxListedTasks).Select(v => $"{v.UniqueId} \"{v.Name}\" ({v.Value})");
+            var more = overLimit.Count > MaxListedTasks ? $" y {overLimit.Count - MaxListedTasks} más" : string.Empty;
+            messages.Add($"Límite de Project Operations: {overLimit.Count} tarea(s) con más de {PlatformLimits.MaxLinksPerTask} vínculos (predecesoras + sucesoras): " +
+                         $"{string.Join(", ", listed)}{more}. {NothingCreated}");
+        }
+        return messages;
+    }
+
+    private const string LinksPerTaskRule = "LinksPerTask";
 
     /// <summary>Cuts the text to at most <paramref name="max"/> characters (the last one is "…" when it was cut). Null gives an empty text.</summary>
     public static string Truncate(string? text, int max = DefaultMaxLength)

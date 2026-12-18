@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Axazure.ProjectOps.FinancialForecast\FinancialForecastCalculator.cs" />
+    <Compile Include="..\..\src\Axazure.ProjectOps.FinancialForecast\ForecastSupport.cs" />
+  </ItemGroup>
+</Project>

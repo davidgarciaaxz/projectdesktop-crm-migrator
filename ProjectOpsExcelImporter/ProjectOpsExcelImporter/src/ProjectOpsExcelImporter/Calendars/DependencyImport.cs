@@ -572,7 +572,7 @@ public sealed class ProjectDependencyImporter
         var existing = await _dependencies.GetExistingDependencyIdsAsync(projectId, ct).ConfigureAwait(false);
         foreach (var d in usable.Where(d => existing.Contains(d.DependencyId))) state.CreatedDependencies.Add(d.DependencyId);
         var pending = usable.Where(d => !existing.Contains(d.DependencyId)).ToList();
-        Line("Existing", $"{usable.Count - pending.Count} already in Dataverse (not recreated)");
+        Line("Existing", $"{usable.Count - pending.Count} already in Project Operations (not recreated)");
 
         var created = 0;
         foreach (var batch in pending.Chunk(_settings.TaskBatchSize))
@@ -659,7 +659,7 @@ public sealed class ProjectDependencyImporter
         {
             snapshots.TryGetValue(d.DependencyId, out var po);
             var reasons = new List<string>();
-            if (po is null) reasons.Add("not found in Dataverse");
+            if (po is null) reasons.Add("not found in Project Operations");
             else
             {
                 if (po.PredecessorTaskId != d.Predecessor.TaskId) reasons.Add("predecessor");

@@ -12,7 +12,7 @@ public static class ProaUserMessages
     public const int DefaultMaxLength = 2000;
 
     public const int MaxListedTasks = 10;
-    private const string NothingCreated = "No se ha creado nada en Dataverse.";
+    private const string NothingCreated = "No se ha creado nada en Project Operations.";
 
     /// <summary>
     /// Messages for the violations of the platform limits or of the link set found while mapping; nothing has been created yet.
@@ -46,7 +46,7 @@ public static class ProaUserMessages
         return text.Length <= max ? text : max == 1 ? "…" : text[..(max - 1)] + "…";
     }
 
-    public const string UnreadableDataverseError = "Error de Dataverse (ver log)";
+    public const string UnreadableDataverseError = "Error de Project Operations (ver log)";
     private const string HalfCreatedHint = "Puede que el proyecto haya quedado creado a medias: bórralo antes de reintentar.";
     private const int MaxJsonDepth = 12;
 
@@ -69,7 +69,7 @@ public static class ProaUserMessages
             {
                 "E_DUPPRED" => $"Project Operations rechazó un vínculo duplicado entre dos tareas{batch}. {HalfCreatedHint}",
                 "E_LIMITEXCEEDED_LINKS_PER_TASK" => $"Una tarea supera los 20 vínculos permitidos por Project Operations{batch}. {HalfCreatedHint}",
-                _ => $"Error de Dataverse: {key}{(string.IsNullOrWhiteSpace(info.Message) ? string.Empty : " - " + info.Message)}{batch}. {HalfCreatedHint}"
+                _ => $"Error de Project Operations: {key}{(string.IsNullOrWhiteSpace(info.Message) ? string.Empty : " - " + info.Message)}{batch}. {HalfCreatedHint}"
             };
         }
         catch (Exception)

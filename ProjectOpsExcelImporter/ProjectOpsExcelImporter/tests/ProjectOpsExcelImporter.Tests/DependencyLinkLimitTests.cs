@@ -436,7 +436,7 @@ public class DependencyLinkLimitTests
         var message = Assert.Single(ex.Errors);
         Assert.Contains("Ciclo de dependencias", message);
         Assert.Contains("2 \"DDP A\" → 3 \"DDP B\" → 4 \"DDP C\" → 2 \"DDP A\"", message);
-        Assert.Contains("No se ha creado nada en Dataverse", message);
+        Assert.Contains("No se ha creado nada en Project Operations", message);
         Assert.StartsWith("[mapeo] ERROR", log[0], StringComparison.Ordinal);
         Assert.Contains(log, l => l.StartsWith("[mapeo] violación:", StringComparison.Ordinal));
     }

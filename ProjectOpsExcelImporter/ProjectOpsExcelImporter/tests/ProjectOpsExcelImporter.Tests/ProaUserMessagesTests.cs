@@ -27,7 +27,16 @@ public class ProaUserMessagesTests
         Assert.DoesNotContain("11 \"T11\"", message);
         Assert.DoesNotContain("12 \"T12\"", message);
         Assert.Contains("12 tarea(s)", message);
-        Assert.Contains(" y 2 más. No se ha creado nada en Dataverse.", message);
+        Assert.Contains(" y 2 más. No se ha creado nada en Project Operations.", message);
+    }
+
+    [Fact]
+    public void Los_mensajes_para_el_usuario_nunca_mencionan_Dataverse()
+    {
+        Assert.DoesNotContain("Dataverse", ProaUserMessages.FromDataverseError(RealDupPred));
+        Assert.DoesNotContain("Dataverse", ProaUserMessages.FromDataverseError("hola"));
+        var cycle = new PlatformLimitViolation(ProaMapper.CycleRule, 0, string.Empty, "1 -> 2 -> 1", string.Empty);
+        foreach (var message in ProaUserMessages.FromViolations([cycle])) Assert.DoesNotContain("Dataverse", message);
     }
 
     private static string LagWarning(decimal lag, string units)
@@ -75,7 +84,7 @@ public class ProaUserMessagesTests
     public void FromDataverseError_con_otro_errorKey_usa_el_formato_generico_con_el_mas_interno()
     {
         var other = RealDupPred.Replace("E_DUPPRED", "E_SOMETHING_ELSE").Replace("Duplicate predecessor", "Something else happened");
-        Assert.Equal($"Error de Dataverse: E_SOMETHING_ELSE - Something else happened (lote 84). {Hint}", ProaUserMessages.FromDataverseError(other));
+        Assert.Equal($"Error de Project Operations: E_SOMETHING_ELSE - Something else happened (lote 84). {Hint}", ProaUserMessages.FromDataverseError(other));
     }
 
     [Fact]
@@ -93,8 +102,8 @@ public class ProaUserMessagesTests
         var truncated = RealDupPred[..RealDupPred.IndexOf("\"innerError", StringComparison.Ordinal)];
         Assert.Equal($"Project Operations rechazó un vínculo duplicado entre dos tareas (lote 84). {Hint}", ProaUserMessages.FromDataverseError(truncated));
 
-        Assert.Equal("Error de Dataverse (ver log)", ProaUserMessages.FromDataverseError("hola"));
-        Assert.Equal("Error de Dataverse (ver log)", ProaUserMessages.FromDataverseError(null));
-        Assert.Equal("Error de Dataverse (ver log)", ProaUserMessages.FromDataverseError("{ no es json } errorId"));
+        Assert.Equal("Error de Project Operations (ver log)", ProaUserMessages.FromDataverseError("hola"));
+        Assert.Equal("Error de Project Operations (ver log)", ProaUserMessages.FromDataverseError(null));
+        Assert.Equal("Error de Project Operations (ver log)", ProaUserMessages.FromDataverseError("{ no es json } errorId"));
     }
 }

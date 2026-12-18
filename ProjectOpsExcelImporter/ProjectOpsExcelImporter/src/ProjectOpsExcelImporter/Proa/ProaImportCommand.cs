@@ -59,7 +59,7 @@ internal static class ProaImportCommand
         var creationErrors = ProaMapper.ValidateCreationData(payload);
         var map = ProaMapper.Map(payload, rules);
         var project = payload.Project!;
-        output.WriteLine("[proa-import] DRY-RUN: solo se lee el JSON y se ejecuta el mapeo; no se conecta a Dataverse.");
+        output.WriteLine("[proa-import] DRY-RUN: solo se lee el JSON y se ejecuta el mapeo; no se conecta a Project Operations.");
         output.WriteLine($"Proyecto: {project.Name} | código: {Show(project.Code)} | inicio: {Show(project.StartDate)} | fichero: {Show(payload.File)}");
         output.WriteLine($"GUID determinista del proyecto: {map.ProjectGuid:D}");
         foreach (var line in ProaImporter.CountLines(map)) output.WriteLine(line);

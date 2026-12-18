@@ -5,6 +5,12 @@ namespace ProjectOpsExcelImporter.Calendars;
 /// <summary>Un incumplimiento de un límite de Project Operations detectado offline.</summary>
 public sealed record PlatformLimitViolation(string Rule, int? UniqueId, string? Name, string Value, string Limit);
 
+/// <summary>Una tarea con más de 20 vínculos: cuántas predecesoras y cuántas sucesoras tiene.</summary>
+public sealed record TaskLinkCount(int UniqueId, string? Name, int Predecessors, int Successors)
+{
+    public int Total => Predecessors + Successors;
+}
+
 /// <summary>Política para tareas hoja que superan el límite de duración: Stop (por defecto) o Split.</summary>
 public static class LongLeafTaskPolicy
 {
@@ -90,6 +96,21 @@ public static class PlatformLimits
         if (project.FinishDate is { } pf && (pf < MinDate || pf > MaxDate))
             violations.Add(new("DateRange", null, project.Title, $"Project finish {pf:yyyy-MM-dd}", $"{MinDate:yyyy-MM-dd}..{MaxDate:yyyy-MM-dd}"));
         return violations;
+    }
+
+    /// <summary>Tareas con más de <see cref="MaxLinksPerTask"/> vínculos (predecesoras + sucesoras) en un conjunto de vínculos (predecesora, sucesora), ordenadas por UniqueId.</summary>
+    public static IReadOnlyList<TaskLinkCount> TasksOverLinkLimit(IEnumerable<(int Predecessor, int Successor)> links, Func<int, string?> nameOf)
+    {
+        var predecessors = new Dictionary<int, int>();
+        var successors = new Dictionary<int, int>();
+        foreach (var (pred, succ) in links)
+        {
+            successors[pred] = successors.GetValueOrDefault(pred) + 1;
+            predecessors[succ] = predecessors.GetValueOrDefault(succ) + 1;
+        }
+        return predecessors.Keys.Union(successors.Keys).OrderBy(uid => uid)
+            .Select(uid => new TaskLinkCount(uid, nameOf(uid), predecessors.GetValueOrDefault(uid), successors.GetValueOrDefault(uid)))
+            .Where(t => t.Total > MaxLinksPerTask).ToList();
     }
 
     public static string Format(PlatformLimitViolation v)

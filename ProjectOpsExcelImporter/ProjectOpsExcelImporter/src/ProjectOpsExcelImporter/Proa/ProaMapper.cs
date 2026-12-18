@@ -99,8 +99,28 @@ public static class ProaMapper
             Dependencies = dependencies
         };
 
-        // Reuse of the orchestrator's pure pre-validation: bridges for tasks with more than 20 links, then the platform limits.
-        var (bridgedProject, bridged, unresolved) = ManyLinksBridger.Apply(mapped);
+        var (bridgedProject, bridged, violations) = ResolveLinkLimits(mapped, rules, warnings);
+
+        return new ProaMapResult(
+            bridgedProject, mapped.ProjectGuid!.Value, warnings, source.Count, source.Count(t => t.Summary), milestoneCount,
+            dependenciesIn, dropped, bridgedProject.Dependencies.Count, bridged.Sum(b => b.Bridges.Count), violations.Count);
+    }
+
+    /// <summary>
+    /// Pure pre-validation of the links (no Dataverse), in this order: (1) replace summary endpoints by their subtasks and drop duplicates, exactly as the dependency
+    /// importer does, so that everything below works on the FINAL link set; (2) bridges for tasks with more than 20 links; (3) platform limits.
+    /// The importer repeats the substitution (idempotent) and aborts before the first batch if a limit is still exceeded.
+    /// </summary>
+    public static (MppProject Project, List<LinkBridgeTask> Bridged, List<PlatformLimitViolation> Violations) ResolveLinkLimits(
+        MppProject mapped, TaskDurationRules rules, List<string> warnings)
+    {
+        var substitution = DependencyImportPlanner.SubstituteSummaryLinks(mapped.Tasks.Where(t => !t.IsNull && !t.IsProjectSummaryTask), mapped.Dependencies);
+        if (substitution.Substituted.Count > 0)
+            warnings.Add($"{substitution.Substituted.Count} dependencia(s) con tarea resumen sustituida(s) por sus subtareas antes de comprobar los límites de vínculos.");
+        if (substitution.Duplicates > 0) warnings.Add($"{substitution.Duplicates} dependencia(s) duplicada(s) tras sustituir resúmenes: se envía una sola.");
+        if (substitution.SelfLinks > 0) warnings.Add($"{substitution.SelfLinks} dependencia(s) descartada(s): tras sustituir el resumen predecesora y sucesora son la misma tarea.");
+
+        var (bridgedProject, bridged, unresolved) = ManyLinksBridger.Apply(mapped with { Dependencies = substitution.Dependencies.ToList() });
         foreach (var b in bridged)
             warnings.Add($"Puente por más de 20 vínculos: tarea {b.UniqueId} \"{b.Name}\" ({b.Predecessors} pred + {b.Successors} suc) -> {b.Bridges.Count} hito(s) puente de 0 días.");
         var limitSettings = new CalendarImportSettings { ImportTasks = true, ImportDependencies = true, DurationRules = rules };
@@ -110,10 +130,7 @@ public static class ProaMapper
             var reason = v.Rule == "LinksPerTask" && unresolved.FirstOrDefault(u => u.UniqueId == v.UniqueId) is { } why ? $" Sin puente posible: {why.Reason}." : string.Empty;
             warnings.Add($"Límite de Project Operations: {PlatformLimits.Format(v)}.{reason}");
         }
-
-        return new ProaMapResult(
-            bridgedProject, mapped.ProjectGuid!.Value, warnings, source.Count, source.Count(t => t.Summary), milestoneCount,
-            dependenciesIn, dropped, bridgedProject.Dependencies.Count, bridged.Sum(b => b.Bridges.Count), violations.Count);
+        return (bridgedProject, bridged, violations);
     }
 
     private static List<MppDependency> MapDependencies(ProaPayload payload, ProaOptions options, List<string> warnings, out int input, out int dropped)

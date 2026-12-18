@@ -74,82 +74,44 @@ public static class DependencyImportPlanner
     }
 
     /// <summary>
-    /// Si la tarea es resumen, retorna sus subtareas finales (las que no tienen sucesora dentro del resumen).
-    /// Si hay varias sin sucesora, retorna solo la última.
-    /// Si no es resumen, retorna una lista con la tarea misma.
+    /// Función pura (sin Dataverse) sobre la lista de vínculos y la jerarquía de tareas: sustituye los extremos que son tareas resumen por sus subtareas
+    /// (la final como predecesora, la inicial como sucesora) y elimina los vínculos duplicados. Es idempotente: tras aplicarla ningún extremo es un resumen con
+    /// hijos, así que volver a aplicarla (p. ej. en <see cref="Build"/>) no cambia nada. Los vínculos con una tarea que no está en <paramref name="tasks"/> se dejan igual.
+    /// Un vínculo que tras sustituir queda de una tarea consigo misma se descarta (Project Operations no admite autodependencias).
     /// </summary>
-    private static List<PlannedTask> GetFinalSubtasks(PlannedTask task, Dictionary<int, PlannedTask> byUid, List<MppDependency> allDeps, TaskPlan taskPlan)
+    public static SummaryLinkSubstitution SubstituteSummaryLinks(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies)
     {
-        if (!task.Source.IsSummary)
-            return [task];
-
-        var directChildren = taskPlan.Tasks.Where(t => t.Source.ParentUniqueId == task.Source.UniqueId).ToList();
-        if (directChildren.Count == 0)
-            return [task];
-        
-        // Encontrar tareas sin sucesora dentro del resumen
-        var finalTasks = new List<PlannedTask>();
-        
-        foreach (var child in directChildren)
+        var all = dependencies.ToList();
+        var resolver = new SummaryLinkResolver(tasks, all);
+        var result = new List<MppDependency>(all.Count);
+        var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc)>();
+        var seen = new HashSet<(int, int, string, decimal, string)>();
+        int duplicates = 0, selfLinks = 0;
+        foreach (var d in all.OrderBy(x => x.RelationUniqueId))
         {
-            var hasSuccessorWithinSummary = allDeps.Any(d => d.PredecessorUniqueId == child.Source.UniqueId && 
-                IsWithinSummary(d.SuccessorUniqueId, task.Source.UniqueId, taskPlan));
-            
-            if (!hasSuccessorWithinSummary)
+            var current = d;
+            var changed = false;
+            if (resolver.TryGet(d.PredecessorUniqueId, out var predecessor) && resolver.TryGet(d.SuccessorUniqueId, out var successor))
             {
-                // Es una subtarea final: agrégala, o si es resumen también, recursivamente sus finales
-                finalTasks.AddRange(GetFinalSubtasks(child, byUid, allDeps, taskPlan));
+                var pred = resolver.FinalSubtask(predecessor).UniqueId;
+                var succ = resolver.InitialSubtask(successor).UniqueId;
+                if (pred != d.PredecessorUniqueId || succ != d.SuccessorUniqueId)
+                {
+                    if (pred == succ) { selfLinks++; continue; }
+                    current = d with { PredecessorUniqueId = pred, SuccessorUniqueId = succ };
+                    changed = true;
+                }
             }
-        }
-        
-        // Retornar solo la última de las tareas finales, o solo la última si todas son finales
-        return finalTasks.Count > 0 ? [finalTasks.Last()] : [directChildren.Last()];
-    }
 
-    /// <summary>
-    /// Si la tarea es resumen, retorna sus subtareas iniciales (las que no tienen predecesora dentro del resumen).
-    /// Si hay varias sin predecesora, retorna solo la primera.
-    /// Si no es resumen, retorna una lista con la tarea misma.
-    /// </summary>
-    private static List<PlannedTask> GetInitialSubtasks(PlannedTask task, Dictionary<int, PlannedTask> byUid, List<MppDependency> allDeps, TaskPlan taskPlan)
-    {
-        if (!task.Source.IsSummary)
-            return [task];
-
-        var directChildren = taskPlan.Tasks.Where(t => t.Source.ParentUniqueId == task.Source.UniqueId).ToList();
-        if (directChildren.Count == 0)
-            return [task];
-        
-        // Encontrar tareas sin predecesora dentro del resumen
-        var initialTasks = new List<PlannedTask>();
-        
-        foreach (var child in directChildren)
-        {
-            var hasPredecessorWithinSummary = allDeps.Any(d => d.SuccessorUniqueId == child.Source.UniqueId && 
-                IsWithinSummary(d.PredecessorUniqueId, task.Source.UniqueId, taskPlan));
-            
-            if (!hasPredecessorWithinSummary)
+            if (!seen.Add((current.PredecessorUniqueId, current.SuccessorUniqueId, current.RelationType, current.LagValue, current.LagUnits)))
             {
-                // Es una subtarea inicial: agrégala, o si es resumen también, recursivamente sus iniciales
-                initialTasks.AddRange(GetInitialSubtasks(child, byUid, allDeps, taskPlan));
+                duplicates++;
+                continue;
             }
+            if (changed) substituted.Add((d, d.PredecessorUniqueId, d.SuccessorUniqueId, current.PredecessorUniqueId, current.SuccessorUniqueId));
+            result.Add(current);
         }
-        
-        // Retornar solo la primera de las tareas iniciales, o solo la primera si todas son iniciales
-        return initialTasks.Count > 0 ? [initialTasks.First()] : [directChildren.First()];
-    }
-
-    /// <summary>Verifica si una tarea está dentro de una tarea resumen (es descendiente directa o indirecta).</summary>
-    private static bool IsWithinSummary(int taskUniqueId, int summaryUniqueId, TaskPlan taskPlan)
-    {
-        var current = taskPlan.Tasks.FirstOrDefault(t => t.Source.UniqueId == taskUniqueId);
-        while (current != null && current.Source.ParentUniqueId > 0)
-        {
-            if (current.Source.ParentUniqueId == summaryUniqueId)
-                return true;
-            current = taskPlan.Tasks.FirstOrDefault(t => t.Source.UniqueId == current.Source.ParentUniqueId);
-        }
-        return false;
+        return new SummaryLinkSubstitution(result, substituted, duplicates, selfLinks);
     }
 
     public static DependencyPlan Build(MppProject project, TaskPlan taskPlan, TaskDurationRules rules, CalendarImportSettings settings, Guid projectId)
@@ -160,6 +122,7 @@ public static class DependencyImportPlanner
         var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc, string Reason)>();
         var seen = new HashSet<Guid>();
         var converter = settings.ConvertLags ? new LagConverter(project, settings, []) : null;
+        var resolver = new SummaryLinkResolver(taskPlan.Tasks.Select(t => t.Source), project.Dependencies);
 
         foreach (var d in project.Dependencies.OrderBy(x => x.RelationUniqueId))
         {
@@ -169,37 +132,31 @@ public static class DependencyImportPlanner
                 continue;
             }
 
-            // Sustituir tareas resumen por sus subtareas
-            var finalPredecessors = GetFinalSubtasks(predecessor, byUid, project.Dependencies, taskPlan);
-            var initialSuccessors = GetInitialSubtasks(successor, byUid, project.Dependencies, taskPlan);
+            // Sustituir tareas resumen por sus subtareas (no-op si ya llegan sustituidas)
+            var pred = byUid[resolver.FinalSubtask(predecessor.Source).UniqueId];
+            var succ = byUid[resolver.InitialSubtask(successor.Source).UniqueId];
 
             var key = LinkTypeKey(d.RelationType);
             if (!settings.DependencyLinkTypeValues.TryGetValue(key, out var value)) 
                 throw Fail($"Falta DependencyLinkTypeValues.{key} en la configuración.");
             var lag = LagSeconds(d, rules);
 
-            foreach (var pred in finalPredecessors)
+            var sentLag = converter?.Convert(pred.Source, succ.Source, key, lag) ?? lag;
+            var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, sentLag);
+            if (!seen.Add(id))
             {
-                foreach (var succ in initialSuccessors)
-                {
-                    var sentLag = converter?.Convert(pred.Source, succ.Source, key, lag) ?? lag;
-                    var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, sentLag);
-                    if (!seen.Add(id))
-                    {
-                        skipped.Add(new SkippedDependency(d, $"relación duplicada ({pred.Source.UniqueId} → {succ.Source.UniqueId})"));
-                        continue;
-                    }
-
-                    // Registrar sustitución si es necesario
-                    if (pred.Source.UniqueId != d.PredecessorUniqueId || succ.Source.UniqueId != d.SuccessorUniqueId)
-                    {
-                        substituted.Add((d, d.PredecessorUniqueId, d.SuccessorUniqueId, pred.Source.UniqueId, succ.Source.UniqueId,
-                            $"{predecessor.Source.Name} → {pred.Source.Name}; {successor.Source.Name} → {succ.Source.Name}"));
-                    }
-
-                    planned.Add(new PlannedDependency(d, id, pred, succ, key, value, sentLag, sentLag != lag ? lag : null));
-                }
+                skipped.Add(new SkippedDependency(d, $"relación duplicada ({pred.Source.UniqueId} → {succ.Source.UniqueId})"));
+                continue;
             }
+
+            // Registrar sustitución si es necesario
+            if (pred.Source.UniqueId != d.PredecessorUniqueId || succ.Source.UniqueId != d.SuccessorUniqueId)
+            {
+                substituted.Add((d, d.PredecessorUniqueId, d.SuccessorUniqueId, pred.Source.UniqueId, succ.Source.UniqueId,
+                    $"{predecessor.Source.Name} → {pred.Source.Name}; {successor.Source.Name} → {succ.Source.Name}"));
+            }
+
+            planned.Add(new PlannedDependency(d, id, pred, succ, key, value, sentLag, sentLag != lag ? lag : null));
         }
 
         if (settings.DependencyMaxCount is { } max) 
@@ -209,6 +166,67 @@ public static class DependencyImportPlanner
     }
 
     private static CalendarImportException Fail(string message) => new(ImportExitCodes.Dependencies, Stage, message);
+}
+
+/// <summary>Resultado de <see cref="DependencyImportPlanner.SubstituteSummaryLinks"/>: vínculos finales, sustituciones hechas y vínculos descartados.</summary>
+public sealed record SummaryLinkSubstitution(IReadOnlyList<MppDependency> Dependencies,
+    IReadOnlyList<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc)> Substituted, int Duplicates, int SelfLinks);
+
+/// <summary>Resuelve, sobre la jerarquía de tareas y los vínculos originales, la subtarea final/inicial que sustituye a un resumen (lógica pura).</summary>
+internal sealed class SummaryLinkResolver
+{
+    private readonly Dictionary<int, MppTask> _byUid = [];
+    private readonly ILookup<int, MppTask> _children;
+    private readonly ILookup<int, int> _successorsOf;
+    private readonly ILookup<int, int> _predecessorsOf;
+
+    public SummaryLinkResolver(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies)
+    {
+        var list = tasks.ToList();
+        foreach (var t in list) _byUid.TryAdd(t.UniqueId, t);
+        _children = list.ToLookup(t => t.ParentUniqueId);
+        var links = dependencies.ToList();
+        _successorsOf = links.ToLookup(d => d.PredecessorUniqueId, d => d.SuccessorUniqueId);
+        _predecessorsOf = links.ToLookup(d => d.SuccessorUniqueId, d => d.PredecessorUniqueId);
+    }
+
+    public bool TryGet(int uniqueId, out MppTask task) => _byUid.TryGetValue(uniqueId, out task!);
+
+    /// <summary>Si es resumen, su última subtarea final (sin sucesora dentro del resumen); si no, la propia tarea.</summary>
+    public MppTask FinalSubtask(MppTask task)
+    {
+        if (!task.IsSummary) return task;
+        var children = _children[task.UniqueId].ToList();
+        if (children.Count == 0) return task;
+        MppTask? last = null;
+        foreach (var child in children)
+            if (!_successorsOf[child.UniqueId].Any(s => IsWithin(s, task.UniqueId))) last = FinalSubtask(child);
+        return last ?? children[^1];
+    }
+
+    /// <summary>Si es resumen, su primera subtarea inicial (sin predecesora dentro del resumen); si no, la propia tarea.</summary>
+    public MppTask InitialSubtask(MppTask task)
+    {
+        if (!task.IsSummary) return task;
+        var children = _children[task.UniqueId].ToList();
+        if (children.Count == 0) return task;
+        foreach (var child in children)
+            if (!_predecessorsOf[child.UniqueId].Any(p => IsWithin(p, task.UniqueId))) return InitialSubtask(child);
+        return children[0];
+    }
+
+    /// <summary>La tarea es descendiente (directa o indirecta) del resumen.</summary>
+    private bool IsWithin(int taskUid, int summaryUid)
+    {
+        var visited = new HashSet<int>();
+        var current = _byUid.GetValueOrDefault(taskUid);
+        while (current is not null && current.ParentUniqueId > 0 && visited.Add(current.UniqueId))
+        {
+            if (current.ParentUniqueId == summaryUid) return true;
+            current = _byUid.GetValueOrDefault(current.ParentUniqueId);
+        }
+        return false;
+    }
 }
 
 /// <summary>Atributos que se envían a la Project Scheduling API para cada dependencia (nombres de enlace como el importador existente).</summary>
@@ -311,6 +329,9 @@ public sealed class ProjectDependencyImporter
         foreach (var group in skipped.GroupBy(s => s.Reason))
             Line("Skipped", $"{group.Count()}: {group.Key}" + (group.Count() <= 3 ? " (" + string.Join(", ", group.Select(g => $"{g.Source.PredecessorUniqueId}->{g.Source.SuccessorUniqueId}")) + ")" : string.Empty));
 
+        // Última barrera antes de enviar nada: el conjunto FINAL de vínculos no puede superar los límites de Project Operations.
+        EnsureLinkLimits(usable);
+
         var existing = await _dependencies.GetExistingDependencyIdsAsync(projectId, ct).ConfigureAwait(false);
         foreach (var d in usable.Where(d => existing.Contains(d.DependencyId))) state.CreatedDependencies.Add(d.DependencyId);
         var pending = usable.Where(d => !existing.Contains(d.DependencyId)).ToList();
@@ -353,6 +374,27 @@ public sealed class ProjectDependencyImporter
         Line("Note", "Differences are observations of what Project Operations calculated (times are UTC as returned); nothing is corrected automatically.");
         return new DependencyImportSummary(usable.Count, skipped.Count, created, usable.Count - pending.Count, match, difference,
             report.Moved, report.MatchBefore, report.MatchAfter, taskPlan.Tasks.Count);
+    }
+
+    /// <summary>Aborta (sin enviar ningún lote) si alguna tarea supera 20 vínculos (predecesoras + sucesoras) o el proyecto supera 2.000 vínculos.</summary>
+    internal static void EnsureLinkLimits(IReadOnlyList<PlannedDependency> usable)
+    {
+        var names = new Dictionary<int, string>();
+        foreach (var d in usable)
+        {
+            names.TryAdd(d.Predecessor.Source.UniqueId, d.Predecessor.Source.Name);
+            names.TryAdd(d.Successor.Source.UniqueId, d.Successor.Source.Name);
+        }
+        var over = PlatformLimits.TasksOverLinkLimit(usable.Select(d => (d.Predecessor.Source.UniqueId, d.Successor.Source.UniqueId)), uid => names.GetValueOrDefault(uid));
+        var tooMany = usable.Count > PlatformLimits.MaxSuccessorLinksPerProject;
+        if (over.Count == 0 && !tooMany) return;
+
+        var lines = new List<string>();
+        if (tooMany) lines.Add($"El proyecto tiene {usable.Count} vínculos y el límite es {PlatformLimits.MaxSuccessorLinksPerProject}.");
+        foreach (var t in over)
+            lines.Add($"  UniqueId {t.UniqueId} \"{t.Name}\": {t.Predecessors} predecesoras + {t.Successors} sucesoras = {t.Total} vínculos (límite {PlatformLimits.MaxLinksPerTask}).");
+        throw new CalendarImportException(ImportExitCodes.PlatformLimits, DependencyImportPlanner.Stage,
+            "No se envía ninguna dependencia: el conjunto final de vínculos supera los límites de Project Operations." + Environment.NewLine + string.Join(Environment.NewLine, lines));
     }
 
     private async Task<(Dictionary<Guid, DependencySnapshot> Snapshots, bool Complete)> ReadBackDependenciesAsync(Guid projectId, List<PlannedDependency> planned, CancellationToken ct)

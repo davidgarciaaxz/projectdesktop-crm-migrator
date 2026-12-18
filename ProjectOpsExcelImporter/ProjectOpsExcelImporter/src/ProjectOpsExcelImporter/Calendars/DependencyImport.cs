@@ -158,7 +158,23 @@ public static class DependencyImportPlanner
         };
     }
 
-    private static string LagText(MppDependency d) => $"{d.LagValue.ToString(CultureInfo.InvariantCulture)} {d.LagUnits}";
+    private static string LagText(MppDependency d) => FormatLagEs(d.LagValue, d.LagUnits);
+
+    /// <summary>Función pura: retardo en español ("0 días", "1 día", "4 horas", "30 minutos", "1 semana", "2 meses"; coma decimal). Unidad desconocida: valor y unidad tal cual.</summary>
+    internal static string FormatLagEs(decimal value, string units)
+    {
+        var (singular, plural) = units.ToLowerInvariant() switch
+        {
+            "days" => ("día", "días"),
+            "hours" => ("hora", "horas"),
+            "minutes" => ("minuto", "minutos"),
+            "weeks" => ("semana", "semanas"),
+            "months" => ("mes", "meses"),
+            _ => (units, units)
+        };
+        var number = value.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+        return $"{number} {(Math.Abs(value) == 1m ? singular : plural)}";
+    }
 
     /// <summary>
     /// Función pura: deja un único vínculo por par (predecesora, sucesora), como exige Project Operations. Regla determinista: prevalece el tipo FS > SS > FF > SF;

@@ -17,7 +17,6 @@ internal static class ProaWorkerCommand
     private const int StatusImporting = 309520001;
     private const int StatusFailed = 309520002;
     private const int StatusCompleted = 2;
-    private const int MaxErrorLength = 4000;
     private const int MaxLogLength = 1_000_000;
     private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(5);
 
@@ -155,12 +154,13 @@ internal static class ProaWorkerCommand
         catch (Exception ex)
         {
             var message = ex is OperationCanceledException ? "Cancelado por el operador" : ex.Message;
-            tracker.Append($"ERROR: {message}");
+            tracker.Append($"ERROR: {message}");      // the full original text (including a Dataverse response) always goes to axz_log
+            var userMessage = ex is not ProaValidationException && DataverseCallText(ex) is { } dataverseText ? ProaUserMessages.FromDataverseError(dataverseText) : message;
             var failure = new JsonObject
             {
                 ["statecode"] = 0,
                 ["statuscode"] = StatusFailed,
-                ["axz_errormessage"] = message.Length > MaxErrorLength ? message[..MaxErrorLength] : message,
+                ["axz_errormessage"] = ProaUserMessages.Truncate(userMessage),
                 ["axz_completedon"] = UtcNow(),
                 ["axz_log"] = tracker.Text
             };
@@ -173,6 +173,14 @@ internal static class ProaWorkerCommand
             Console.Error.WriteLine($"[proa-worker] {Stamp()} Fin con ERROR '{item.Name}' ({item.Id:D}): {message}");
             return Outcome.Failed;
         }
+    }
+
+    /// <summary>Text of the exception (or of an inner one) that comes from a Dataverse call, or null if it does not.</summary>
+    private static string? DataverseCallText(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+            if (current is HttpRequestException || current.Message.StartsWith("Dataverse devolvió", StringComparison.Ordinal)) return current.Message;
+        return null;
     }
 
     private static string NotesUrl(Guid id, string select, string order)

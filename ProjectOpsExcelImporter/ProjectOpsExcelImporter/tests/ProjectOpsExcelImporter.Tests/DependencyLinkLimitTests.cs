@@ -175,8 +175,8 @@ public class DependencyLinkLimitTests
         Assert.Equal("FinishStart", kept.RelationType);
         var warning = Assert.Single(result.Warnings);
         Assert.Contains("3 \"T3\" → 5 \"T5\"", warning);
-        Assert.Contains("se conserva FS con retardo 0 Days", warning);
-        Assert.Contains("se descarta SS con retardo 0 Days", warning);
+        Assert.Contains("se conserva FS con retardo 0 días", warning);
+        Assert.Contains("se descarta SS con retardo 0 días", warning);
     }
 
     [Fact]

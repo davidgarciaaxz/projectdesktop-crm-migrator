@@ -23,17 +23,6 @@ public sealed class ProaValidationException(IReadOnlyList<string> errors) : Exce
     public IReadOnlyList<string> Errors { get; } = errors;
 }
 
-/// <summary>User-facing texts of the PROA import (what the operator sees in the log and in axz_errormessage).</summary>
-public static class ProaUserMessages
-{
-    /// <summary>One message per violation of the platform limits or of the link set found while mapping; nothing has been created yet.</summary>
-    public static IReadOnlyList<string> FromViolations(IReadOnlyList<PlatformLimitViolation> violations)
-        => violations.Select(v => v.Rule == ProaMapper.CycleRule
-            ? $"Ciclo de dependencias en el conjunto final de vínculos (tras sustituir las tareas resumen por sus subtareas): {v.Value}. " +
-              "Project Operations no admite ciclos; corrige las dependencias en el plan. No se ha creado nada en Dataverse."
-            : $"Límite de Project Operations: {PlatformLimits.Format(v)}. No se ha creado nada en Dataverse.").ToList();
-}
-
 /// <summary>Maps the payload and blocks the import (before any Dataverse call) when the mapping reports violations; testable without Dataverse.</summary>
 public static class ProaMappingGuard
 {

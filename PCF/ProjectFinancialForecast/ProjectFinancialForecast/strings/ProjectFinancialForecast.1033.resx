@@ -14,7 +14,7 @@
               <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
               <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
               <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
-              <xsd:attribute ref="xml:space" />
+              <xsd:attribute ref=" xml:space" />
             </xsd:complexType>
           </xsd:element>
         </xsd:choice>
@@ -36,7 +36,7 @@
   <data name="noDataFiltered" xml:space="preserve"><value>No estimate lines match the selected filters</value></data>
   <data name="noAmount" xml:space="preserve"><value>There is no estimated amount for the selected measure.</value></data>
   <data name="quarterPrefix" xml:space="preserve"><value>Q</value></data>
-  <data name="groupBy"xml:space="preserve"><value>Group by</value></data>
+  <data name="groupBy" xml:space="preserve"><value>Group by</value></data>
   <data name="thenBy" xml:space="preserve"><value>Then by</value></data>
   <data name="none" xml:space="preserve"><value>(none)</value></data>
   <data name="measure" xml:space="preserve"><value>Measure</value></data>

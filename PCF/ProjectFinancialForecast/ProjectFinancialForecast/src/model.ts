@@ -58,7 +58,10 @@ export interface ForecastSettings {
 
 export const DEFAULT_SETTINGS: ForecastSettings = { groupBy: "product", thenBy: "task", measure: "cost", kind: "all" };
 
-export const GROUP_COLORS = ["#0f6cbd", "#c75b12", "#6b8e23", "#8a3ffc", "#d13438", "#038387"];
+export const GROUP_COLORS = [
+    "#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD", "#8C564B", "#E377C2", "#17BECF",
+    "#BCBD22", "#393B79", "#AD494A", "#637939", "#CE6DBD", "#E7BA52", "#6B6ECF", "#7F7F7F"
+];
 
 export const groupColor = (index: number): string => GROUP_COLORS[index % GROUP_COLORS.length];
 

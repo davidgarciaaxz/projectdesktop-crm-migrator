@@ -2,8 +2,10 @@ import * as React from "react";
 import { Button, Dropdown, Option, Select, makeStyles, tokens } from "@fluentui/react-components";
 import { EvmDelta, OverdueCounts } from "../api";
 import {
-    DimensionFilters, DimensionValue, PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, applyDimensionFilters, dimensionOptions, groupProjects,
+    DimensionFilters, DimensionValue, GroupSummary, PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, applyDimensionFilters, dimensionOptions, groupProjects,
+    groupSummary, lastSnapshotByProject,
 } from "../dimensions";
+import { TrendSnapshot } from "../schedule";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
@@ -41,6 +43,10 @@ interface PortfolioViewProps {
     counts: Map<string, OverdueCounts> | null;
     /** CPI/SPI change versus the previous EVM snapshot per project id. Null while loading or when the query failed. */
     deltas: Map<string, EvmDelta> | null;
+    /** Monthly EVM snapshots (the Trend tab cache). Null while loading or when they could not be read. */
+    snapshots: TrendSnapshot[] | null;
+    /** Asks the parent to load the snapshots (it does nothing when they are already loaded or loading). */
+    onNeedSnapshots: () => void;
     rules: ThresholdRules;
     locale: string;
     getString: (key: string) => string;
@@ -59,6 +65,42 @@ const DELTA_DOWN = { symbol: "▼", color: "#C50F1F" };
 const DELTA_FLAT = { symbol: "=", color: "#605E5C" };
 const DELTA_EXPORT_FORMAT = "+0.00;-0.00;0.00";
 const DELTA_EXPORT_COLUMNS = [4, 6];
+const GROUP_BY_KEY = "axz.scheduleDashboard.portfolioGroupBy";
+const FILTERS_KEY = "axz.scheduleDashboard.portfolioFilters";
+const NO_GROUP_STORED = "none";
+
+function readGroupBy(): string {
+    try {
+        const stored = window.localStorage.getItem(GROUP_BY_KEY);
+        return PORTFOLIO_DIMENSIONS.some((item) => item.key === stored) ? stored! : NO_GROUP;
+    } catch {
+        return NO_GROUP;
+    }
+}
+
+function writeStorage(key: string, value: string): void {
+    try {
+        window.localStorage.setItem(key, value);
+    } catch {
+        // Storage can be blocked by the browser; the state still works for the session.
+    }
+}
+
+/** Stored filters keep only the known dimensions and string keys; invalid JSON gives no filters. */
+function readFilters(): DimensionFilters {
+    try {
+        const parsed: unknown = JSON.parse(window.localStorage.getItem(FILTERS_KEY) ?? "{}");
+        const filters: DimensionFilters = {};
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return filters;
+        for (const item of PORTFOLIO_DIMENSIONS) {
+            const keys = (parsed as Record<string, unknown>)[item.key];
+            if (Array.isArray(keys)) filters[item.key] = keys.filter((key): key is string => typeof key === "string");
+        }
+        return filters;
+    } catch {
+        return {};
+    }
+}
 
 const useStyles = makeStyles({
     section: { marginTop: "14px" },
@@ -169,12 +211,14 @@ function compareRows(left: PortfolioRow, right: PortfolioRow, sort: SortState): 
     return sort.descending ? -order : order;
 }
 
-export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, deltas, rules, locale, getString, onOpenProject }) => {
+export const PortfolioView: React.FC<PortfolioViewProps> = ({
+    projects, counts, deltas, snapshots, onNeedSnapshots, rules, locale, getString, onOpenProject,
+}) => {
     const styles = useStyles();
     const [filter, setFilter] = React.useState<RangeFilter | null>(null);
     const [sort, setSort] = React.useState<SortState>({ column: "name", descending: false });
     const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
-    const [groupKey, setGroupKey] = React.useState<string>(NO_GROUP);
+    const [groupKey, setGroupKey] = React.useState<string>(readGroupBy);
     const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
     const spanish = locale.toLowerCase().startsWith("es");
     const unassignedLabel = spanish ? "(Sin asignar)" : "(Unassigned)";
@@ -183,15 +227,32 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
     const day = (value: string | null): string => formatDay(locale, value, dash);
 
-    const [dimensionFilters, setDimensionFilters] = React.useState<DimensionFilters>({});
-    const dimensionFilterActive = Object.values(dimensionFilters).some((keys) => keys.length > 0);
+    const [storedFilters, setStoredFilters] = React.useState<DimensionFilters>(readFilters);
     // Option counts use the whole list; everything else in the Schedule view works on the list filtered by dimensions.
     const optionsByDimension = React.useMemo(
         () => PORTFOLIO_DIMENSIONS.map((item) => ({ item, options: dimensionOptions(projects, item.key, projectDimensions) })),
         [projects],
     );
+    // Stored values that no longer exist in the data are ignored (the stored copy is only rewritten when the user changes a filter).
+    const dimensionFilters = React.useMemo<DimensionFilters>(() => {
+        const effective: DimensionFilters = {};
+        for (const { item, options } of optionsByDimension) {
+            const keys = (storedFilters[item.key] ?? []).filter((key) => options.some((option) => option.key === key));
+            if (keys.length > 0) effective[item.key] = keys;
+        }
+        return effective;
+    }, [optionsByDimension, storedFilters]);
+    const dimensionFilterActive = Object.keys(dimensionFilters).length > 0;
     const scoped = React.useMemo(() => applyDimensionFilters(projects, dimensionFilters, projectDimensions), [projects, dimensionFilters]);
-    const selectDimension = (dimKey: string, keys: string[]): void => setDimensionFilters((current) => ({ ...current, [dimKey]: keys }));
+    const updateFilters = (next: DimensionFilters): void => {
+        setStoredFilters(next);
+        writeStorage(FILTERS_KEY, JSON.stringify(next));
+    };
+    const selectDimension = (dimKey: string, keys: string[]): void => {
+        const next = { ...dimensionFilters, [dimKey]: keys };
+        if (keys.length === 0) delete next[dimKey];
+        updateFilters(next);
+    };
 
     const rows = React.useMemo<PortfolioRow[]>(() => scoped.map((project) => ({
         project,
@@ -216,8 +277,25 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         () => (dimension ? groupProjects(visible, (row) => row.project.dimensions[dimension.key] ?? null) : null),
         [visible, dimension],
     );
+    // The latest snapshot of each project is only needed (and loaded, once) when a grouping is chosen.
+    React.useEffect(() => {
+        if (dimension) onNeedSnapshots();
+    }, [dimension?.key]);
+    const lastSnapshots = React.useMemo(() => (snapshots ? lastSnapshotByProject(snapshots) : null), [snapshots]);
+    const summaries = React.useMemo(() => {
+        if (!groups) return null;
+        return new Map<string, GroupSummary>(groups.map((group) => [group.key, groupSummary(group.projects.map((row) => ({
+            id: row.project.id,
+            lastSpi: row.project.lastSpi,
+            lastCpi: row.project.lastCpi,
+            lastCutoff: row.project.lastCutoff,
+            tasks: row.tasks,
+            milestones: row.milestones,
+        })), lastSnapshots)]));
+    }, [groups, lastSnapshots]);
     const changeGroup = (value: string): void => {
         setGroupKey(value);
+        writeStorage(GROUP_BY_KEY, value === NO_GROUP ? NO_GROUP_STORED : value);
         setCollapsed(new Set());
     };
     const toggleGroup = (key: string): void => {
@@ -260,14 +338,19 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
 
     const exportTable = (): void => {
         const header = columns.map((item) => item.label);
-        const lines = visible.map(({ project, tasks, milestones, delta }) => [
+        const exported = groups ? groups.flatMap((group) => group.projects) : visible;
+        const lines = exported.map(({ project, tasks, milestones, delta }) => [
             project.name, dayDate(project.finish), dayDate(project.lastCutoff),
             roundedNumber(project.lastCpi), roundedNumber(delta?.cpi ?? null), roundedNumber(project.lastSpi), roundedNumber(delta?.spi ?? null),
             tasks, milestones,
         ]);
         const formats: Record<number, string> = {};
         for (const index of DELTA_EXPORT_COLUMNS) formats[index] = DELTA_EXPORT_FORMAT;
-        downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines, formats);
+        const lead = dimension && groups ? {
+            header: spanish ? dimension.labelEs : dimension.labelEn,
+            values: groups.flatMap((group) => group.projects.map(() => (group.key === UNASSIGNED_KEY ? unassignedLabel : group.name || dash))),
+        } : undefined;
+        downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines, formats, lead);
     };
 
     const deltaCell = (value: number | null, previousMonth: string | null): JSX.Element => {
@@ -310,6 +393,41 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
         </tr>
     );
 
+    const groupCells = (key: string, name: string, size: number, open: boolean, summary: GroupSummary | null): JSX.Element => {
+        const head = `${open ? "▼" : "▶"} ${key === UNASSIGNED_KEY ? unassignedLabel : name || dash} (${size})`;
+        const numeric = `${styles.groupCell} ${styles.num}`;
+        if (!summary) return <td className={styles.groupCell} colSpan={columns.length}>{head}</td>;
+        const weighted = spanish
+            ? `Ponderado ΣEV/ΣPV (ΣEV/ΣAC) del último snapshot · ${summary.projectsWithSnapshot} de ${summary.count} proyectos`
+            : `Weighted ΣEV/ΣPV (ΣEV/ΣAC) of last snapshot · ${summary.projectsWithSnapshot} of ${summary.count} projects`;
+        const approximate = spanish ? "Media simple del último corte (snapshots no disponibles)" : "Simple average of last cutoff (snapshots not available)";
+        const title = summary.approx ? approximate : weighted;
+        const indexCell = (metric: Metric, value: number | null): JSX.Element => {
+            const text = value === null ? dash : `${summary.approx ? "≈" : ""}${index(value)}`;
+            return <td className={numeric} title={title}>{cell(text, rag(value, ruleFor(rules, metric)))}</td>;
+        };
+        const missing = spanish ? `· ${summary.withoutCutoff} sin corte EVM` : `· ${summary.withoutCutoff} without EVM cutoff`;
+        const total = (value: number): string => (counts ? whole(value) : dash);
+        return (
+            <>
+                <td className={styles.groupCell}>
+                    {head}
+                    {summary.withoutCutoff > 0 ? (
+                        <span style={{ marginLeft: "6px", color: palette.textMuted, fontSize: "11px", fontWeight: 400 }}>{missing}</span>
+                    ) : null}
+                </td>
+                <td className={styles.groupCell} />
+                <td className={styles.groupCell} />
+                {indexCell("cpi", summary.cpi)}
+                <td className={styles.groupCell} />
+                {indexCell("spi", summary.spi)}
+                <td className={styles.groupCell} />
+                <td className={numeric}>{total(summary.overdueTasks)}</td>
+                <td className={numeric}>{total(summary.overdueMilestones)}</td>
+            </>
+        );
+    };
+
     return (
         <div>
             <div className={styles.filterBar}>
@@ -345,7 +463,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                         </label>
                     );
                 })}
-                <Button size="small" disabled={!dimensionFilterActive} onClick={() => setDimensionFilters({})}>
+                <Button size="small" disabled={!dimensionFilterActive} onClick={() => updateFilters({})}>
                     {spanish ? "Limpiar filtros" : "Clear filters"}
                 </Button>
             </div>
@@ -455,9 +573,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({ projects, counts, 
                                                         }
                                                     }}
                                                 >
-                                                    <td className={styles.groupCell} colSpan={columns.length}>
-                                                        {`${open ? "▼" : "▶"} ${group.key === UNASSIGNED_KEY ? unassignedLabel : group.name || dash} (${group.projects.length})`}
-                                                    </td>
+                                                    {groupCells(group.key, group.name, group.projects.length, open, summaries?.get(group.key) ?? null)}
                                                 </tr>
                                                 {open ? group.projects.map(projectRow) : null}
                                             </React.Fragment>

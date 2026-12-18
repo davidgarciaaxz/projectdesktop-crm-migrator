@@ -76,10 +76,21 @@ export function downloadBlob(content: BlobPart, fileName: string, mime: string):
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Optional column placed before the others: one value per row. The number formats keep the indexes of the original columns. */
+export interface LeadColumn {
+    header: string;
+    values: ExcelCell[];
+}
+
 /** Same as downloadXlsx, but the promise rejects when the file cannot be built so the caller can report it. */
 export async function buildAndDownload(
-    fileName: string, name: string, header: string[], rows: ExcelCell[][], formats: Record<number, string>,
+    fileName: string, name: string, sourceHeader: string[], sourceRows: ExcelCell[][], sourceFormats: Record<number, string>,
+    lead?: LeadColumn,
 ): Promise<void> {
+    const header = lead ? [lead.header, ...sourceHeader] : sourceHeader;
+    const rows = lead ? sourceRows.map((row, index) => [lead.values[index] ?? null, ...row]) : sourceRows;
+    const formats: Record<number, string> = {};
+    for (const key of Object.keys(sourceFormats)) formats[Number(key) + (lead ? 1 : 0)] = sourceFormats[Number(key)];
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(sheetName(name));
     sheet.columns = header.map((label, index) => ({ header: label, key: `c${index}`, width: columnWidth(label, rows, index) }));
@@ -97,9 +108,9 @@ export async function buildAndDownload(
 
 /** Builds and downloads a one-sheet .xlsx: bold header, real dates (dd/mm/yyyy), real numbers and approximate column widths. */
 export function downloadXlsx(
-    fileName: string, name: string, header: string[], rows: ExcelCell[][], numberFormats: Record<number, string> = {},
+    fileName: string, name: string, header: string[], rows: ExcelCell[][], numberFormats: Record<number, string> = {}, lead?: LeadColumn,
 ): void {
-    buildAndDownload(fileName, name, header, rows, numberFormats).catch((error: unknown) => {
+    buildAndDownload(fileName, name, header, rows, numberFormats, lead).catch((error: unknown) => {
         console.warn(`ScheduleDashboard: Excel export failed: ${error instanceof Error ? error.message : String(error)}`);
     });
 }

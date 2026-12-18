@@ -245,6 +245,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
         void load();
     };
 
+    // The portfolio grouping needs the latest snapshot of each project: it reuses the Trend cache and loads it only once.
+    const ensureTrend = (): void => {
+        if (!trendRequested.current) refreshTrend();
+    };
+
     const refreshCounts = (): void => {
         if (risksRequested.current) refreshRisks();
         if (trendRequested.current) refreshTrend();
@@ -710,6 +715,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             projects={projects}
                             counts={counts}
                             deltas={deltas}
+                            snapshots={trend}
+                            onNeedSnapshots={ensureTrend}
                             rules={rules}
                             locale={locale}
                             getString={getString}

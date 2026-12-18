@@ -1,3 +1,5 @@
+import { TrendSnapshot } from "./schedule";
+
 export interface PortfolioDimension {
     key: string;
     column: string;
@@ -86,4 +88,98 @@ export function applyDimensionFilters<T>(
             return keys.includes(value ? value.id : UNASSIGNED_KEY);
         });
     });
+}
+
+/** Cost values of the latest EVM snapshot of a project. */
+export interface SnapshotValues {
+    pv: number;
+    ev: number;
+    ac: number;
+}
+
+/** Latest active snapshot (most recent cutoff, then month) of each project; null values count as 0. */
+export function lastSnapshotByProject(snapshots: TrendSnapshot[]): Map<string, SnapshotValues> {
+    const best = new Map<string, { order: string; values: SnapshotValues }>();
+    for (const snapshot of snapshots) {
+        const order = `${snapshot.cutoff ?? ""}|${snapshot.periodStart}`;
+        const current = best.get(snapshot.projectId);
+        if (!current || order > current.order) {
+            best.set(snapshot.projectId, { order, values: { pv: snapshot.pv ?? 0, ev: snapshot.ev ?? 0, ac: snapshot.ac ?? 0 } });
+        }
+    }
+    const result = new Map<string, SnapshotValues>();
+    for (const [projectId, entry] of best) result.set(projectId, entry.values);
+    return result;
+}
+
+export interface SummaryProject {
+    id: string;
+    lastSpi: number | null;
+    lastCpi: number | null;
+    lastCutoff: string | null;
+    tasks: number | null;
+    milestones: number | null;
+}
+
+export interface GroupSummary {
+    count: number;
+    overdueTasks: number;
+    overdueMilestones: number;
+    /** Projects without a last EVM cutoff (same rule as the "Projects without EVM snapshot" card). */
+    withoutCutoff: number;
+    spi: number | null;
+    cpi: number | null;
+    /** True when the snapshots were not available and spi/cpi are the simple average of the last values of each project. */
+    approx: boolean;
+    /** Projects with a snapshot (with approx, projects with a last CPI or SPI). */
+    projectsWithSnapshot: number;
+}
+
+function average(values: number[]): number | null {
+    return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/**
+ * Pure: summary of a group. SPI = ΣEV/ΣPV over the projects with PV > 0; CPI = ΣEV/ΣAC over the projects with AC > 0 (same rule as the
+ * Trend tab). Without snapshots (null) it falls back to the simple average of the last CPI/SPI of each project and sets approx.
+ */
+export function groupSummary(projects: SummaryProject[], lastSnapshotByProject: Map<string, SnapshotValues> | null): GroupSummary {
+    let overdueTasks = 0;
+    let overdueMilestones = 0;
+    let withoutCutoff = 0;
+    let evPlanned = 0;
+    let pv = 0;
+    let evCosted = 0;
+    let ac = 0;
+    let withSnapshot = 0;
+    for (const project of projects) {
+        overdueTasks += project.tasks ?? 0;
+        overdueMilestones += project.milestones ?? 0;
+        if (project.lastCutoff === null) withoutCutoff++;
+        const snapshot = lastSnapshotByProject?.get(project.id);
+        if (!snapshot) continue;
+        withSnapshot++;
+        if (snapshot.pv > 0) {
+            pv += snapshot.pv;
+            evPlanned += snapshot.ev;
+        }
+        if (snapshot.ac > 0) {
+            ac += snapshot.ac;
+            evCosted += snapshot.ev;
+        }
+    }
+    const base = { count: projects.length, overdueTasks, overdueMilestones, withoutCutoff };
+    if (lastSnapshotByProject === null) {
+        const spis = projects.flatMap((project) => (project.lastSpi === null ? [] : [project.lastSpi]));
+        const cpis = projects.flatMap((project) => (project.lastCpi === null ? [] : [project.lastCpi]));
+        const withValue = projects.filter((project) => project.lastSpi !== null || project.lastCpi !== null).length;
+        return { ...base, spi: average(spis), cpi: average(cpis), approx: true, projectsWithSnapshot: withValue };
+    }
+    return {
+        ...base,
+        spi: pv > 0 ? evPlanned / pv : null,
+        cpi: ac > 0 ? evCosted / ac : null,
+        approx: false,
+        projectsWithSnapshot: withSnapshot,
+    };
 }

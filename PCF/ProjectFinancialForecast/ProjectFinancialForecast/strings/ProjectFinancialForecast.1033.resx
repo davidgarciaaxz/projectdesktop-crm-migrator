@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Financial Forecast</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Financial forecast of the project: material and expense estimates by period.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Host column</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Save the project to see its financial forecast</value></data>
+  <data name="loading" xml:space="preserve"><value>Loading forecast...</value></data>
+  <data name="errorMessage" xml:space="preserve"><value>The forecast could not be loaded: {0}</value></data>
+  <data name="noData" xml:space="preserve"><value>This project has no material or expense estimates</value></data>
+  <data name="noDataFiltered" xml:space="preserve"><value>No estimate lines match the selected filters</value></data>
+  <data name="noAmount" xml:space="preserve"><value>There is no estimated amount for the selected measure.</value></data>
+  <data name="quarterPrefix" xml:space="preserve"><value>Q</value></data>
+  <data name="groupBy"xml:space="preserve"><value>Group by</value></data>
+  <data name="thenBy" xml:space="preserve"><value>Then by</value></data>
+  <data name="none" xml:space="preserve"><value>(none)</value></data>
+  <data name="measure" xml:space="preserve"><value>Measure</value></data>
+  <data name="measureCost" xml:space="preserve"><value>Cost</value></data>
+  <data name="measureSales" xml:space="preserve"><value>Sales</value></data>
+  <data name="typeLabel" xml:space="preserve"><value>Type</value></data>
+  <data name="kindAll" xml:space="preserve"><value>All</value></data>
+  <data name="kindMaterial" xml:space="preserve"><value>Materials</value></data>
+  <data name="kindExpense" xml:space="preserve"><value>Expenses</value></data>
+  <data name="fieldProduct" xml:space="preserve"><value>Product</value></data>
+  <data name="fieldTask" xml:space="preserve"><value>Task</value></data>
+  <data name="fieldType" xml:space="preserve"><value>Type</value></data>
+  <data name="noTask" xml:space="preserve"><value>(no task)</value></data>
+  <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="kpiTotalCost" xml:space="preserve"><value>Total cost</value></data>
+  <data name="kpiTotalSales" xml:space="preserve"><value>Total sales</value></data>
+  <data name="kpiLines" xml:space="preserve"><value>Estimate lines</value></data>
+  <data name="kpiTopMonth" xml:space="preserve"><value>Peak month</value></data>
+  <data name="kpiPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="chartTitle" xml:space="preserve"><value>Evolution by month</value></data>
+  <data name="chartCumulative" xml:space="preserve"><value>Cumulative (% of total)</value></data>
+  <data name="chartAria" xml:space="preserve"><value>Stacked bars by month with the cumulative line</value></data>
+  <data name="tableTitle" xml:space="preserve"><value>Table by period</value></data>
+  <data name="total" xml:space="preserve"><value>Total</value></data>
+  <data name="expandYear" xml:space="preserve"><value>Show the months of {0}</value></data>
+  <data name="collapseYear" xml:space="preserve"><value>Hide the months of {0}</value></data>
+  <data name="expandGroup" xml:space="preserve"><value>Expand</value></data>
+  <data name="collapseGroup" xml:space="preserve"><value>Collapse</value></data>
+  <data name="monthsShort" xml:space="preserve"><value>Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec</value></data>
+  <data name="monthsLong" xml:space="preserve"><value>January,February,March,April,May,June,July,August,September,October,November,December</value></data>
+</root>

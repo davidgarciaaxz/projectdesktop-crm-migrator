@@ -78,11 +78,13 @@ public static class DependencyImportPlanner
     /// (la final como predecesora, la inicial como sucesora) y elimina los vínculos duplicados. Es idempotente: tras aplicarla ningún extremo es un resumen con
     /// hijos, así que volver a aplicarla (p. ej. en <see cref="Build"/>) no cambia nada. Los vínculos con una tarea que no está en <paramref name="tasks"/> se dejan igual.
     /// Un vínculo que tras sustituir queda de una tarea consigo misma se descarta (Project Operations no admite autodependencias).
+    /// Después deduplica por par (predecesora, sucesora): Project Operations admite un solo vínculo por par (E_DUPPRED), ver <see cref="DeduplicateByPair"/>.
     /// </summary>
     public static SummaryLinkSubstitution SubstituteSummaryLinks(IEnumerable<MppTask> tasks, IEnumerable<MppDependency> dependencies)
     {
         var all = dependencies.ToList();
-        var resolver = new SummaryLinkResolver(tasks, all);
+        var taskList = tasks.ToList();
+        var resolver = new SummaryLinkResolver(taskList, all);
         var result = new List<MppDependency>(all.Count);
         var substituted = new List<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc)>();
         var seen = new HashSet<(int, int, string, decimal, string)>();
@@ -111,8 +113,129 @@ public static class DependencyImportPlanner
             if (changed) substituted.Add((d, d.PredecessorUniqueId, d.SuccessorUniqueId, current.PredecessorUniqueId, current.SuccessorUniqueId));
             result.Add(current);
         }
-        return new SummaryLinkSubstitution(result, substituted, duplicates, selfLinks);
+
+        var names = new Dictionary<int, string>();
+        foreach (var t in taskList) names.TryAdd(t.UniqueId, t.Name);
+        var (kept, pairWarnings) = DeduplicateByPair(result, uid => names.GetValueOrDefault(uid) ?? "?");
+        var keptIds = kept.Select(k => k.RelationUniqueId).ToHashSet();
+        var finalSubstituted = substituted.Where(x => keptIds.Contains(x.Original.RelationUniqueId)).ToList();
+        return new SummaryLinkSubstitution(kept, finalSubstituted, duplicates, selfLinks) { PairDuplicates = result.Count - kept.Count, Warnings = pairWarnings };
     }
+
+    private static readonly TaskDurationRules DefaultLagRules = new();
+
+    /// <summary>Prioridad del tipo al elegir entre vínculos del mismo par: FS (0) > SS (1) > FF (2) > SF (3); un tipo desconocido va el último.</summary>
+    private static int LinkTypeRank(string relationType) => relationType switch
+    {
+        "FinishStart" => 0,
+        "StartStart" => 1,
+        "FinishFinish" => 2,
+        "StartFinish" => 3,
+        _ => 4
+    };
+
+    private static string RelationTypeText(string relationType) => relationType switch
+    {
+        "FinishStart" => "FS",
+        "StartStart" => "SS",
+        "FinishFinish" => "FF",
+        "StartFinish" => "SF",
+        var other => other
+    };
+
+    /// <summary>Retardo en minutos para comparar vínculos (días/semanas/meses con las jornadas por defecto; unidad desconocida: el valor tal cual).</summary>
+    private static decimal LagMinutes(MppDependency d, TaskDurationRules rules)
+    {
+        var minutesPerDay = rules.HoursPerDay * 60m;
+        return d.LagUnits.ToLowerInvariant() switch
+        {
+            "minutes" => d.LagValue,
+            "hours" => d.LagValue * 60m,
+            "days" => d.LagValue * minutesPerDay,
+            "weeks" => d.LagValue * rules.DaysPerWeek * minutesPerDay,
+            "months" => d.LagValue * rules.DaysPerMonth * minutesPerDay,
+            _ => d.LagValue
+        };
+    }
+
+    private static string LagText(MppDependency d) => $"{d.LagValue.ToString(CultureInfo.InvariantCulture)} {d.LagUnits}";
+
+    /// <summary>
+    /// Función pura: deja un único vínculo por par (predecesora, sucesora), como exige Project Operations. Regla determinista: prevalece el tipo FS > SS > FF > SF;
+    /// a igualdad de tipo, el de mayor retardo; a igualdad, el primero en orden de entrada. Respeta el orden de entrada de los vínculos conservados y es idempotente.
+    /// Cada vínculo descartado genera un aviso con UID y nombre de ambas tareas y tipo y retardo del conservado y del descartado.
+    /// </summary>
+    public static (List<MppDependency> Kept, List<string> Warnings) DeduplicateByPair(IReadOnlyList<MppDependency> links, Func<int, string> nameOf, TaskDurationRules? rules = null)
+    {
+        rules ??= DefaultLagRules;
+        var winners = new Dictionary<(int Pred, int Succ), int>();
+        var warnings = new List<string>();
+        for (var i = 0; i < links.Count; i++)
+        {
+            var candidate = links[i];
+            var pair = (candidate.PredecessorUniqueId, candidate.SuccessorUniqueId);
+            if (!winners.TryGetValue(pair, out var current)) { winners[pair] = i; continue; }
+
+            var incumbent = links[current];
+            var rankDiff = LinkTypeRank(candidate.RelationType) - LinkTypeRank(incumbent.RelationType);
+            var candidateWins = rankDiff < 0 || (rankDiff == 0 && LagMinutes(candidate, rules) > LagMinutes(incumbent, rules));
+            var (keep, drop) = candidateWins ? (candidate, incumbent) : (incumbent, candidate);
+            if (candidateWins) winners[pair] = i;
+            warnings.Add($"Par duplicado {pair.Item1} \"{nameOf(pair.Item1)}\" → {pair.Item2} \"{nameOf(pair.Item2)}\": Project Operations admite un solo vínculo por par; " +
+                         $"se conserva {RelationTypeText(keep.RelationType)} con retardo {LagText(keep)} y se descarta {RelationTypeText(drop.RelationType)} con retardo {LagText(drop)}.");
+        }
+        var keptIndexes = winners.Values.ToHashSet();
+        var kept = links.Where((_, i) => keptIndexes.Contains(i)).ToList();
+        return (kept, warnings);
+    }
+
+    /// <summary>Función pura: busca un ciclo en los vínculos (predecesora, sucesora). Devuelve los UIDs del ciclo con el primero repetido al final (A, B, C, A), o null si no hay.</summary>
+    public static IReadOnlyList<int>? FindCycle(IEnumerable<(int Predecessor, int Successor)> links)
+    {
+        var graph = new Dictionary<int, List<int>>();
+        foreach (var (pred, succ) in links)
+        {
+            if (!graph.TryGetValue(pred, out var list)) graph[pred] = list = [];
+            list.Add(succ);
+        }
+        var state = new Dictionary<int, int>();         // 1 = en el camino actual, 2 = terminado
+        foreach (var start in graph.Keys.OrderBy(uid => uid))
+        {
+            if (state.ContainsKey(start)) continue;
+            var nodes = new List<int> { start };
+            var next = new List<int> { 0 };
+            state[start] = 1;
+            while (nodes.Count > 0)
+            {
+                var top = nodes.Count - 1;
+                var node = nodes[top];
+                if (!graph.TryGetValue(node, out var successors) || next[top] >= successors.Count)
+                {
+                    state[node] = 2;
+                    nodes.RemoveAt(top);
+                    next.RemoveAt(top);
+                    continue;
+                }
+                var child = successors[next[top]++];
+                if (!state.TryGetValue(child, out var childState))
+                {
+                    state[child] = 1;
+                    nodes.Add(child);
+                    next.Add(0);
+                }
+                else if (childState == 1)
+                {
+                    var cycle = nodes.GetRange(nodes.IndexOf(child), nodes.Count - nodes.IndexOf(child));
+                    cycle.Add(child);
+                    return cycle;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Texto de un ciclo: 'UID "Nombre" → UID "Nombre" → ...'.</summary>
+    public static string FormatCycle(IReadOnlyList<int> cycle, Func<int, string> nameOf) => string.Join(" → ", cycle.Select(uid => $"{uid} \"{nameOf(uid)}\""));
 
     public static DependencyPlan Build(MppProject project, TaskPlan taskPlan, TaskDurationRules rules, CalendarImportSettings settings, Guid projectId)
     {
@@ -170,7 +293,14 @@ public static class DependencyImportPlanner
 
 /// <summary>Resultado de <see cref="DependencyImportPlanner.SubstituteSummaryLinks"/>: vínculos finales, sustituciones hechas y vínculos descartados.</summary>
 public sealed record SummaryLinkSubstitution(IReadOnlyList<MppDependency> Dependencies,
-    IReadOnlyList<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc)> Substituted, int Duplicates, int SelfLinks);
+    IReadOnlyList<(MppDependency Original, int OldPred, int OldSucc, int NewPred, int NewSucc)> Substituted, int Duplicates, int SelfLinks)
+{
+    /// <summary>Vínculos descartados por repetir el par (predecesora, sucesora) con distinto tipo o retardo.</summary>
+    public int PairDuplicates { get; init; }
+
+    /// <summary>Un aviso por cada vínculo descartado por par duplicado.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+}
 
 /// <summary>Resuelve, sobre la jerarquía de tareas y los vínculos originales, la subtarea final/inicial que sustituye a un resumen (lógica pura).</summary>
 internal sealed class SummaryLinkResolver
@@ -387,14 +517,20 @@ public sealed class ProjectDependencyImporter
         }
         var over = PlatformLimits.TasksOverLinkLimit(usable.Select(d => (d.Predecessor.Source.UniqueId, d.Successor.Source.UniqueId)), uid => names.GetValueOrDefault(uid));
         var tooMany = usable.Count > PlatformLimits.MaxSuccessorLinksPerProject;
-        if (over.Count == 0 && !tooMany) return;
+        string Name(int uid) => names.GetValueOrDefault(uid) ?? "?";
+        var duplicatePairs = usable.GroupBy(d => (Pred: d.Predecessor.Source.UniqueId, Succ: d.Successor.Source.UniqueId)).Where(g => g.Count() > 1).ToList();
+        var cycle = DependencyImportPlanner.FindCycle(usable.Select(d => (d.Predecessor.Source.UniqueId, d.Successor.Source.UniqueId)));
+        if (over.Count == 0 && !tooMany && duplicatePairs.Count == 0 && cycle is null) return;
 
         var lines = new List<string>();
+        foreach (var g in duplicatePairs)
+            lines.Add($"  Par duplicado {g.Key.Pred} \"{Name(g.Key.Pred)}\" → {g.Key.Succ} \"{Name(g.Key.Succ)}\": {g.Count()} vínculos (Project Operations admite uno por par).");
+        if (cycle is not null) lines.Add($"  Ciclo de dependencias: {DependencyImportPlanner.FormatCycle(cycle, Name)}.");
         if (tooMany) lines.Add($"El proyecto tiene {usable.Count} vínculos y el límite es {PlatformLimits.MaxSuccessorLinksPerProject}.");
         foreach (var t in over)
             lines.Add($"  UniqueId {t.UniqueId} \"{t.Name}\": {t.Predecessors} predecesoras + {t.Successors} sucesoras = {t.Total} vínculos (límite {PlatformLimits.MaxLinksPerTask}).");
         throw new CalendarImportException(ImportExitCodes.PlatformLimits, DependencyImportPlanner.Stage,
-            "No se envía ninguna dependencia: el conjunto final de vínculos supera los límites de Project Operations." + Environment.NewLine + string.Join(Environment.NewLine, lines));
+            "No se envía ninguna dependencia: el conjunto final de vínculos no es válido para Project Operations (límites, pares duplicados o ciclos)." + Environment.NewLine + string.Join(Environment.NewLine, lines));
     }
 
     private async Task<(Dictionary<Guid, DependencySnapshot> Snapshots, bool Complete)> ReadBackDependenciesAsync(Guid projectId, List<PlannedDependency> planned, CancellationToken ct)

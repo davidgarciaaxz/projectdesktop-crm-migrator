@@ -157,4 +157,138 @@ public class DependencyLinkLimitTests
         Assert.Equal(20, summary.Created);
         Assert.Equal(20, deps.CreatedEntities.Count);
     }
+
+    private static MppDependency TypedLink(int id, int pred, int succ, string type, decimal lag = 0m, string units = "Days")
+        => new() { RelationUniqueId = id, PredecessorUniqueId = pred, SuccessorUniqueId = succ, RelationType = type, LagValue = lag, LagUnits = units };
+
+    [Fact]
+    public void Dos_vinculos_a_resumenes_distintos_que_quedan_como_el_mismo_par_con_FS_y_SS_conservan_solo_FS_y_avisan()
+    {
+        // G1 (2, 3) y G2 (5, 6) son resúmenes: G1 -> G2 (FS) y A (3) -> G2 ... ambos acaban en 3 -> 5 tras sustituir (3 final de G1, 5 inicial de G2).
+        var tasks = new[] { MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 0, true), MppTaskOf(5, 4), MppTaskOf(6, 4) };
+        var links = new[] { TypedLink(1, 1, 5, "StartStart"), TypedLink(2, 3, 4, "FinishStart"), TypedLink(3, 2, 3, "FinishStart"), TypedLink(4, 5, 6, "FinishStart") };
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, links);
+
+        Assert.Equal(1, result.PairDuplicates);
+        var kept = Assert.Single(result.Dependencies, d => d.PredecessorUniqueId == 3 && d.SuccessorUniqueId == 5);
+        Assert.Equal("FinishStart", kept.RelationType);
+        var warning = Assert.Single(result.Warnings);
+        Assert.Contains("3 \"T3\" → 5 \"T5\"", warning);
+        Assert.Contains("se conserva FS con retardo 0 Days", warning);
+        Assert.Contains("se descarta SS con retardo 0 Days", warning);
+    }
+
+    [Fact]
+    public void Mismo_par_y_mismo_tipo_con_retardos_0_y_2_dias_conserva_el_de_2_dias()
+    {
+        var tasks = new[] { MppTaskOf(1, 0), MppTaskOf(2, 0) };
+
+        var result = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [TypedLink(1, 1, 2, "FinishStart", 0m), TypedLink(2, 1, 2, "FinishStart", 2m)]);
+
+        var kept = Assert.Single(result.Dependencies);
+        Assert.Equal(2m, kept.LagValue);
+        Assert.Single(result.Warnings);
+    }
+
+    [Fact]
+    public void A_igualdad_de_tipo_y_retardo_conserva_el_primero_y_la_prioridad_de_tipo_es_FS_SS_FF_SF()
+    {
+        var tasks = new[] { MppTaskOf(1, 0), MppTaskOf(2, 0) };
+
+        var tie = DependencyImportPlanner.SubstituteSummaryLinks(tasks, [TypedLink(7, 1, 2, "FinishStart"), TypedLink(3, 1, 2, "FinishStart")]);
+        Assert.Equal(3, Assert.Single(tie.Dependencies).RelationUniqueId);       // el primero en orden de RelationUniqueId
+
+        var types = DependencyImportPlanner.SubstituteSummaryLinks(tasks,
+            [TypedLink(1, 1, 2, "StartFinish", 9m), TypedLink(2, 1, 2, "FinishFinish", 5m), TypedLink(3, 1, 2, "StartStart", 1m)]);
+        Assert.Equal("StartStart", Assert.Single(types.Dependencies).RelationType);
+        Assert.Equal(2, types.Warnings.Count);
+    }
+
+    [Fact]
+    public void Deduplicar_por_par_es_idempotente()
+    {
+        var tasks = new[] { MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 0, true), MppTaskOf(5, 4), MppTaskOf(6, 4) };
+        var links = new[] { TypedLink(1, 1, 5, "StartStart"), TypedLink(2, 3, 4, "FinishStart", 2m), TypedLink(3, 3, 5, "FinishStart"), TypedLink(4, 2, 3, "FinishStart") };
+
+        var first = DependencyImportPlanner.SubstituteSummaryLinks(tasks, links);
+        var second = DependencyImportPlanner.SubstituteSummaryLinks(tasks, first.Dependencies);
+
+        Assert.Equal(first.Dependencies, second.Dependencies);
+        Assert.Equal(0, second.PairDuplicates);
+        Assert.Empty(second.Warnings);
+        Assert.Empty(second.Substituted);
+    }
+
+    [Fact]
+    public void Una_sustitucion_que_crea_un_ciclo_es_un_error_de_validacion_que_lista_las_tareas()
+    {
+        // Fase (1) con A (2) -> B (3); B -> X (4) y X -> Fase. Tras sustituir, X -> A cierra el ciclo A -> B -> X -> A.
+        var project = new MppProject
+        {
+            Title = "P", ProjectGuid = Guid.NewGuid(),
+            Tasks = [MppTaskOf(1, 0, true), MppTaskOf(2, 1), MppTaskOf(3, 1), MppTaskOf(4, 0)],
+            Dependencies = [Link(1, 2, 3), Link(2, 3, 4), Link(3, 4, 1)]
+        };
+        var warnings = new List<string>();
+
+        var (_, _, violations) = ProaMapper.ResolveLinkLimits(project, Rules, warnings);
+
+        var cycle = Assert.Single(violations, v => v.Rule == "DependencyCycle");
+        Assert.Contains("2 \"T2\"", cycle.Value);
+        Assert.Contains("3 \"T3\"", cycle.Value);
+        Assert.Contains("4 \"T4\"", cycle.Value);
+        Assert.Contains(warnings, w => w.StartsWith("Error de validación: ciclo", StringComparison.Ordinal) && w.Contains("\"T4\""));
+    }
+
+    [Fact]
+    public void Sin_ciclos_FindCycle_devuelve_null_y_detecta_autociclos()
+    {
+        Assert.Null(DependencyImportPlanner.FindCycle([(1, 2), (2, 3), (1, 3)]));
+        Assert.Equal([5, 5], DependencyImportPlanner.FindCycle([(5, 5)]));
+    }
+
+    private static async Task<(FakeTasks Tasks, MppProject Project)> ProjectWithLinksAsync(int taskCount, params object[] dependencies)
+    {
+        var rows = Enumerable.Range(1, taskCount).Select(uid => TaskRow(uid, $"T{uid}", 1, 0, "2026-11-16T09:00:00", "2026-11-16T17:00:00")).ToArray();
+        var project = MppProjectReader.Parse(Build([Calendar(1, "A", WeekDays("09:00-13:00", "15:00-19:00"))], tasks: rows, dependencies: dependencies));
+        var tasks = new FakeTasks();
+        var plan = TaskImportPlanner.Build(project, Rules, new TaskSelection(), ProjectId);
+        await tasks.CreateTasksAsync(ProjectId, plan.Tasks.Select(t => TaskEntityBuilder.Build(t, ProjectId, tasks.Bucket, 105)).ToList(), CancellationToken.None);
+        return (tasks, project);
+    }
+
+    [Fact]
+    public async Task El_importador_aborta_antes_del_primer_lote_si_el_conjunto_final_tiene_un_ciclo()
+    {
+        var (tasks, project) = await ProjectWithLinksAsync(3, Dependency(1, 1, 2), Dependency(2, 2, 3), Dependency(3, 3, 1));
+        var deps = new FakeDependencies();
+        var importer = new ProjectDependencyImporter(deps, tasks, new CalendarImportSettings { ImportDependencies = true, TaskReadbackTimeoutSeconds = 0 },
+            new StringWriter(), (_, _) => Task.CompletedTask);
+
+        var ex = await Assert.ThrowsAsync<CalendarImportException>(() => importer.RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None));
+
+        Assert.Equal(ImportExitCodes.PlatformLimits, ex.ExitCode);
+        Assert.Contains("Ciclo de dependencias", ex.Message);
+        Assert.Contains("1 \"T1\"", ex.Message);
+        Assert.Contains("2 \"T2\"", ex.Message);
+        Assert.Contains("3 \"T3\"", ex.Message);
+        Assert.Empty(deps.BatchSizes);
+        Assert.Empty(deps.CreatedEntities);
+    }
+
+    [Fact]
+    public async Task El_importador_aborta_antes_del_primer_lote_si_hay_un_par_duplicado()
+    {
+        var (tasks, project) = await ProjectWithLinksAsync(2, Dependency(1, 1, 2), Dependency(2, 1, 2, "StartStart"));
+        var deps = new FakeDependencies();
+        var importer = new ProjectDependencyImporter(deps, tasks, new CalendarImportSettings { ImportDependencies = true, TaskReadbackTimeoutSeconds = 0 },
+            new StringWriter(), (_, _) => Task.CompletedTask);
+
+        var ex = await Assert.ThrowsAsync<CalendarImportException>(() => importer.RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None));
+
+        Assert.Equal(ImportExitCodes.PlatformLimits, ex.ExitCode);
+        Assert.Contains("Par duplicado 1 \"T1\" → 2 \"T2\"", ex.Message);
+        Assert.Empty(deps.BatchSizes);
+    }
 }

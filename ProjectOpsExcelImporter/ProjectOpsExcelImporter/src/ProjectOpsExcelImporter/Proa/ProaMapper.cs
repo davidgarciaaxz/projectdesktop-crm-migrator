@@ -119,6 +119,7 @@ public static class ProaMapper
             warnings.Add($"{substitution.Substituted.Count} dependencia(s) con tarea resumen sustituida(s) por sus subtareas antes de comprobar los límites de vínculos.");
         if (substitution.Duplicates > 0) warnings.Add($"{substitution.Duplicates} dependencia(s) duplicada(s) tras sustituir resúmenes: se envía una sola.");
         if (substitution.SelfLinks > 0) warnings.Add($"{substitution.SelfLinks} dependencia(s) descartada(s): tras sustituir el resumen predecesora y sucesora son la misma tarea.");
+        warnings.AddRange(substitution.Warnings);
 
         var (bridgedProject, bridged, unresolved) = ManyLinksBridger.Apply(mapped with { Dependencies = substitution.Dependencies.ToList() });
         foreach (var b in bridged)
@@ -129,6 +130,16 @@ public static class ProaMapper
         {
             var reason = v.Rule == "LinksPerTask" && unresolved.FirstOrDefault(u => u.UniqueId == v.UniqueId) is { } why ? $" Sin puente posible: {why.Reason}." : string.Empty;
             warnings.Add($"Límite de Project Operations: {PlatformLimits.Format(v)}.{reason}");
+        }
+
+        // Ciclos en el conjunto FINAL (tras sustituir, deduplicar y puentear): Project Operations rechaza el lote.
+        var names = bridgedProject.Tasks.GroupBy(t => t.UniqueId).ToDictionary(g => g.Key, g => g.First().Name);
+        string Name(int uid) => names.GetValueOrDefault(uid) ?? "?";
+        if (DependencyImportPlanner.FindCycle(bridgedProject.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId))) is { } cycle)
+        {
+            var text = DependencyImportPlanner.FormatCycle(cycle, Name);
+            violations.Add(new PlatformLimitViolation("DependencyCycle", cycle[0], Name(cycle[0]), text, "sin ciclos"));
+            warnings.Add($"Error de validación: ciclo de dependencias tras sustituir resúmenes: {text}.");
         }
         return (bridgedProject, bridged, violations);
     }

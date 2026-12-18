@@ -291,4 +291,54 @@ public class DependencyLinkLimitTests
         Assert.Contains("Par duplicado 1 \"T1\" → 2 \"T2\"", ex.Message);
         Assert.Empty(deps.BatchSizes);
     }
+
+    private static ProaPayload CyclePayload(int cycleLinkCount = 1)
+        => new()
+        {
+            Project = new ProaProject { Name = "P", FileHash = "hash-cycle" },
+            Tasks =
+            [
+                new ProaTask { Uid = 1, Level = 1, Name = "Fase", Summary = true },
+                new ProaTask { Uid = 2, ParentUid = 1, Level = 2, Name = "DDP A" },
+                new ProaTask { Uid = 3, ParentUid = 1, Level = 2, Name = "DDP B" },
+                new ProaTask { Uid = 4, Level = 1, Name = "DDP C" }
+            ],
+            Dependencies =
+            [
+                new ProaDependency { PredecessorUid = 2, SuccessorUid = 3, Type = "FS" },
+                new ProaDependency { PredecessorUid = 3, SuccessorUid = 4, Type = "FS" },
+                new ProaDependency { PredecessorUid = 4, SuccessorUid = 1, Type = "FS" }
+            ]
+        };
+
+    [Fact]
+    public void El_mapeo_PROA_con_un_ciclo_tras_sustituir_lanza_ProaValidationException_antes_de_tocar_Dataverse()
+    {
+        // MapOrThrow no recibe cliente de Dataverse: es el punto que RunAsync ejecuta antes de EnsureProjectAsync (RunAsync necesita un DataverseClient real).
+        var log = new List<string>();
+
+        var ex = Assert.Throws<ProaValidationException>(() => ProaMappingGuard.MapOrThrow(CyclePayload(), Rules, log.Add));
+
+        var message = Assert.Single(ex.Errors);
+        Assert.Contains("Ciclo de dependencias", message);
+        Assert.Contains("2 \"DDP A\" → 3 \"DDP B\" → 4 \"DDP C\" → 2 \"DDP A\"", message);
+        Assert.Contains("No se ha creado nada en Dataverse", message);
+        Assert.StartsWith("[mapeo] ERROR", log[0], StringComparison.Ordinal);
+        Assert.Contains(log, l => l.StartsWith("[mapeo] violación:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void El_mapeo_PROA_sin_violaciones_devuelve_el_resultado_y_el_log_limita_los_avisos_a_50()
+    {
+        var payload = CyclePayload() with { Dependencies = [new ProaDependency { PredecessorUid = 2, SuccessorUid = 3, Type = "FS" }] };
+        var log = new List<string>();
+        var map = ProaMappingGuard.MapOrThrow(payload, Rules, log.Add);
+        Assert.Empty(map.LimitViolations);
+        Assert.Equal("[mapeo] OK", log[0]);
+
+        var many = new ProaMapResult(map.Project, map.ProjectGuid, Enumerable.Range(1, 60).Select(i => $"w{i}").ToList(), 0, 0, 0, 0, 0, 0, 0, []);
+        var lines = ProaMappingGuard.Lines(many);
+        Assert.Equal(51, lines.Count);
+        Assert.Equal("[mapeo] y 10 más", lines[^1]);
+    }
 }

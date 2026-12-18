@@ -18,9 +18,46 @@ internal sealed record ProaImportResult(
 internal sealed record ProaProgress(string Phase, int TasksDone, int DependenciesDone, bool PhaseCompleted);
 
 /// <summary>The payload failed the structure or creation-data validation.</summary>
-internal sealed class ProaValidationException(IReadOnlyList<string> errors) : Exception(string.Join("; ", errors))
+public sealed class ProaValidationException(IReadOnlyList<string> errors) : Exception(string.Join("; ", errors))
 {
     public IReadOnlyList<string> Errors { get; } = errors;
+}
+
+/// <summary>User-facing texts of the PROA import (what the operator sees in the log and in axz_errormessage).</summary>
+public static class ProaUserMessages
+{
+    /// <summary>One message per violation of the platform limits or of the link set found while mapping; nothing has been created yet.</summary>
+    public static IReadOnlyList<string> FromViolations(IReadOnlyList<PlatformLimitViolation> violations)
+        => violations.Select(v => v.Rule == ProaMapper.CycleRule
+            ? $"Ciclo de dependencias en el conjunto final de vínculos (tras sustituir las tareas resumen por sus subtareas): {v.Value}. " +
+              "Project Operations no admite ciclos; corrige las dependencias en el plan. No se ha creado nada en Dataverse."
+            : $"Límite de Project Operations: {PlatformLimits.Format(v)}. No se ha creado nada en Dataverse.").ToList();
+}
+
+/// <summary>Maps the payload and blocks the import (before any Dataverse call) when the mapping reports violations; testable without Dataverse.</summary>
+public static class ProaMappingGuard
+{
+    private const int MaxLogLines = 50;
+
+    public static ProaMapResult MapOrThrow(ProaPayload payload, TaskDurationRules rules, Action<string> log)
+    {
+        var map = ProaMapper.Map(payload, rules);
+        var blocked = map.LimitViolations.Count > 0;
+        log(blocked ? $"[mapeo] ERROR: {map.LimitViolations.Count} violación(es); no se crea nada" : "[mapeo] OK");
+        foreach (var line in Lines(map)) log(line);
+        if (blocked) throw new ProaValidationException(ProaUserMessages.FromViolations(map.LimitViolations));
+        return map;
+    }
+
+    /// <summary>Violations first, then mapping warnings: one line each, at most 50 and then "y N más".</summary>
+    public static IReadOnlyList<string> Lines(ProaMapResult map)
+    {
+        var all = map.LimitViolations.Select(v => $"[mapeo] violación: {PlatformLimits.Format(v)}")
+            .Concat(map.Warnings.Select(w => $"[mapeo] aviso: {w}")).ToList();
+        var lines = all.Take(MaxLogLines).ToList();
+        if (all.Count > MaxLogLines) lines.Add($"[mapeo] y {all.Count - MaxLogLines} más");
+        return lines;
+    }
 }
 
 /// <summary>proa-import: creates a Project Operations project (tasks and dependencies) from the JSON exported by the "PROA Import" PCF.</summary>
@@ -65,8 +102,16 @@ internal static class ProaImportCommand
         settings.ValidateForImport();
         using var client = new DataverseClient(settings);
         var importerOutput = options.Verbose ? Console.Out : TextWriter.Null;
-        var result = await ProaImporter.RunAsync(payload, client, settings.CalendarImport, options, Console.WriteLine, ct, importerOutput)
-            .ConfigureAwait(false);
+        ProaImportResult result;
+        try
+        {
+            result = await ProaImporter.RunAsync(payload, client, settings.CalendarImport, options, Console.WriteLine, ct, importerOutput).ConfigureAwait(false);
+        }
+        catch (ProaValidationException ex)
+        {
+            foreach (var e in ex.Errors) Console.Error.WriteLine($"ERROR: {e}");
+            return 1;
+        }
 
         Console.WriteLine();
         foreach (var line in ProaImporter.SummaryLines(result)) Console.WriteLine(line);
@@ -105,10 +150,10 @@ internal static class ProaImporter
     {
         Validate(payload);
         var project = payload.Project!;
-        var map = ProaMapper.Map(payload, calendar.DurationRules);
+        // Blocks here (before EnsureProjectAsync or any other write) if the mapping found violations, e.g. a dependency cycle.
+        var map = ProaMappingGuard.MapOrThrow(payload, calendar.DurationRules, log);
         var warnings = new List<string>(map.Warnings);
         warnings.AddRange(PendingColumnWarnings(project));
-        log("[mapeo] OK");
         foreach (var line in CountLines(map)) log(line);
 
         PssOperationSets.Configure(client);

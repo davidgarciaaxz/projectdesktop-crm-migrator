@@ -6,7 +6,7 @@ namespace ProjectOpsExcelImporter.Proa;
 /// <summary>Result of mapping a PROA payload: the MppProject for the existing importers plus counts and warnings.</summary>
 public sealed record ProaMapResult(
     MppProject Project, Guid ProjectGuid, IReadOnlyList<string> Warnings, int Tasks, int Summaries, int Milestones,
-    int DependenciesIn, int DependenciesDropped, int DependenciesSent, int BridgeTasks, int LimitViolations);
+    int DependenciesIn, int DependenciesDropped, int DependenciesSent, int BridgeTasks, IReadOnlyList<PlatformLimitViolation> LimitViolations);
 
 /// <summary>Pure mapping (no Dataverse): ProaPayload -> MppProject usable by ProjectTaskImporter / ProjectDependencyImporter.</summary>
 public static class ProaMapper
@@ -15,6 +15,8 @@ public static class ProaMapper
     public const decimal ProaDefaultLeafDurationDays = 1m;
     public const string DurationUnit = "Days";
     private const string DateFormat = "yyyy-MM-dd";
+    /// <summary><see cref="PlatformLimitViolation.Rule"/> of a dependency cycle in the final link set.</summary>
+    public const string CycleRule = "DependencyCycle";
 
     public static Guid ProjectGuid(string fileHash) => DeterministicGuid.Create(ProjectOpsImporter.IdNamespace, $"proa:{fileHash.Trim()}");
 
@@ -103,7 +105,7 @@ public static class ProaMapper
 
         return new ProaMapResult(
             bridgedProject, mapped.ProjectGuid!.Value, warnings, source.Count, source.Count(t => t.Summary), milestoneCount,
-            dependenciesIn, dropped, bridgedProject.Dependencies.Count, bridged.Sum(b => b.Bridges.Count), violations.Count);
+            dependenciesIn, dropped, bridgedProject.Dependencies.Count, bridged.Sum(b => b.Bridges.Count), violations);
     }
 
     /// <summary>
@@ -138,7 +140,7 @@ public static class ProaMapper
         if (DependencyImportPlanner.FindCycle(bridgedProject.Dependencies.Select(d => (d.PredecessorUniqueId, d.SuccessorUniqueId))) is { } cycle)
         {
             var text = DependencyImportPlanner.FormatCycle(cycle, Name);
-            violations.Add(new PlatformLimitViolation("DependencyCycle", cycle[0], Name(cycle[0]), text, "sin ciclos"));
+            violations.Add(new PlatformLimitViolation(CycleRule, cycle[0], Name(cycle[0]), text, "sin ciclos"));
             warnings.Add($"Error de validación: ciclo de dependencias tras sustituir resúmenes: {text}.");
         }
         return (bridgedProject, bridged, violations);

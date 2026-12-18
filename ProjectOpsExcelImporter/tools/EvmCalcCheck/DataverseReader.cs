@@ -1,3 +1,4 @@
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
@@ -27,6 +28,53 @@ internal sealed class DataverseReader
             p.GetAttributeValue<string>("msdyn_subject") ?? string.Empty,
             p.GetAttributeValue<DateTime?>("axz_evmopeningdate"),
             p.GetAttributeValue<DateTime?>("axz_evmignoreactualsuntil"));
+    }
+
+    /// <summary>Working days of the cutoff month (same rule as AvancePM): days with an Available block from ExpandCalendar on the project calendar
+    /// (msdyn_calendarid, text GUID). If the calendar is missing or cannot be expanded: Monday-Friday, with a warning.</summary>
+    public WorkdayCalendar ReadWorkdays(Guid projectId, DateOnly cutoff)
+    {
+        WorkdayCalendar monFri = new(d => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday, "Monday-Friday");
+        Entity project = _service.Retrieve("msdyn_project", projectId, new ColumnSet("msdyn_calendarid"));
+        string rawCalendarId = (project.GetAttributeValue<string>("msdyn_calendarid") ?? string.Empty).Trim('{', '}', ' ');
+        if (!Guid.TryParse(rawCalendarId, out Guid calendarId))
+        {
+            Warnings.Add("Project has no calendar: cutoff-month PV is prorated with Monday-Friday.");
+            return monFri;
+        }
+        try
+        {
+            TimeZoneInfo zone = Zone();
+            DateTime from = new(cutoff.Year, cutoff.Month, 1);
+            DateTime to = from.AddMonths(1);
+            ExpandCalendarRequest request = new()
+            {
+                CalendarId = calendarId,
+                Start = TimeZoneInfo.ConvertTimeToUtc(from, zone).AddDays(-1),
+                End = TimeZoneInfo.ConvertTimeToUtc(to, zone).AddDays(1)
+            };
+            ExpandCalendarResponse response = (ExpandCalendarResponse)_service.Execute(request);
+            HashSet<DateOnly> days = [];
+            foreach (TimeInfo block in response.result ?? [])
+            {
+                if (block.TimeCode != 0 || (block.SubCode != SubCode.Unspecified && block.SubCode != SubCode.Schedulable)) continue;
+                if (!block.Start.HasValue || !block.End.HasValue || block.End <= block.Start) continue;
+                DateTime s = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(block.Start.Value, DateTimeKind.Utc), zone);
+                DateTime e = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(block.End.Value, DateTimeKind.Utc), zone);
+                for (DateTime d = s.Date; d < e; d = d.AddDays(1)) days.Add(DateOnly.FromDateTime(d));
+            }
+            if (days.Count == 0)
+            {
+                Warnings.Add("The project calendar has no working days in the cutoff month: Monday-Friday is used.");
+                return monFri;
+            }
+            return new WorkdayCalendar(days.Contains, "project calendar");
+        }
+        catch (Exception ex)
+        {
+            Warnings.Add($"The project calendar could not be expanded ({ex.Message}): Monday-Friday is used.");
+            return monFri;
+        }
     }
 
     public List<BaselineHeader> ReadHeaders(Guid projectId)

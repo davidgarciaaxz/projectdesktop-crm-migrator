@@ -15,6 +15,9 @@ internal sealed record OpeningRecord(int? MppUniqueId, Guid? PoTaskId, decimal A
 /// <summary>Quantity is msdyn_quantity; IsHourUnit tells whether msdyn_unit is an hour unit (only those count for hours).</summary>
 internal sealed record ActualRecord(Guid? TaskId, decimal Amount, DateOnly Day, decimal Quantity, bool IsHourUnit);
 
+/// <summary>Working-day rule used to prorate the cutoff month; Source is "project calendar" or "Monday-Friday".</summary>
+internal sealed record WorkdayCalendar(Func<DateOnly, bool> IsWorkday, string Source);
+
 internal sealed class TaskRow
 {
     public Guid? TaskId { get; set; }
@@ -44,6 +47,8 @@ internal sealed class EvmResult
     public int BaselineTaskCount { get; set; }
     public int TasksWithOpening { get; set; }
     public int PoActualsNonHour { get; set; }
+    public int CutoffMonthWorkdaysElapsed { get; set; }
+    public int CutoffMonthWorkdaysTotal { get; set; }
     public decimal PoActualsNonHourAmount { get; set; }
 
     /// <summary>Sum of axz_effort of all the periods of the baseline (including periods whose task baseline is not in the list).</summary>
@@ -81,7 +86,8 @@ internal static class EvmCalculator
         IReadOnlyList<PeriodRecord> periods,
         IReadOnlyList<PoTask> poTasks,
         IReadOnlyList<OpeningRecord> openings,
-        IReadOnlyList<ActualRecord> actuals)
+        IReadOnlyList<ActualRecord> actuals,
+        Func<DateOnly, bool> isWorkday)
     {
         EvmResult result = new();
         Dictionary<Guid, PoTask> poById = poTasks.ToDictionary(t => t.Id);
@@ -89,10 +95,14 @@ internal static class EvmCalculator
         Dictionary<int, TaskRow> byMpp = [];
         DateOnly cutoffMonth = new(cutoff.Year, cutoff.Month, 1);
 
+        // PV per baseline task: full months before the cutoff month + cutoff-month period prorated by working days (same rule as AvancePM).
+        decimal fraction = CutoffMonthFraction(cutoffMonth, cutoff, isWorkday, out int elapsed, out int total);
+        result.CutoffMonthWorkdaysElapsed = elapsed;
+        result.CutoffMonthWorkdaysTotal = total;
         Dictionary<Guid, decimal> pvByBaselineTask = periods
             .Where(p => p.Month <= cutoffMonth)
             .GroupBy(p => p.TaskBaselineId)
-            .ToDictionary(g => g.Key, g => g.Sum(p => p.TotalCost));
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.TotalCost * (p.Month < cutoffMonth ? 1m : fraction)));
 
         Dictionary<Guid, decimal> hoursByBaselineTask = periods
             .GroupBy(p => p.TaskBaselineId)
@@ -185,5 +195,22 @@ internal static class EvmCalculator
             }
         }
         return result;
+    }
+
+    /// <summary>Share of the cutoff month already elapsed, by working days of the whole month (month with no working days: 1 only when the cutoff is the last day).</summary>
+    private static decimal CutoffMonthFraction(DateOnly monthStart, DateOnly cutoff, Func<DateOnly, bool> isWorkday, out int elapsed, out int total)
+    {
+        total = 0;
+        elapsed = 0;
+        int days = DateTime.DaysInMonth(monthStart.Year, monthStart.Month);
+        for (int i = 0; i < days; i++)
+        {
+            DateOnly d = monthStart.AddDays(i);
+            if (!isWorkday(d)) continue;
+            total++;
+            if (d <= cutoff) elapsed++;
+        }
+        if (total == 0) return cutoff >= monthStart.AddDays(days - 1) ? 1m : 0m;
+        return (decimal)elapsed / total;
     }
 }

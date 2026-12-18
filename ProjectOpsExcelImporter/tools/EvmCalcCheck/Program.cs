@@ -70,13 +70,16 @@ internal static class Program
         List<OpeningRecord> openings = reader.ReadOpeningBalances(options.ProjectId);
         (List<ActualRecord> actuals, int actualsRead) = reader.ReadActuals(options.ProjectId, options.Cutoff, project.IgnoreActualsUntil);
 
-        EvmResult result = EvmCalculator.Calculate(options.Cutoff, baselineTasks, periods, poTasks, openings, actuals);
+        WorkdayCalendar workdays = reader.ReadWorkdays(options.ProjectId, options.Cutoff);
+        EvmResult result = EvmCalculator.Calculate(options.Cutoff, baselineTasks, periods, poTasks, openings, actuals, workdays.IsWorkday);
         List<string> warnings = [.. reader.Warnings, .. result.Warnings];
 
         Console.WriteLine($"Project: {project.Name} ({options.ProjectId:D})");
         Console.WriteLine($"Baseline: {header.Name} | id {header.Id:D} | number {header.Number?.ToString() ?? "-"} | MPP number {header.MppNumber?.ToString() ?? "-"} | status {StatusLabel(header.Status)}");
         Console.WriteLine($"Selection: {how}");
         Console.WriteLine($"Cutoff: {options.Cutoff:yyyy-MM-dd}");
+        string cutoffMonth = options.Cutoff.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        Console.WriteLine($"Cutoff month: {cutoffMonth}, working days {result.CutoffMonthWorkdaysElapsed} of {result.CutoffMonthWorkdaysTotal} ({workdays.Source})");
         Console.WriteLine($"Opening date: {project.OpeningDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-"} | ignore actuals created until: "
             + (project.IgnoreActualsUntil?.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) ?? "-"));
         Console.WriteLine();

@@ -3,16 +3,17 @@ using System.Collections.Generic;
 using Axazure.ProjectOps.AvancePM;
 
 // Self-check: `dotnet run`. Exits non-zero on failure.
-TaskNode N(Guid id, Guid? p, bool s, decimal? pct, decimal eff) => new TaskNode { Id = id, ParentId = p, IsSummary = s, Pct = pct, Effort = eff };
-void Eq(decimal? x, decimal y) { if (x != y) { Console.WriteLine($"FAIL {x} != {y}"); Environment.Exit(1); } }
+// Leaf weight in PmProgressCalculator is Duration (days); Effort is ignored.
+TaskNode N(Guid id, Guid? p, bool s, decimal? pct, decimal dur) => new TaskNode { Id = id, ParentId = p, IsSummary = s, Pct = pct, Duration = dur };
+void Eq(decimal? x, decimal y, string name = null) { if (x != y) { Console.WriteLine($"FAIL {name ?? "(unnamed check)"}: expected {y}, got {(x.HasValue ? x.ToString() : "null")}"); Environment.Exit(1); } }
 
 var root = Guid.NewGuid(); var sub = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-// root -> [ sub -> [a 40% 40h, b 100% 80h], c 100% 120h ]
+// root -> [ sub -> [a 40% 40d, b 100% 80d], c 100% 120d ]
 // sub = (40*40 + 100*80)/120 = 80 (simple average would be 70); root = (80*120 + 100*120)/240 = 90
 var r = PmProgressCalculator.Calculate(new List<TaskNode> {
     N(root, null, true, null, 0), N(sub, root, true, null, 0),
     N(a, sub, false, 40, 40), N(b, sub, false, 100, 80), N(c, root, false, 100, 120) });
-Eq(r.Summaries[sub], 80m); Eq(r.Summaries[root], 90m); Eq(r.Project, 90m);
+Eq(r.Summaries[sub], 80m, "PmProgress weighted summary 'sub'"); Eq(r.Summaries[root], 90m, "PmProgress weighted summary 'root'"); Eq(r.Project, 90m, "PmProgress project pct");
 
 // --- ActualDatesCalculator ---
 void Ok(bool c, string m) { if (!c) { Console.WriteLine("FAIL " + m); Environment.Exit(1); } }

@@ -266,6 +266,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [busy, setBusy] = React.useState<"calc" | "save" | null>(null);
     const [saveOpen, setSaveOpen] = React.useState(false);
     const [savingSeconds, setSavingSeconds] = React.useState(0);
+    const [pendingConfirm, setPendingConfirm] = React.useState<string | null>(null);
+    const confirmResolver = React.useRef<((accepted: boolean) => void) | null>(null);
 
     React.useEffect(() => {
         if (busy !== "save") return undefined;
@@ -354,17 +356,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     const saveRelation = month ? monthRelation(month) : "current";
 
+    const askConfirm = (message: string): Promise<boolean> => new Promise<boolean>((resolve) => {
+        confirmResolver.current = resolve;
+        setPendingConfirm(message);
+    });
+
+    const answerConfirm = (accepted: boolean): void => {
+        const resolve = confirmResolver.current;
+        confirmResolver.current = null;
+        setPendingConfirm(null);
+        resolve?.(accepted);
+    };
+
     const run = async (save: boolean, reportingMonth: string) => {
+        if (confirmResolver.current) return;
         if (save) {
             const monthIndex = monthNumber(reportingMonth);
             const chosen = monthIndex === null ? null : new Date(Math.floor(monthIndex / 12), monthIndex % 12, 1);
             if (chosen && isPastReportingMonth(chosen, new Date())) {
-                if (!window.confirm(fill(getString("ConfirmPastMonth"), formatMonth(reportingMonth, locale)))) return;
+                if (!(await askConfirm(fill(getString("ConfirmPastMonth"), formatMonth(reportingMonth, locale))))) return;
             }
             const existing = bundle?.snapshots.find((row) => row.header.reportingMonth === reportingMonth);
             if (existing) {
                 const question = fill(getString("ConfirmOverwriteSnapshot"), formatMonth(reportingMonth, locale), formatDay(locale, existing.header.cutoffDate, dash));
-                if (!window.confirm(question)) return;
+                if (!(await askConfirm(question))) return;
             }
         }
         setBusy(save ? "save" : "calc");
@@ -769,7 +784,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </DialogContent>
                         <DialogActions>
                             <Button appearance="secondary" disabled={busy === "save"} onClick={() => setSaveOpen(false)}>{getString("Cancel")}</Button>
-                            <Button appearance="primary" disabled={!month || saveRelation === "future" || busy !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
+                            <Button appearance="primary" disabled={!month || saveRelation === "future" || busy !== null || pendingConfirm !== null} onClick={() => { void run(true, month); }}>{getString("SaveConfirm")}</Button>
+                        </DialogActions>
+                    </DialogBody>
+                </DialogSurface>
+            </Dialog>
+
+            <Dialog open={pendingConfirm !== null} onOpenChange={(_, data) => { if (!data.open) answerConfirm(false); }}>
+                <DialogSurface>
+                    <DialogBody>
+                        <DialogTitle>{getString("ConfirmTitle")}</DialogTitle>
+                        <DialogContent>
+                            <p className={styles.baseline}>{pendingConfirm}</p>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button appearance="secondary" onClick={() => answerConfirm(false)}>{getString("Cancel")}</Button>
+                            <Button appearance="primary" onClick={() => answerConfirm(true)}>{getString("Continue")}</Button>
                         </DialogActions>
                     </DialogBody>
                 </DialogSurface>

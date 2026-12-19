@@ -128,6 +128,8 @@
   <data name="SaveMonth" xml:space="preserve"><value>Reporting month</value></data>
   <data name="SaveConfirm" xml:space="preserve"><value>Save</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ConfirmTitle" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="SaveDisabled" xml:space="preserve"><value>You do not have write access to EVM snapshots</value></data>
   <data name="LinesError" xml:space="preserve"><value>The snapshot lines could not be loaded.</value></data>
   <data name="CvImpact" xml:space="preserve"><value>CV {0}</value></data>

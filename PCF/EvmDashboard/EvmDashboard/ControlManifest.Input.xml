@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axazure" constructor="EvmDashboard" version="0.1.32" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+  <control namespace="Axazure" constructor="EvmDashboard" version="0.1.33" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
     <external-service-usage enabled="false" />
     <!-- Anchor column. Its value is not read. Bind a lookup or any other column of the project. -->
     <type-group name="host">

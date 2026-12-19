@@ -105,7 +105,8 @@ namespace Axazure.ProjectOps.AvancePM
                 json = WithTimings(json, string.Format(CultureInfo.InvariantCulture,
                     "{{\"read\":{0},\"calculate\":{1},\"saveHeader\":{2},\"saveLines\":{3},\"saveProject\":{4},\"total\":{5},\"lines\":{{\"mode\":\"{6}\",\"updated\":{7},\"created\":{8},\"deleted\":{9}}}}}",
                     readMs, calcMs, stats.HeaderMs, stats.LinesMs, stats.ProjectMs, totalMs, stats.Mode, stats.Updated, stats.Created, stats.Deleted));
-                Out(ctx, "Created", (existing == null ? "Snapshot created: " : "Snapshot updated: ") + month.ToString("yyyy-MM") + ".", id, json);
+                json = json.Substring(0, json.Length - 1) + ",\"headerReactivated\":" + (stats.Reactivated ? "true" : "false") + "}";
+                Out(ctx, "Created", (existing == null ? "Snapshot created: " : "Snapshot updated: ") + month.ToString("yyyy-MM") + "." + (stats.Reactivated ? " (reactivated)" : ""), id, json);
             }
             catch (InvalidPluginExecutionException) { throw; }
             catch (Exception ex)
@@ -339,7 +340,7 @@ namespace Axazure.ProjectOps.AvancePM
 
         static Entity FindSnapshot(IOrganizationService svc, Guid projectId, DateTime month)
         {
-            var q = new QueryExpression("axz_evmsnapshot") { ColumnSet = new ColumnSet(false), TopCount = 1 };
+            var q = new QueryExpression("axz_evmsnapshot") { ColumnSet = new ColumnSet("statecode"), TopCount = 1 };
             q.Criteria.AddCondition("axz_projectid", ConditionOperator.Equal, projectId);
             q.Criteria.AddCondition("axz_periodstart", ConditionOperator.Equal, month);
             return svc.RetrieveMultiple(q).Entities.FirstOrDefault();
@@ -397,6 +398,15 @@ namespace Axazure.ProjectOps.AvancePM
             else
             {
                 snap.Id = id;
+                // An inactive header (statecode 1) would stay hidden from the dashboard: reactivate it in the same header update.
+                var state = existing.GetAttributeValue<OptionSetValue>("statecode");
+                if (state != null && state.Value != 0)
+                {
+                    snap["statecode"] = new OptionSetValue(0);
+                    snap["statuscode"] = new OptionSetValue(1);
+                    stats.Reactivated = true;
+                    trace.Trace("EVM save: header reactivated");
+                }
                 sw.Restart();
                 var q = new QueryExpression("axz_evmsnapshotline") { ColumnSet = new ColumnSet("axz_projecttaskid", "axz_projecttaskbaselineid") };
                 q.Criteria.AddCondition("axz_evmsnapshotid", ConditionOperator.Equal, id);
@@ -464,6 +474,7 @@ namespace Axazure.ProjectOps.AvancePM
             public long HeaderMs, LinesMs, ProjectMs;
             public int Updated, Created, Deleted;
             public string Mode = "new";
+            public bool Reactivated;
         }
 
         /// <summary>Line key = task + baseline task (either can be empty: tasks without baseline, baseline rows without task, AC without task).</summary>

@@ -1,0 +1,92 @@
+import { makeStyles, tokens } from "@fluentui/react-components";
+
+export const NAME_WIDTH = 190;
+export const TOTAL_WIDTH = 62;
+export const ZERO_DAY_WIDTH = 18;
+
+export const useWorkloadStyles = makeStyles({
+    bar: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: tokens.spacingHorizontalL },
+    legendItem: { display: "inline-flex", alignItems: "center", gap: tokens.spacingHorizontalXS, fontSize: tokens.fontSizeBase200 },
+    swatch: { display: "inline-block", width: "12px", height: "12px", borderRadius: tokens.borderRadiusSmall, flexShrink: 0 },
+    alertValue: { color: tokens.colorPaletteRedForeground1 },
+    notices: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS, marginTop: tokens.spacingVerticalS },
+    notice: {
+        display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "2px", textAlign: "left", cursor: "pointer",
+        padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`, borderRadius: tokens.borderRadiusSmall,
+        backgroundColor: tokens.colorNeutralBackground2, color: tokens.colorNeutralForeground1, fontFamily: tokens.fontFamilyBase,
+        borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: "4px", borderLeftStyle: "solid",
+        ":hover": { backgroundColor: tokens.colorNeutralBackground2Hover },
+        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
+    },
+    noticeTitle: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase300 },
+    noticeText: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
+    summary: { cursor: "pointer", fontWeight: tokens.fontWeightSemibold },
+    legend: {
+        display: "flex", flexWrap: "wrap", alignItems: "center", gap: tokens.spacingHorizontalL, color: tokens.colorNeutralForeground2,
+        fontSize: tokens.fontSizeBase200,
+    },
+    sample: {
+        display: "inline-block", boxSizing: "border-box", width: "24px", height: "16px", borderRadius: "4px", flexShrink: 0,
+    },
+    block: {
+        border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`, borderRadius: "8px", padding: tokens.spacingHorizontalS,
+        backgroundColor: tokens.colorNeutralBackground1, minWidth: 0, scrollMarginTop: tokens.spacingVerticalS,
+    },
+    blockHead: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: tokens.spacingHorizontalM, marginBottom: tokens.spacingVerticalXS },
+    blockTitle: { display: "inline-flex", alignItems: "baseline", gap: tokens.spacingHorizontalS },
+    blockName: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase400 },
+    blockFrom: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
+    chips: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: tokens.spacingHorizontalS, flexGrow: 1 },
+    chip: {
+        display: "inline-flex", alignItems: "center", gap: tokens.spacingHorizontalXS, padding: `1px ${tokens.spacingHorizontalS}`,
+        borderRadius: "10px", fontSize: tokens.fontSizeBase200, backgroundColor: tokens.colorNeutralBackground3,
+        color: tokens.colorNeutralForeground2, whiteSpace: "nowrap",
+    },
+    chipValue: { fontWeight: tokens.fontWeightSemibold },
+    table: { width: "100%", borderCollapse: "separate", borderSpacing: "2px", tableLayout: "fixed", fontSize: tokens.fontSizeBase200 },
+    headCell: { padding: 0, textAlign: "center", fontWeight: tokens.fontWeightRegular, lineHeight: "1.2", overflow: "hidden", whiteSpace: "nowrap" },
+    headName: { textAlign: "left", paddingLeft: tokens.spacingHorizontalXS, fontWeight: tokens.fontWeightSemibold },
+    dayHead: { borderRadius: "4px", paddingTop: "2px", paddingBottom: "2px" },
+    dayNumber: { display: "block", fontWeight: tokens.fontWeightBold, fontSize: "13px" },
+    outsideNumber: { fontSize: "11px", fontWeight: tokens.fontWeightRegular, color: tokens.colorNeutralForeground3 },
+    dayLetter: { display: "block", fontSize: "10px", color: "inherit" },
+    todayHead: { backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
+    shaded: { backgroundColor: tokens.colorNeutralBackground3 },
+    dim: { opacity: 0.35 },
+    highlight: { outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`, outlineOffset: "-2px", backgroundColor: tokens.colorBrandBackground2 },
+    nameCell: { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalS, height: "32px", overflow: "hidden", boxSizing: "border-box" },
+    nameText: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+    dot: { width: "10px", height: "10px", borderRadius: "50%", flexShrink: 0 },
+    cellTd: { padding: 0 },
+    cell: {
+        position: "relative", boxSizing: "border-box", height: "32px", borderRadius: "4px", display: "flex", alignItems: "center",
+        justifyContent: "center", fontWeight: tokens.fontWeightBold, fontSize: "13px", cursor: "pointer",
+        ":hover": { outline: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`, outlineOffset: "-1px" },
+        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
+    },
+    flag: {
+        position: "absolute", top: "1px", right: "2px", color: tokens.colorPaletteRedForeground1, fontWeight: tokens.fontWeightBold,
+        fontSize: "10px", lineHeight: "10px",
+    },
+    flagLeft: { right: "auto", left: "2px" },
+    impossible: {
+        position: "absolute", top: "-5px", right: "-3px", zIndex: 1, backgroundColor: "#c50f1f", color: "#FFFFFF", fontWeight: tokens.fontWeightBold,
+        fontSize: "9px", lineHeight: "11px", padding: "0 3px", borderRadius: "6px",
+    },
+    impossibleStatic: { position: "static" },
+    totalCell: { textAlign: "right", padding: `0 ${tokens.spacingHorizontalS}`, fontVariantNumeric: "tabular-nums", overflow: "hidden", whiteSpace: "nowrap" },
+    totalRow: { borderTop: `2px solid ${tokens.colorNeutralStroke2}` },
+    levelBox: {
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxSizing: "border-box", width: "100%",
+        maxWidth: "34px", height: "34px", margin: "0 auto", borderRadius: "4px", overflow: "hidden", lineHeight: "1.1", cursor: "pointer",
+        ":hover": { outline: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`, outlineOffset: "1px" },
+        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`, outlineOffset: "1px" },
+    },
+    levelLoad: { fontWeight: tokens.fontWeightBold, fontSize: "13px" },
+    levelCap: { fontSize: "10px" },
+    detailTable: { width: "100%", borderCollapse: "collapse", fontVariantNumeric: "tabular-nums" },
+    detailHead: { textAlign: "right", padding: tokens.spacingHorizontalXS, borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
+    detailCell: { textAlign: "right", padding: tokens.spacingHorizontalXS },
+    detailName: { textAlign: "left" },
+    detailTotal: { fontWeight: tokens.fontWeightSemibold, borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
+});

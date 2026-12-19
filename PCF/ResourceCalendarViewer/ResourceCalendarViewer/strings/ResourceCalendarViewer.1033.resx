@@ -96,4 +96,66 @@
   <data name="warning_duplicate" xml:space="preserve"><value>Exact duplicate intervals were discarded.</value></data>
   <data name="warning_truncated" xml:space="preserve"><value>The response or expansion exceeded a safety limit; data is incomplete.</value></data>
   <data name="warning_timeZone" xml:space="preserve"><value>A calendar time zone requires verification.</value></data>
+  <data name="wl_mainTabs" xml:space="preserve"><value>Sections</value></data>
+  <data name="wl_tabCalendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="wl_tabWorkload" xml:space="preserve"><value>Workload</value></data>
+  <data name="wl_fromToday" xml:space="preserve"><value>From today</value></data>
+  <data name="wl_range" xml:space="preserve"><value>Range</value></data>
+  <data name="wl_months3" xml:space="preserve"><value>3 months</value></data>
+  <data name="wl_months6" xml:space="preserve"><value>6 months</value></data>
+  <data name="wl_reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="wl_legendGreen" xml:space="preserve"><value>Green &#8804; 100 %</value></data>
+  <data name="wl_legendAmber" xml:space="preserve"><value>Amber &#8804; 120 %</value></data>
+  <data name="wl_legendRed" xml:space="preserve"><value>Red &gt; 120 % or non-working day</value></data>
+  <data name="wl_capacity" xml:space="preserve"><value>Capacity</value></data>
+  <data name="wl_confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="wl_proposed" xml:space="preserve"><value>Proposed</value></data>
+  <data name="wl_assigned" xml:space="preserve"><value>Assigned</value></data>
+  <data name="wl_unbooked" xml:space="preserve"><value>Unbooked</value></data>
+  <data name="wl_occupancy" xml:space="preserve"><value>Occupancy</value></data>
+  <data name="wl_overDays" xml:space="preserve"><value>Overallocated days</value></data>
+  <data name="wl_load" xml:space="preserve"><value>Load</value></data>
+  <data name="wl_total" xml:space="preserve"><value>Total</value></data>
+  <data name="wl_project" xml:space="preserve"><value>Project</value></data>
+  <data name="wl_notices" xml:space="preserve"><value>Alerts</value></data>
+  <data name="wl_noConflicts" xml:space="preserve"><value>No conflicts in the period</value></data>
+  <data name="wl_noProject" xml:space="preserve"><value>(No project)</value></data>
+  <data name="wl_noData" xml:space="preserve"><value>No bookings or assignments in the period.</value></data>
+  <data name="wl_rangeOne" xml:space="preserve"><value>on {0}</value></data>
+  <data name="wl_rangeMany" xml:space="preserve"><value>from {0} to {1}</value></data>
+  <data name="wl_noticeOver" xml:space="preserve"><value>Overallocation</value></data>
+  <data name="wl_noticeImpossible" xml:space="preserve"><value>Impossible assignment: {0}</value></data>
+  <data name="wl_noticeImpossibleText" xml:space="preserve"><value>{0} day(s) above {1} h for one person, max {2} h on {3}. Check the task effort or resource.</value></data>
+  <data name="wl_noticeHigh" xml:space="preserve"><value>High load</value></data>
+  <data name="wl_noticeUnbooked" xml:space="preserve"><value>Assigned but unbooked</value></data>
+  <data name="wl_noticeNonWorking" xml:space="preserve"><value>Work on a non-working day</value></data>
+  <data name="wl_noticeProposed" xml:space="preserve"><value>Proposed booking</value></data>
+  <data name="wl_noticePeak" xml:space="preserve"><value>Peak {0} on {1}. Projects: {2}</value></data>
+  <data name="wl_noticeUnbookedText" xml:space="preserve"><value>{0} assigned without a booking, from {1} to {2}</value></data>
+  <data name="wl_noticeHoursText" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="wl_loadCapacity" xml:space="preserve"><value>Load / capacity</value></data>
+  <data name="wl_legendSolid" xml:space="preserve"><value>Solid = booked</value></data>
+  <data name="wl_legendLight" xml:space="preserve"><value>Light with dashed border = unbooked or proposed</value></data>
+  <data name="wl_legendImpossible" xml:space="preserve"><value>= more than 24 h in a day</value></data>
+  <data name="wl_fromDay" xml:space="preserve"><value>(from {0})</value></data>
+  <data name="wl_collapse" xml:space="preserve"><value>Collapse</value></data>
+  <data name="wl_expand" xml:space="preserve"><value>Expand</value></data>
+  <data name="wl_legendFlag" xml:space="preserve"><value>= partly unbooked</value></data>
+  <data name="wl_dayLetters" xml:space="preserve"><value>M,T,W,T,F,S,S</value></data>
+  <data name="wl_level_none" xml:space="preserve"><value>No load</value></data>
+  <data name="wl_level_green" xml:space="preserve"><value>OK</value></data>
+  <data name="wl_level_amber" xml:space="preserve"><value>High load</value></data>
+  <data name="wl_level_red" xml:space="preserve"><value>Overallocated</value></data>
+  <data name="wl_forbidden" xml:space="preserve"><value>You do not have permission to see the bookings or assignments of some projects; the workload may be incomplete.</value></data>
+  <data name="cal_view3Months" xml:space="preserve"><value>3 months</value></data>
+  <data name="cal_typicalWeek" xml:space="preserve"><value>Typical week</value></data>
+  <data name="cal_upcoming" xml:space="preserve"><value>Upcoming events</value></data>
+  <data name="cal_noEvents" xml:space="preserve"><value>No events in the period</value></data>
+  <data name="cal_noWorkingTime" xml:space="preserve"><value>no working time</value></data>
+  <data name="cal_holidays" xml:space="preserve"><value>Holidays</value></data>
+  <data name="cal_overlayWorkload" xml:space="preserve"><value>Overlay workload</value></data>
+  <data name="cal_overallocated" xml:space="preserve"><value>Overallocated (Workload tab)</value></data>
+  <data name="cal_monthFooter" xml:space="preserve"><value>{0} h &#183; {1} days</value></data>
+  <data name="cal_partialTimeOff" xml:space="preserve"><value>Partial time off</value></data>
+  <data name="cal_letters" xml:space="preserve"><value>H,V,T,E</value></data>
 </root>

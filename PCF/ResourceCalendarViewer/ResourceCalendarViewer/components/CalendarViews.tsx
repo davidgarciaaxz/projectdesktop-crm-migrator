@@ -1,11 +1,12 @@
 import * as React from "react";
-import { Badge, ProgressBar, Tooltip, mergeClasses, tokens } from "@fluentui/react-components";
+import { Tooltip, mergeClasses, tokens } from "@fluentui/react-components";
 import {
     CalendarRegular, ClockRegular, AirplaneRegular, PersonProhibitedRegular, PauseRegular,
     CalendarCancelRegular, WarningRegular, QuestionCircleRegular,
 } from "@fluentui/react-icons";
 import { DateRange, GetString, ResourceCalendarEvent, ResourceCalendarEventType } from "../models";
-import { addDays, dailyMetrics, datesInRange, overlaps, today } from "../services/calendarAnalytics";
+import { addDays, calculateMetrics, datesInRange, overlaps, today } from "../services/calendarAnalytics";
+import { DayInfo, eventCategory } from "./plannerModel";
 import { useCalendarStyles } from "./calendarStyles";
 
 export const eventIcons: Record<ResourceCalendarEventType, React.ElementType> = {
@@ -33,41 +34,104 @@ interface ViewProps {
     getString: GetString;
     disabled: boolean;
     onEvent: (event: ResourceCalendarEvent) => void;
-    selectedDate: Date;
+}
+
+export const KIND_CLASS = {
+    working: "kindWorking", holiday: "kindHoliday", vacation: "kindVacation", partialAbsence: "kindPartialAbsence",
+    absence: "kindAbsence", exception: "kindException", nonWorking: "kindNonWorking", unknown: "kindUnknown",
+} as const;
+
+export function template(text: string, ...values: string[]): string {
+    return values.reduce((result, value, index) => result.split(`{${index}}`).join(value), text);
+}
+
+interface DayCellProps {
+    info: DayInfo;
+    tall: boolean;
+    todayTime: number;
+    overloaded: boolean;
+    locale: string;
+    getString: GetString;
+    disabled: boolean;
     onDay: (date: Date) => void;
 }
 
-export function MonthView({ events, range, locale, getString, disabled, onDay, selectedDate }: ViewProps): React.ReactElement {
+function DayCell({ info, tall, todayTime, overloaded, locale, getString, disabled, onDay }: DayCellProps): React.ReactElement {
     const styles = useCalendarStyles();
-    const first = addDays(range.start, -(range.start.getUTCDay() + 6) % 7);
-    const cellCount = Math.ceil(((range.start.getUTCDay() + 6) % 7 + datesInRange(range).length) / 7) * 7;
-    const days = dailyMetrics(events, { start: first, end: addDays(first, cellCount) });
-    return <div className={styles.scroll}><div className={styles.month}>
-        {Array.from({ length: 7 }, (_, index) => <div key={index} className={styles.weekday}>
-            {formatDate(addDays(first, index), locale, { weekday: "short", day: undefined, month: undefined })}
-        </div>)}
-        {days.map(({ date, metrics }) => {
-            const inMonth = date >= range.start && date < range.end;
-            const dayEvents = events.filter((event) => overlaps(event, { start: date, end: addDays(date, 1) }));
-            const known = dayEvents.some((event) => event.type !== "unknown");
-            const types = [...new Set(dayEvents.map((event) => event.type))];
-            const label = `${formatDate(date, locale)} · ${getString("availability")}: ${metrics.availability === undefined ? getString("notAvailable") : `${formatNumber(metrics.availability, locale)}%`}`;
-            return <button key={date.toISOString()} type="button" disabled={disabled || !inMonth} onClick={() => onDay(date)} aria-label={label}
-                className={mergeClasses(styles.day, !inMonth && styles.outside, +date === +today() && styles.today,
-                    +date === +selectedDate && styles.selectedDay)}>
-                <strong>{date.getUTCDate()}</strong>
-                <span>{getString("working")}: {known ? formatNumber(metrics.hours.working, locale) : "—"} h</span>
-                <span>{getString("vacation")}: {known ? formatNumber(metrics.hours.vacation, locale) : "—"} h</span>
-                <span>{getString("absence")}: {known ? formatNumber(metrics.hours.absence, locale) : "—"} h</span>
-                <span>{metrics.availability === undefined ? "—" : `${formatNumber(metrics.availability, locale)}%`}</span>
-                <ProgressBar value={(metrics.availability ?? 0) / 100} aria-label={getString("availability")} />
-                <div className={styles.row}>{types.map((type) => {
-                    const Icon = eventIcons[type];
-                    return <Tooltip key={type} content={getString(type)} relationship="label"><span className={styles[type]}><Icon /></span></Tooltip>;
-                })}</div>
-            </button>;
+    const { date, kind } = info;
+    const letters = getString("cal_letters").split(",");
+    const category = eventCategory(kind);
+    const letter = category === "holiday" ? letters[0] : category === "vacation" ? letters[1] : category === "absence" ? letters[2]
+        : category === "exception" ? letters[3] : "";
+    const text = info.working > 0 ? formatNumber(info.working, locale) : letter;
+    const hours = (value: number): string => info.known ? `${formatNumber(value, locale)} h` : "—";
+    const percent = info.availability === undefined ? "—" : `${formatNumber(info.availability, locale)}%`;
+    const label = `${formatDate(date, locale)} · ${getString("availability")}: ${info.availability === undefined ? getString("notAvailable") : percent}`;
+    const tip = <div className={styles.tip}>
+        <strong>{formatDate(date, locale, { weekday: "long", year: "numeric" })}</strong>
+        {info.name && <span>{info.name}</span>}
+        <span>{getString("working")}: {hours(info.working)}</span>
+        <span>{getString("vacation")}: {hours(info.vacation)}</span>
+        <span>{getString("absence")}: {hours(info.absence)}</span>
+        <span>{getString("availability")}: {percent}</span>
+        {overloaded && <span>● {getString("cal_overallocated")}</span>}
+    </div>;
+    return <Tooltip content={tip} relationship="description">
+        <button type="button" disabled={disabled} onClick={() => onDay(date)} aria-label={label}
+            className={mergeClasses(styles.dayCell, tall && styles.dayCellTall, styles[KIND_CLASS[kind]], +date < todayTime && styles.pastDay,
+                +date === todayTime && styles.todayCell)}>
+            <span className={styles.dayNum}>{date.getUTCDate()}</span>
+            <span className={styles.dayHours}>{text}</span>
+            {overloaded && <span className={styles.overDot} />}
+        </button>
+    </Tooltip>;
+}
+
+export interface MonthsViewProps {
+    infos: DayInfo[];
+    events: ResourceCalendarEvent[];
+    range: DateRange;
+    monthCount: 1 | 3;
+    threeColumns: boolean;
+    overloaded: ReadonlySet<number>;
+    locale: string;
+    getString: GetString;
+    disabled: boolean;
+    onDay: (date: Date) => void;
+}
+
+export function MonthsView({ infos, events, range, monthCount, threeColumns, overloaded, locale, getString, disabled, onDay }: MonthsViewProps): React.ReactElement {
+    const styles = useCalendarStyles();
+    const infoByTime = new Map(infos.map((info) => [+info.date, info]));
+    const todayTime = +today();
+    const tall = monthCount === 1;
+    return <div className={mergeClasses(styles.monthsGrid, monthCount === 3 && threeColumns && styles.monthsGridThree)}>
+        {Array.from({ length: monthCount }, (_, index) => {
+            const start = new Date(Date.UTC(range.start.getUTCFullYear(), range.start.getUTCMonth() + index, 1));
+            const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+            const lead = (start.getUTCDay() + 6) % 7;
+            const monday = addDays(start, -lead);
+            const raw = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(start);
+            const metrics = calculateMetrics(events, { start, end });
+            return <div key={+start} className={styles.monthBox}>
+                <span className={styles.monthTitle}>{raw.charAt(0).toLocaleUpperCase(locale) + raw.slice(1)}</span>
+                <div className={styles.dayGrid}>
+                    {Array.from({ length: 7 }, (__, day) => <span key={day} className={styles.dayHead}>
+                        {formatDate(addDays(monday, day), locale, { weekday: tall ? "short" : "narrow", day: undefined, month: undefined })}
+                    </span>)}
+                    {Array.from({ length: lead }, (__, blank) => <span key={`blank${blank}`} />)}
+                    {datesInRange({ start, end }).map((date) => {
+                        const info = infoByTime.get(+date);
+                        return info ? <DayCell key={+date} info={info} tall={tall} todayTime={todayTime} overloaded={overloaded.has(+date)}
+                            locale={locale} getString={getString} disabled={disabled} onDay={onDay} /> : <span key={+date} />;
+                    })}
+                </div>
+                <span className={styles.monthFooter}>
+                    {template(getString("cal_monthFooter"), formatNumber(metrics.hours.working, locale), formatNumber(metrics.workingDays, locale))}
+                </span>
+            </div>;
         })}
-    </div></div>;
+    </div>;
 }
 
 interface LayoutEvent {
@@ -158,10 +222,16 @@ export function TimelineView({ events, range, locale, getString, disabled, onEve
     </div></div>;
 }
 
-export function CalendarLegend({ getString }: { getString: GetString }): React.ReactElement {
+export function CalendarLegend({ getString, overlay }: { getString: GetString; overlay: boolean }): React.ReactElement {
     const styles = useCalendarStyles();
-    return <div className={styles.row}>{Object.entries(eventIcons).map(([type, Icon]) =>
-        <Badge key={type} appearance="outline" className={styles[type as ResourceCalendarEventType]} icon={<Icon />}>
-            {getString(type)}
-        </Badge>)}</div>;
+    const items: [keyof typeof KIND_CLASS, string][] = [
+        ["working", "working"], ["holiday", "businessClosure"], ["vacation", "vacation"], ["partialAbsence", "cal_partialTimeOff"],
+        ["exception", "exception"], ["nonWorking", "nonWorking"],
+    ];
+    return <div className={styles.row}>
+        {items.map(([kind, key]) => <span key={kind} className={styles.legendItem}>
+            <span className={mergeClasses(styles.legendSwatch, styles[KIND_CLASS[kind]])} />{getString(key)}
+        </span>)}
+        {overlay && <span className={styles.legendItem}><span className={styles.legendDot}>●</span>{getString("cal_overallocated")}</span>}
+    </div>;
 }

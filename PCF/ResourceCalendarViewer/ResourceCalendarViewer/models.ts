@@ -43,7 +43,7 @@ export interface CalendarRuleNode {
 export type ResourceCalendarEventType =
     "working" | "break" | "vacation" | "absence" | "nonWorking" | "businessClosure" | "exception" | "unknown";
 
-export type CalendarViewMode = "week" | "month" | "timeline";
+export type CalendarViewMode = "week" | "threeMonths" | "month" | "timeline";
 
 export interface CalendarTimeBlockDto {
     Start: string;

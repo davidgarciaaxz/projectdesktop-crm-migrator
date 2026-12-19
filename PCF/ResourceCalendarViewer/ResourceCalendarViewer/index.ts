@@ -26,6 +26,10 @@ export class ResourceCalendarViewer implements ComponentFramework.ReactControl<I
             masked: context.parameters.hostValue.security?.readable === false,
             theme: (context.fluentDesignLanguage?.tokenTheme as Theme | undefined) ?? webLightTheme,
             width: context.mode.allocatedWidth,
+            webApi: context.webAPI,
+            openProject: (projectId: string): void => {
+                context.navigation.openForm({ entityName: "msdyn_project", entityId: projectId, openInNewWindow: true }).catch(() => undefined);
+            },
         });
     }
 

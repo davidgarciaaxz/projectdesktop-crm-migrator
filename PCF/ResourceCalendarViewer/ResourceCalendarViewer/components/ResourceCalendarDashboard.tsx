@@ -13,8 +13,13 @@ import { CalendarExpansionService } from "../services/CalendarExpansionService";
 import {
     addDays, calculateMetrics, dailyMetrics, longestVacation, movePeriod, overlaps, today, visibleRange,
 } from "../services/calendarAnalytics";
-import { CalendarLegend, eventIcons, eventLabel, formatDate, formatNumber, MonthView, TimelineView, WeekView } from "./CalendarViews";
-import { useCalendarStyles } from "./calendarStyles";
+import { CalendarLegend, eventIcons, eventLabel, formatDate, formatNumber, TimelineView, WeekView } from "./CalendarViews";
+import { CalendarPlanner } from "./CalendarPlanner";
+import { ACCENT, useCalendarStyles } from "./calendarStyles";
+import { buildDayInfos } from "./plannerModel";
+import { useWorkloadOverlay } from "./useWorkloadOverlay";
+import { WorkloadTab } from "../workload/WorkloadTab";
+import { invalidateWorkload } from "../workload/loadData";
 
 export interface DashboardProps {
     resourceId: string;
@@ -26,6 +31,8 @@ export interface DashboardProps {
     masked: boolean;
     theme: Theme;
     width: number;
+    webApi: ComponentFramework.WebApi;
+    openProject: (projectId: string) => void;
 }
 
 interface LoadState {
@@ -41,6 +48,7 @@ interface ExpansionState {
     result?: CalendarNormalizationResult;
 }
 
+type PeriodMode = Exclude<CalendarViewMode, "timeline">;
 type Selection = { event: ResourceCalendarEvent } | { node: CalendarRuleNode };
 
 function flattenRules(nodes: CalendarRuleNode[]): CalendarRuleNode[] {
@@ -53,15 +61,19 @@ export function ResourceCalendarDashboard(props: DashboardProps): React.ReactEle
     </FluentProvider>;
 }
 
-function DashboardContent({ resourceId, service, expansionService, getString, locale, disabled, masked, width }: DashboardProps): React.ReactElement {
+function DashboardContent({ resourceId, service, expansionService, getString, locale, disabled, masked, width, webApi, openProject }: DashboardProps): React.ReactElement {
     const styles = useCalendarStyles();
     const [selectedDate, setSelectedDate] = React.useState(today);
-    const [viewMode, setViewMode] = React.useState<CalendarViewMode>("month");
-    const [periodMode, setPeriodMode] = React.useState<"week" | "month">("month");
+    const [viewMode, setViewMode] = React.useState<CalendarViewMode>("threeMonths");
+    const [periodMode, setPeriodMode] = React.useState<PeriodMode>("threeMonths");
+    const [overlay, setOverlay] = React.useState(false);
+    const [overlayError, setOverlayError] = React.useState(false);
     const [refresh, setRefresh] = React.useState(0);
     const [load, setLoad] = React.useState<LoadState>({ id: "", revision: 0, status: "loading" });
     const [expansion, setExpansion] = React.useState<ExpansionState>({ key: "", status: "loading" });
     const [selection, setSelection] = React.useState<Selection>();
+    const [mainTab, setMainTab] = React.useState<"calendar" | "workload">("calendar");
+    const [workloadVisited, setWorkloadVisited] = React.useState(false);
     const range = visibleRange(selectedDate, periodMode);
     const visibleStartDate = range.start;
     const visibleEndDate = range.end;
@@ -76,6 +88,7 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
         let active = true;
         const loadData = async (): Promise<void> => {
             expansionService.clear();
+            invalidateWorkload(resourceId);
             setLoad({ id: resourceId, revision: refresh, status: "loading" });
             setSelection(undefined);
             try {
@@ -110,6 +123,11 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
         return () => { active = false; };
     }, [loadedData, needsExpansion, expansionService, expansionKey, startTime, endTime, masked]);
 
+    const overlayState = useWorkloadOverlay({
+        enabled: overlay, resourceId, webApi, data: loadedData, expansionService, range, noProjectName: getString("wl_noProject"),
+        onError: () => { setOverlay(false); setOverlayError(true); },
+    });
+
     const iconButton = (key: string, icon: React.ReactElement, action: () => void): React.ReactElement =>
         <Tooltip content={getString(key)} relationship="label">
             <Button icon={icon} aria-label={getString(key)} onClick={action} disabled={disabled} />
@@ -121,7 +139,7 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
     if (load.id !== resourceId || load.revision !== refresh || load.status === "loading" || expansionPending) {
         return <div className={styles.root} aria-busy="true" aria-label={getString("loading")}>
         <Skeleton className={styles.skeleton}><SkeletonItem size={48} shape="rectangle" /><div className={styles.kpis}>
-            {Array.from({ length: 8 }, (_, index) => <SkeletonItem key={index} size={64} shape="rectangle" />)}
+            {Array.from({ length: 6 }, (_, index) => <SkeletonItem key={index} size={64} shape="rectangle" />)}
         </div><SkeletonItem size={128} shape="rectangle" /></Skeleton>
         </div>;
     }
@@ -152,28 +170,42 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
     const nextVacation = future.find((event) => event.type === "vacation");
     const nextAbsence = future.find((event) => event.type === "absence");
     const countLabel = (value: number): string => knownEvents ? formatNumber(value, locale) : "—";
-    const kpis: { key: string; value: number; type: ResourceCalendarEventType; hours?: boolean }[] = [
-        { key: "workingHours", value: metrics.hours.working, type: "working", hours: true },
-        { key: "vacationHours", value: metrics.hours.vacation, type: "vacation", hours: true },
-        { key: "absenceHours", value: metrics.hours.absence, type: "absence", hours: true },
-        { key: "breakHours", value: metrics.hours.break, type: "break", hours: true },
-        { key: "nonWorkingHours", value: metrics.hours.nonWorking, type: "nonWorking", hours: true },
-        { key: "workingDays", value: metrics.workingDays, type: "working" },
-        { key: "vacationDays", value: metrics.vacationDays, type: "vacation" },
-        { key: "exceptions", value: metrics.exceptions, type: "exception" },
+    const dayInfos = buildDayInfos(events, range);
+    const holidayDays = dayInfos.filter((info) => info.kind === "holiday").length;
+    const kpis: { key: string; value: number; type: ResourceCalendarEventType; accent: string; hours?: boolean }[] = [
+        { key: "workingHours", value: metrics.hours.working, type: "working", accent: ACCENT.green, hours: true },
+        { key: "workingDays", value: metrics.workingDays, type: "working", accent: ACCENT.green },
+        { key: "vacationDays", value: metrics.vacationDays, type: "vacation", accent: ACCENT.blue },
+        { key: "cal_holidays", value: holidayDays, type: "businessClosure", accent: ACCENT.red },
+        { key: "absenceHours", value: metrics.hours.absence, type: "absence", accent: ACCENT.purple, hours: true },
+        { key: "exceptions", value: metrics.exceptions, type: "exception", accent: ACCENT.orange },
+        ...(metrics.hours.break > 0 ? [{ key: "breakHours", value: metrics.hours.break, type: "break" as const, accent: tokens.colorPaletteYellowBorder2, hours: true }] : []),
+        ...(metrics.hours.nonWorking > 0 ? [{ key: "nonWorkingHours", value: metrics.hours.nonWorking, type: "nonWorking" as const,
+            accent: tokens.colorNeutralStroke1, hours: true }] : []),
     ];
     const switchView = (value: unknown): void => {
-        if (value !== "week" && value !== "month" && value !== "timeline") return;
+        if (value !== "week" && value !== "threeMonths" && value !== "month" && value !== "timeline") return;
         setViewMode(value);
         if (value !== "timeline") setPeriodMode(value);
     };
+    const onDay = (date: Date): void => { setSelectedDate(date); setViewMode("week"); setPeriodMode("week"); };
+    const changeOverlay = (value: boolean): void => { setOverlayError(false); setOverlay(value); };
     const viewProps = {
-        events, range, locale, getString, disabled, selectedDate,
+        events, range, locale, getString, disabled,
         onEvent: (event: ResourceCalendarEvent): void => setSelection({ event }),
-        onDay: (date: Date): void => { setSelectedDate(date); setViewMode("week"); setPeriodMode("week"); },
     };
 
     return <div className={styles.root} style={width > 0 ? { maxWidth: width, boxSizing: "border-box" } : undefined}>
+        <TabList selectedValue={mainTab} aria-label={getString("wl_mainTabs")}
+            onTabSelect={(_, tab) => { setMainTab(tab.value === "workload" ? "workload" : "calendar"); if (tab.value === "workload") setWorkloadVisited(true); }}>
+            <Tab value="calendar">{getString("wl_tabCalendar")}</Tab>
+            <Tab value="workload">{getString("wl_tabWorkload")}</Tab>
+        </TabList>
+        {workloadVisited && <div hidden={mainTab !== "workload"}>
+            <WorkloadTab resourceId={resourceId} webApi={webApi} data={data} expansionService={expansionService} getString={getString}
+                locale={locale} disabled={disabled} openProject={openProject} />
+        </div>}
+        {mainTab === "calendar" && <>
         <header className={styles.header}>
             <div className={styles.identity}>
                 <Avatar name={data.resource.name} size={56} />
@@ -197,6 +229,7 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
         </header>
         <TabList selectedValue={viewMode} onTabSelect={(_, tab) => switchView(tab.value)} aria-label={getString("view")}>
             <Tab value="week" disabled={disabled}>{getString("week")}</Tab>
+            <Tab value="threeMonths" disabled={disabled}>{getString("cal_view3Months")}</Tab>
             <Tab value="month" disabled={disabled}>{getString("month")}</Tab>
             <Tab value="timeline" disabled={disabled}>{getString("timeline")}</Tab>
         </TabList>
@@ -205,7 +238,8 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
                 {partial && <MessageBar intent="warning"><MessageBarBody>{getString("partialData")}</MessageBarBody></MessageBar>}
                 <div className={styles.kpis}>{kpis.map((kpi) => {
                     const Icon = eventIcons[kpi.type];
-                    return <Card key={kpi.key} className={styles.kpi}>
+                    return <Card key={kpi.key} className={styles.kpi}
+                        style={{ borderLeftWidth: "4px", borderLeftStyle: "solid", borderLeftColor: kpi.accent }}>
                         <span className={styles.row}><Icon /><span className={styles.muted}>{getString(kpi.key)}</span></span>
                         <span className={styles.value}>{countLabel(kpi.value)}{kpi.hours && knownEvents ? " h" : ""}</span>
                         {partial && <span className={styles.muted}>{getString("partial")}</span>}
@@ -217,8 +251,11 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
                         <Badge appearance="tint">{metrics.availability === undefined ? getString("notAvailable") : `${formatNumber(metrics.availability, locale)}%`}</Badge>
                     </div>
                     <span className={styles.muted}>{getString("availabilityFormula")}</span>
-                    <CalendarLegend getString={getString} />
-                    {viewMode === "month" ? <MonthView {...viewProps} /> : viewMode === "week" ? <WeekView {...viewProps} /> : <TimelineView {...viewProps} />}
+                    <CalendarLegend getString={getString} overlay={overlay} />
+                    {viewMode === "week" ? <WeekView {...viewProps} /> : viewMode === "timeline" ? <TimelineView {...viewProps} />
+                        : <CalendarPlanner monthCount={viewMode === "month" ? 1 : 3} infos={dayInfos} events={events} range={range} locale={locale}
+                            getString={getString} disabled={disabled} onDay={onDay} overlay={overlay} onOverlay={changeOverlay}
+                            overlayLoading={overlayState.loading} overlayError={overlayError} overloaded={overlayState.overloaded} />}
                     {events.length === 0 && <MessageBar intent="info"><MessageBarBody>{getString("noIntervals")}</MessageBarBody></MessageBar>}
                 </section>
                 <section className={styles.chartGrid}>
@@ -274,6 +311,7 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
                 </div></details>
             </>}
         <EventDrawer selection={selection} onClose={() => setSelection(undefined)} getString={getString} locale={locale} />
+        </>}
     </div>;
 }
 

@@ -96,4 +96,66 @@
   <data name="warning_duplicate" xml:space="preserve"><value>Se han descartado intervalos exactamente duplicados.</value></data>
   <data name="warning_truncated" xml:space="preserve"><value>La respuesta o expansi&#243;n ha superado un l&#237;mite de seguridad; los datos est&#225;n incompletos.</value></data>
   <data name="warning_timeZone" xml:space="preserve"><value>Hay una zona horaria de calendario pendiente de verificar.</value></data>
+  <data name="wl_mainTabs" xml:space="preserve"><value>Secciones</value></data>
+  <data name="wl_tabCalendar" xml:space="preserve"><value>Calendario</value></data>
+  <data name="wl_tabWorkload" xml:space="preserve"><value>Carga</value></data>
+  <data name="wl_fromToday" xml:space="preserve"><value>Desde hoy</value></data>
+  <data name="wl_range" xml:space="preserve"><value>Rango</value></data>
+  <data name="wl_months3" xml:space="preserve"><value>3 meses</value></data>
+  <data name="wl_months6" xml:space="preserve"><value>6 meses</value></data>
+  <data name="wl_reload" xml:space="preserve"><value>Recargar</value></data>
+  <data name="wl_legendGreen" xml:space="preserve"><value>Verde &#8804; 100 %</value></data>
+  <data name="wl_legendAmber" xml:space="preserve"><value>&#193;mbar &#8804; 120 %</value></data>
+  <data name="wl_legendRed" xml:space="preserve"><value>Rojo &gt; 120 % o d&#237;a no laborable</value></data>
+  <data name="wl_capacity" xml:space="preserve"><value>Capacidad</value></data>
+  <data name="wl_confirmed" xml:space="preserve"><value>Confirmado</value></data>
+  <data name="wl_proposed" xml:space="preserve"><value>Propuesto</value></data>
+  <data name="wl_assigned" xml:space="preserve"><value>Asignado</value></data>
+  <data name="wl_unbooked" xml:space="preserve"><value>Sin reservar</value></data>
+  <data name="wl_occupancy" xml:space="preserve"><value>Ocupaci&#243;n</value></data>
+  <data name="wl_overDays" xml:space="preserve"><value>D&#237;as sobreasignados</value></data>
+  <data name="wl_load" xml:space="preserve"><value>Carga</value></data>
+  <data name="wl_total" xml:space="preserve"><value>Total</value></data>
+  <data name="wl_project" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="wl_notices" xml:space="preserve"><value>Avisos</value></data>
+  <data name="wl_noConflicts" xml:space="preserve"><value>Sin conflictos en el periodo</value></data>
+  <data name="wl_noProject" xml:space="preserve"><value>(Sin proyecto)</value></data>
+  <data name="wl_noData" xml:space="preserve"><value>No hay reservas ni asignaciones en el periodo.</value></data>
+  <data name="wl_rangeOne" xml:space="preserve"><value>el {0}</value></data>
+  <data name="wl_rangeMany" xml:space="preserve"><value>del {0} al {1}</value></data>
+  <data name="wl_noticeOver" xml:space="preserve"><value>Sobreasignaci&#243;n</value></data>
+  <data name="wl_noticeImpossible" xml:space="preserve"><value>Asignaci&#243;n imposible: {0}</value></data>
+  <data name="wl_noticeImpossibleText" xml:space="preserve"><value>{0} d&#237;a(s) con m&#225;s de {1} h para una persona; m&#225;x. {2} h el {3}. Revise el esfuerzo de la tarea o el recurso.</value></data>
+  <data name="wl_noticeHigh" xml:space="preserve"><value>Carga alta</value></data>
+  <data name="wl_noticeUnbooked" xml:space="preserve"><value>Asignado sin reservar</value></data>
+  <data name="wl_noticeNonWorking" xml:space="preserve"><value>Trabajo en d&#237;a no laborable</value></data>
+  <data name="wl_noticeProposed" xml:space="preserve"><value>Reserva propuesta</value></data>
+  <data name="wl_noticePeak" xml:space="preserve"><value>M&#225;ximo {0} el {1}. Proyectos: {2}</value></data>
+  <data name="wl_noticeUnbookedText" xml:space="preserve"><value>{0} asignadas sin reserva, del {1} al {2}</value></data>
+  <data name="wl_noticeHoursText" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="wl_loadCapacity" xml:space="preserve"><value>Carga / capacidad</value></data>
+  <data name="wl_legendSolid" xml:space="preserve"><value>S&#243;lida = reservado</value></data>
+  <data name="wl_legendLight" xml:space="preserve"><value>Clara con borde discontinuo = sin reservar o propuesta</value></data>
+  <data name="wl_legendImpossible" xml:space="preserve"><value>= m&#225;s de 24 h en un d&#237;a</value></data>
+  <data name="wl_fromDay" xml:space="preserve"><value>(desde el {0})</value></data>
+  <data name="wl_collapse" xml:space="preserve"><value>Plegar</value></data>
+  <data name="wl_expand" xml:space="preserve"><value>Desplegar</value></data>
+  <data name="wl_legendFlag" xml:space="preserve"><value>= parte sin reservar</value></data>
+  <data name="wl_dayLetters" xml:space="preserve"><value>L,M,X,J,V,S,D</value></data>
+  <data name="wl_level_none" xml:space="preserve"><value>Sin carga</value></data>
+  <data name="wl_level_green" xml:space="preserve"><value>Correcto</value></data>
+  <data name="wl_level_amber" xml:space="preserve"><value>Carga alta</value></data>
+  <data name="wl_level_red" xml:space="preserve"><value>Sobreasignado</value></data>
+  <data name="wl_forbidden" xml:space="preserve"><value>No tienes permisos para ver las reservas o asignaciones de algunos proyectos; la carga puede estar incompleta.</value></data>
+  <data name="cal_view3Months" xml:space="preserve"><value>3 meses</value></data>
+  <data name="cal_typicalWeek" xml:space="preserve"><value>Jornada tipo</value></data>
+  <data name="cal_upcoming" xml:space="preserve"><value>Próximos eventos</value></data>
+  <data name="cal_noEvents" xml:space="preserve"><value>Sin eventos en el periodo</value></data>
+  <data name="cal_noWorkingTime" xml:space="preserve"><value>sin jornada</value></data>
+  <data name="cal_holidays" xml:space="preserve"><value>Festivos</value></data>
+  <data name="cal_overlayWorkload" xml:space="preserve"><value>Superponer carga</value></data>
+  <data name="cal_overallocated" xml:space="preserve"><value>Sobreasignado (pestaña Carga)</value></data>
+  <data name="cal_monthFooter" xml:space="preserve"><value>{0} h &#183; {1} días</value></data>
+  <data name="cal_partialTimeOff" xml:space="preserve"><value>Ausencia parcial</value></data>
+  <data name="cal_letters" xml:space="preserve"><value>F,V,A,E</value></data>
 </root>

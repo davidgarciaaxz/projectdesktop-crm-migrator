@@ -1,5 +1,11 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
+export const ACCENT = { green: "#107c10", red: "#c50f1f", blue: "#0f6cbd", purple: "#7a3fbf", orange: "#d36b00" };
+const tint = (accent: string): string => `color-mix(in srgb, ${accent} 12%, ${tokens.colorNeutralBackground1})`;
+const solidBorder = (color: string): Record<string, string> => ({
+    borderTopColor: color, borderRightColor: color, borderBottomColor: color, borderLeftColor: color,
+});
+
 export const useCalendarStyles = makeStyles({
     root: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL, padding: tokens.spacingHorizontalL, minWidth: 0 },
     header: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: tokens.spacingHorizontalL },
@@ -15,21 +21,77 @@ export const useCalendarStyles = makeStyles({
     section: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, minWidth: 0 },
     sectionHeading: { fontSize: tokens.fontSizeBase400, fontWeight: tokens.fontWeightSemibold, margin: 0 },
     scroll: { overflowX: "auto", minWidth: 0 },
-    month: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", minWidth: `calc(21 * ${tokens.spacingHorizontalXXXL})`, gap: tokens.spacingHorizontalXS },
-    day: {
-        border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`, borderRadius: tokens.borderRadiusSmall,
-        backgroundColor: tokens.colorNeutralBackground1, padding: tokens.spacingHorizontalS,
-        minHeight: `calc(4 * ${tokens.spacingVerticalXXXL})`, display: "flex", flexDirection: "column", alignItems: "stretch", gap: tokens.spacingVerticalXS,
-        color: tokens.colorNeutralForeground1, textAlign: "left", fontFamily: tokens.fontFamilyBase, fontSize: tokens.fontSizeBase200,
-        cursor: "pointer", ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
-        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
-    },
     today: {
         borderTopColor: tokens.colorBrandStroke1, borderRightColor: tokens.colorBrandStroke1,
         borderBottomColor: tokens.colorBrandStroke1, borderLeftColor: tokens.colorBrandStroke1, backgroundColor: tokens.colorBrandBackground2,
     },
-    selectedDay: { outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`, outlineOffset: tokens.strokeWidthThick },
-    outside: { opacity: 0.5 },
+    plannerRoot: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, minWidth: 0 },
+    plannerBody: { display: "grid", gap: "18px", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", minWidth: 0 },
+    plannerBodyWide: { gridTemplateColumns: "minmax(0, 1fr) 330px" },
+    monthsGrid: { display: "grid", gap: "18px", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 },
+    monthsGridThree: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+    monthBox: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS, minWidth: 0 },
+    monthTitle: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase400 },
+    monthFooter: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
+    dayGrid: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "4px" },
+    dayHead: { textAlign: "center", fontSize: "11px", color: tokens.colorNeutralForeground3 },
+    dayCell: {
+        boxSizing: "border-box", position: "relative", height: "46px", minWidth: 0, padding: 0, borderRadius: "5px",
+        border: `${tokens.strokeWidthThin} solid transparent`, display: "flex", flexDirection: "column", alignItems: "center",
+        justifyContent: "center", gap: "1px", backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground3,
+        fontFamily: tokens.fontFamilyBase, cursor: "pointer", ":hover": { boxShadow: tokens.shadow4 },
+        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
+        ":disabled": { cursor: "default" },
+    },
+    dayCellTall: { height: "64px" },
+    dayNum: { fontSize: "11px", lineHeight: "12px" },
+    dayHours: { fontSize: "14px", lineHeight: "16px", fontWeight: tokens.fontWeightBold, color: tokens.colorNeutralForeground1 },
+    pastDay: { opacity: 0.45 },
+    todayCell: { outline: `2px solid ${tokens.colorBrandStroke1}` },
+    overDot: { position: "absolute", top: "3px", right: "3px", width: "7px", height: "7px", borderRadius: "50%", backgroundColor: ACCENT.red },
+    tip: { display: "flex", flexDirection: "column", gap: "2px" },
+    panel: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, minWidth: 0 },
+    panelCard: {
+        display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS, padding: tokens.spacingHorizontalM, minWidth: 0,
+        border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`, borderRadius: "8px", backgroundColor: tokens.colorNeutralBackground1,
+    },
+    panelTitle: { margin: 0, fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold },
+    typical: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "4px" },
+    typicalCell: {
+        display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", padding: "6px 0", borderRadius: "5px",
+        backgroundColor: tokens.colorNeutralBackground2, color: tokens.colorNeutralForeground3, fontSize: "11px",
+    },
+    eventList: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalXS, maxHeight: "360px", overflowY: "auto" },
+    eventRow: {
+        display: "flex", alignItems: "stretch", gap: tokens.spacingHorizontalS, padding: tokens.spacingHorizontalXS, textAlign: "left",
+        borderRadius: tokens.borderRadiusSmall, border: "none", backgroundColor: "transparent", color: tokens.colorNeutralForeground1,
+        fontFamily: tokens.fontFamilyBase, cursor: "pointer", ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
+        ":focus-visible": { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
+    },
+    eventBar: { width: "4px", flexShrink: 0, borderRadius: "2px" },
+    eventText: { display: "flex", flexDirection: "column", minWidth: 0 },
+    eventName: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+    legendSwatch: {
+        display: "inline-block", boxSizing: "border-box", width: "14px", height: "14px", borderRadius: "3px", flexShrink: 0,
+        border: `${tokens.strokeWidthThin} solid transparent`,
+    },
+    legendItem: { display: "inline-flex", alignItems: "center", gap: tokens.spacingHorizontalXS, fontSize: tokens.fontSizeBase200 },
+    legendDot: { color: ACCENT.red },
+    kindWorking: { backgroundColor: tint(ACCENT.green), color: ACCENT.green },
+    kindHoliday: { backgroundColor: tint(ACCENT.red), color: ACCENT.red, ...solidBorder(ACCENT.red) },
+    kindVacation: { backgroundColor: tint(ACCENT.blue), color: ACCENT.blue, ...solidBorder(ACCENT.blue) },
+    kindPartialAbsence: {
+        backgroundImage: `linear-gradient(to bottom, ${tint(ACCENT.green)} 50%, ${tint(ACCENT.purple)} 50%)`, color: ACCENT.purple, ...solidBorder(ACCENT.purple),
+    },
+    kindAbsence: { backgroundColor: tint(ACCENT.purple), color: ACCENT.purple, ...solidBorder(ACCENT.purple) },
+    kindException: { backgroundColor: tint(ACCENT.orange), color: ACCENT.orange, ...solidBorder(ACCENT.orange) },
+    kindNonWorking: {
+        backgroundColor: tokens.colorNeutralBackground2,
+        backgroundImage: `repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, ${tokens.colorNeutralForeground3} 20%, transparent) 5px 6px)`,
+    },
+    kindUnknown: {
+        borderTopStyle: "dashed", borderRightStyle: "dashed", borderBottomStyle: "dashed", borderLeftStyle: "dashed", ...solidBorder(tokens.colorNeutralStroke1),
+    },
     weekday: { textAlign: "center", padding: tokens.spacingVerticalS, fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase200 },
     chartGrid: { display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, calc(${tokens.spacingHorizontalXXXL} * 7)), 1fr))`, gap: tokens.spacingHorizontalXXL },
     donut: { width: `calc(6 * ${tokens.spacingHorizontalXXXL})`, height: `calc(6 * ${tokens.spacingVerticalXXXL})`, flexShrink: 0 },

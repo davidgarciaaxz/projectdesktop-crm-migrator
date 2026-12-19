@@ -43,10 +43,11 @@ export function visibleRange(date: Date, mode: Exclude<CalendarViewMode, "timeli
         return { start, end: addDays(start, 7) };
     }
     start.setUTCDate(1);
-    return { start, end: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1)) };
+    const months = mode === "threeMonths" ? 3 : 1;
+    return { start, end: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1)) };
 }
 
-export function movePeriod(date: Date, mode: "week" | "month", direction: number): Date {
+export function movePeriod(date: Date, mode: Exclude<CalendarViewMode, "timeline">, direction: number): Date {
     if (mode === "week") return addDays(date, direction * 7);
     return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + direction, 1));
 }

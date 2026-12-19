@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -35,6 +36,7 @@ namespace Axazure.ProjectOps.AvancePM
             var ctx = (IPluginExecutionContext)sp.GetService(typeof(IPluginExecutionContext));
             var trace = (ITracingService)sp.GetService(typeof(ITracingService));
             var factory = (IOrganizationServiceFactory)sp.GetService(typeof(IOrganizationServiceFactory));
+            var total = Stopwatch.StartNew();
             try
             {
                 var target = ctx.InputParameters.Contains("Target") ? ctx.InputParameters["Target"] as EntityReference : null;
@@ -78,14 +80,31 @@ namespace Axazure.ProjectOps.AvancePM
                 trace.Trace("EVM data: baseline tasks {0}, periods {1}, tasks {2}, openings {3}, actuals {4}", baseline.Count, periods.Count, tasks.Count, openings.Count, actuals.Count);
 
                 Func<DateTime, bool> workday = Workdays(svc, project, month, cutoff, warnings, trace);
+                long readMs = total.ElapsedMilliseconds;
+                var phase = Stopwatch.StartNew();
                 var res = EvmCalculator.Calculate(cutoff, OptionInt(project, "axz_evmethod", 1), OptionInt(project, "axz_eacmethod", 1),
                     Money(project, "axz_eacmanual"), baseline, periods, tasks, openings, actuals, workday);
                 res.Warnings.AddRange(warnings);
 
                 string json = Json(project.GetAttributeValue<string>("msdyn_subject"), month, header, res);
-                if (!save) { Out(ctx, "Calculation only", "Calculation completed; no snapshot was saved.", null, json); return; }
+                long calcMs = phase.ElapsedMilliseconds;
+                if (!save)
+                {
+                    long totalOnly = total.ElapsedMilliseconds;
+                    trace.Trace("EVM timing: read {0} ms, calculate {1} ms, total {2} ms", readMs, calcMs, totalOnly);
+                    json = WithTimings(json, string.Format(CultureInfo.InvariantCulture, "{{\"read\":{0},\"calculate\":{1},\"total\":{2}}}", readMs, calcMs, totalOnly));
+                    Out(ctx, "Calculation only", "Calculation completed; no snapshot was saved.", null, json);
+                    return;
+                }
 
-                Guid id = Save(trace, svc, target, project, month, header, res, source, existing, today, DateTime.UtcNow);
+                var stats = new SaveStats();
+                Guid id = Save(trace, svc, target, project, month, header, res, source, existing, today, DateTime.UtcNow, stats);
+                long totalMs = total.ElapsedMilliseconds;
+                trace.Trace("EVM timing: read {0} ms, calculate {1} ms, header {2} ms, lines {3} ms ({4}: upd {5}, new {6}, del {7}), project {8} ms, total {9} ms",
+                    readMs, calcMs, stats.HeaderMs, stats.LinesMs, stats.Mode, stats.Updated, stats.Created, stats.Deleted, stats.ProjectMs, totalMs);
+                json = WithTimings(json, string.Format(CultureInfo.InvariantCulture,
+                    "{{\"read\":{0},\"calculate\":{1},\"saveHeader\":{2},\"saveLines\":{3},\"saveProject\":{4},\"total\":{5},\"lines\":{{\"mode\":\"{6}\",\"updated\":{7},\"created\":{8},\"deleted\":{9}}}}}",
+                    readMs, calcMs, stats.HeaderMs, stats.LinesMs, stats.ProjectMs, totalMs, stats.Mode, stats.Updated, stats.Created, stats.Deleted));
                 Out(ctx, "Created", (existing == null ? "Snapshot created: " : "Snapshot updated: ") + month.ToString("yyyy-MM") + ".", id, json);
             }
             catch (InvalidPluginExecutionException) { throw; }
@@ -326,7 +345,7 @@ namespace Axazure.ProjectOps.AvancePM
             return svc.RetrieveMultiple(q).Entities.FirstOrDefault();
         }
 
-        Guid Save(ITracingService trace, IOrganizationService svc, EntityReference project, Entity projectRow, DateTime month, Header header, EvmResult r, int source, Entity existing, DateTime today, DateTime nowUtc)
+        Guid Save(ITracingService trace, IOrganizationService svc, EntityReference project, Entity projectRow, DateTime month, Header header, EvmResult r, int source, Entity existing, DateTime today, DateTime nowUtc, SaveStats stats)
         {
             var snap = new Entity("axz_evmsnapshot");
             string name = (projectRow.GetAttributeValue<string>("msdyn_subject") ?? "EVM") + " " + month.ToString("yyyy-MM");
@@ -356,40 +375,120 @@ namespace Axazure.ProjectOps.AvancePM
             Set(snap, "axz_svhours", r.SvHours); Set(snap, "axz_spihours", r.SpiHours); Set(snap, "axz_cpihours", r.CpiHours);
             Set(snap, "axz_esdays", r.EsDays); Set(snap, "axz_atdays", r.AtDays); Set(snap, "axz_svtdays", r.SvtDays); Set(snap, "axz_spit", r.Spit);
 
-            // Order: delete old lines, header, new lines, project. Lines are created with CreateMultiple in batches of 100.
+            // New month: header, lines (CreateMultiple in batches of 100), project.
+            // Existing month: lines are reconciled by key (update / create / delete only the surplus); if the keys are not unique,
+            // the old behaviour is kept (delete all, header, CreateMultiple). Project is always last.
             Guid id = existing == null ? Guid.Empty : existing.Id;
-            if (existing != null)
+            var sw = new Stopwatch();
+            if (existing == null)
             {
-                var q = new QueryExpression("axz_evmsnapshotline") { ColumnSet = new ColumnSet(false) };
+                sw.Restart();
+                id = svc.Create(snap);
+                stats.HeaderMs = sw.ElapsedMilliseconds;
+                trace.Trace("EVM save: header created {0}", id);
+
+                sw.Restart();
+                var lines = r.Rows.Select(x => Line(x, id, project, false)).ToList();
+                BatchExecute(svc, lines, true);
+                stats.LinesMs = sw.ElapsedMilliseconds;
+                stats.Mode = "new"; stats.Created = lines.Count;
+                trace.Trace("EVM save: {0} lines created", lines.Count);
+            }
+            else
+            {
+                snap.Id = id;
+                sw.Restart();
+                var q = new QueryExpression("axz_evmsnapshotline") { ColumnSet = new ColumnSet("axz_projecttaskid", "axz_projecttaskbaselineid") };
                 q.Criteria.AddCondition("axz_evmsnapshotid", ConditionOperator.Equal, id);
-                var old = All(svc, q).ToList();
-                trace.Trace("EVM save: deleting {0} lines", old.Count);
-                foreach (var e in old) svc.Delete(e.LogicalName, e.Id);
-                trace.Trace("EVM save: lines deleted");
-            }
+                var old = All(svc, q);
+                var oldKeys = old.Select(e => new KeyValuePair<Guid, string>(e.Id, LineKey(e.GetAttributeValue<EntityReference>("axz_projecttaskid"),
+                    e.GetAttributeValue<EntityReference>("axz_projecttaskbaselineid")))).ToList();
+                var newKeys = r.Rows.Select(x => LineKey(x.TaskId, x.BaselineTaskId)).ToList();
+                var plan = SnapshotLineReconciler.Plan(oldKeys, newKeys);
+                long linesMs = sw.ElapsedMilliseconds;
+                trace.Trace("EVM save: {0} existing lines, {1} new lines", old.Count, newKeys.Count);
 
-            if (existing == null) id = svc.Create(snap);
-            else { snap.Id = id; svc.Update(snap); }
-            trace.Trace("EVM save: header {0} {1}", existing == null ? "created" : "updated", id);
+                if (plan.Reconcilable)
+                {
+                    stats.Mode = "reconcile";
+                    sw.Restart();
+                    svc.Update(snap);
+                    stats.HeaderMs = sw.ElapsedMilliseconds;
+                    trace.Trace("EVM save: header updated {0}", id);
 
-            var lines = r.Rows.Select(x => Line(x, id, project)).ToList();
-            for (int i = 0; i < lines.Count; i += 100)
-            {
-                var col = new EntityCollection(lines.Skip(i).Take(100).ToList()) { EntityName = "axz_evmsnapshotline" };
-                svc.Execute(new CreateMultipleRequest { Targets = col });
+                    sw.Restart();
+                    var updates = plan.Updates.Select(u => { var e = Line(r.Rows[u.NewIndex], id, project, true); e.Id = u.ExistingId; return e; }).ToList();
+                    BatchExecute(svc, updates, false);
+                    var creates = plan.CreateIndexes.Select(i => Line(r.Rows[i], id, project, false)).ToList();
+                    BatchExecute(svc, creates, true);
+                    foreach (var did in plan.DeleteIds) svc.Delete("axz_evmsnapshotline", did);
+                    stats.LinesMs = linesMs + sw.ElapsedMilliseconds;
+                    stats.Updated = updates.Count; stats.Created = creates.Count; stats.Deleted = plan.DeleteIds.Count;
+                    trace.Trace("EVM save: lines reconciled (updated {0}, created {1}, deleted {2})", stats.Updated, stats.Created, stats.Deleted);
+                }
+                else
+                {
+                    stats.Mode = "replace";
+                    trace.Trace("EVM save: lines cannot be reconciled ({0}); deleting all {1} and recreating", plan.Reason, old.Count);
+                    sw.Restart();
+                    foreach (var e in old) svc.Delete(e.LogicalName, e.Id);
+                    linesMs += sw.ElapsedMilliseconds;
+
+                    sw.Restart();
+                    svc.Update(snap);
+                    stats.HeaderMs = sw.ElapsedMilliseconds;
+                    trace.Trace("EVM save: header updated {0}", id);
+
+                    sw.Restart();
+                    var lines = r.Rows.Select(x => Line(x, id, project, false)).ToList();
+                    BatchExecute(svc, lines, true);
+                    stats.LinesMs = linesMs + sw.ElapsedMilliseconds;
+                    stats.Created = lines.Count; stats.Deleted = old.Count;
+                    trace.Trace("EVM save: {0} lines created", lines.Count);
+                }
             }
-            trace.Trace("EVM save: {0} lines created", r.Rows.Count);
 
             // Project outputs.
+            sw.Restart();
             var p = new Entity("msdyn_project", project.Id);
             p["axz_lastspi"] = r.Spi; p["axz_lastcpi"] = r.Cpi; p["axz_lastcutoffdate"] = r.Cutoff;
             p["axz_lastevmsnapshotid"] = new EntityReference("axz_evmsnapshot", id);
             svc.Update(p);
+            stats.ProjectMs = sw.ElapsedMilliseconds;
             trace.Trace("EVM save: project updated");
             return id;
         }
 
-        static Entity Line(EvmRow x, Guid snapshotId, EntityReference project)
+        class SaveStats
+        {
+            public long HeaderMs, LinesMs, ProjectMs;
+            public int Updated, Created, Deleted;
+            public string Mode = "new";
+        }
+
+        /// <summary>Line key = task + baseline task (either can be empty: tasks without baseline, baseline rows without task, AC without task).</summary>
+        static string LineKey(EntityReference task, EntityReference baselineTask) { return LineKey(task == null ? (Guid?)null : task.Id, baselineTask == null ? (Guid?)null : baselineTask.Id); }
+        static string LineKey(Guid? task, Guid? baselineTask)
+        {
+            return (task.HasValue ? task.Value.ToString("N") : "-") + "|" + (baselineTask.HasValue ? baselineTask.Value.ToString("N") : "-");
+        }
+
+        /// <summary>CreateMultiple / UpdateMultiple on axz_evmsnapshotline in batches of 100.</summary>
+        static void BatchExecute(IOrganizationService svc, List<Entity> items, bool create)
+        {
+            for (int i = 0; i < items.Count; i += 100)
+            {
+                var col = new EntityCollection(items.Skip(i).Take(100).ToList()) { EntityName = "axz_evmsnapshotline" };
+                if (create) svc.Execute(new CreateMultipleRequest { Targets = col });
+                else svc.Execute(new UpdateMultipleRequest { Targets = col });
+            }
+        }
+
+        /// <summary>Appends "timings" as the last property of the ResultJson object (the rest of the JSON is untouched).</summary>
+        static string WithTimings(string json, string timings) { return json.Substring(0, json.Length - 1) + ",\"timings\":" + timings + "}"; }
+
+        /// <param name="forUpdate">Optional lookups that have no value on this row are set explicitly to null, so no old value survives.</param>
+        static Entity Line(EvmRow x, Guid snapshotId, EntityReference project, bool forUpdate)
         {
             var l = new Entity("axz_evmsnapshotline");
             string name = string.IsNullOrEmpty(x.Name) ? "(sin nombre)" : x.Name;
@@ -397,7 +496,9 @@ namespace Axazure.ProjectOps.AvancePM
             l["axz_evmsnapshotid"] = new EntityReference("axz_evmsnapshot", snapshotId);
             l["axz_projectid"] = project;
             if (x.TaskId.HasValue) l["axz_projecttaskid"] = new EntityReference("msdyn_projecttask", x.TaskId.Value);
+            else if (forUpdate) l["axz_projecttaskid"] = null;
             if (x.BaselineTaskId.HasValue) l["axz_projecttaskbaselineid"] = new EntityReference("axz_projecttaskbaseline", x.BaselineTaskId.Value);
+            else if (forUpdate) l["axz_projecttaskbaselineid"] = null;
             l["axz_wbs"] = x.Wbs;
             l["axz_bac"] = M(x.Bac); l["axz_pv"] = M(x.Pv); l["axz_ev"] = M(x.Ev); l["axz_ac"] = M(x.Ac); l["axz_sv"] = M(x.Sv); l["axz_cv"] = M(x.Cv);
             Set(l, "axz_spi", x.Spi); Set(l, "axz_cpi", x.Cpi); Set(l, "axz_percentcomplete", x.Percent);

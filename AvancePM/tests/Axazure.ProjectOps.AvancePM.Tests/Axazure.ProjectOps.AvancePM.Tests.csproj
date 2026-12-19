@@ -7,5 +7,6 @@
     <Compile Include="..\..\src\Axazure.ProjectOps.AvancePM\PmProgressCalculator.cs" />
     <Compile Include="..\..\src\Axazure.ProjectOps.AvancePM\ActualDatesCalculator.cs" />
     <Compile Include="..\..\src\Axazure.ProjectOps.AvancePM\EvmCalculator.cs" />
+    <Compile Include="..\..\src\Axazure.ProjectOps.AvancePM\SnapshotLineReconciler.cs" />
   </ItemGroup>
 </Project>

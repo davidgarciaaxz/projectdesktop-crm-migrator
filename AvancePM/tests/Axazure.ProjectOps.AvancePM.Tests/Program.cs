@@ -89,4 +89,33 @@ Ok(ActualDatesCalculator.TodayIn("Romance Standard Time", U("2026-11-29T23:30:00
     Ok(nb.BaselineTaskId == null && nb.Bac == 0m && nb.Pv == 0m && nb.Ev == 0m && nb.Ac == 10m && nb.Spi == null && nb.Cpi == null && nb.Percent == 40m, "task without baseline");
     Ok(br.Rows.Find(x => x.TaskId == null && x.BaselineTaskId == null).Percent == null, "no task: percent empty");
 }
+// --- SnapshotLineReconciler ---
+{
+    KeyValuePair<Guid, string> OL(Guid id, string k) => new KeyValuePair<Guid, string>(id, k);
+    var i1 = Guid.NewGuid(); var i2 = Guid.NewGuid(); var i3 = Guid.NewGuid();
+    var oldL = new List<KeyValuePair<Guid, string>> { OL(i1, "a"), OL(i2, "b"), OL(i3, "c") };
+    // all match: only updates, in new order
+    var p1 = SnapshotLineReconciler.Plan(oldL, new List<string> { "c", "a", "b" });
+    Ok(p1.Reconcilable && p1.Updates.Count == 3 && p1.CreateIndexes.Count == 0 && p1.DeleteIds.Count == 0, "reconcile all match");
+    Ok(p1.Updates[0].ExistingId == i3 && p1.Updates[0].NewIndex == 0 && p1.Updates[1].ExistingId == i1 && p1.Updates[2].ExistingId == i2, "reconcile ids");
+    // new lines
+    var p2 = SnapshotLineReconciler.Plan(oldL, new List<string> { "a", "b", "c", "d", "e" });
+    Ok(p2.Reconcilable && p2.Updates.Count == 3 && p2.CreateIndexes.Count == 2 && p2.CreateIndexes[0] == 3 && p2.CreateIndexes[1] == 4 && p2.DeleteIds.Count == 0, "reconcile new");
+    // surplus lines
+    var p3 = SnapshotLineReconciler.Plan(oldL, new List<string> { "b" });
+    Ok(p3.Reconcilable && p3.Updates.Count == 1 && p3.Updates[0].ExistingId == i2 && p3.CreateIndexes.Count == 0 && p3.DeleteIds.Count == 2 && p3.DeleteIds.Contains(i1) && p3.DeleteIds.Contains(i3), "reconcile surplus");
+    // mix: a kept, b and c deleted, d new
+    var p4 = SnapshotLineReconciler.Plan(oldL, new List<string> { "d", "a" });
+    Ok(p4.Reconcilable && p4.Updates.Count == 1 && p4.Updates[0].ExistingId == i1 && p4.Updates[0].NewIndex == 1 && p4.CreateIndexes.Count == 1 && p4.CreateIndexes[0] == 0 && p4.DeleteIds.Count == 2, "reconcile mix");
+    // no old lines / no new lines
+    var p5 = SnapshotLineReconciler.Plan(new List<KeyValuePair<Guid, string>>(), new List<string> { "a" });
+    Ok(p5.Reconcilable && p5.Updates.Count == 0 && p5.CreateIndexes.Count == 1, "reconcile empty old");
+    var p6 = SnapshotLineReconciler.Plan(oldL, new List<string>());
+    Ok(p6.Reconcilable && p6.DeleteIds.Count == 3, "reconcile empty new");
+    // duplicate key in new lines / in old lines: not reconcilable
+    var p7 = SnapshotLineReconciler.Plan(oldL, new List<string> { "a", "a" });
+    Ok(!p7.Reconcilable && p7.Updates.Count == 0 && p7.CreateIndexes.Count == 0 && p7.DeleteIds.Count == 0, "reconcile duplicate new");
+    var p8 = SnapshotLineReconciler.Plan(new List<KeyValuePair<Guid, string>> { OL(i1, "a"), OL(i2, "a") }, new List<string> { "a" });
+    Ok(!p8.Reconcilable, "reconcile duplicate old");
+}
 Console.WriteLine("OK");

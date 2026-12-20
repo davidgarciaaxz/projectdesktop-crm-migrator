@@ -67,5 +67,7 @@
   <data name="LegendOnTarget" xml:space="preserve"><value>on target</value></data>
   <data name="LegendWatch" xml:space="preserve"><value>watch</value></data>
   <data name="LegendOut" xml:space="preserve"><value>out of range</value></data>
-  <data name="TotalsNote" xml:space="preserve"><value>Totals: CPI = ΣEV/ΣAC, SPI = ΣEV/ΣPV</value></data>
+  <data name="TotalsNote" xml:space="preserve"><value>Totals: CPI = ΣEV/ΣAC (projects with AC), SPI = ΣEV/ΣPV, VAC = BAC − EAC</value></data>
+  <data name="CoverageCpi" xml:space="preserve"><value>CPI over {0} of {1} projects with actual cost</value></data>
+  <data name="CoverageEac" xml:space="preserve"><value>EAC/VAC over {0} of {1} projects with EAC</value></data>
 </root>

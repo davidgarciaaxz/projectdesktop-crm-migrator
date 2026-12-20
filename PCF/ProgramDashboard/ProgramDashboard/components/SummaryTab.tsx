@@ -71,6 +71,15 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency
         }
     }
 
+    const coverage: string[] = [];
+    if (totals && totals.cpiCount < totals.snapshotCount) {
+        coverage.push(fill(getString("CoverageCpi"), String(totals.cpiCount), String(totals.snapshotCount)));
+    }
+    if (totals && totals.eacCount < totals.snapshotCount) {
+        coverage.push(fill(getString("CoverageEac"), String(totals.eacCount), String(totals.snapshotCount)));
+    }
+    const totalsNote = coverage.length > 0 ? `${getString("TotalsNote")} — ${coverage.join(" · ")}` : getString("TotalsNote");
+
     return (
         <div className={styles.root}>
             <KpiGrid items={items} />
@@ -85,7 +94,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency
             />
             <div className={styles.legend}>
                 {legend}
-                <span>{getString("TotalsNote")}</span>
+                <span>{totalsNote}</span>
             </div>
         </div>
     );

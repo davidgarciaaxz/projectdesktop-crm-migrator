@@ -49,6 +49,10 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, cu
     const money = (value: number | null): string => formatMoney(locale, currency, value, dash, 0);
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
     const signedMoney = (value: number | null): string => money(value);
+    const deviationStyle = (value: number | null): React.CSSProperties | undefined => {
+        if (value === null || value === 0) return undefined;
+        return { color: value < 0 ? palette.bad : palette.good };
+    };
 
     const renderTag = (row: ProjectRow): React.ReactNode => {
         if (row.status === "none") {
@@ -75,7 +79,7 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, cu
             <TableCell className={styles.number}><Pill value={index(row.cpi)} tone={rag(row.cpi, rules.cpi)} /></TableCell>
             <TableCell className={styles.number}><Pill value={index(row.spi)} tone={rag(row.spi, rules.spi)} /></TableCell>
             <TableCell className={styles.number}>{money(row.eac)}</TableCell>
-            <TableCell className={styles.number}>{signedMoney(row.deviation)}</TableCell>
+            <TableCell className={styles.number} style={deviationStyle(row.deviation)}>{signedMoney(row.deviation)}</TableCell>
         </TableRow>
     );
 
@@ -92,7 +96,9 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, cu
                 <Pill value={index(totals?.spi ?? null)} tone={rag(totals?.spi ?? null, rules.spi)} />
             </TableCell>
             <TableCell className={`${styles.number} ${styles.total}`}>{money(totals?.eac ?? null)}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>{signedMoney(totals?.deviation ?? null)}</TableCell>
+            <TableCell className={`${styles.number} ${styles.total}`} style={deviationStyle(totals?.deviation ?? null)}>
+                {signedMoney(totals?.deviation ?? null)}
+            </TableCell>
         </TableRow>
     );
 

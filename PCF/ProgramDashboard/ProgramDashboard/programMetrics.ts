@@ -24,11 +24,20 @@ export interface ProgramTotals {
     pv: number;
     ev: number;
     ac: number;
-    eac: number;
+    /** Σ EAC over projects with EAC; null when none has it. */
+    eac: number | null;
+    /** ΣEV / ΣAC over projects whose snapshot has AC > 0 only; null when none. */
     cpi: number | null;
     spi: number | null;
     percentEv: number | null;
-    deviation: number;
+    /** Σ (BAC − EAC) over the same projects counted in eac; null when none. Negative = overrun. */
+    deviation: number | null;
+    /** Projects with a snapshot (denominator of the coverage note). */
+    snapshotCount: number;
+    /** Projects counted in CPI (snapshot with AC > 0). */
+    cpiCount: number;
+    /** Projects counted in EAC / VAC (snapshot with EAC). */
+    eacCount: number;
 }
 
 export interface ProgramSummary {
@@ -67,8 +76,9 @@ function emptyRow(project: ProgramProject): ProjectRow {
     };
 }
 
-function deviationOf(eac: number | null, bac: number | null): number | null {
-    return eac === null || bac === null ? null : eac - bac;
+/** Deviation at completion (VAC) = BAC − EAC, from the snapshot's BAC and EAC. Negative = overrun. */
+export function deviationOf(bac: number | null, eac: number | null): number | null {
+    return eac === null || bac === null ? null : bac - eac;
 }
 
 export function buildSummary(projects: ProgramProject[], snapshots: SnapshotInput[]): ProgramSummary {
@@ -94,7 +104,7 @@ export function buildSummary(projects: ProgramProject[], snapshots: SnapshotInpu
             cpi: snapshot.cpi,
             spi: snapshot.spi,
             eac: snapshot.eac,
-            deviation: deviationOf(snapshot.eac, snapshot.bac),
+            deviation: deviationOf(snapshot.bac, snapshot.eac),
         };
     });
 
@@ -105,17 +115,26 @@ export function buildSummary(projects: ProgramProject[], snapshots: SnapshotInpu
     const pv = sum((item) => item.pv);
     const ev = sum((item) => item.ev);
     const ac = sum((item) => item.ac);
-    const eac = sum((item) => item.eac);
+    const withAc = used.filter((item) => (item.ac ?? 0) > 0);
+    const withEac = used.filter((item) => item.eac !== null);
+    const cpiEv = withAc.reduce((total, item) => total + (item.ev ?? 0), 0);
+    const cpiAc = withAc.reduce((total, item) => total + (item.ac ?? 0), 0);
+    const eac = withEac.reduce((total, item) => total + (item.eac ?? 0), 0);
+    const vac = withEac.reduce((total, item) => total + (item.bac ?? 0) - (item.eac ?? 0), 0);
     return {
         cutoffMonth,
         cutoffDate: newest?.cutoffDate ?? null,
         rows,
         totals: {
-            bac, pv, ev, ac, eac,
-            cpi: safeRatio(ev, ac),
+            bac, pv, ev, ac,
+            eac: withEac.length === 0 ? null : eac,
+            cpi: withAc.length === 0 ? null : safeRatio(cpiEv, cpiAc),
             spi: safeRatio(ev, pv),
             percentEv: bac === 0 ? null : (ev / bac) * 100,
-            deviation: eac - bac,
+            deviation: withEac.length === 0 ? null : vac,
+            snapshotCount: used.length,
+            cpiCount: withAc.length,
+            eacCount: withEac.length,
         },
     };
 }

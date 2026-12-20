@@ -7,23 +7,67 @@ export interface PrintOptions {
 
 /** Width in px of the report content: fits the 277 mm printable width of an A4 landscape page (about 1047 px at 96 dpi). */
 export const PRINT_WIDTH_PX = 1000;
-const FALLBACK_MS = 800;
+const FALLBACK_MS = 3000;
 
 const PRINT_CSS = `
 @page { size: A4 landscape; margin: 10mm; }
-html, body { margin: 0; padding: 0; background: #fff; overflow-x: hidden; }
-* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body {
+    margin: 0 !important; padding: 0 !important; background: #fff !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    overflow: visible !important; position: static !important; display: block !important;
+}
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 [data-noprint] { display: none !important; }
-#program-report { width: ${PRINT_WIDTH_PX}px; margin: 0 auto; background: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
-#program-report [data-print-section] { break-before: page; page-break-before: always; }
+/* The copied application styles may set height/overflow on wrappers: neutralise them so the page breaks apply. */
+#program-report, #program-report div, #program-report section {
+    height: auto !important; max-height: none !important; overflow: visible !important; position: static !important;
+}
+#program-report {
+    display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
+    background: #fff; font-family: "Segoe UI", system-ui, sans-serif;
+}
+#program-report [data-print-section] { display: block; break-before: page; page-break-before: always; }
 #program-report [data-print-section]:first-child { break-before: auto; page-break-before: auto; }
-#program-report tr, #program-report svg { break-inside: avoid; page-break-inside: avoid; }
+#program-report svg { display: block; width: 100% !important; height: auto !important; max-width: 100%; break-inside: avoid; page-break-inside: avoid; }
+#program-report table {
+    width: 100% !important; max-width: 100% !important; table-layout: fixed !important; border-collapse: collapse;
+    font-size: 9pt; break-inside: avoid; page-break-inside: avoid;
+}
+#program-report tr { break-inside: avoid; page-break-inside: avoid; }
 #program-report thead { display: table-header-group; }
+#program-report th, #program-report td { overflow: hidden; overflow-wrap: anywhere; word-wrap: break-word; min-width: 0; padding-left: 4px; padding-right: 4px; }
+#program-report th:first-child, #program-report td:first-child { width: 24%; }
+#program-report th[data-print-num], #program-report td[data-print-num] { white-space: nowrap; overflow-wrap: normal; word-wrap: normal; }
+#program-report td:first-child a, #program-report td:first-child span[data-print-name] {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden !important;
+}
 .program-report-header { padding: 0 0 8px; margin: 0 0 12px; border-bottom: 2px solid ${palette.teal}; }
 .program-report-header h1 { margin: 2px 0 0; font-size: 22px; font-weight: 700; color: ${palette.navy}; }
 .program-report-header p { margin: 4px 0 0; font-size: 13px; color: ${palette.textMuted}; }
 .program-report-footer { margin: 16px 0 0; padding-top: 6px; border-top: 1px solid ${palette.border}; font-size: 11px; color: ${palette.textMuted}; }
 `;
+
+const MAX_NUMERIC_CHARS = 24;
+
+/** Prepares the cloned report for print: scalable SVGs, full names in tooltips and no-wrap on short (numeric) cells. */
+function prepareClone(clone: HTMLElement): void {
+    clone.querySelectorAll("svg").forEach((svg) => {
+        const width = parseFloat(svg.getAttribute("width") ?? "");
+        const height = parseFloat(svg.getAttribute("height") ?? "");
+        if (!svg.hasAttribute("viewBox") && width > 0 && height > 0) svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        svg.removeAttribute("width");
+        svg.removeAttribute("height");
+    });
+    clone.querySelectorAll("td, th").forEach((cell) => {
+        const text = (cell.textContent ?? "").trim();
+        if (cell.parentElement && cell === cell.parentElement.firstElementChild) {
+            const target = cell.querySelector("a") ?? cell.querySelector("div");
+            if (target && text) target.setAttribute("title", target.textContent?.trim() ?? text);
+        } else if (text.length <= MAX_NUMERIC_CHARS) {
+            cell.setAttribute("data-print-num", "");
+        }
+    });
+}
 
 export function formatGenerated(locale: string, date: Date): string {
     return new Intl.DateTimeFormat(locale, {
@@ -76,14 +120,23 @@ export function openPrintReport(root: HTMLElement, options: PrintOptions): boole
     clone.id = "program-report";
     doc.body.appendChild(clone);
 
+    prepareClone(clone);
+
     let printed = false;
     const run = (): void => {
         if (printed || win.closed) return;
         printed = true;
+        win.addEventListener("afterprint", () => win.close());
         win.focus();
         win.print();
     };
-    win.addEventListener("load", run);
+    // Print only once the content is laid out: fonts loaded and two animation frames rendered.
+    const afterLayout = (): void => {
+        win.requestAnimationFrame(() => win.requestAnimationFrame(run));
+    };
+    const fontsReady: Promise<unknown> | undefined = (doc as { fonts?: { ready?: Promise<unknown> } }).fonts?.ready;
+    if (fontsReady === undefined) afterLayout();
+    else fontsReady.then(afterLayout).catch(afterLayout);
     win.setTimeout(run, FALLBACK_MS);
     return true;
 }

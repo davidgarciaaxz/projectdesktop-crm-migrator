@@ -54,7 +54,10 @@ export interface TeamData {
     people: Person[];
     genericExcluded: number;
     roles: NamedItem[];
+    /** Skills assigned to at least one of the loaded resources. */
     skills: Skill[];
+    /** Every active skill (characteristic) of the organisation, assigned or not. */
+    catalogue: Skill[];
     units: NamedItem[];
     categories: string[];
     resourceTypes: number[];

@@ -172,6 +172,7 @@ export async function loadTeamData(
         genericExcluded,
         roles: byName(Array.from(roles.values()), locale),
         skills: byName(Array.from(usedSkills.values()), locale),
+        catalogue: byName(Array.from(skills.values()), locale),
         units: byName(Array.from(usedUnits.values()), locale),
         categories: Array.from(categories).sort((a, b) => a.localeCompare(b, locale)),
         resourceTypes: Array.from(resourceTypes).sort((a, b) => a - b),

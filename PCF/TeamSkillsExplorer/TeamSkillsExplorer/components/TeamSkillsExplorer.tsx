@@ -8,6 +8,7 @@ import { EMPTY_FILTERS, FilterState, parseFilters, sanitizeFilters } from "../lo
 import { DirectoryTab, DirectoryView } from "./DirectoryTab";
 import { HelpPanel, HelpSection } from "./HelpPanel";
 import { MatrixTab } from "./MatrixTab";
+import { TeamMapTab } from "./TeamMapTab";
 import { palette } from "./palette";
 import { fill, readStored, writeStored } from "./util";
 
@@ -42,7 +43,7 @@ const NARROW_WIDTH = 760;
 // Help content: number of bullets of each section (titles and texts live in the resx files).
 const HELP_GENERAL = { prefix: "HelpGeneral", bullets: [2, 5, 2, 1] };
 const HELP_STRUCTURE: Record<TabKey, { prefix: string; bullets: number[] }> = {
-    teamMap: { prefix: "HelpTeamMap", bullets: [1] },
+    teamMap: { prefix: "HelpTeamMap", bullets: [2, 5, 3, 4, 3] },
     directory: { prefix: "HelpDirectory", bullets: [6, 3, 4] },
     matrix: { prefix: "HelpMatrix", bullets: [2, 3, 2, 2] },
 };
@@ -70,7 +71,6 @@ const styles: Record<string, React.CSSProperties> = {
         borderRadius: "9px", fontSize: "12px", fontWeight: 600, backgroundColor: palette.tealText, color: palette.card,
     },
     panel: { minWidth: 0 },
-    soon: { padding: "24px", color: palette.textMuted },
 };
 
 export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props) => {
@@ -84,7 +84,7 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
     const [reload, setReload] = React.useState(0);
     const [tab, setTab] = React.useState<TabKey>(() => {
         const stored = readStored(TAB_KEY);
-        return isTabKey(stored) ? stored : "directory";
+        return isTabKey(stored) ? stored : "teamMap";
     });
     const [view, setView] = React.useState<DirectoryView>(() => (readStored(VIEW_KEY) === "list" ? "list" : "cards"));
     const [filters, setFilters] = React.useState<FilterState>(() => parseFilters(readStored(FILTERS_KEY)));
@@ -135,7 +135,14 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
         navigationRef.current.openForm({ entityName: "bookableresource", entityId }).catch(() => undefined);
     };
 
-    const buildHelpSections = (): HelpSection[] => {
+    // Used by the clickable parts of the team map: applies the filters and shows the directory.
+    const jumpToDirectory = (next: FilterState): void => {
+        changeFilters(next);
+        setFiltersOpen(false);
+        selectTab("directory");
+    };
+
+    const buildHelpSections =(): HelpSection[] => {
         const sectionsOf = ({ prefix, bullets }: { prefix: string; bullets: number[] }): HelpSection[] => bullets.map((count, sectionIndex) => ({
             title: getString(`${prefix}_S${sectionIndex + 1}_Title`),
             bullets: Array.from({ length: count }, (_, bulletIndex) => getString(`${prefix}_S${sectionIndex + 1}_B${bulletIndex + 1}`)),
@@ -208,7 +215,21 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                     />
                 ) : null}
                 <div style={styles.panel}>
-                    {tab === "directory" && data ? (
+                    {tab === "teamMap" && data ? (
+                        <TeamMapTab
+                            data={data}
+                            filters={effectiveFilters}
+                            search={search}
+                            getString={getString}
+                            locale={locale}
+                            expertLevel={expertLevel}
+                            narrow={narrow}
+                            onFiltersChange={changeFilters}
+                            onJump={jumpToDirectory}
+                            onClearSearch={() => setSearch("")}
+                            onOpen={openResource}
+                        />
+                    ) : tab === "directory" && data ? (
                         <DirectoryTab
                             data={data}
                             filters={effectiveFilters}
@@ -237,9 +258,7 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                             onClearSearch={() => setSearch("")}
                             onOpen={openResource}
                         />
-                    ) : (
-                        <div style={styles.soon}>{getString("ComingSoon")}</div>
-                    )}
+                    ) : null}
                 </div>
             </>
         );

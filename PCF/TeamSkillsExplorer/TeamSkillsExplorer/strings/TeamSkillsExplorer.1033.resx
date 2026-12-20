@@ -35,7 +35,6 @@
   <data name="TabTeamMap" xml:space="preserve"><value>Team map</value></data>
   <data name="TabDirectory" xml:space="preserve"><value>Directory</value></data>
   <data name="TabMatrix" xml:space="preserve"><value>Skills matrix</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Coming soon</value></data>
   <data name="SearchLabel" xml:space="preserve"><value>Search</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Search person, role or skill</value></data>
   <data name="ViewLabel" xml:space="preserve"><value>View</value></data>
@@ -108,7 +107,7 @@
   <data name="HelpGeneral_S3_B1" xml:space="preserve"><value>The category is read from the end of the resource name when it matches one of the configured codes, for example “Anna Smith (IS)”, “Anna Smith - IS”, “Anna Smith_IS” or “Anna Smith IS” (upper or lower case). The code is not shown as part of the name.</value></data>
   <data name="HelpGeneral_S3_B2" xml:space="preserve"><value>The codes are configurable in the control properties (default IS, IJ, OP). Resources whose name does not end with a code are listed under “No category”.</value></data>
   <data name="HelpGeneral_S4_Title" xml:space="preserve"><value>Expert level</value></data>
-  <data name="HelpGeneral_S4_B1" xml:space="preserve"><value>A person counts as an “expert” in a skill when their level (Rating value) is equal to or higher than the expert level. It is set in the control property “Expert level” (default 3). The skills matrix uses it in its “Experts” row, and the team map will use it too.</value></data>
+  <data name="HelpGeneral_S4_B1" xml:space="preserve"><value>A person counts as an “expert” in a skill when their level (Rating value) is equal to or higher than the expert level. It is set in the control property “Expert level” (default 3). The skills matrix uses it in its “Experts” row, and the team map uses it for the skills at risk and the colour of the bubbles.</value></data>
   <data name="HelpDirectory_S1_Title" xml:space="preserve"><value>Filters</value></data>
   <data name="HelpDirectory_S1_B1" xml:space="preserve"><value>Role: tick one or several roles. A person is shown if they have any of them (OR). A person with several roles counts in each one.</value></data>
   <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Skill conditions: the order is skill, then minimum level. Pick the skill in “Add skill…”; the minimum level selector below it is applied to the next skill you add (choose the level first if you need one). Each condition appears as a chip that you can remove with ✕. All conditions must be met (AND).</value></data>
@@ -126,7 +125,51 @@
   <data name="HelpDirectory_S3_B3" xml:space="preserve"><value>Click a card or a row to open the resource record.</value></data>
   <data name="HelpDirectory_S3_B4" xml:space="preserve"><value>“Workload next 4 weeks” is reserved and will show data in a later version.</value></data>
   <data name="HelpTeamMap_S1_Title" xml:space="preserve"><value>Team map</value></data>
-  <data name="HelpTeamMap_S1_B1" xml:space="preserve"><value>Available in a later version.</value></data>
+  <data name="HelpTeamMap_S1_B1" xml:space="preserve"><value>A summary of the people in the current list: indicators, people by role and professional category, the skills of the team and the skills at risk. Everything is calculated from the resources of the view, without generic resources.</value></data>
+  <data name="HelpTeamMap_S1_B2" xml:space="preserve"><value>It uses the same people and the same filters as the directory and the skills matrix (search box and filter panel). Here the panel is folded by default: open it with “Filters”. A filter changed here is also applied in the other tabs.</value></data>
+  <data name="HelpTeamMap_S2_Title" xml:space="preserve"><value>Indicators</value></data>
+  <data name="HelpTeamMap_S2_B1" xml:space="preserve"><value>Resources: number of people in the current list. The card says how many generic resources were left out.</value></data>
+  <data name="HelpTeamMap_S2_B2" xml:space="preserve"><value>Roles: number of roles that have at least one person in the list.</value></data>
+  <data name="HelpTeamMap_S2_B3" xml:space="preserve"><value>Skills: number of skills that at least one person in the list has. The card also shows how many active skills exist in the catalogue.</value></data>
+  <data name="HelpTeamMap_S2_B4" xml:space="preserve"><value>Skills at risk: number of skills of the catalogue with 0 or 1 people whose level is equal to or higher than the expert level (control property “Expert level”, default 3). Skills that nobody in the list has also count. The card is red when there is any.</value></data>
+  <data name="HelpTeamMap_S2_B5" xml:space="preserve"><value>Workload next 4 weeks: reserved. It shows “—” and will show data in a later version.</value></data>
+  <data name="HelpTeamMap_S3_Title" xml:space="preserve"><value>People by role and category</value></data>
+  <data name="HelpTeamMap_S3_B1" xml:space="preserve"><value>People by role: one bar per role with its number of people, the longest first. A person with several roles counts in each of them, so the bars can add up to more than the number of resources. People without a role are grouped in “No role”, always last (it cannot be used as a filter).</value></data>
+  <data name="HelpTeamMap_S3_B2" xml:space="preserve"><value>Professional category: number of people of each category code (read from the end of the resource name) and of “No category”.</value></data>
+  <data name="HelpTeamMap_S3_B3" xml:space="preserve"><value>Click a role bar or a category to add it to the filters and jump to the directory with that filter applied.</value></data>
+  <data name="HelpTeamMap_S4_Title" xml:space="preserve"><value>Skills of the team</value></data>
+  <data name="HelpTeamMap_S4_B1" xml:space="preserve"><value>Each bubble is a skill that someone in the list has. The more people have it, the bigger the bubble (from 48 to 120 px, square-root scale). The text shows the name and “N · avg X.X”: number of people and average level (only assignments with a level are averaged). Hover over a bubble for the full detail.</value></data>
+  <data name="HelpTeamMap_S4_B2" xml:space="preserve"><value>The colour shows the expert coverage, that is, the people with a level equal to or higher than the expert level: 0 or 1 in red, 2 in amber, 3 or more in green. The legend under the bubbles shows the expert level and its name. Bubbles are ordered by number of people and then by name.</value></data>
+  <data name="HelpTeamMap_S4_B3" xml:space="preserve"><value>Certifications carry a ★ badge.</value></data>
+  <data name="HelpTeamMap_S4_B4" xml:space="preserve"><value>Click a bubble to open a side panel with the people who have the skill and their level (highest first). “Show in Directory” adds the skill as a condition (any level) and jumps to the directory; “Show experts” does the same with the expert level as minimum.</value></data>
+  <data name="HelpTeamMap_S5_Title" xml:space="preserve"><value>Skills at risk</value></data>
+  <data name="HelpTeamMap_S5_B1" xml:space="preserve"><value>A skill is at risk when fewer than two people in the list have a level equal to or higher than the expert level. The table shows who the expert is and whether the situation is “No expert” or “Single expert”.</value></data>
+  <data name="HelpTeamMap_S5_B2" xml:space="preserve"><value>Order: first the skills with no expert, then those with a single expert, then by name. It includes the catalogue skills that nobody has.</value></data>
+  <data name="HelpTeamMap_S5_B3" xml:space="preserve"><value>Click a row to open the same side panel as in the bubbles.</value></data>
+  <data name="TeamMapKpiResources" xml:space="preserve"><value>Resources</value></data>
+  <data name="TeamMapKpiRoles" xml:space="preserve"><value>Roles</value></data>
+  <data name="TeamMapKpiSkills" xml:space="preserve"><value>Skills</value></data>
+  <data name="TeamMapKpiCatalogue" xml:space="preserve"><value>{0} in catalogue</value></data>
+  <data name="TeamMapKpiAtRisk" xml:space="preserve"><value>Skills at risk</value></data>
+  <data name="TeamMapKpiAtRiskHint" xml:space="preserve"><value>Fewer than 2 people with level ≥ {0}</value></data>
+  <data name="TeamMapKpiWorkloadSoon" xml:space="preserve"><value>Available in a later version</value></data>
+  <data name="TeamMapPeopleByRole" xml:space="preserve"><value>People by role</value></data>
+  <data name="TeamMapFilterTooltip" xml:space="preserve"><value>{0}: {1} · click to filter in the Directory</value></data>
+  <data name="TeamMapSkillsTitle" xml:space="preserve"><value>Skills of the team</value></data>
+  <data name="TeamMapBubbleText" xml:space="preserve"><value>{0} · avg {1}</value></data>
+  <data name="TeamMapBubbleTooltip" xml:space="preserve"><value>{0} — people: {1} · experts (≥ {3}): {2}</value></data>
+  <data name="TeamMapLegendCert" xml:space="preserve"><value>★ Certification</value></data>
+  <data name="TeamMapAtRiskEmpty" xml:space="preserve"><value>No skills at risk with the current filters.</value></data>
+  <data name="TeamMapColSkill" xml:space="preserve"><value>Skill</value></data>
+  <data name="TeamMapColExperts" xml:space="preserve"><value>Expert(s)</value></data>
+  <data name="TeamMapColSituation" xml:space="preserve"><value>Situation</value></data>
+  <data name="TeamMapNoExpert" xml:space="preserve"><value>No expert</value></data>
+  <data name="TeamMapSingleExpert" xml:space="preserve"><value>Single expert</value></data>
+  <data name="TeamMapPanelSummary" xml:space="preserve"><value>People: {0} · Experts (level ≥ {1}): {2}</value></data>
+  <data name="TeamMapPanelEmpty" xml:space="preserve"><value>Nobody in the current list has this skill.</value></data>
+  <data name="TeamMapPanelNoLevel" xml:space="preserve"><value>No level</value></data>
+  <data name="TeamMapShowDirectory" xml:space="preserve"><value>Show in Directory</value></data>
+  <data name="TeamMapShowExperts" xml:space="preserve"><value>Show experts</value></data>
   <data name="HelpMatrix_S1_Title" xml:space="preserve"><value>Skills matrix</value></data>
   <data name="HelpMatrix_S1_B1" xml:space="preserve"><value>Each row is a person and each column a skill. The cell shows the person’s level in that skill, coloured like the chips of the directory (darker = higher level over the maximum of its own rating model), with the level value inside. Hover over a cell to see “Person · Skill: level name (value/maximum)”. A grey cell with a dash is a skill assigned without level; an empty cell means the person does not have the skill. Certifications carry a ★ in the column header.</value></data>
   <data name="HelpMatrix_S1_B2" xml:space="preserve"><value>It uses the same people and the same filters as the directory (search box and filter panel): changing a filter here changes it there too. The legend under the table lists the real levels and colours.</value></data>

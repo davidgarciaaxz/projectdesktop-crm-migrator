@@ -140,6 +140,7 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
                 text: template(getString("wl_noticeUnbookedText"), fmtHours(notice.hours ?? 0), fmtDay(notice.firstDay), fmtDay(notice.lastDay)) };
             case "nonWorking": return { title: `${getString("wl_noticeNonWorking")}: ${notice.projectName}`,
                 text: template(getString("wl_noticeHoursText"), fmtHours(notice.hours ?? 0), span) };
+            case "calendar": return { title: getString("wl_noticeCalendar"), text: template(getString("wl_noticeCalendarText"), fmt(notice.hours ?? 0)) };
             default: return { title: `${getString("wl_noticeProposed")}: ${notice.projectName}`,
                 text: template(getString("wl_noticeHoursText"), fmtHours(notice.hours ?? 0), span) };
         }
@@ -290,11 +291,11 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
                             if (isOutside(day) || !info) return <td key={day} />;
                             const colors = LEVEL_COLORS[info.level];
                             const tip = `${fmtDay(day)}: ${fmtHours(info.load)} / ${fmtHours(info.capacity)}${info.ratio !== undefined ? ` (${fmtPct(info.ratio)})` : ""}`;
+                            if (info.load <= EPSILON) return <td key={day} className={dayClass(day)} title={info.capacity > 0 ? tip : undefined} />;
                             return <td key={day} className={dayClass(day)}>
-                                {(info.load > EPSILON || info.capacity > 0) && <div className={styles.levelBox} style={{ backgroundColor: colors.background, color: colors.color }}
-                                    title={tip} {...activate(day)}>
+                                <div className={styles.levelBox} style={{ backgroundColor: colors.background, color: colors.color }} title={tip} {...activate(day)}>
                                     <span className={styles.levelLoad}>{fmt(info.load)}</span><span className={styles.levelCap}>/{fmt(info.capacity)}</span>
-                                </div>}
+                                </div>
                             </td>;
                         })}
                         <td className={styles.totalCell}><strong>{fmt(load)}</strong></td>
@@ -305,6 +306,7 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
         </div>;
     };
 
+    const conflictCount = workload.notices.filter((notice) => notice.kind !== "calendar").length;
     const detail = detailDay === undefined ? undefined : totals.find((day) => day.day === detailDay);
     const detailRows = detail ? rows.filter((row) => {
         const cell = row.cells.get(detail.day);
@@ -319,9 +321,9 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
             <span className={mergeClasses(common.value, kpi.alert && styles.alertValue)}>{kpi.value}</span>
         </Card>)}</div>
         <details open>
-            <summary className={styles.summary}>{getString("wl_notices")} ({workload.notices.length})</summary>
+            <summary className={styles.summary}>{getString("wl_notices")} ({conflictCount})</summary>
             <div className={styles.notices}>
-                {workload.notices.length === 0 && <span className={common.muted}>{getString("wl_noConflicts")}</span>}
+                {conflictCount === 0 && <span className={common.muted}>{getString("wl_noConflicts")}</span>}
                 {workload.notices.map((notice, index) => {
                     const view = noticeView(notice);
                     return <button key={index} type="button" className={styles.notice} style={{ borderLeftColor: SEVERITY_COLORS[notice.severity] }}
@@ -333,7 +335,7 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
             </div>
         </details>
         {rows.length === 0 && <MessageBar intent="info"><MessageBarBody>{getString("wl_noData")}</MessageBarBody></MessageBar>}
-        <div className={styles.legend}>
+        {rows.length > 0 && <div className={styles.legend}>
             <span className={styles.legendItem}><span className={styles.sample} style={{ backgroundColor: PROJECT_PALETTE[0], border: `2px solid ${PROJECT_PALETTE[0]}` }} />
                 {getString("wl_legendSolid")}</span>
             <span className={styles.legendItem}><span className={styles.sample} style={{
@@ -341,8 +343,8 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
                 {getString("wl_legendLight")}</span>
             <span className={styles.legendItem}><strong className={styles.alertValue}>!</strong>{getString("wl_legendFlag")}</span>
             <span className={styles.legendItem}><span className={mergeClasses(styles.impossible, styles.impossibleStatic)}>‼</span>{getString("wl_legendImpossible")}</span>
-        </div>
-        {monthStarts.map(renderMonth)}
+        </div>}
+        {rows.length > 0 && monthStarts.map(renderMonth)}
         <Dialog open={detail !== undefined} onOpenChange={(_, change) => { if (!change.open) setDetailDay(undefined); }}>
             <DialogSurface><DialogBody>
                 <DialogTitle>{detail ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(detail.day)) : ""}</DialogTitle>

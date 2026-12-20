@@ -130,6 +130,8 @@
   <data name="wl_noticeUnbooked" xml:space="preserve"><value>Assigned but unbooked</value></data>
   <data name="wl_noticeNonWorking" xml:space="preserve"><value>Work on a non-working day</value></data>
   <data name="wl_noticeProposed" xml:space="preserve"><value>Proposed booking</value></data>
+  <data name="wl_noticeCalendar" xml:space="preserve"><value>Unusual working calendar</value></data>
+  <data name="wl_noticeCalendarText" xml:space="preserve"><value>{0} h per working day on average. Check the resource's work hours template.</value></data>
   <data name="wl_noticePeak" xml:space="preserve"><value>Peak {0} on {1}. Projects: {2}</value></data>
   <data name="wl_noticeUnbookedText" xml:space="preserve"><value>{0} assigned without a booking, from {1} to {2}</value></data>
   <data name="wl_noticeHoursText" xml:space="preserve"><value>{0} {1}</value></data>

@@ -130,6 +130,8 @@
   <data name="wl_noticeUnbooked" xml:space="preserve"><value>Asignado sin reservar</value></data>
   <data name="wl_noticeNonWorking" xml:space="preserve"><value>Trabajo en d&#237;a no laborable</value></data>
   <data name="wl_noticeProposed" xml:space="preserve"><value>Reserva propuesta</value></data>
+  <data name="wl_noticeCalendar" xml:space="preserve"><value>Calendario de trabajo anómalo</value></data>
+  <data name="wl_noticeCalendarText" xml:space="preserve"><value>{0} h de media por día laborable. Revise la plantilla de jornada del recurso.</value></data>
   <data name="wl_noticePeak" xml:space="preserve"><value>M&#225;ximo {0} el {1}. Proyectos: {2}</value></data>
   <data name="wl_noticeUnbookedText" xml:space="preserve"><value>{0} asignadas sin reserva, del {1} al {2}</value></data>
   <data name="wl_noticeHoursText" xml:space="preserve"><value>{0} {1}</value></data>

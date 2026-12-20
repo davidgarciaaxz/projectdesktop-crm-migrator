@@ -6,12 +6,13 @@ export const GREEN_MAX = 1.0;
 export const AMBER_MAX = 1.2;
 export const EPSILON = 0.01;
 export const IMPOSSIBLE_HOURS = 24;
+export const CALENDAR_SUSPECT_HOURS = 12;
 export const NO_PROJECT_ID = "";
 export const PROJECT_PALETTE = ["#0F6CBD", "#107C10", "#C239B3", "#CA5010", "#8764B8", "#038387", "#986F0B", "#C4314B"];
 
 export type Level = "none" | "green" | "amber" | "red";
 export type Severity = "red" | "amber" | "info";
-export type NoticeKind = "impossible" | "over" | "high" | "unbooked" | "nonWorking" | "proposed";
+export type NoticeKind = "impossible" | "over" | "high" | "unbooked" | "nonWorking" | "proposed" | "calendar";
 
 export interface BookingEntry { day: DayKey; projectId: string; hours: number; proposed: boolean }
 export interface AssignmentChunk { projectId: string; startMs: number; endMs: number; hours: number }
@@ -96,7 +97,8 @@ export interface WindowRange { from: DayKey; to: DayKey; fromDate: Date; toDate:
 
 export function computeWindow(fromToday: boolean, months: number, now: Date = new Date()): WindowRange {
     const fromDate = fromToday ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const toDate = new Date(fromDate.getFullYear(), fromDate.getMonth() + months, fromDate.getDate());
+    const toDate = fromToday ? new Date(fromDate.getFullYear(), fromDate.getMonth() + months, 1)
+        : new Date(fromDate.getFullYear(), fromDate.getMonth() + months, fromDate.getDate());
     return { from: localDayKey(+fromDate), to: localDayKey(+toDate), fromDate, toDate };
 }
 
@@ -275,5 +277,11 @@ function buildNotices(rows: ProjectRow[], totals: DayTotals[]): Notice[] {
         }
     }
     const kindRank = (notice: Notice): number => (notice.kind === "impossible" ? 0 : 1);
-    return notices.sort((left, right) => SEVERITY_ORDER[left.severity] - SEVERITY_ORDER[right.severity] || kindRank(left) - kindRank(right) || left.firstDay - right.firstDay);
+    notices.sort((left, right) => SEVERITY_ORDER[left.severity] - SEVERITY_ORDER[right.severity] || kindRank(left) - kindRank(right) || left.firstDay - right.firstDay);
+    const workingDays = totals.filter((day) => day.capacity > 0);
+    const averageCapacity = workingDays.length > 0 ? workingDays.reduce((acc, day) => acc + day.capacity, 0) / workingDays.length : 0;
+    if (averageCapacity > CALENDAR_SUSPECT_HOURS) {
+        notices.push({ kind: "calendar", severity: "info", firstDay: workingDays[0].day, lastDay: workingDays[workingDays.length - 1].day, projects: [], hours: averageCapacity });
+    }
+    return notices;
 }

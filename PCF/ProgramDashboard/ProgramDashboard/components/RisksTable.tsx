@@ -9,6 +9,8 @@ export interface RisksTableProps {
     getString: (key: string) => string;
     /** Print mode: every risk, no show-all button. */
     print?: boolean;
+    /** Portfolio mode: program name by project id; adds the Program column. Undefined in program mode. */
+    programNames?: ReadonlyMap<string, string>;
 }
 
 const TOP_COUNT = 10;
@@ -35,7 +37,7 @@ const useStyles = makeStyles({
     toggle: { marginTop: "6px" },
 });
 
-export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print = false }) => {
+export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print = false, programNames }) => {
     const styles = useStyles();
     const [showAll, setShowAll] = React.useState(false);
     const dash = getString("Dash");
@@ -52,6 +54,7 @@ export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print 
                 <colgroup>
                     <col />
                     <col style={{ width: "28%" }} />
+                    {programNames ? <col style={{ width: "16%" }} /> : null}
                     <col style={{ width: "18%" }} />
                     <col style={{ width: "120px" }} />
                 </colgroup>
@@ -59,6 +62,7 @@ export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print 
                     <tr>
                         <th className={styles.head}>{getString("RiskColRisk")}</th>
                         <th className={styles.head}>{getString("ColProject")}</th>
+                        {programNames ? <th className={styles.head}>{getString("ColProgram")}</th> : null}
                         <th className={styles.head}>{getString("RiskColOwner")}</th>
                         <th className={styles.head}>{getString("RiskColScore")}</th>
                     </tr>
@@ -68,6 +72,11 @@ export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print 
                         <tr key={row.id}>
                             <td className={styles.cell}>{row.subject || dash}</td>
                             <td className={styles.single} title={row.projectName}>{row.projectName || dash}</td>
+                            {programNames ? (
+                                <td className={styles.single} title={programNames.get(row.projectId)}>
+                                    {programNames.get(row.projectId) ?? dash}
+                                </td>
+                            ) : null}
                             <td className={styles.single} title={row.owner}>{row.owner || dash}</td>
                             <td className={styles.cell}>
                                 <span className={styles.pill} style={{ backgroundColor: row.severity ? SEVERITY_COLORS[row.severity] : UNRATED_COLOR }}>

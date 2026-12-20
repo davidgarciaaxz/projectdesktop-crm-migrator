@@ -3,7 +3,7 @@ import {
     Link, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, makeStyles,
 } from "@fluentui/react-components";
 import { MetricKey, Rag, ThresholdRule, fill, rag } from "../metrics";
-import { ProgramSummary, ProgramTotals, ProjectRow } from "../programMetrics";
+import { ProgramGroup, ProgramSummary, ProgramTotals, ProjectRow } from "../programMetrics";
 import { formatMoney, formatMonth, formatNumber } from "./format";
 import { palette, toneBackground, toneColor } from "./palette";
 
@@ -14,9 +14,14 @@ export interface ProjectsTableProps {
     locale: string;
     getString: (key: string) => string;
     onOpenProject: (projectId: string) => void;
+    /** Portfolio mode: projects grouped by program with a subtotal each. Null in program mode (flat table). */
+    groups: ProgramGroup[] | null;
+    onOpenProgram: (programId: string) => void;
 }
 
 const useStyles = makeStyles({
+    groupHeader: { fontWeight: 600, backgroundColor: palette.headerBg },
+    subtotal: { fontWeight: 600, borderTop: `1px solid ${palette.border}` },
     number: { textAlign: "end", whiteSpace: "nowrap", justifyContent: "flex-end" },
     total: { fontWeight: 700, borderTop: `2px solid ${palette.border}` },
     pill: {
@@ -43,7 +48,9 @@ const Pill: React.FC<{ value: string; tone: Rag }> = ({ value, tone }) => {
     return <span className={styles.pill} style={{ color: toneColor(tone), backgroundColor: toneBackground(tone) }}>{value}</span>;
 };
 
-export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, currency, locale, getString, onOpenProject }) => {
+export const ProjectsTable: React.FC<ProjectsTableProps> = ({
+    summary, rules, currency, locale, getString, onOpenProject, groups, onOpenProgram,
+}) => {
     const styles = useStyles();
     const dash = getString("Dash");
     const money = (value: number | null): string => formatMoney(locale, currency, value, dash, 0);
@@ -83,23 +90,37 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, cu
         </TableRow>
     );
 
-    const renderTotal = (totals: ProgramTotals | null): React.ReactNode => (
+    const renderTotal = (totals: ProgramTotals | null, label: string, look: string): React.ReactNode => (
         <TableRow>
-            <TableCell className={styles.total}>{getString("TotalRow")}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>{money(totals?.bac ?? null)}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>{money(totals?.ev ?? null)}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>{money(totals?.ac ?? null)}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>
+            <TableCell className={look}>{label}</TableCell>
+            <TableCell className={`${styles.number} ${look}`}>{money(totals?.bac ?? null)}</TableCell>
+            <TableCell className={`${styles.number} ${look}`}>{money(totals?.ev ?? null)}</TableCell>
+            <TableCell className={`${styles.number} ${look}`}>{money(totals?.ac ?? null)}</TableCell>
+            <TableCell className={`${styles.number} ${look}`}>
                 <Pill value={index(totals?.cpi ?? null)} tone={rag(totals?.cpi ?? null, rules.cpi)} />
             </TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>
+            <TableCell className={`${styles.number} ${look}`}>
                 <Pill value={index(totals?.spi ?? null)} tone={rag(totals?.spi ?? null, rules.spi)} />
             </TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`}>{money(totals?.eac ?? null)}</TableCell>
-            <TableCell className={`${styles.number} ${styles.total}`} style={deviationStyle(totals?.deviation ?? null)}>
+            <TableCell className={`${styles.number} ${look}`}>{money(totals?.eac ?? null)}</TableCell>
+            <TableCell className={`${styles.number} ${look}`} style={deviationStyle(totals?.deviation ?? null)}>
                 {signedMoney(totals?.deviation ?? null)}
             </TableCell>
         </TableRow>
+    );
+
+    const renderGroup = (group: ProgramGroup): React.ReactNode => (
+        <React.Fragment key={group.programId || "no-program"}>
+            <TableRow>
+                <TableCell colSpan={8} className={styles.groupHeader}>
+                    {group.programId === "" ? getString("NoProgram") : (
+                        <Link onClick={() => onOpenProgram(group.programId)}>{group.programName || getString("Unnamed")}</Link>
+                    )}
+                </TableCell>
+            </TableRow>
+            {group.rows.map(renderRow)}
+            {renderTotal(group.totals, getString("SubtotalRow"), styles.subtotal)}
+        </React.Fragment>
     );
 
     const headers = ["ColProject", "ColBac", "ColEv", "ColAc", "ColCpi", "ColSpi", "ColEac", "ColDeviation"];
@@ -113,8 +134,8 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({ summary, rules, cu
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {summary.rows.map(renderRow)}
-                {renderTotal(summary.totals)}
+                {groups ? groups.map(renderGroup) : summary.rows.map(renderRow)}
+                {renderTotal(summary.totals, getString(groups ? "TotalRowPortfolio" : "TotalRow"), styles.total)}
             </TableBody>
         </Table>
     );

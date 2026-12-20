@@ -1,6 +1,6 @@
 import { ThresholdInput, dayKey, num, text } from "./metrics";
 import {
-    DEFAULT_CURRENCY, MilestoneInput, ProgramBundle, ProgramInfo, ProgramProject, RiskInput, ScheduleData, SnapshotInput, TrendData, TrendSnapshotInput,
+    DEFAULT_CURRENCY, DashboardMode, MilestoneInput, ProgramBundle, ProgramInfo, ProgramProject, RiskInput, ScheduleData, SnapshotInput, TrendData, TrendSnapshotInput,
 } from "./models";
 import { windowEnd, windowStart } from "./programTrend";
 
@@ -69,16 +69,31 @@ async function loadProgramInfo(webAPI: ComponentFramework.WebApi, programId: str
     };
 }
 
+async function loadPortfolioInfo(webAPI: ComponentFramework.WebApi, portfolioId: string): Promise<ProgramInfo> {
+    const select = "axz_name,axz_code,_axz_companyid_value,_ownerid_value";
+    const row = record(await webAPI.retrieveRecord("axz_portfolio", portfolioId, `?$select=${select}`));
+    return {
+        name: text(row.axz_name),
+        code: text(row.axz_code),
+        portfolio: "",
+        company: formatted(row, "axz_companyid"),
+        owner: formatted(row, "ownerid"),
+    };
+}
+
 function currencyOf(row: Record<string, unknown>): string {
     const code = text(record(row.transactioncurrencyid).isocurrencycode).toUpperCase();
     return /^[A-Z]{3}$/.test(code) ? code : "";
 }
 
-/** Active projects of the program and the most frequent currency among them. */
+/** Active projects of the program (or of the portfolio, with or without program) and the most frequent currency among them. */
 async function loadProjects(
-    webAPI: ComponentFramework.WebApi, programId: string,
+    webAPI: ComponentFramework.WebApi, mode: DashboardMode, recordId: string,
 ): Promise<{ projects: ProgramProject[]; currency: string }> {
-    const query = `?$select=msdyn_projectid,msdyn_subject,msdyn_scheduledstart,msdyn_finish&$filter=_axz_programid_value eq ${programId} and statecode eq 0`
+    const portfolio = mode === "portfolio";
+    const owner = portfolio ? "_axz_portfolioid_value" : "_axz_programid_value";
+    const columns = `msdyn_projectid,msdyn_subject,msdyn_scheduledstart,msdyn_finish${portfolio ? ",_axz_programid_value" : ""}`;
+    const query = `?$select=${columns}&$filter=${owner} eq ${recordId} and statecode eq 0`
         + "&$expand=transactioncurrencyid($select=isocurrencycode)&$orderby=msdyn_subject asc";
     const rows = await allRecords(webAPI, "msdyn_project", query);
     const counts = new Map<string, number>();
@@ -91,6 +106,8 @@ async function loadProjects(
         .map((row) => ({
             id: guid(row.msdyn_projectid),
             name: text(row.msdyn_subject),
+            programId: portfolio ? guid(row._axz_programid_value) : "",
+            programName: portfolio ? formatted(row, "axz_programid") : "",
             start: dayKey(row.msdyn_scheduledstart),
             finish: dayKey(row.msdyn_finish),
         }))
@@ -273,14 +290,14 @@ export async function loadProgramTrend(webAPI: ComponentFramework.WebApi, projec
     return { snapshots, risks };
 }
 
-export async function loadProgramBundle(webAPI: ComponentFramework.WebApi, programId: string): Promise<ProgramBundle> {
+export async function loadProgramBundle(webAPI: ComponentFramework.WebApi, mode: DashboardMode, recordId: string): Promise<ProgramBundle> {
     const [program, projectData, thresholds] = await Promise.all([
-        loadProgramInfo(webAPI, programId),
-        loadProjects(webAPI, programId),
+        mode === "portfolio" ? loadPortfolioInfo(webAPI, recordId) : loadProgramInfo(webAPI, recordId),
+        loadProjects(webAPI, mode, recordId),
         loadThresholds(webAPI),
     ]);
     const snapshots = projectData.projects.length > 0
         ? await loadSnapshots(webAPI, projectData.projects.map((project) => project.id))
         : [];
-    return { program, projects: projectData.projects, snapshots, currency: projectData.currency, thresholds };
+    return { mode, program, projects: projectData.projects, snapshots, currency: projectData.currency, thresholds };
 }

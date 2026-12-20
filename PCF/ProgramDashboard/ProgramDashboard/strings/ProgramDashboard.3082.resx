@@ -33,9 +33,19 @@
   <data name="Unnamed" xml:space="preserve"><value>(sin nombre)</value></data>
   <data name="Loading" xml:space="preserve"><value>Cargando el programa…</value></data>
   <data name="LoadError" xml:space="preserve"><value>No se pudo cargar el programa: {0}</value></data>
-  <data name="SaveProgram" xml:space="preserve"><value>Guarda el programa para ver el panel</value></data>
+  <data name="SaveRecord" xml:space="preserve"><value>Guarda el registro para ver el panel</value></data>
+  <data name="LoadingPortfolio" xml:space="preserve"><value>Cargando el portafolio…</value></data>
+  <data name="LoadErrorPortfolio" xml:space="preserve"><value>No se pudo cargar el portafolio: {0}</value></data>
+  <data name="NoProjectsPortfolio" xml:space="preserve"><value>Este portafolio no tiene proyectos activos</value></data>
   <data name="NoProjects" xml:space="preserve"><value>Este programa no tiene proyectos activos</value></data>
   <data name="CrumbProgram" xml:space="preserve"><value>Programa</value></data>
+  <data name="CrumbPortfolio" xml:space="preserve"><value>Portafolio</value></data>
+  <data name="ProgramCount" xml:space="preserve"><value>{0} programas</value></data>
+  <data name="NoProgram" xml:space="preserve"><value>Sin programa</value></data>
+  <data name="ColProgram" xml:space="preserve"><value>Programa</value></data>
+  <data name="SubtotalRow" xml:space="preserve"><value>Subtotal</value></data>
+  <data name="TotalRowPortfolio" xml:space="preserve"><value>Total portafolio</value></data>
+  <data name="ProjectsTitlePortfolio" xml:space="preserve"><value>Proyectos del portafolio</value></data>
   <data name="ProjectCount" xml:space="preserve"><value>{0} proyectos</value></data>
   <data name="MetaCode" xml:space="preserve"><value>Código: {0}</value></data>
   <data name="MetaCompany" xml:space="preserve"><value>Sociedad: {0}</value></data>
@@ -149,7 +159,8 @@
   <data name="PrintSource" xml:space="preserve"><value>Fuente: Dynamics 365 Project Operations – snapshots EVM, tareas de proyecto, líneas base y riesgos.</value></data>
   <data name="HelpFooter" xml:space="preserve"><value>Los datos se actualizan al recargar el formulario. Los snapshots EVM los crea el cierre mensual.</value></data>
   <data name="HelpSummary_S1_Title" xml:space="preserve"><value>Qué muestra</value></data>
-  <data name="HelpSummary_S1_B1" xml:space="preserve"><value>Las cifras EVM del programa, sumando el último snapshot EVM activo de cada proyecto asignado al programa.</value></data>
+  <data name="HelpSummary_S1_B1" xml:space="preserve"><value>En un portafolio, el panel suma todos los proyectos del portafolio, agrupados por programa; los proyectos sin programa aparecen en 'Sin programa'.</value></data>
+  <data name="HelpSummary_S1_B2" xml:space="preserve"><value>Las cifras EVM del programa, sumando el último snapshot EVM activo de cada proyecto asignado al programa.</value></data>
   <data name="HelpSummary_S2_Title" xml:space="preserve"><value>Cifras</value></data>
   <data name="HelpSummary_S2_B1" xml:space="preserve"><value>BAC = presupuesto a la finalización; EV = valor ganado (valor del trabajo realizado); AC = coste real; % del BAC = EV / BAC.</value></data>
   <data name="HelpSummary_S2_B2" xml:space="preserve"><value>CPI = EV / AC (eficiencia en coste, por encima de 1 = por debajo del presupuesto). El CPI del programa = ΣEV / ΣAC solo sobre proyectos con coste real, para que los proyectos sin costes no lo inflen.</value></data>

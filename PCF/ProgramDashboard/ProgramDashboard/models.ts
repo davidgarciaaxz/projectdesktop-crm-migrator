@@ -2,6 +2,10 @@ import { ThresholdInput } from "./metrics";
 
 export const DEFAULT_CURRENCY = "EUR";
 
+/** program: form of axz_program (projects of the program). portfolio: form of axz_portfolio (all projects of the portfolio). */
+export type DashboardMode = "program" | "portfolio";
+
+/** Header data of the record the dashboard is on (a program or a portfolio; a portfolio has no parent portfolio). */
 export interface ProgramInfo {
     name: string;
     code: string;
@@ -13,6 +17,9 @@ export interface ProgramInfo {
 export interface ProgramProject {
     id: string;
     name: string;
+    /** Program of the project (portfolio mode only; empty without program). */
+    programId: string;
+    programName: string;
     /** Scheduled start (yyyy-MM-dd); null when the project has no dates. */
     start: string | null;
     /** Scheduled finish (yyyy-MM-dd); null when the project has no dates. */
@@ -86,6 +93,7 @@ export interface TrendData {
 }
 
 export interface ProgramBundle {
+    mode: DashboardMode;
     program: ProgramInfo;
     projects: ProgramProject[];
     snapshots: SnapshotInput[];

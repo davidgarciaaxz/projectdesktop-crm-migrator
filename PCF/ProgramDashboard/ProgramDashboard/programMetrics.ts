@@ -50,6 +50,15 @@ export interface ProgramSummary {
     totals: ProgramTotals | null;
 }
 
+/** Projects of one program inside a portfolio, with their subtotal. programId "" = projects without program. */
+export interface ProgramGroup {
+    programId: string;
+    programName: string;
+    rows: ProjectRow[];
+    /** Same rules as the portfolio total, over the projects of the group only; null when none has a snapshot. */
+    totals: ProgramTotals | null;
+}
+
 /** Division that returns null instead of Infinity/NaN when the denominator is 0. */
 export function safeRatio(numerator: number, denominator: number): number | null {
     return denominator === 0 ? null : numerator / denominator;
@@ -108,6 +117,30 @@ export function buildSummary(projects: ProgramProject[], snapshots: SnapshotInpu
         };
     });
 
+    return withTotals(cutoffMonth, newest, rows, used);
+}
+
+/** Groups the summary rows by program (sorted by name, projects without program last) with the subtotal of each group. */
+export function groupByProgram(projects: ProgramProject[], snapshots: SnapshotInput[], rows: ProjectRow[]): ProgramGroup[] {
+    const groups = new Map<string, { programName: string; projects: ProgramProject[] }>();
+    for (const project of projects) {
+        const group = groups.get(project.programId) ?? { programName: project.programName, projects: [] };
+        group.projects.push(project);
+        groups.set(project.programId, group);
+    }
+    const rowById = new Map(rows.map((row) => [row.projectId, row]));
+    return [...groups.entries()]
+        .sort(([idA, a], [idB, b]) => (idA === "" ? 1 : 0) - (idB === "" ? 1 : 0) || a.programName.localeCompare(b.programName))
+        .map(([programId, group]) => ({
+            programId,
+            programName: group.programName,
+            rows: group.projects.flatMap((project) => rowById.get(project.id) ?? []),
+            // The subtotal reuses the total calculation over the group's projects.
+            totals: buildSummary(group.projects, snapshots).totals,
+        }));
+}
+
+function withTotals(cutoffMonth: string | null, newest: SnapshotInput | undefined, rows: ProjectRow[], used: SnapshotInput[]): ProgramSummary {
     if (used.length === 0) return { cutoffMonth: null, cutoffDate: null, rows, totals: null };
 
     const sum = (pick: (snapshot: SnapshotInput) => number | null): number => used.reduce((total, item) => total + (pick(item) ?? 0), 0);

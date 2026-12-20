@@ -4,9 +4,9 @@ import {
 } from "@fluentui/react-components";
 import { loadProgramBundle, loadProgramSchedule, loadProgramTrend } from "../api";
 import { fill, indexThresholds } from "../metrics";
-import { ProgramBundle, ScheduleData, TrendData } from "../models";
+import { DashboardMode, ProgramBundle, ScheduleData, TrendData } from "../models";
 import { buildBudget } from "../programBudget";
-import { buildSummary } from "../programMetrics";
+import { buildSummary, groupByProgram } from "../programMetrics";
 import { buildRisks } from "../programRisks";
 import { buildTrend } from "../programTrend";
 import { BudgetTab } from "./BudgetTab";
@@ -20,12 +20,16 @@ import { SummaryTab } from "./SummaryTab";
 import { TrendTab } from "./TrendTab";
 
 export interface DashboardProps {
-    programId: string;
+    /** Table of the form: program, portfolio, or null for any other table (the dashboard asks to save the record). */
+    mode: DashboardMode | null;
+    /** Id of the saved program or portfolio; empty for a new unsaved record. */
+    recordId: string;
     webAPI: ComponentFramework.WebApi;
     getString: (key: string) => string;
     locale: string;
     theme: Theme;
     onOpenProject: (projectId: string) => void;
+    onOpenProgram: (programId: string) => void;
 }
 
 type TabKey = "summary" | "schedule" | "budget" | "trend";
@@ -39,7 +43,7 @@ const TABS: { key: TabKey; label: string }[] = [
 
 // Help content per tab: number of bullets of each section (texts live in the resx files).
 const HELP_STRUCTURE: Record<TabKey, { prefix: string; bullets: number[] }> = {
-    summary: { prefix: "HelpSummary", bullets: [1, 4, 4] },
+    summary: { prefix: "HelpSummary", bullets: [2, 4, 4] },
     schedule: { prefix: "HelpSchedule", bullets: [1, 3] },
     budget: { prefix: "HelpBudget", bullets: [2, 1] },
     trend: { prefix: "HelpTrend", bullets: [3, 1] },
@@ -93,7 +97,9 @@ function isTabKey(value: unknown): value is TabKey {
     return TABS.some((tab) => tab.key === value);
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getString, locale, theme, onOpenProject }) => {
+export const Dashboard: React.FC<DashboardProps> = ({
+    mode, recordId, webAPI, getString, locale, theme, onOpenProject, onOpenProgram,
+}) => {
     const styles = useStyles();
     const [state, setState] = React.useState<LoadState>({ status: "loading" });
     const [tab, setTab] = React.useState<TabKey>("summary");
@@ -108,7 +114,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
     const reportRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
-        if (!programId) return undefined;
+        if (!recordId || mode === null) return undefined;
         let cancelled = false;
         setState({ status: "loading" });
         setPrinting(false);
@@ -116,7 +122,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         setSchedule({ status: "idle" });
         trendRun.current += 1;
         setTrend({ status: "idle" });
-        loadProgramBundle(webAPI, programId)
+        loadProgramBundle(webAPI, mode, recordId)
             .then((bundle): LoadState => (cancelled ? { status: "loading" } : { status: "ready", bundle }))
             .then((next) => {
                 if (!cancelled) setState(next);
@@ -128,7 +134,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         return () => {
             cancelled = true;
         };
-    }, [programId, webAPI]);
+    }, [mode, recordId, webAPI]);
 
     // The schedule data is loaded the first time the tab is opened and kept for the session (reset when the program changes).
     React.useEffect(() => {
@@ -155,6 +161,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         [state],
     );
     const budget = React.useMemo(() => (summary ? buildBudget(summary) : null), [summary]);
+    // Portfolio mode only: projects grouped by program with subtotals, and the program name of each project for the Program columns.
+    const groups = React.useMemo(
+        () => (state.status === "ready" && summary && state.bundle.mode === "portfolio"
+            ? groupByProgram(state.bundle.projects, state.bundle.snapshots, summary.rows)
+            : null),
+        [state, summary],
+    );
+    const programNames = React.useMemo(
+        () => {
+            if (!groups || state.status !== "ready") return undefined;
+            const noProgram = getString("NoProgram");
+            return new Map(state.bundle.projects.map((project) => [
+                project.id, project.programId === "" ? noProgram : project.programName,
+            ]));
+        },
+        [groups, state, getString],
+    );
     const cutoffMonth = summary?.cutoffMonth ?? null;
 
     // The trend and risks are loaded the first time the tab is opened and kept for the session (reset when the program changes).
@@ -240,7 +263,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         if (schedule.status !== "ready") {
             return <div className={styles.center}><Spinner label={getString("LoadingSchedule")} /></div>;
         }
-        return <ScheduleTab projects={projects} data={schedule.data} locale={locale} getString={getString} />;
+        return <ScheduleTab projects={projects} data={schedule.data} locale={locale} getString={getString} programNames={programNames} />;
     };
 
     const renderTrendTab = (projectTotal: number): React.ReactNode => {
@@ -256,28 +279,37 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                 projectTotal={projectTotal}
                 locale={locale}
                 getString={getString}
+                programNames={programNames}
             />
         );
     };
 
     const renderBody = (): React.ReactNode => {
-        if (!programId) {
-            return <MessageBar intent="info"><MessageBarBody>{getString("SaveProgram")}</MessageBarBody></MessageBar>;
+        if (!recordId || mode === null) {
+            return <MessageBar intent="info"><MessageBarBody>{getString("SaveRecord")}</MessageBarBody></MessageBar>;
         }
+        const portfolio = mode === "portfolio";
         if (state.status === "loading") {
-            return <div className={styles.center}><Spinner label={getString("Loading")} /></div>;
+            return <div className={styles.center}><Spinner label={getString(portfolio ? "LoadingPortfolio" : "Loading")} /></div>;
         }
         if (state.status === "error") {
-            return <MessageBar intent="error"><MessageBarBody>{fill(getString("LoadError"), state.message)}</MessageBarBody></MessageBar>;
+            const loadError = getString(portfolio ? "LoadErrorPortfolio" : "LoadError");
+            return <MessageBar intent="error"><MessageBarBody>{fill(loadError, state.message)}</MessageBarBody></MessageBar>;
         }
         const { bundle } = state;
         const dash = getString("Dash");
         const meta: string[] = [fill(getString("ProjectCount"), String(bundle.projects.length))];
-        if (bundle.program.code) meta.push(fill(getString("MetaCode"), bundle.program.code));
+        if (portfolio) {
+            const programCount = new Set(bundle.projects.map((project) => project.programId).filter((id) => id !== "")).size;
+            meta.push(fill(getString("ProgramCount"), String(programCount)));
+        } else if (bundle.program.code) {
+            meta.push(fill(getString("MetaCode"), bundle.program.code));
+        }
         if (bundle.program.company) meta.push(fill(getString("MetaCompany"), bundle.program.company));
         if (bundle.program.owner) meta.push(fill(getString("MetaOwner"), bundle.program.owner));
         if (summary?.cutoffDate) meta.push(fill(getString("MetaCutoff"), formatDay(locale, summary.cutoffDate, dash)));
-        const crumb = bundle.program.portfolio ? `${bundle.program.portfolio} › ${getString("CrumbProgram")}` : getString("CrumbProgram");
+        const programCrumb = bundle.program.portfolio ? `${bundle.program.portfolio} › ${getString("CrumbProgram")}` : getString("CrumbProgram");
+        const crumb = portfolio ? getString("CrumbPortfolio") : programCrumb;
         return (
             <>
                 <header>
@@ -286,7 +318,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                     <p className={styles.meta}>{meta.join(" · ")}</p>
                 </header>
                 {bundle.projects.length === 0 || !summary || !budget ? (
-                    <MessageBar intent="info"><MessageBarBody>{getString("NoProjects")}</MessageBarBody></MessageBar>
+                    <MessageBar intent="info"><MessageBarBody>{getString(portfolio ? "NoProjectsPortfolio" : "NoProjects")}</MessageBarBody></MessageBar>
                 ) : (
                     <>
                         <div className={styles.tabBar}>
@@ -331,6 +363,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                                     locale={locale}
                                     getString={getString}
                                     onOpenProject={onOpenProject}
+                                    groups={groups}
+                                    onOpenProgram={onOpenProgram}
                                 />
                             ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : tab === "budget" ? (
                                 <BudgetTab budget={budget} currency={bundle.currency} locale={locale} getString={getString} />
@@ -341,6 +375,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                 {reportReady && schedulePart && trendPart ? (
                     <div className={styles.printHost} aria-hidden="true">
                         <PrintReport
+                            groups={groups}
+                            programNames={programNames}
                             program={bundle.program}
                             projects={bundle.projects}
                             currency={bundle.currency}

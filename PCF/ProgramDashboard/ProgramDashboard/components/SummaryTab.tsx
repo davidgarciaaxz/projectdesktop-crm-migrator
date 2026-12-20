@@ -1,7 +1,7 @@
 import * as React from "react";
 import { makeStyles } from "@fluentui/react-components";
 import { MetricKey, ThresholdRule, fill, rag } from "../metrics";
-import { ProgramSummary } from "../programMetrics";
+import { ProgramGroup, ProgramSummary } from "../programMetrics";
 import { formatMoney, formatNumber, formatPercent } from "./format";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { palette } from "./palette";
@@ -14,6 +14,9 @@ export interface SummaryTabProps {
     locale: string;
     getString: (key: string) => string;
     onOpenProject: (projectId: string) => void;
+    /** Portfolio mode: projects grouped by program. Null in program mode. */
+    groups: ProgramGroup[] | null;
+    onOpenProgram: (programId: string) => void;
 }
 
 const useStyles = makeStyles({
@@ -35,7 +38,9 @@ const useStyles = makeStyles({
     },
 });
 
-export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency, locale, getString, onOpenProject }) => {
+export const SummaryTab: React.FC<SummaryTabProps> = ({
+    summary, rules, currency, locale, getString, onOpenProject, groups, onOpenProgram,
+}) => {
     const styles = useStyles();
     const dash = getString("Dash");
     const totals = summary.totals;
@@ -83,7 +88,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency
     return (
         <div className={styles.root}>
             <KpiGrid items={items} />
-            <h2 className={styles.title}>{getString("ProjectsTitle")}</h2>
+            <h2 className={styles.title}>{getString(groups ? "ProjectsTitlePortfolio" : "ProjectsTitle")}</h2>
             <ProjectsTable
                 summary={summary}
                 rules={rules}
@@ -91,6 +96,8 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency
                 locale={locale}
                 getString={getString}
                 onOpenProject={onOpenProject}
+                groups={groups}
+                onOpenProgram={onOpenProgram}
             />
             <div className={styles.legend}>
                 {legend}

@@ -3,16 +3,28 @@ import * as React from "react";
 import { isGuid } from "./api";
 import { Dashboard } from "./components/Dashboard";
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
+import { DashboardMode } from "./models";
 
 interface ContextInfo {
     entityId?: string;
+    entityTypeName?: string;
 }
 
-function recordId(mode: ComponentFramework.Mode): string {
-    if (!("contextInfo" in mode) || !mode.contextInfo || typeof mode.contextInfo !== "object") return "";
+interface Target {
+    /** null = any table other than axz_program / axz_portfolio. */
+    mode: DashboardMode | null;
+    /** Empty for a new unsaved record. */
+    id: string;
+}
+
+/** Mode from the table of the form (contextInfo.entityTypeName) and the id of the record (contextInfo.entityId). */
+function targetOf(mode: ComponentFramework.Mode): Target {
+    if (!("contextInfo" in mode) || !mode.contextInfo || typeof mode.contextInfo !== "object") return { mode: null, id: "" };
     const info = mode.contextInfo as ContextInfo;
     const id = typeof info.entityId === "string" ? info.entityId.replace(/[{}]/g, "").toLowerCase() : "";
-    return isGuid(id) ? id : "";
+    const entity = typeof info.entityTypeName === "string" ? info.entityTypeName.toLowerCase() : "";
+    const dashboardMode: DashboardMode | null = entity === "axz_program" ? "program" : entity === "axz_portfolio" ? "portfolio" : null;
+    return { mode: dashboardMode, id: isGuid(id) ? id : "" };
 }
 
 function localeOf(languageId: number): string {
@@ -31,6 +43,12 @@ export class ProgramDashboard implements ComponentFramework.ReactControl<IInputs
         });
     };
 
+    private readonly openProgram = (programId: string): void => {
+        this.context.navigation.openForm({ entityName: "axz_program", entityId: programId }).catch((error: unknown) => {
+            console.warn(`ProgramDashboard: could not open the program form: ${error instanceof Error ? error.message : String(error)}`);
+        });
+    };
+
     public init(context: ComponentFramework.Context<IInputs>): void {
         this.context = context;
         context.mode.trackContainerResize(true);
@@ -39,13 +57,16 @@ export class ProgramDashboard implements ComponentFramework.ReactControl<IInputs
     public updateView(context: ComponentFramework.Context<IInputs>): React.ReactElement {
         this.context = context;
         const language = context.userSettings.languageId ?? 1033;
+        const target = targetOf(context.mode);
         return React.createElement(Dashboard, {
-            programId: recordId(context.mode),
+            mode: target.mode,
+            recordId: target.id,
             webAPI: context.webAPI,
             getString: this.getString,
             locale: localeOf(language),
             theme: (context.fluentDesignLanguage?.tokenTheme as Theme | undefined) ?? webLightTheme,
             onOpenProject: this.openProject,
+            onOpenProgram: this.openProgram,
         });
     }
 

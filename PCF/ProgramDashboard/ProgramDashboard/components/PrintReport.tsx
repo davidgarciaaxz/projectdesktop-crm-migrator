@@ -3,7 +3,7 @@ import { FluentProvider, Theme } from "@fluentui/react-components";
 import { MetricKey, ThresholdRule, fill } from "../metrics";
 import { ProgramBundle, ScheduleData } from "../models";
 import { BudgetSummary } from "../programBudget";
-import { ProgramSummary } from "../programMetrics";
+import { ProgramGroup, ProgramSummary } from "../programMetrics";
 import { RiskRow } from "../programRisks";
 import { ProgramTrend } from "../programTrend";
 import { BudgetTab } from "./BudgetTab";
@@ -23,6 +23,9 @@ export interface PrintTrendView {
 }
 
 export interface PrintReportProps {
+    /** Portfolio mode: projects grouped by program and program name by project id. Null / undefined in program mode. */
+    groups: ProgramGroup[] | null;
+    programNames?: ReadonlyMap<string, string>;
     program: ProgramBundle["program"];
     projects: ProgramBundle["projects"];
     currency: string;
@@ -44,10 +47,11 @@ const sectionTitleStyle: React.CSSProperties = { margin: "8px 0 0", fontSize: "1
 
 /** Print-only report: the four tabs one after another, each on its own page with the program header and the source footer. */
 export const PrintReport: React.FC<PrintReportProps> = ({
-    program, projects, currency, summary, budget, rules, schedule, trend, printedOn, theme, locale, getString, rootRef,
+    groups, programNames, program, projects, currency, summary, budget, rules, schedule, trend, printedOn, theme, locale, getString, rootRef,
 }) => {
     const dash = getString("Dash");
-    const crumb = program.portfolio ? `${program.portfolio} › ${getString("CrumbProgram")}` : getString("CrumbProgram");
+    const programCrumb = program.portfolio ? `${program.portfolio} › ${getString("CrumbProgram")}` : getString("CrumbProgram");
+    const crumb = groups ? getString("CrumbPortfolio") : programCrumb;
     const meta: string[] = [];
     if (program.company) meta.push(fill(getString("MetaCompany"), program.company));
     if (program.owner) meta.push(fill(getString("MetaOwner"), program.owner));
@@ -68,7 +72,16 @@ export const PrintReport: React.FC<PrintReportProps> = ({
     );
 
     const scheduleBody = schedule.error === undefined
-        ? <ScheduleTab projects={projects} data={schedule.data} locale={locale} getString={getString} printWidth={PRINT_WIDTH_PX} />
+        ? (
+            <ScheduleTab
+                projects={projects}
+                data={schedule.data}
+                locale={locale}
+                getString={getString}
+                printWidth={PRINT_WIDTH_PX}
+                programNames={programNames}
+            />
+        )
         : <p style={errorStyle}>{fill(getString("ScheduleLoadError"), schedule.error)}</p>;
     const trendBody = trend.error === undefined ? (
         <TrendTab
@@ -79,6 +92,7 @@ export const PrintReport: React.FC<PrintReportProps> = ({
             locale={locale}
             getString={getString}
             printWidth={PRINT_WIDTH_PX}
+            programNames={programNames}
         />
     ) : <p style={errorStyle}>{fill(getString("TrendLoadError"), trend.error)}</p>;
 
@@ -86,7 +100,16 @@ export const PrintReport: React.FC<PrintReportProps> = ({
         <FluentProvider theme={theme} ref={rootRef}>
             {section(
                 "TabSummary",
-                <SummaryTab summary={summary} rules={rules} currency={currency} locale={locale} getString={getString} onOpenProject={noop} />,
+                <SummaryTab
+                    summary={summary}
+                    rules={rules}
+                    currency={currency}
+                    locale={locale}
+                    getString={getString}
+                    onOpenProject={noop}
+                    groups={groups}
+                    onOpenProgram={noop}
+                />,
             )}
             {section("TabSchedule", scheduleBody)}
             {section("TabBudget", <BudgetTab budget={budget} currency={currency} locale={locale} getString={getString} />)}

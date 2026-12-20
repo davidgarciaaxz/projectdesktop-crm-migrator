@@ -16,6 +16,8 @@ export interface TrendTabProps {
     getString: (key: string) => string;
     /** Print mode: fixed chart width in px, every risk, no controls. */
     printWidth?: number;
+    /** Portfolio mode: program name by project id (adds the Program column to the risks). */
+    programNames?: ReadonlyMap<string, string>;
 }
 
 const MIN_MONTHS = 2;
@@ -27,7 +29,7 @@ const useStyles = makeStyles({
     footer: { margin: 0, color: palette.textMuted, fontSize: "12px" },
 });
 
-export const TrendTab: React.FC<TrendTabProps> = ({ trend, risks, rules, projectTotal, locale, getString, printWidth }) => {
+export const TrendTab: React.FC<TrendTabProps> = ({ trend, risks, rules, projectTotal, locale, getString, printWidth, programNames }) => {
     const styles = useStyles();
     return (
         <div className={styles.root}>
@@ -46,7 +48,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ trend, risks, rules, project
             </section>
             <section>
                 <h2 className={styles.title}>{getString("RisksTitle")}</h2>
-                <RisksTable risks={risks} getString={getString} print={printWidth !== undefined} />
+                <RisksTable risks={risks} getString={getString} print={printWidth !== undefined} programNames={programNames} />
             </section>
             <p className={styles.footer}>{getString("TrendFooter")}</p>
         </div>

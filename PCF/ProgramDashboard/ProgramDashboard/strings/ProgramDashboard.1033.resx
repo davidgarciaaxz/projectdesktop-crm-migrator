@@ -33,9 +33,19 @@
   <data name="Unnamed" xml:space="preserve"><value>(no name)</value></data>
   <data name="Loading" xml:space="preserve"><value>Loading the program…</value></data>
   <data name="LoadError" xml:space="preserve"><value>Could not load the program: {0}</value></data>
-  <data name="SaveProgram" xml:space="preserve"><value>Save the program to see the dashboard</value></data>
+  <data name="SaveRecord" xml:space="preserve"><value>Save the record to see the dashboard</value></data>
+  <data name="LoadingPortfolio" xml:space="preserve"><value>Loading the portfolio…</value></data>
+  <data name="LoadErrorPortfolio" xml:space="preserve"><value>Could not load the portfolio: {0}</value></data>
+  <data name="NoProjectsPortfolio" xml:space="preserve"><value>This portfolio has no active projects</value></data>
   <data name="NoProjects" xml:space="preserve"><value>This program has no active projects</value></data>
   <data name="CrumbProgram" xml:space="preserve"><value>Program</value></data>
+  <data name="CrumbPortfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="ProgramCount" xml:space="preserve"><value>{0} programs</value></data>
+  <data name="NoProgram" xml:space="preserve"><value>No program</value></data>
+  <data name="ColProgram" xml:space="preserve"><value>Program</value></data>
+  <data name="SubtotalRow" xml:space="preserve"><value>Subtotal</value></data>
+  <data name="TotalRowPortfolio" xml:space="preserve"><value>Portfolio total</value></data>
+  <data name="ProjectsTitlePortfolio" xml:space="preserve"><value>Portfolio projects</value></data>
   <data name="ProjectCount" xml:space="preserve"><value>{0} projects</value></data>
   <data name="MetaCode" xml:space="preserve"><value>Code: {0}</value></data>
   <data name="MetaCompany" xml:space="preserve"><value>Company: {0}</value></data>
@@ -149,7 +159,8 @@
   <data name="PrintSource" xml:space="preserve"><value>Source: Dynamics 365 Project Operations – EVM snapshots, project tasks, baselines and risks.</value></data>
   <data name="HelpFooter" xml:space="preserve"><value>Data refreshes when the form is reloaded. EVM snapshots are created by the monthly close.</value></data>
   <data name="HelpSummary_S1_Title" xml:space="preserve"><value>What it shows</value></data>
-  <data name="HelpSummary_S1_B1" xml:space="preserve"><value>EVM figures of the program, adding up the latest active EVM snapshot of each project assigned to the program.</value></data>
+  <data name="HelpSummary_S1_B1" xml:space="preserve"><value>On a portfolio, the dashboard adds up all projects of the portfolio, grouped by program; projects without a program appear under 'No program'.</value></data>
+  <data name="HelpSummary_S1_B2" xml:space="preserve"><value>EVM figures of the program, adding up the latest active EVM snapshot of each project assigned to the program.</value></data>
   <data name="HelpSummary_S2_Title" xml:space="preserve"><value>Figures</value></data>
   <data name="HelpSummary_S2_B1" xml:space="preserve"><value>BAC = budget at completion; EV = earned value (value of the work done); AC = actual cost; % of BAC = EV / BAC.</value></data>
   <data name="HelpSummary_S2_B2" xml:space="preserve"><value>CPI = EV / AC (cost efficiency, above 1 = under budget). Program CPI = ΣEV / ΣAC over projects with actual cost only, so projects without costs do not inflate it.</value></data>

@@ -11,9 +11,11 @@ export interface MilestonesTableProps {
     getString: (key: string) => string;
     /** Print mode: every milestone, no toggle and no sorting controls. */
     print?: boolean;
+    /** Portfolio mode: program name by project id; adds the Program column. Undefined in program mode. */
+    programNames?: ReadonlyMap<string, string>;
 }
 
-type SortKey = "project" | "milestone" | "baseline" | "forecast" | "deviation" | "status";
+type SortKey = "project" | "program" | "milestone" | "baseline" | "forecast" | "deviation" | "status";
 type SortDirection = "asc" | "desc";
 
 const STATUS_LABELS: Record<MilestoneStatus, string> = {
@@ -48,9 +50,10 @@ export function deviationText(row: MilestoneRow, getString: (key: string) => str
     return row.deviationDays <= 0 ? getString("DeviationOnTime") : fill(getString("DeviationDays"), String(row.deviationDays));
 }
 
-function compareBy(key: SortKey, a: MilestoneRow, b: MilestoneRow): number {
+function compareBy(key: SortKey, a: MilestoneRow, b: MilestoneRow, programOf: (row: MilestoneRow) => string): number {
     switch (key) {
         case "project": return a.projectIndex - b.projectIndex;
+        case "program": return programOf(a).localeCompare(programOf(b));
         case "milestone": return a.name.localeCompare(b.name);
         case "baseline": return (a.baselineDate ?? "9999").localeCompare(b.baselineDate ?? "9999");
         case "deviation": return (a.deviationDays ?? Number.MAX_SAFE_INTEGER) - (b.deviationDays ?? Number.MAX_SAFE_INTEGER);
@@ -59,18 +62,19 @@ function compareBy(key: SortKey, a: MilestoneRow, b: MilestoneRow): number {
     }
 }
 
-export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, locale, getString, print = false }) => {
+export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, locale, getString, print = false, programNames }) => {
     const styles = useStyles();
     const [onlyDelayed, setOnlyDelayed] = React.useState(false);
     const [sort, setSort] = React.useState<{ key: SortKey; direction: SortDirection }>({ key: "forecast", direction: "asc" });
     const counts = React.useMemo(() => countMilestones(milestones), [milestones]);
+    const programOf = React.useCallback((row: MilestoneRow): string => programNames?.get(row.projectId) ?? "", [programNames]);
     const rows = React.useMemo(() => {
         const factor = sort.direction === "asc" ? 1 : -1;
         const visible = onlyDelayed && !print ? milestones.filter(isDelayed) : milestones;
         return [...visible].sort((a, b) => (
-            factor * compareBy(sort.key, a, b) || a.forecastDate.localeCompare(b.forecastDate) || a.projectIndex - b.projectIndex
+            factor * compareBy(sort.key, a, b, programOf) || a.forecastDate.localeCompare(b.forecastDate) || a.projectIndex - b.projectIndex
         ));
-    }, [milestones, onlyDelayed, print, sort]);
+    }, [milestones, onlyDelayed, print, sort, programOf]);
 
     if (milestones.length === 0) return <p>{getString("NoMilestones")}</p>;
 
@@ -84,6 +88,7 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
     );
     const columns: { key: SortKey; label: string; numeric: boolean }[] = [
         { key: "project", label: "ColProject", numeric: false },
+        ...(programNames ? [{ key: "program" as SortKey, label: "ColProgram", numeric: false }] : []),
         { key: "milestone", label: "ColMilestone", numeric: false },
         { key: "baseline", label: "ColBaseline", numeric: true },
         { key: "forecast", label: "ColForecast", numeric: true },
@@ -107,7 +112,8 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
             <div className={styles.wrap}>
                 <table className={styles.table}>
                     <colgroup>
-                        <col style={{ width: "28%" }} />
+                        <col style={{ width: programNames ? "20%" : "28%" }} />
+                        {programNames ? <col style={{ width: "16%" }} /> : null}
                         <col />
                         <col style={{ width: "110px" }} />
                         <col style={{ width: "110px" }} />
@@ -136,6 +142,9 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
                                     <td className={`${styles.td} ${styles.projectCell}`} title={row.projectName || getString("Unnamed")}>
                                         {row.projectName || getString("Unnamed")}
                                     </td>
+                                    {programNames ? (
+                                        <td className={`${styles.td} ${styles.projectCell}`} title={programOf(row)}>{programOf(row)}</td>
+                                    ) : null}
                                     <td className={styles.td}>{row.name || getString("Unnamed")}</td>
                                     <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.baselineDate, dash)}</td>
                                     <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.forecastDate, dash)}</td>

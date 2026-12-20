@@ -5,6 +5,8 @@ import { IInputs, IOutputs } from "./generated/ManifestTypes";
 import { DEFAULT_FREE_CAPACITY_THRESHOLD } from "./logic/filters";
 import { DEFAULT_EXPERT_LEVEL } from "./logic/matrix";
 
+const DEFAULT_CATEGORY_CODES = "IS,IJ,OP";
+
 const PAGE_SIZE = 5000;
 
 function localeOf(languageId: number): string {
@@ -39,9 +41,9 @@ export class TeamSkillsExplorer implements ComponentFramework.ReactControl<IInpu
                 this.resourceIds = dataset.sortedRecordIds.map((id) => id.replace(/[{}]/g, "").toLowerCase());
             }
         }
-        const expertRaw = context.parameters.expertLevel.raw;
+        const expertRaw = context.parameters.expertLevel?.raw;
         const expertLevel = expertRaw !== null && expertRaw !== undefined && expertRaw >= 1 ? expertRaw : DEFAULT_EXPERT_LEVEL;
-        const thresholdRaw = context.parameters.freeCapacityThreshold.raw;
+        const thresholdRaw = context.parameters.freeCapacityThreshold?.raw;
         const freeCapacityThreshold = thresholdRaw !== null && thresholdRaw !== undefined && thresholdRaw >= 1 && thresholdRaw <= 100
             ? thresholdRaw
             : DEFAULT_FREE_CAPACITY_THRESHOLD;
@@ -49,7 +51,7 @@ export class TeamSkillsExplorer implements ComponentFramework.ReactControl<IInpu
         return React.createElement(TeamSkillsExplorerView, {
             resourceIds: this.resourceIds,
             datasetReady,
-            categoryCodes: context.parameters.categoryCodes.raw ?? "",
+            categoryCodes: context.parameters.categoryCodes?.raw ?? DEFAULT_CATEGORY_CODES,
             expertLevel,
             freeCapacityThreshold,
             webAPI: context.webAPI,

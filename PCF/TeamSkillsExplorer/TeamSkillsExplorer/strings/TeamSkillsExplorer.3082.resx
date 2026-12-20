@@ -1,0 +1,166 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref=" xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Equipo y competencias</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Directorio de personas con sus roles y conocimientos sobre una vista de recursos reservables</value></data>
+  <data name="Resources_Dataset" xml:space="preserve"><value>Recursos</value></data>
+  <data name="CategoryCodes_Display" xml:space="preserve"><value>Códigos de categoría profesional</value></data>
+  <data name="CategoryCodes_Desc" xml:space="preserve"><value>Códigos separados por comas que se leen al final del nombre del recurso (por defecto IS,IJ,OP)</value></data>
+  <data name="ExpertLevel_Display" xml:space="preserve"><value>Nivel de experto</value></data>
+  <data name="ExpertLevel_Desc" xml:space="preserve"><value>Valor de valoración (nivel) mínimo que cuenta a una persona como experta en un conocimiento (por defecto 3)</value></data>
+  <data name="TabTeamMap" xml:space="preserve"><value>Mapa del equipo</value></data>
+  <data name="TabDirectory" xml:space="preserve"><value>Directorio</value></data>
+  <data name="TabMatrix" xml:space="preserve"><value>Matriz de conocimientos</value></data>
+  <data name="ComingSoon" xml:space="preserve"><value>Próximamente</value></data>
+  <data name="SearchLabel" xml:space="preserve"><value>Buscar</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Buscar persona, rol o conocimiento</value></data>
+  <data name="ViewLabel" xml:space="preserve"><value>Vista</value></data>
+  <data name="ViewCards" xml:space="preserve"><value>Tarjetas</value></data>
+  <data name="ViewList" xml:space="preserve"><value>Lista</value></data>
+  <data name="FiltersToggle" xml:space="preserve"><value>Filtros</value></data>
+  <data name="FiltersTitle" xml:space="preserve"><value>Filtros</value></data>
+  <data name="HelpButton" xml:space="preserve"><value>Cómo leer esta pantalla</value></data>
+  <data name="HelpTitle" xml:space="preserve"><value>Cómo leer esta pantalla</value></data>
+  <data name="HelpClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="HelpFooter" xml:space="preserve"><value>Pulsa Esc o haz clic fuera del panel para cerrarlo.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Cargando datos del equipo…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se pudieron cargar los datos del equipo: {0}</value></data>
+  <data name="Retry" xml:space="preserve"><value>Reintentar</value></data>
+  <data name="NoTeamDataWarning" xml:space="preserve"><value>No se han encontrado roles ni conocimientos para estos recursos. Los roles se configuran en Recursos &gt; Roles y los conocimientos en Recursos &gt; Características (formulario del recurso reservable).</value></data>
+  <data name="ResourceCountOne" xml:space="preserve"><value>Mostrando {0} recurso</value></data>
+  <data name="ResourceCountMany" xml:space="preserve"><value>Mostrando {0} recursos</value></data>
+  <data name="GenericExcludedOne" xml:space="preserve"><value>{0} recurso genérico excluido</value></data>
+  <data name="GenericExcludedMany" xml:space="preserve"><value>{0} recursos genéricos excluidos</value></data>
+  <data name="FilterRole" xml:space="preserve"><value>Rol</value></data>
+  <data name="FilterSkills" xml:space="preserve"><value>Condiciones de conocimiento</value></data>
+  <data name="FilterCategory" xml:space="preserve"><value>Categoría profesional</value></data>
+  <data name="FilterUnit" xml:space="preserve"><value>Unidad organizativa</value></data>
+  <data name="FilterType" xml:space="preserve"><value>Tipo de recurso</value></data>
+  <data name="AddSkill" xml:space="preserve"><value>Añadir conocimiento…</value></data>
+  <data name="MinLevel" xml:space="preserve"><value>Nivel mínimo</value></data>
+  <data name="AnyLevel" xml:space="preserve"><value>Cualquier nivel</value></data>
+  <data name="SkillConditionMin" xml:space="preserve"><value>{0} ≥ {1}</value></data>
+  <data name="RemoveCondition" xml:space="preserve"><value>Quitar la condición {0}</value></data>
+  <data name="NoSkillMatch" xml:space="preserve"><value>No se han encontrado conocimientos</value></data>
+  <data name="NoSkillsAvailable" xml:space="preserve"><value>No hay conocimientos asignados a estos recursos</value></data>
+  <data name="NoRolesAvailable" xml:space="preserve"><value>No hay roles asignados a estos recursos</value></data>
+  <data name="NoCategory" xml:space="preserve"><value>Sin categoría</value></data>
+  <data name="AllUnits" xml:space="preserve"><value>Todas</value></data>
+  <data name="NoUnit" xml:space="preserve"><value>(Sin unidad)</value></data>
+  <data name="ClearFilters" xml:space="preserve"><value>Quitar filtros</value></data>
+  <data name="NoMatch" xml:space="preserve"><value>Ningún recurso cumple los filtros</value></data>
+  <data name="ResType_2" xml:space="preserve"><value>Contacto</value></data>
+  <data name="ResType_3" xml:space="preserve"><value>Usuario</value></data>
+  <data name="ResType_4" xml:space="preserve"><value>Equipo</value></data>
+  <data name="ResType_5" xml:space="preserve"><value>Cuenta</value></data>
+  <data name="ResType_6" xml:space="preserve"><value>Cuadrilla</value></data>
+  <data name="ResType_7" xml:space="preserve"><value>Instalación</value></data>
+  <data name="ResType_8" xml:space="preserve"><value>Grupo de recursos</value></data>
+  <data name="ResType_Other" xml:space="preserve"><value>Otro</value></data>
+  <data name="NoRoles" xml:space="preserve"><value>Sin roles</value></data>
+  <data name="MetaSeparator" xml:space="preserve"><value> · </value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="WorkloadLabel" xml:space="preserve"><value>Carga próximas 4 semanas</value></data>
+  <data name="MoreSkills" xml:space="preserve"><value>+{0} más</value></data>
+  <data name="SkillTooltip" xml:space="preserve"><value>{0}: {1} ({2}/{3})</value></data>
+  <data name="SkillTooltipNoLevel" xml:space="preserve"><value>{0}: sin nivel</value></data>
+  <data name="ColName" xml:space="preserve"><value>Nombre</value></data>
+  <data name="ColRoles" xml:space="preserve"><value>Roles</value></data>
+  <data name="ColCategory" xml:space="preserve"><value>Categoría</value></data>
+  <data name="ColUnit" xml:space="preserve"><value>Unidad</value></data>
+  <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="ColSkillCount" xml:space="preserve"><value>Nº conocimientos</value></data>
+  <data name="ColSkills" xml:space="preserve"><value>Resumen de conocimientos</value></data>
+  <data name="HelpGeneral_S1_Title" xml:space="preserve"><value>Qué muestra esta pantalla</value></data>
+  <data name="HelpGeneral_S1_B1" xml:space="preserve"><value>El equipo y los conocimientos de los recursos de la vista actual: quiénes son, qué roles tienen y qué saben hacer.</value></data>
+  <data name="HelpGeneral_S1_B2" xml:space="preserve"><value>Usa las pestañas para cambiar entre el mapa del equipo, el directorio y la matriz de conocimientos. La última pestaña, la vista (tarjetas o lista) y los filtros se recuerdan en este equipo.</value></data>
+  <data name="HelpGeneral_S2_Title" xml:space="preserve"><value>De dónde salen los datos</value></data>
+  <data name="HelpGeneral_S2_B1" xml:space="preserve"><value>Recursos: solo los recursos reservables incluidos en la vista donde está colocado este control. La vista decide quién aparece.</value></data>
+  <data name="HelpGeneral_S2_B2" xml:space="preserve"><value>Roles: los roles de recurso asignados a cada recurso (Recursos &gt; Roles).</value></data>
+  <data name="HelpGeneral_S2_B3" xml:space="preserve"><value>Conocimientos: las características asignadas a cada recurso (Recursos &gt; Características). El nivel sale del valor de valoración de cada asignación, así que los nombres y escalas son los de vuestro modelo de valoración, nunca valores fijos.</value></data>
+  <data name="HelpGeneral_S2_B4" xml:space="preserve"><value>Los recursos genéricos se excluyen porque no representan personas; el contador indica cuántos se han dejado fuera.</value></data>
+  <data name="HelpGeneral_S2_B5" xml:space="preserve"><value>Unidad organizativa: es la que Project Operations asigna por defecto al crear el recurso. Este control solo la muestra.</value></data>
+  <data name="HelpGeneral_S3_Title" xml:space="preserve"><value>Categoría profesional</value></data>
+  <data name="HelpGeneral_S3_B1" xml:space="preserve"><value>La categoría se lee del final del nombre del recurso cuando coincide con uno de los códigos configurados, por ejemplo “Ana Pérez (IS)”, “Ana Pérez - IS”, “Ana Pérez_IS” o “Ana Pérez IS” (mayúsculas o minúsculas). El código no se muestra como parte del nombre.</value></data>
+  <data name="HelpGeneral_S3_B2" xml:space="preserve"><value>Los códigos se configuran en las propiedades del control (por defecto IS, IJ, OP). Los recursos cuyo nombre no termina en un código aparecen como “Sin categoría”.</value></data>
+  <data name="HelpGeneral_S4_Title" xml:space="preserve"><value>Nivel de experto</value></data>
+  <data name="HelpGeneral_S4_B1" xml:space="preserve"><value>Una persona cuenta como “experta” en un conocimiento cuando su nivel (valor de valoración) es igual o superior al nivel de experto. Se define en la propiedad del control “Nivel de experto” (por defecto 3). La matriz de conocimientos lo usa en su fila “Expertos” y el mapa del equipo también lo usará.</value></data>
+  <data name="HelpDirectory_S1_Title" xml:space="preserve"><value>Filtros</value></data>
+  <data name="HelpDirectory_S1_B1" xml:space="preserve"><value>Rol: marca uno o varios roles. Se muestra a la persona si tiene alguno de ellos (O). Una persona con varios roles cuenta en cada uno.</value></data>
+  <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Condiciones de conocimiento: el orden es conocimiento y después nivel mínimo. Elige el conocimiento en “Añadir conocimiento…”; el selector de nivel mínimo situado debajo se aplica al siguiente conocimiento que añadas (elige antes el nivel si lo necesitas). Cada condición aparece como una etiqueta que puedes quitar con ✕. Deben cumplirse todas las condiciones (Y).</value></data>
+  <data name="HelpDirectory_S1_B3" xml:space="preserve"><value>Nivel mínimo: las opciones son los niveles reales de vuestros valores de valoración, por ejemplo “3 · Bueno”. La persona cumple la condición con ese nivel o superior. “Cualquier nivel” solo exige tener el conocimiento.</value></data>
+  <data name="HelpDirectory_S1_B4" xml:space="preserve"><value>Categoría profesional, Unidad organizativa y Tipo de recurso acotan más la lista. Los filtros de grupos distintos se combinan (Y).</value></data>
+  <data name="HelpDirectory_S1_B5" xml:space="preserve"><value>El número junto a cada opción es cuántas personas la cumplen con el resto de filtros aplicados.</value></data>
+  <data name="HelpDirectory_S1_B6" xml:space="preserve"><value>Quitar filtros restablece todos los filtros. El buscador de la barra superior (persona, rol o conocimiento) se combina con los filtros.</value></data>
+  <data name="HelpDirectory_S2_Title" xml:space="preserve"><value>Colores de nivel</value></data>
+  <data name="HelpDirectory_S2_B1" xml:space="preserve"><value>Cada etiqueta de conocimiento se colorea por nivel: cuanto más oscura, mayor es el nivel respecto al valor máximo de su propio modelo de valoración (cinco tonos).</value></data>
+  <data name="HelpDirectory_S2_B2" xml:space="preserve"><value>Pasa el ratón por una etiqueta para ver el nombre del nivel y su valor sobre el máximo, por ejemplo “Bueno (3/5)”. Las etiquetas grises son conocimientos asignados sin nivel.</value></data>
+  <data name="HelpDirectory_S2_B3" xml:space="preserve"><value>Las certificaciones llevan una ★. Los conocimientos usados en tus condiciones se muestran primero y resaltados.</value></data>
+  <data name="HelpDirectory_S3_Title" xml:space="preserve"><value>Orden y apertura</value></data>
+  <data name="HelpDirectory_S3_B1" xml:space="preserve"><value>Sin condiciones de conocimiento las personas se ordenan por nombre.</value></data>
+  <data name="HelpDirectory_S3_B2" xml:space="preserve"><value>Con condiciones de conocimiento se ordenan por la suma de los niveles de esos conocimientos (de mayor a menor) y después por nombre. En la vista de lista puedes pulsar la cabecera de una columna para ordenar por ella.</value></data>
+  <data name="HelpDirectory_S3_B3" xml:space="preserve"><value>Haz clic en una tarjeta o fila para abrir la ficha del recurso.</value></data>
+  <data name="HelpDirectory_S3_B4" xml:space="preserve"><value>“Carga próximas 4 semanas” está reservado y mostrará datos en una versión posterior.</value></data>
+  <data name="HelpTeamMap_S1_Title" xml:space="preserve"><value>Mapa del equipo</value></data>
+  <data name="HelpTeamMap_S1_B1" xml:space="preserve"><value>Disponible en una versión posterior.</value></data>
+  <data name="HelpMatrix_S1_Title" xml:space="preserve"><value>Matriz de conocimientos</value></data>
+  <data name="HelpMatrix_S1_B1" xml:space="preserve"><value>Cada fila es una persona y cada columna un conocimiento. La celda muestra el nivel de la persona en ese conocimiento, coloreado como las etiquetas del directorio (cuanto más oscuro, mayor nivel respecto al máximo de su propio modelo de valoración), con el valor del nivel dentro. Pasa el ratón por una celda para ver “Persona · Conocimiento: nombre del nivel (valor/máximo)”. Una celda gris con un guion es un conocimiento asignado sin nivel; una celda vacía indica que la persona no tiene el conocimiento. Las certificaciones llevan una ★ en la cabecera de la columna.</value></data>
+  <data name="HelpMatrix_S1_B2" xml:space="preserve"><value>Usa las mismas personas y los mismos filtros que el directorio (buscador y panel de filtros): cambiar un filtro aquí lo cambia también allí. La leyenda bajo la tabla muestra los niveles y colores reales.</value></data>
+  <data name="HelpMatrix_S2_Title" xml:space="preserve"><value>Filas y columnas</value></data>
+  <data name="HelpMatrix_S2_B1" xml:space="preserve"><value>“Por persona” lista cada persona una sola vez, ordenada por nombre. “Agrupado por rol” añade una fila de cabecera por rol (“Rol · número de personas”, ordenada por nombre de rol): una persona con varios roles aparece en cada uno de sus grupos y las personas sin rol van a un grupo final “Sin rol”.</value></data>
+  <data name="HelpMatrix_S2_B2" xml:space="preserve"><value>“Conocimientos: N” elige qué conocimientos se muestran como columnas (todos por defecto; usa el buscador, “Seleccionar todo” y “Quitar”). Los conocimientos usados en tus condiciones se muestran siempre y van primero.</value></data>
+  <data name="HelpMatrix_S2_B3" xml:space="preserve"><value>“Resaltar conocimientos con ≤ 1 experto” marca en rojo la cabecera y la columna de los conocimientos que tienen un experto o ninguno, para que los riesgos destaquen.</value></data>
+  <data name="HelpMatrix_S3_Title" xml:space="preserve"><value>Fila de expertos</value></data>
+  <data name="HelpMatrix_S3_B1" xml:space="preserve"><value>La última fila fija “Expertos (≥ nivel)” cuenta, por conocimiento, las personas distintas con un nivel igual o superior al nivel de experto (propiedad del control “Nivel de experto”, por defecto 3) entre las filas mostradas. Una persona que aparece en dos grupos de rol se cuenta una sola vez.</value></data>
+  <data name="HelpMatrix_S3_B2" xml:space="preserve"><value>Colores: 0 o 1 experto en rojo (riesgo), 2 en ámbar, 3 o más en verde.</value></data>
+  <data name="HelpMatrix_S4_Title" xml:space="preserve"><value>Orden y apertura</value></data>
+  <data name="HelpMatrix_S4_B1" xml:space="preserve"><value>Haz clic en la cabecera de un conocimiento para ordenar a las personas por su nivel en él (de mayor a menor; dentro de cada grupo si está agrupado por rol). Un segundo clic quita el orden.</value></data>
+  <data name="HelpMatrix_S4_B2" xml:space="preserve"><value>Haz clic en el nombre de una persona o en cualquier celda de su fila para abrir la ficha del recurso.</value></data>
+  <data name="MatrixModeLabel" xml:space="preserve"><value>Agrupación de filas</value></data>
+  <data name="MatrixModePerson" xml:space="preserve"><value>Por persona</value></data>
+  <data name="MatrixModeRole" xml:space="preserve"><value>Agrupado por rol</value></data>
+  <data name="MatrixSkillsButton" xml:space="preserve"><value>Conocimientos: {0}</value></data>
+  <data name="MatrixSkillsLabel" xml:space="preserve"><value>Conocimientos mostrados como columnas</value></data>
+  <data name="MatrixSkillsSearch" xml:space="preserve"><value>Buscar conocimientos</value></data>
+  <data name="MatrixSelectAll" xml:space="preserve"><value>Seleccionar todo</value></data>
+  <data name="MatrixClear" xml:space="preserve"><value>Quitar</value></data>
+  <data name="MatrixHighlight" xml:space="preserve"><value>Resaltar conocimientos con ≤ 1 experto</value></data>
+  <data name="MatrixNoColumns" xml:space="preserve"><value>No hay conocimientos seleccionados. Usa “Conocimientos” para elegir las columnas.</value></data>
+  <data name="MatrixNoRole" xml:space="preserve"><value>Sin rol</value></data>
+  <data name="MatrixGroupHeader" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="MatrixHeaderTooltip" xml:space="preserve"><value>{0} (clic para ordenar por nivel)</value></data>
+  <data name="MatrixCellTooltip" xml:space="preserve"><value>{0} · {1}: {2} ({3}/{4})</value></data>
+  <data name="MatrixCellTooltipNoLevel" xml:space="preserve"><value>{0} · {1}: sin nivel</value></data>
+  <data name="MatrixExpertsRow" xml:space="preserve"><value>Expertos (≥ {0})</value></data>
+  <data name="MatrixExpertsTooltip" xml:space="preserve"><value>{0}: {1} con nivel ≥ {2}</value></data>
+  <data name="MatrixLegendLevels" xml:space="preserve"><value>Nivel:</value></data>
+  <data name="MatrixLegendNoLevel" xml:space="preserve"><value>Asignado sin nivel (—)</value></data>
+  <data name="MatrixLegendExperts" xml:space="preserve"><value>Expertos (≥ {0}):</value></data>
+  <data name="MatrixLegendRisk" xml:space="preserve"><value>0–1 (riesgo)</value></data>
+  <data name="MatrixLegendWatch" xml:space="preserve"><value>2</value></data>
+  <data name="MatrixLegendOk" xml:space="preserve"><value>3 o más</value></data>
+</root>

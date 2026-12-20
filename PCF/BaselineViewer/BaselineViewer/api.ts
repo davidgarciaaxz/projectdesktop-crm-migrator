@@ -1,4 +1,5 @@
 import { BaselineInfo, BaselineTaskRecord, PlanTask, sortBaselines } from "./baseline";
+import { CpLink, weekdayList } from "./criticalPath";
 import { dayKey, guid, isGuid, num, text } from "./util";
 
 const NEXT_LINK = "@odata.nextLink";
@@ -17,6 +18,11 @@ const PLAN_TASK_SELECT = [
     "msdyn_projecttaskid", "msdyn_subject", "_msdyn_parenttask_value", "msdyn_displaysequence", "msdyn_ismilestone",
     "msdyn_scheduledstart", "msdyn_scheduledend", "msdyn_effort", "msdyn_summary", "msdyn_duration",
 ].join(",");
+
+/** The select of the critical path adds the milestone flag and the percent of the project manager. It is apart so the comparison never depends on them. */
+const CRITICAL_TASK_SELECT = [PLAN_TASK_SELECT, "axz_ismilestone", "axz_pmpercentcomplete"].join(",");
+
+const DEPENDENCY_SELECT = "_msdyn_predecessortask_value,_msdyn_successortask_value,msdyn_projecttaskdependencylinktype";
 
 /** The id goes into an OData filter: only a GUID is accepted. */
 function checkedId(value: string): string {
@@ -94,7 +100,11 @@ export async function loadPlanTasks(webAPI: ComponentFramework.WebApi, projectId
         "msdyn_projecttask",
         `?$select=${PLAN_TASK_SELECT}&$filter=_msdyn_project_value eq ${checkedId(projectId)}&$orderby=msdyn_displaysequence asc`,
     );
-    return rows.map((row) => ({
+    return rows.map(planTaskOf).filter((task) => task.id !== "");
+}
+
+function planTaskOf(row: ComponentFramework.WebApi.Entity): PlanTask {
+    return {
         id: guid(row.msdyn_projecttaskid),
         name: text(row.msdyn_subject),
         parentId: guid(row._msdyn_parenttask_value) || null,
@@ -105,7 +115,39 @@ export async function loadPlanTasks(webAPI: ComponentFramework.WebApi, projectId
         effort: num(row.msdyn_effort),
         duration: num(row.msdyn_duration),
         isSummary: row.msdyn_summary === true,
-    })).filter((task) => task.id !== "");
+    };
+}
+
+/** A task of the current plan with the data of the critical path. */
+export interface CriticalPlanTask extends PlanTask {
+    pmPercent: number | null;
+}
+
+/** Current tasks of the project for the critical path: the ones of the comparison plus the milestone flag of the extension and the percent. */
+export async function loadCriticalTasks(webAPI: ComponentFramework.WebApi, projectId: string): Promise<CriticalPlanTask[]> {
+    const rows = await allRecords(
+        webAPI,
+        "msdyn_projecttask",
+        `?$select=${CRITICAL_TASK_SELECT}&$filter=_msdyn_project_value eq ${checkedId(projectId)}&$orderby=msdyn_displaysequence asc`,
+    );
+    return rows.map((row) => {
+        const task = planTaskOf(row);
+        return { ...task, isMilestone: task.isMilestone || row.axz_ismilestone === true, pmPercent: num(row.axz_pmpercentcomplete) };
+    }).filter((task) => task.id !== "");
+}
+
+/** Active dependencies of the project. A link whose type is missing gets -1 and is ignored by the calculation. */
+export async function loadDependencies(webAPI: ComponentFramework.WebApi, projectId: string): Promise<CpLink[]> {
+    const rows = await allRecords(
+        webAPI,
+        "msdyn_projecttaskdependency",
+        `?$select=${DEPENDENCY_SELECT}&$filter=_msdyn_project_value eq ${checkedId(projectId)} and statecode eq 0`,
+    );
+    return rows.map((row) => ({
+        pred: guid(row._msdyn_predecessortask_value),
+        succ: guid(row._msdyn_successortask_value),
+        type: num(row.msdyn_projecttaskdependencylinktype) ?? -1,
+    }));
 }
 
 /** Name of the project for the Excel file name. An empty text when it cannot be read: the export still works. */
@@ -233,4 +275,31 @@ export function loadWorkingDays(calendarId: string, from: string, to: string): P
     workingDaysCache.set(cacheKey, promise);
     promise.catch(() => workingDaysCache.delete(cacheKey));
     return promise;
+}
+
+/** Everything the critical path needs: tasks, links and the sorted working days (project calendar, or Monday to Friday when it fails). */
+export interface CriticalInput {
+    tasks: CriticalPlanTask[];
+    links: CpLink[];
+    days: string[];
+    calendarFallback: boolean;
+}
+
+const CALENDAR_MARGIN = 1;
+
+export async function loadCriticalInput(webAPI: ComponentFramework.WebApi, projectId: string, calendarId: string): Promise<CriticalInput> {
+    const [tasks, links] = await Promise.all([loadCriticalTasks(webAPI, projectId), loadDependencies(webAPI, projectId)]);
+    const dates = tasks.flatMap((task) => [task.start, task.finish]).filter((date): date is string => date !== null).sort();
+    if (dates.length === 0) return { tasks, links, days: [], calendarFallback: false };
+    const from = addMonths(dates[0], -CALENDAR_MARGIN);
+    const to = addMonths(dates[dates.length - 1], CALENDAR_MARGIN);
+    if (calendarId !== "") {
+        try {
+            const days = Array.from(await loadWorkingDays(calendarId, from, to)).sort();
+            return { tasks, links, days, calendarFallback: false };
+        } catch (reason: unknown) {
+            console.warn(`BaselineViewer: project calendar could not be expanded: ${reason instanceof Error ? reason.message : String(reason)}`);
+        }
+    }
+    return { tasks, links, days: weekdayList(from, to), calendarFallback: true };
 }

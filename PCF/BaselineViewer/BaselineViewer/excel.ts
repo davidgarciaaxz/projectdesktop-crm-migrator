@@ -77,6 +77,12 @@ export function downloadBlob(content: BlobPart, fileName: string, mime: string):
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** "<project> - Critical path.xlsx" (no date: the file is a snapshot of the current plan). */
+export function criticalPathFileName(project: string): string {
+    const name = safeFileName(project);
+    return `${name === "" ? "" : `${name} - `}Critical path.xlsx`;
+}
+
 /** Builds and downloads a one-sheet .xlsx: bold frozen header, real dates (dd/mm/yyyy), real numbers. Rejects when the file cannot be built. */
 export async function buildAndDownload(
     fileName: string, name: string, header: string[], rows: ExcelCell[][], formats: Record<number, string>,

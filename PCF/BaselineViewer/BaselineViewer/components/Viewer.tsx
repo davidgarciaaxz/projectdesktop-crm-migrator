@@ -1,6 +1,9 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles } from "@fluentui/react-components";
-import { addMonths, loadBaselineTasks, loadBaselines, loadPlanTasks, loadProjectCalendarId, loadProjectName, loadWorkingDays } from "../api";
+import {
+    CriticalInput, addMonths, loadBaselineTasks, loadBaselines, loadCriticalInput, loadPlanTasks, loadProjectCalendarId, loadProjectName,
+    loadWorkingDays,
+} from "../api";
 import {
     BaselineInfo,
     BaselineRow,
@@ -23,8 +26,11 @@ import {
     visibleRows,
 } from "../baseline";
 import { exportBaseline, exportComparison } from "../baselineExport";
-import { fill, formatDay, formatNumber } from "../util";
+import { computeCriticalPath } from "../criticalPath";
+import { ExcelCell, buildAndDownload, criticalPathFileName, dayDate, roundedNumber } from "../excel";
+import { dayKey, fill, formatDay, formatNumber } from "../util";
 import { Comparison } from "./Comparison";
+import { CriticalPath, criticalByKey, onlyCriticalRows } from "./CriticalPath";
 import { Gantt } from "./Gantt";
 import { HelpDialog, HelpSection } from "./HelpDialog";
 import { palette } from "./palette";
@@ -39,7 +45,7 @@ export interface ViewerProps {
     theme: Theme;
 }
 
-type TabName = "tasks" | "gantt" | "compare";
+type TabName = "tasks" | "gantt" | "compare" | "critical";
 
 const INDENT_PX = 16;
 const EXPORT_MESSAGE_MS = 6000;
@@ -184,6 +190,10 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     const [exportBusy, setExportBusy] = React.useState(false);
     const [exportMessage, setExportMessage] = React.useState<string | null>(null);
     const exportTimer = React.useRef<number | undefined>(undefined);
+    /** Current plan, links and working days of the critical path: read the first time the tab opens and kept. */
+    const [cpInput, setCpInput] = React.useState<CriticalInput | null>(null);
+    const [cpError, setCpError] = React.useState<string | null>(null);
+    const [cpOnly, setCpOnly] = React.useState(false);
 
     React.useEffect(() => {
         if (!projectId || blocked) { setLoading(false); return undefined; }
@@ -212,6 +222,8 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 setTargetId(PLAN_TARGET);
                 setTargetLoaded(null);
                 setCollapsed(new Set());
+                setCpInput(null);
+                setCpError(null);
                 setLoading(false);
             } catch (reason: unknown) {
                 if (cancel) return;
@@ -256,6 +268,23 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         void load();
         return () => { cancel = true; };
     }, [tab, target]);
+
+    const planReady = !loading && !blocked && !!projectId && !error && calendarId !== null;
+    React.useEffect(() => {
+        if (tab !== "critical" || !planReady || cpInput) return undefined;
+        let cancel = false;
+        setCpError(null);
+        const load = async (): Promise<void> => {
+            try {
+                const input = await loadCriticalInput(webAPI, projectId, calendarId ?? "");
+                if (!cancel) setCpInput(input);
+            } catch (reason: unknown) {
+                if (!cancel) setCpError(errorText(reason, getString("LoadError")));
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [tab, planReady, cpInput === null]);
 
     React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
 
@@ -306,6 +335,42 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         () => (loaded && loaded.id === selectedId ? buildView(loaded.rows, plan, orphanLabel, isWorking) : null),
         [loaded, selectedId, plan, orphanLabel, isWorking],
     );
+    // Critical path of the current plan. The hierarchy and the WBS come from the plan; the summaries are the ones the view synthesizes.
+    const today = React.useMemo(() => dayKey(new Date().toISOString()) ?? "", []);
+    const cpResult = React.useMemo(
+        () => (cpInput ? computeCriticalPath(cpInput.tasks, cpInput.links, cpInput.days, today, cpInput.calendarFallback) : null),
+        [cpInput, today],
+    );
+    const cpView = React.useMemo(() => {
+        if (!cpInput) return null;
+        const records: BaselineTaskRecord[] = cpInput.tasks.filter((task) => !task.isSummary).map((task) => ({
+            id: task.id,
+            taskId: task.id,
+            wbs: "",
+            name: task.name,
+            start: task.start,
+            finish: task.finish,
+            duration: task.duration,
+            effort: task.effort,
+            totalCost: null,
+            laborCost: null,
+            materialCost: null,
+            expenseCost: null,
+            fixedCost: null,
+            isSummary: false,
+            isMilestone: task.isMilestone,
+        }));
+        return buildView(records, cpInput.tasks, orphanLabel);
+    }, [cpInput, orphanLabel]);
+    const cpMap = React.useMemo(() => (cpView && cpResult ? criticalByKey(cpView.rows, cpResult) : null), [cpView, cpResult]);
+    const cpFiltered = React.useMemo(
+        () => (cpView && cpMap ? (cpOnly ? onlyCriticalRows(cpView.rows, cpMap) : cpView.rows) : []),
+        [cpView, cpMap, cpOnly],
+    );
+    const cpShown = React.useMemo(() => visibleRows(cpFiltered, collapsed, query), [cpFiltered, collapsed, query]);
+    const cpExport = React.useMemo(() => visibleRows(cpFiltered, new Set<string>(), query), [cpFiltered, query]);
+    const cpPercent = React.useMemo(() => new Map((cpInput?.tasks ?? []).map((task) => [task.id, task.pmPercent] as const)), [cpInput]);
+    const cpLoading = tab === "critical" && planReady && cpInput === null && cpError === null;
     const targetView = React.useMemo(
         () => (
             target !== PLAN_TARGET && targetLoaded && targetLoaded.id === target
@@ -395,7 +460,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         });
     };
     const collapseAll = (): void => {
-        const rows: { key: string; hasChildren: boolean }[] = (tab === "compare" ? comparison?.rows : view?.rows) ?? [];
+        const rows: { key: string; hasChildren: boolean }[] = (tab === "compare" ? comparison?.rows : tab === "critical" ? cpView?.rows : view?.rows) ?? [];
         setCollapsed(new Set(rows.filter((row) => row.hasChildren).map((row) => row.key)));
     };
     const expandAll = (): void => setCollapsed(new Set());
@@ -444,6 +509,39 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         };
     });
 
+    const failExport = (reason: unknown): void => {
+        console.warn(`BaselineViewer: Excel export failed: ${errorText(reason, "unknown error")}`);
+        window.clearTimeout(exportTimer.current);
+        setExportMessage(getString("ExportError"));
+        exportTimer.current = window.setTimeout(() => setExportMessage(null), EXPORT_MESSAGE_MS);
+    };
+
+    const exportCritical = async (): Promise<void> => {
+        if (!cpResult) return;
+        setExportBusy(true);
+        try {
+            const yes = getString("CpYes");
+            const no = getString("CpNo");
+            const rows: ExcelCell[][] = cpExport.map((row) => {
+                const id = row.key.slice(2);
+                const entry = cpResult.tasks.get(id);
+                return [
+                    row.wbs, row.name, dayDate(row.start), dayDate(row.finish), dayDate(entry?.lateFinish ?? null),
+                    entry?.slackDays ?? null, entry?.critical ? yes : no, roundedNumber(cpPercent.get(id) ?? null),
+                ];
+            });
+            const header = [
+                getString("ColWbs"), getString("ColTask"), getString("ColStart"), getString("ColFinish"), getString("CpLateFinish"),
+                getString("CpSlackDays"), getString("CpColCritical"), getString("CpPercent"),
+            ];
+            await buildAndDownload(criticalPathFileName(projectName), getString("TabCritical"), header, rows, { 5: "0" });
+        } catch (reason: unknown) {
+            failExport(reason);
+        } finally {
+            setExportBusy(false);
+        }
+    };
+
     const exportExcel = async (): Promise<void> => {
         if (!selected || !view) return;
         setExportBusy(true);
@@ -476,10 +574,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 typeLabel: kindLabel,
             });
         } catch (reason: unknown) {
-            console.warn(`BaselineViewer: Excel export failed: ${errorText(reason, "unknown error")}`);
-            window.clearTimeout(exportTimer.current);
-            setExportMessage(getString("ExportError"));
-            exportTimer.current = window.setTimeout(() => setExportMessage(null), EXPORT_MESSAGE_MS);
+            failExport(reason);
         } finally {
             setExportBusy(false);
         }
@@ -500,13 +595,16 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     <div className={styles.left}>
                         <TabList
                             selectedValue={tab}
-                            onTabSelect={(_, data) => setTab(data.value === "gantt" ? "gantt" : data.value === "compare" ? "compare" : "tasks")}
+                            onTabSelect={(_, data) => setTab(
+                                data.value === "gantt" ? "gantt" : data.value === "compare" ? "compare" : data.value === "critical" ? "critical" : "tasks",
+                            )}
                         >
                             <Tab value="tasks">{getString("TabTasks")}</Tab>
                             <Tab value="gantt">{getString("TabGantt")}</Tab>
                             <Tab value="compare">{getString("TabCompare")}</Tab>
+                            <Tab value="critical">{getString("TabCritical")}</Tab>
                         </TabList>
-                        <label className={styles.pick}>
+                        <label className={styles.pick} style={tab === "critical" ? { display: "none" } : undefined}>
                             {getString("Baseline")}
                             <select
                                 className={styles.select}
@@ -537,8 +635,8 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     <div className={styles.actions}>
                         <Button
                             appearance="secondary"
-                            disabled={!view || (tab === "compare" ? !comparison || cmpExport.length === 0 : shown.length === 0) || exportBusy} 
-                            onClick={() => { void exportExcel(); }}
+                            disabled={(tab === "critical" ? cpExport.length === 0 : !view || (tab === "compare" ? !comparison || cmpExport.length === 0 : shown.length === 0)) || exportBusy} 
+                            onClick={() => { void (tab === "critical" ? exportCritical() : exportExcel()); }}
                         >
                             {exportBusy ? getString("Exporting") : getString("Excel")}
                         </Button>
@@ -551,7 +649,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 {!loading && !blocked && statusMessage ? <MessageBar intent="info"><MessageBarBody>{getString(statusMessage)}</MessageBarBody></MessageBar> : null}
                 {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
                 {exportMessage ? <MessageBar intent="error"><MessageBarBody>{exportMessage}</MessageBarBody></MessageBar> : null}
-                {!loading && !blocked && projectId && !error && baselines.length === 0 ? (
+                {!loading && !blocked && projectId && !error && tab !== "critical" && baselines.length === 0 ? (
                     <MessageBar intent="info"><MessageBarBody>{getString("NoBaselines")}</MessageBarBody></MessageBar>
                 ) : null}
 
@@ -629,6 +727,31 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                                     locale={locale}
                                 />
                             </div>
+                        ) : null}
+                    </>
+                ) : null}
+                {planReady && tab === "critical" ? (
+                    <>
+                        {cpLoading ? <Spinner label={getString("Loading")} /> : null}
+                        {cpError ? <MessageBar intent="error"><MessageBarBody>{cpError}</MessageBarBody></MessageBar> : null}
+                        {cpResult && cpView && cpMap ? (
+                            <CriticalPath
+                                result={cpResult}
+                                rows={cpView.rows}
+                                shown={cpShown}
+                                critical={cpMap}
+                                onlyCritical={cpOnly}
+                                onOnlyCritical={setCpOnly}
+                                collapsed={collapsed}
+                                searching={searching}
+                                query={query}
+                                onQuery={setQuery}
+                                onToggle={toggleRow}
+                                onExpandAll={expandAll}
+                                onCollapseAll={collapseAll}
+                                getString={getString}
+                                locale={locale}
+                            />
                         ) : null}
                     </>
                 ) : null}

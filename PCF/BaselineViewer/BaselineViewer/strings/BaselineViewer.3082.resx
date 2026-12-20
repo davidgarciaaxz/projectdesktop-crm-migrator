@@ -128,4 +128,20 @@
   <data name="CmpCalendarFallback" xml:space="preserve"><value>Días laborables de lunes a viernes (no se pudo leer el calendario del proyecto)</value></data>
   <data name="HelpCompareTitle" xml:space="preserve"><value>Comparación</value></data>
   <data name="HelpCompare" xml:space="preserve"><value>La pestaña Comparación enfrenta, tarea a tarea, la línea base elegida con el plan actual o, si lo eliges en la lista «frente a», con otra línea base del proyecto. Cada tarea se empareja con su equivalente y la diferencia de inicio y de fin se cuenta en días laborables del calendario del proyecto (festivos incluidos; de lunes a viernes si no se puede leer el calendario), positiva cuando el destino es posterior. El Gantt dibuja la línea base como una barra fina gris y, encima, el destino coloreado según su estado: verde si termina antes (adelantada), gris si no ha cambiado, ámbar si termina entre 1 y 10 días laborables después (retraso leve) y rojo si termina más de 10 días después (retraso). Una tarea que solo está en el destino es Nueva (azul) y una que solo está en la línea base es Eliminada (texto azul y barra gris discontinua). Las tarjetas de arriba cuentan solo tareas e hitos, nunca resúmenes, aunque los resúmenes sí muestran su propia desviación en la tabla. La tarjeta de fin del proyecto compara el fin más tardío de cada lado. Los botones filtran las filas, y el plegado y el buscador se comparten con las otras pestañas. El archivo de Excel contiene las filas que pasan el filtro y el buscador, con la diferencia de esfuerzo en horas.</value></data>
+  <data name="TabCritical" xml:space="preserve"><value>Camino crítico</value></data>
+  <data name="CpCritical" xml:space="preserve"><value>Tareas críticas</value></data>
+  <data name="CpDelayed" xml:space="preserve"><value>Críticas retrasadas</value></data>
+  <data name="CpFinish" xml:space="preserve"><value>Fin del proyecto</value></data>
+  <data name="CpLinks" xml:space="preserve"><value>Vínculos (usados / ignorados)</value></data>
+  <data name="CpOnlyCritical" xml:space="preserve"><value>Solo críticas</value></data>
+  <data name="CpSlack" xml:space="preserve"><value>Holgura (d)</value></data>
+  <data name="CpLateFinish" xml:space="preserve"><value>Fin tardío</value></data>
+  <data name="CpCycles" xml:space="preserve"><value>Se han encontrado ciclos de dependencias. Estas tareas quedan fuera del cálculo: {0}</value></data>
+  <data name="CpCalendarFallback" xml:space="preserve"><value>Días laborables de lunes a viernes (no se pudo leer el calendario del proyecto)</value></data>
+  <data name="CpNoTasks" xml:space="preserve"><value>El proyecto no tiene tareas con fechas para calcular el camino crítico</value></data>
+  <data name="CpSlackDays" xml:space="preserve"><value>Holgura (días)</value></data>
+  <data name="CpColCritical" xml:space="preserve"><value>Crítica</value></data>
+  <data name="CpYes" xml:space="preserve"><value>Sí</value></data>
+  <data name="CpNo" xml:space="preserve"><value>No</value></data>
+  <data name="CpPercent" xml:space="preserve"><value>% PM</value></data>
 </root>

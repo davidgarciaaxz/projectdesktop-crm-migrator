@@ -15,6 +15,12 @@ export interface GanttCompare {
     targetHeader: string;
 }
 
+/** Optional data that paints the critical tasks and adds the slack column. Ignored when the chart is a comparison. */
+export interface GanttCritical {
+    critical: boolean;
+    slackDays: number | null;
+}
+
 interface GanttProps {
     /** Rows to draw, already folded and filtered like the Tasks tab. */
     rows: BaselineRow[];
@@ -31,6 +37,8 @@ interface GanttProps {
     locale: string;
     /** Comparison mode. Without it the chart is the plain baseline Gantt. */
     compare?: GanttCompare;
+    /** Critical path mode, by row key. Without it the chart is the plain baseline Gantt. */
+    critical?: Map<string, GanttCritical>;
 }
 
 interface Tip {
@@ -259,9 +267,10 @@ function compareShapes(row: ComparisonRow, scale: TimeScale, centre: number, han
 }
 
 export const Gantt: React.FC<GanttProps> = ({
-    rows, allRows, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll, getString, locale, compare,
+    rows, allRows, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll, getString, locale, compare, critical,
 }) => {
     const styles = useStyles();
+    const cp = compare ? undefined : critical;
     const dash = getString("Dash");
     const quarterPrefix = getString("QuarterPrefix");
     const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -342,6 +351,7 @@ export const Gantt: React.FC<GanttProps> = ({
         const open = searching || !collapsed.has(row.key);
         const foldable = row.hasChildren && !searching;
         const label = `${row.kind === "milestone" ? "◆ " : ""}${row.name}`;
+        const cpInfo = cp?.get(row.key);
         const info = compare?.byKey.get(row.key);
         const isNewOrRemoved = info?.status === "new" || info?.status === "removed";
         const deltaColor = info ? (info.status === "same" ? palette.textMuted : statusColors[info.status]) : palette.textMuted;
@@ -380,11 +390,19 @@ export const Gantt: React.FC<GanttProps> = ({
                     <>
                         <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.start, dash)}</span>
                         <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(row.finish, dash)}</span>
+                        {cp ? (
+                            <span
+                                className={styles.cell}
+                                style={{ width: DELTA_W, color: cpInfo?.critical ? palette.critical : palette.textMuted, fontWeight: cpInfo?.critical ? 700 : 400, textAlign: "right" }}
+                            >
+                                {formatNumber(locale, cpInfo?.slackDays ?? null, 0, dash)}
+                            </span>
+                        ) : null}
                     </>
                 )}
             </div>
         );
-    }), [slice, collapsed, searching, dash, styles, getString, onToggle, compare, locale]);
+    }), [slice, collapsed, searching, dash, styles, getString, onToggle, compare, cp, locale]);
 
     const bars = React.useMemo(() => {
         if (!scale) return null;
@@ -401,7 +419,7 @@ export const Gantt: React.FC<GanttProps> = ({
             const x2 = scale.x(span.finish);
             if (row.kind === "milestone") {
                 const points = `${x1},${centre - HALF_DIAMOND} ${x1 + HALF_DIAMOND},${centre} ${x1},${centre + HALF_DIAMOND} ${x1 - HALF_DIAMOND},${centre}`;
-                return <polygon key={row.key} points={points} fill={palette.purple} {...handlers} />;
+                return <polygon key={row.key} points={points} fill={cp?.get(row.key)?.critical ? palette.critical : palette.purple} {...handlers} />;
             }
             const width = Math.max(MIN_BAR_W, x2 - x1);
             if (row.kind === "summary") {
@@ -416,11 +434,14 @@ export const Gantt: React.FC<GanttProps> = ({
                     </g>
                 );
             }
-            return <rect key={row.key} x={x1} y={centre - TASK_H / 2} width={width} height={TASK_H} rx={3} fill={palette.teal} {...handlers} />;
+            return <rect key={row.key} x={x1} y={centre - TASK_H / 2} width={width} height={TASK_H} rx={3} fill={cp?.get(row.key)?.critical ? palette.critical : palette.teal} {...handlers} />;
         });
-    }, [slice, first, scale, compare]);
+    }, [slice, first, scale, compare, cp]);
 
     const tipInfo = tip && compare ? compare.byKey.get(tip.row.key) : undefined;
+    const slackLine: [string, string][] = tip && cp
+        ? [[getString("CpSlack"), formatNumber(locale, cp.get(tip.row.key)?.slackDays ?? null, 0, dash)]]
+        : [];
     const tipLines: [string, string][] = tip && compare ? (tipInfo ? [
         [getString("CmpColStatus"), compare.statusLabel(tipInfo.status)],
         [getString("ColWbs"), tip.row.wbs || dash],
@@ -440,6 +461,7 @@ export const Gantt: React.FC<GanttProps> = ({
         [getString("ColDuration"), formatNumber(locale, tip.row.durationDays, 2, dash)],
         [getString("ColEffort"), formatNumber(locale, tip.row.effort, 2, dash)],
         [getString("ColCost"), formatNumber(locale, tip.row.cost, 2, dash, true)],
+        ...slackLine,
     ] : [];
 
     return (
@@ -488,6 +510,7 @@ export const Gantt: React.FC<GanttProps> = ({
                                         <>
                                             <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColStart")}</span>
                                             <span className={styles.cell} style={{ width: DATE_W }}>{getString("ColFinish")}</span>
+                                            {cp ? <span className={styles.cell} style={{ width: DELTA_W, textAlign: "right" }}>{getString("CpSlack")}</span> : null}
                                         </>
                                     )}
                                 </div>

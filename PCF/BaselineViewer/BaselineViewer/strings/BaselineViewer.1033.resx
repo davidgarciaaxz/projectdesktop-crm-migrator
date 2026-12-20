@@ -128,4 +128,20 @@
   <data name="CmpCalendarFallback" xml:space="preserve"><value>Working days from Monday to Friday (the project calendar could not be read)</value></data>
   <data name="HelpCompareTitle" xml:space="preserve"><value>Comparison</value></data>
   <data name="HelpCompare" xml:space="preserve"><value>The Comparison tab sets the baseline you picked against the current plan, or against another baseline of the project if you choose it in the "against" list, task by task. Each task is matched with its counterpart, and the difference in start and finish is counted in working days of the project calendar (holidays included; Monday to Friday if the calendar cannot be read), positive when the target is later. The Gantt draws the baseline as a thin grey bar and, above it, the target coloured by status: green if the finish is earlier (ahead), grey if it has not changed, amber if it is 1 to 10 working days later (slightly late), red if it is more than 10 days later (late). A task that is only in the target is New (blue), and one that is only in the baseline is Removed (blue text, dashed grey bar). The cards at the top count tasks and milestones only, never summaries, although summaries do show their own deviation in the table. The project finish card compares the latest finish of each side. The buttons filter the rows, and folding and search are shared with the other tabs. The Excel file has the rows that pass the filter and the search, with the effort difference in hours.</value></data>
+  <data name="TabCritical" xml:space="preserve"><value>Critical path</value></data>
+  <data name="CpCritical" xml:space="preserve"><value>Critical tasks</value></data>
+  <data name="CpDelayed" xml:space="preserve"><value>Delayed critical</value></data>
+  <data name="CpFinish" xml:space="preserve"><value>Project finish</value></data>
+  <data name="CpLinks" xml:space="preserve"><value>Links (used / ignored)</value></data>
+  <data name="CpOnlyCritical" xml:space="preserve"><value>Only critical</value></data>
+  <data name="CpSlack" xml:space="preserve"><value>Slack (d)</value></data>
+  <data name="CpLateFinish" xml:space="preserve"><value>Late finish</value></data>
+  <data name="CpCycles" xml:space="preserve"><value>Dependency cycles were found. These tasks are left out of the calculation: {0}</value></data>
+  <data name="CpCalendarFallback" xml:space="preserve"><value>Working days from Monday to Friday (the project calendar could not be read)</value></data>
+  <data name="CpNoTasks" xml:space="preserve"><value>The project has no tasks with dates to calculate the critical path</value></data>
+  <data name="CpSlackDays" xml:space="preserve"><value>Slack (days)</value></data>
+  <data name="CpColCritical" xml:space="preserve"><value>Critical</value></data>
+  <data name="CpYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="CpNo" xml:space="preserve"><value>No</value></data>
+  <data name="CpPercent" xml:space="preserve"><value>PM %</value></data>
 </root>

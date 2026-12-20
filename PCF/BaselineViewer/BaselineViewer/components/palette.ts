@@ -29,6 +29,8 @@ export const palette = {
     danger: bad,
     brand: "#0F6CBD",
     baselineBar: "#C8C6C4",
+    // Critical path tab
+    critical: "#C50F1F",
     // Aliases of the EvmDashboard palette
     green: good,
     amber: warning,

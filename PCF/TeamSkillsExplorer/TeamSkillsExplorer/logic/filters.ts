@@ -17,17 +17,23 @@ export interface FilterState {
     /** Organizational unit id, NO_UNIT_KEY or "" for all. */
     unit: string;
     types: number[];
-    /** Reserved for the occupancy part: not shown nor applied yet. */
+    /** Only people whose occupancy of the next 4 weeks is below the threshold (no data, no capacity or error exclude the person). */
     onlyFreeCapacity: boolean;
+    /** Occupancy % below which a person has free capacity. Comes from the control property, it is not stored. */
+    freeCapacityThreshold: number;
 }
 
 export type FilterGroup = "roles" | "skills" | "categories" | "unit" | "types";
 
-export const EMPTY_FILTERS: FilterState = { roles: [], skills: [], categories: [], unit: "", types: [], onlyFreeCapacity: false };
+export const DEFAULT_FREE_CAPACITY_THRESHOLD = 85;
+
+export const EMPTY_FILTERS: FilterState = {
+    roles: [], skills: [], categories: [], unit: "", types: [], onlyFreeCapacity: false, freeCapacityThreshold: DEFAULT_FREE_CAPACITY_THRESHOLD,
+};
 
 export function hasActiveFilters(filters: FilterState): boolean {
     return filters.roles.length > 0 || filters.skills.length > 0 || filters.categories.length > 0
-        || filters.unit !== "" || filters.types.length > 0;
+        || filters.unit !== "" || filters.types.length > 0 || filters.onlyFreeCapacity;
 }
 
 function stringList(value: unknown): string[] {
@@ -55,7 +61,8 @@ export function parseFilters(raw: string | null): FilterState {
             categories: stringList(data.categories),
             unit: typeof data.unit === "string" ? data.unit : "",
             types: Array.isArray(data.types) ? data.types.filter((item): item is number => typeof item === "number") : [],
-            onlyFreeCapacity: false,
+            onlyFreeCapacity: data.onlyFreeCapacity === true,
+            freeCapacityThreshold: DEFAULT_FREE_CAPACITY_THRESHOLD,
         };
     } catch {
         return EMPTY_FILTERS;
@@ -77,6 +84,7 @@ export function sanitizeFilters(filters: FilterState, data: TeamData): FilterSta
         unit,
         types: filters.types.filter((type) => types.has(type)),
         onlyFreeCapacity: filters.onlyFreeCapacity,
+        freeCapacityThreshold: filters.freeCapacityThreshold,
     };
 }
 
@@ -86,6 +94,11 @@ export function categoryKey(person: Person): string {
 
 export function unitKey(person: Person): string {
     return person.unitId ?? NO_UNIT_KEY;
+}
+
+/** True when the occupancy is known, the person has capacity and the occupancy is below the threshold. */
+export function hasFreeCapacity(person: Person, threshold: number): boolean {
+    return person.workload.status === "ready" && person.workload.percent !== null && person.workload.percent < threshold;
 }
 
 export function meetsCondition(person: Person, condition: SkillCondition): boolean {
@@ -111,6 +124,7 @@ export function matchesFilters(person: Person, filters: FilterState, search: str
     if (skip !== "categories" && filters.categories.length > 0 && !filters.categories.includes(categoryKey(person))) return false;
     if (skip !== "unit" && filters.unit !== "" && unitKey(person) !== filters.unit) return false;
     if (skip !== "types" && filters.types.length > 0 && !filters.types.includes(person.resourceType)) return false;
+    if (filters.onlyFreeCapacity && !hasFreeCapacity(person, filters.freeCapacityThreshold)) return false;
     return true;
 }
 

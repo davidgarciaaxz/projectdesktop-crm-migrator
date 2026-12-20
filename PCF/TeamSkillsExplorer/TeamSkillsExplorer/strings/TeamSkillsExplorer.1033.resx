@@ -110,9 +110,9 @@
   <data name="HelpGeneral_S4_B1" xml:space="preserve"><value>A person counts as an “expert” in a skill when their level (Rating value) is equal to or higher than the expert level. It is set in the control property “Expert level” (default 3). The skills matrix uses it in its “Experts” row, and the team map uses it for the skills at risk and the colour of the bubbles.</value></data>
   <data name="HelpDirectory_S1_Title" xml:space="preserve"><value>Filters</value></data>
   <data name="HelpDirectory_S1_B1" xml:space="preserve"><value>Role: tick one or several roles. A person is shown if they have any of them (OR). A person with several roles counts in each one.</value></data>
-  <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Skill conditions: the order is skill, then minimum level. Pick the skill in “Add skill…”; the minimum level selector below it is applied to the next skill you add (choose the level first if you need one). Each condition appears as a chip that you can remove with ✕. All conditions must be met (AND).</value></data>
-  <data name="HelpDirectory_S1_B3" xml:space="preserve"><value>Minimum level: the options are the real levels of your rating values, for example “3 · Good”. A person meets the condition with that level or higher. “Any level” only requires having the skill.</value></data>
-  <data name="HelpDirectory_S1_B4" xml:space="preserve"><value>Professional category, Organizational unit and Resource type narrow the list further. Filters of different groups are combined (AND).</value></data>
+  <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Skill conditions: pick the skill in “Add skill…”. It is added with “Any level” and the focus moves to the level selector of its chip. Every chip has its own minimum level selector, which you can change at any time, and a ✕ to remove it. All conditions must be met (AND).</value></data>
+  <data name="HelpDirectory_S1_B3" xml:space="preserve"><value>Minimum level: the options of each chip are the real levels of your rating values, for example “3 · Good”. A person meets the condition with that level or higher. “Any level” only requires having the skill.</value></data>
+  <data name="HelpDirectory_S1_B4" xml:space="preserve"><value>Professional category, Organizational unit and Resource type narrow the list further. Filters of different groups are combined (AND). “Only with free capacity” is explained in the Workload section below.</value></data>
   <data name="HelpDirectory_S1_B5" xml:space="preserve"><value>The number next to each option is how many people match it with all the other filters applied.</value></data>
   <data name="HelpDirectory_S1_B6" xml:space="preserve"><value>Clear filters resets every filter. The search box in the top bar (person, role or skill) is combined with the filters.</value></data>
   <data name="HelpDirectory_S2_Title" xml:space="preserve"><value>Level colours</value></data>
@@ -123,7 +123,6 @@
   <data name="HelpDirectory_S3_B1" xml:space="preserve"><value>Without skill conditions the people are ordered by name.</value></data>
   <data name="HelpDirectory_S3_B2" xml:space="preserve"><value>With skill conditions they are ordered by the sum of the levels of those skills (highest first) and then by name. In the list view you can click a column header to sort by it.</value></data>
   <data name="HelpDirectory_S3_B3" xml:space="preserve"><value>Click a card or a row to open the resource record.</value></data>
-  <data name="HelpDirectory_S3_B4" xml:space="preserve"><value>“Workload next 4 weeks” is reserved and will show data in a later version.</value></data>
   <data name="HelpTeamMap_S1_Title" xml:space="preserve"><value>Team map</value></data>
   <data name="HelpTeamMap_S1_B1" xml:space="preserve"><value>A summary of the people in the current list: indicators, people by role and professional category, the skills of the team and the skills at risk. Everything is calculated from the resources of the view, without generic resources.</value></data>
   <data name="HelpTeamMap_S1_B2" xml:space="preserve"><value>It uses the same people and the same filters as the directory and the skills matrix (search box and filter panel). Here the panel is folded by default: open it with “Filters”. A filter changed here is also applied in the other tabs.</value></data>
@@ -132,7 +131,7 @@
   <data name="HelpTeamMap_S2_B2" xml:space="preserve"><value>Roles: number of roles that have at least one person in the list.</value></data>
   <data name="HelpTeamMap_S2_B3" xml:space="preserve"><value>Skills: number of skills that at least one person in the list has. The card also shows how many active skills exist in the catalogue.</value></data>
   <data name="HelpTeamMap_S2_B4" xml:space="preserve"><value>Skills at risk: number of skills of the catalogue with 0 or 1 people whose level is equal to or higher than the expert level (control property “Expert level”, default 3). Skills that nobody in the list has also count. The card is red when there is any.</value></data>
-  <data name="HelpTeamMap_S2_B5" xml:space="preserve"><value>Workload next 4 weeks: reserved. It shows “—” and will show data in a later version.</value></data>
+  <data name="HelpTeamMap_S2_B5" xml:space="preserve"><value>Workload next 4 weeks: occupancy of the people in the list = total load ÷ total capacity, counting only the people with capacity (same 4-week period, load and capacity as in the directory). The card says how many people are above 100 %. It shows “—” while it is being calculated or when nobody has capacity. The filter “Only with free capacity” also applies to this card.</value></data>
   <data name="HelpTeamMap_S3_Title" xml:space="preserve"><value>People by role and category</value></data>
   <data name="HelpTeamMap_S3_B1" xml:space="preserve"><value>People by role: one bar per role with its number of people, the longest first. A person with several roles counts in each of them, so the bars can add up to more than the number of resources. People without a role are grouped in “No role”, always last (it cannot be used as a filter).</value></data>
   <data name="HelpTeamMap_S3_B2" xml:space="preserve"><value>Professional category: number of people of each category code (read from the end of the resource name) and of “No category”.</value></data>
@@ -152,7 +151,6 @@
   <data name="TeamMapKpiCatalogue" xml:space="preserve"><value>{0} in catalogue</value></data>
   <data name="TeamMapKpiAtRisk" xml:space="preserve"><value>Skills at risk</value></data>
   <data name="TeamMapKpiAtRiskHint" xml:space="preserve"><value>Fewer than 2 people with level ≥ {0}</value></data>
-  <data name="TeamMapKpiWorkloadSoon" xml:space="preserve"><value>Available in a later version</value></data>
   <data name="TeamMapPeopleByRole" xml:space="preserve"><value>People by role</value></data>
   <data name="TeamMapFilterTooltip" xml:space="preserve"><value>{0}: {1} · click to filter in the Directory</value></data>
   <data name="TeamMapSkillsTitle" xml:space="preserve"><value>Skills of the team</value></data>
@@ -206,4 +204,66 @@
   <data name="MatrixLegendRisk" xml:space="preserve"><value>0–1 (risk)</value></data>
   <data name="MatrixLegendWatch" xml:space="preserve"><value>2</value></data>
   <data name="MatrixLegendOk" xml:space="preserve"><value>3 or more</value></data>
+  <data name="FreeCapacityThreshold_Display" xml:space="preserve"><value>Free capacity threshold (%)</value></data>
+  <data name="FreeCapacityThreshold_Desc" xml:space="preserve"><value>Occupancy % below which a person has free capacity (1-100, default 85). It is also where the amber band of the workload bar starts</value></data>
+  <data name="WorkloadCalculating" xml:space="preserve"><value>Calculating…</value></data>
+  <data name="WorkloadUnavailable" xml:space="preserve"><value>Not available</value></data>
+  <data name="WorkloadNoCapacity" xml:space="preserve"><value>No capacity</value></data>
+  <data name="WorkloadTooltip" xml:space="preserve"><value>Load {0} h / Capacity {1} h ({2}–{3})</value></data>
+  <data name="ColWorkload" xml:space="preserve"><value>Workload 4 w</value></data>
+  <data name="FilterWorkload" xml:space="preserve"><value>Workload</value></data>
+  <data name="FilterFreeCapacity" xml:space="preserve"><value>Only with free capacity (&lt; {0} %)</value></data>
+  <data name="FilterFreeCapacityTip" xml:space="preserve"><value>Hides people whose occupancy in the next 4 weeks is {0} % or more, and also people whose workload is still being calculated, is not available or has no capacity.</value></data>
+  <data name="ConditionLevelLabel" xml:space="preserve"><value>Minimum level for {0}</value></data>
+  <data name="TeamMapKpiAboveOne" xml:space="preserve"><value>{0} person above 100 %</value></data>
+  <data name="TeamMapKpiAboveMany" xml:space="preserve"><value>{0} people above 100 %</value></data>
+  <data name="HelpGeneral_S5_Title" xml:space="preserve"><value>Workload next 4 weeks</value></data>
+  <data name="HelpGeneral_S5_B1" xml:space="preserve"><value>Period: today plus 27 days, that is, 28 calendar days (your local date).</value></data>
+  <data name="HelpGeneral_S5_B2" xml:space="preserve"><value>Load: the same definition as the Workload tab of the resource calendar. For each day and project it takes the greater of the reserved hours (confirmed and proposed bookings; canceled ones do not count) and the hours planned in the resource assignments. The load of a day is the sum of its projects and the load of the period is the sum of its days. Assignment hours are spread over the working days of the assignment.</value></data>
+  <data name="HelpGeneral_S5_B3" xml:space="preserve"><value>Capacity: the working hours of the resource calendar in the period, after holidays, vacations and exceptions. A resource without calendar has no capacity.</value></data>
+  <data name="HelpGeneral_S5_B4" xml:space="preserve"><value>Occupancy % = load ÷ capacity × 100, rounded. With 0 h of capacity no percentage is shown (“No capacity”). Colours: below the threshold green, from the threshold up to 100 % amber, above 100 % red. The threshold is the control property “Free capacity threshold” (default 85 %).</value></data>
+  <data name="HelpGeneral_S5_B5" xml:space="preserve"><value>It is calculated in the background when the screen opens, so it can take a few seconds (longer with many people or calendars) and is not refreshed until the screen is reloaded. Meanwhile “Calculating…” is shown; if it fails, “Not available” (hover to see the reason) and the rest of the screen keeps working.</value></data>
+  <data name="HelpDirectory_S4_Title" xml:space="preserve"><value>Workload next 4 weeks</value></data>
+  <data name="HelpDirectory_S4_B1" xml:space="preserve"><value>Each card shows a bar with the occupancy %: green below the threshold, amber from the threshold up to 100 %, red above 100 % (the bar is then full). Hover over it to see “Load X h / Capacity Y h (dd/mm–dd/mm)”. The period, load and capacity are explained in the general help. “Calculating…” means it is still in progress, “Not available” that the calculation failed (hover for the reason) and “No capacity” that the calendar has no working hours in the period.</value></data>
+  <data name="HelpDirectory_S4_B2" xml:space="preserve"><value>In the list view the “Workload 4 w” column shows the same bar and can be sorted by clicking its header; people without a percentage always go last.</value></data>
+  <data name="HelpDirectory_S4_B3" xml:space="preserve"><value>“Only with free capacity (&lt; X %)” in the filter panel (X is the threshold) hides the people with an occupancy of X % or more, and also those whose data is not ready yet, not available or without capacity. It is remembered with the other filters.</value></data>
+  <data name="ExportExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="ExportPdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="ExportExcelTip" xml:space="preserve"><value>Download the current filtered list as an Excel file</value></data>
+  <data name="ExportPdfTip" xml:space="preserve"><value>Print the current filtered list or save it as PDF</value></data>
+  <data name="ExportWaiting" xml:space="preserve"><value>Available when the workload calculation ends</value></data>
+  <data name="ExportError" xml:space="preserve"><value>The Excel file could not be generated: {0}</value></data>
+  <data name="ExportTitle" xml:space="preserve"><value>Team and skills</value></data>
+  <data name="ExportNoFilters" xml:space="preserve"><value>No filters applied</value></data>
+  <data name="ExportDate" xml:space="preserve"><value>Date</value></data>
+  <data name="ExportPeriod" xml:space="preserve"><value>Occupancy period</value></data>
+  <data name="ExportColFilter" xml:space="preserve"><value>Filter</value></data>
+  <data name="ExportColValue" xml:space="preserve"><value>Value</value></data>
+  <data name="ExportColIndicator" xml:space="preserve"><value>Indicator</value></data>
+  <data name="ColWorkloadPct" xml:space="preserve"><value>Workload 4 w (%)</value></data>
+  <data name="ColCapacityHours" xml:space="preserve"><value>Capacity (h)</value></data>
+  <data name="ColLoadHours" xml:space="preserve"><value>Load (h)</value></data>
+  <data name="ColPeople" xml:space="preserve"><value>People</value></data>
+  <data name="ColAverage" xml:space="preserve"><value>Average level</value></data>
+  <data name="ColExpertCount" xml:space="preserve"><value>Experts</value></data>
+  <data name="SkillTypeSkill" xml:space="preserve"><value>Skill</value></data>
+  <data name="SkillTypeCertification" xml:space="preserve"><value>Certification</value></data>
+  <data name="SkillSituationOk" xml:space="preserve"><value>OK</value></data>
+  <data name="PrintBlocked" xml:space="preserve"><value>The browser blocked the print window. Allow pop-ups for this site and try again.</value></data>
+  <data name="PrintDialogTitle" xml:space="preserve"><value>Export to PDF</value></data>
+  <data name="PrintDialogIntro" xml:space="preserve"><value>Choose the sections to include. The report uses the people of the current filtered list.</value></data>
+  <data name="PrintDialogSections" xml:space="preserve"><value>Sections</value></data>
+  <data name="PrintDialogHint" xml:space="preserve"><value>In the print window, turn off “Headers and footers” so the browser does not add the date and the address. Pages are A4 landscape.</value></data>
+  <data name="PrintDialogConfirm" xml:space="preserve"><value>Print / Save as PDF</value></data>
+  <data name="PrintDialogCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="PrintGenerated" xml:space="preserve"><value>Generated on {0}</value></data>
+  <data name="PrintFilters" xml:space="preserve"><value>Filters applied</value></data>
+  <data name="PrintPeople" xml:space="preserve"><value>People in the list: {0}</value></data>
+  <data name="PrintSkillsRange" xml:space="preserve"><value>Skills {0}–{1} of {2}</value></data>
+  <data name="HelpGeneral_S6_Title" xml:space="preserve"><value>Export to Excel and PDF</value></data>
+  <data name="HelpGeneral_S6_B1" xml:space="preserve"><value>“Excel” downloads the file “Team and skills - yyyy-mm-dd.xlsx” with the current filtered list: the filters and the search box are applied, whichever tab you are on. Both export buttons wait until the workload calculation ends.</value></data>
+  <data name="HelpGeneral_S6_B2" xml:space="preserve"><value>Sheets: “Directory” (name, roles, category, unit, type, occupancy %, capacity and load in hours, number of skills and skills as “Name (level · level name)”), “Skills matrix”, “Skills” (type, people, average level, experts and situation: No expert, Single expert or OK) and “Filters” (filters applied, expert level, free capacity threshold, date and occupancy period).</value></data>
+  <data name="HelpGeneral_S6_B3" xml:space="preserve"><value>“Skills matrix” sheet: one row per person and one column per skill shown in the matrix tab, with the level value (empty if the person does not have the skill, a dash if assigned without level). The last row “Experts (≥ level)” counts the experts of each skill.</value></data>
+  <data name="HelpGeneral_S6_B4" xml:space="preserve"><value>“PDF” opens a dialog to choose the sections to print (Team map, Skills matrix and Directory; all selected by default). The report starts with a cover (title, date, filters applied and number of people) and then prints the chosen sections with the current filtered list.</value></data>
+  <data name="HelpGeneral_S6_B5" xml:space="preserve"><value>The pages are A4 landscape. The skills matrix repeats its header on every page and is split into blocks of 20 skills when it does not fit. In the print window turn off “Headers and footers” so the browser does not add the date and the address, and allow pop-ups if the window does not open.</value></data>
 </root>

@@ -65,7 +65,9 @@ export async function loadTeamData(
     locale: string,
 ): Promise<TeamData> {
     const [resources, units, roleLinks, roleRows, skillLinks, skillRows, ratingRows] = await Promise.all([
-        fetchAll(webAPI, "bookableresource", ["bookableresourceid", "name", "resourcetype", "_msdyn_organizationalunit_value"]),
+        fetchAll(webAPI, "bookableresource", [
+            "bookableresourceid", "name", "resourcetype", "_msdyn_organizationalunit_value", "_calendarid_value",
+        ]),
         fetchAll(webAPI, "msdyn_organizationalunit", ["msdyn_organizationalunitid", "msdyn_name"]),
         fetchAll(webAPI, "bookableresourcecategoryassn", ["_resource_value", "_resourcecategory_value"]),
         fetchAll(webAPI, "bookableresourcecategory", ["bookableresourcecategoryid", "name"]),
@@ -140,6 +142,8 @@ export async function loadTeamData(
         );
         people.push({
             id,
+            calendarId: text(row, "_calendarid_value") || null,
+            workload: { status: "loading" },
             name: split.name,
             resourceType,
             roles: byName(rolesByResource.get(id) ?? [], locale),

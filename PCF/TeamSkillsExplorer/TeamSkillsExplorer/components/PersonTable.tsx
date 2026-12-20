@@ -2,6 +2,8 @@ import * as React from "react";
 import { Person } from "../data/model";
 import { palette } from "./palette";
 import { SkillChip } from "./SkillChip";
+import { WorkloadBar } from "./WorkloadBar";
+import { workloadPercent } from "../logic/workloadView";
 import { GetString, resourceTypeLabel } from "./util";
 
 export interface PersonTableProps {
@@ -10,10 +12,12 @@ export interface PersonTableProps {
     conditionSkillIds: Set<string>;
     getString: GetString;
     locale: string;
+    /** Occupancy % from which the workload bar turns amber. */
+    freeCapacityThreshold: number;
     onOpen: (id: string) => void;
 }
 
-type SortKey = "name" | "roles" | "category" | "unit" | "type" | "count";
+type SortKey = "name" | "roles" | "category" | "unit" | "type" | "count" | "workload";
 
 interface SortState {
     key: SortKey;
@@ -27,6 +31,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
     { key: "unit", label: "ColUnit" },
     { key: "type", label: "ColType" },
     { key: "count", label: "ColSkillCount" },
+    { key: "workload", label: "ColWorkload" },
 ];
 
 const SUMMARY_CHIPS = 5;
@@ -45,6 +50,11 @@ const styles: Record<string, React.CSSProperties> = {
     },
     row: { cursor: "pointer" },
     td: { padding: "6px 10px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top" },
+    tdClip: {
+        padding: "6px 10px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top", maxWidth: "200px", overflow: "hidden",
+        textOverflow: "ellipsis", whiteSpace: "nowrap",
+    },
+    tdWorkload: { padding: "6px 10px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top", whiteSpace: "nowrap" },
     chips: { display: "flex", flexWrap: "wrap", gap: "4px" },
 };
 
@@ -56,10 +66,11 @@ function sortValue(person: Person, key: SortKey): string | number {
         case "unit": return person.unitName ?? "";
         case "type": return person.resourceType;
         case "count": return person.skills.length;
+        case "workload": return workloadPercent(person) ?? -1;
     }
 }
 
-export const PersonTable: React.FC<PersonTableProps> = ({ people, conditionSkillIds, getString, locale, onOpen }) => {
+export const PersonTable: React.FC<PersonTableProps> = ({ people, conditionSkillIds, getString, locale, freeCapacityThreshold, onOpen }) => {
     const [sort, setSort] = React.useState<SortState | null>(null);
 
     const rows = React.useMemo(() => {
@@ -68,6 +79,8 @@ export const PersonTable: React.FC<PersonTableProps> = ({ people, conditionSkill
         return [...people].sort((a, b) => {
             const left = sortValue(a, sort.key);
             const right = sortValue(b, sort.key);
+            // People without a percentage (calculating, not available, no capacity) always go last.
+            if (sort.key === "workload" && (left === -1) !== (right === -1)) return left === -1 ? 1 : -1;
             const order = typeof left === "number" && typeof right === "number"
                 ? left - right
                 : String(left).localeCompare(String(right), locale, { sensitivity: "base" });
@@ -108,6 +121,8 @@ export const PersonTable: React.FC<PersonTableProps> = ({ people, conditionSkill
                             ...person.skills.filter((skill) => conditionSkillIds.has(skill.skillId)),
                             ...person.skills.filter((skill) => !conditionSkillIds.has(skill.skillId)),
                         ];
+                        const roles = person.roles.map((role) => role.name).join(", ");
+                        const unit = person.unitName ?? getString("NoUnit");
                         return (
                             <tr
                                 key={person.id}
@@ -119,11 +134,20 @@ export const PersonTable: React.FC<PersonTableProps> = ({ people, conditionSkill
                                 }}
                             >
                                 <td style={styles.td}>{person.name}</td>
-                                <td style={styles.td}>{person.roles.map((role) => role.name).join(", ")}</td>
+                                <td style={styles.tdClip} title={roles}>{roles}</td>
                                 <td style={styles.td}>{person.category ?? getString("NoCategory")}</td>
-                                <td style={styles.td}>{person.unitName ?? getString("NoUnit")}</td>
+                                <td style={styles.tdClip} title={unit}>{unit}</td>
                                 <td style={styles.td}>{resourceTypeLabel(person.resourceType, getString)}</td>
                                 <td style={styles.td}>{person.skills.length}</td>
+                                <td style={styles.tdWorkload}>
+                                    <WorkloadBar
+                                        workload={person.workload}
+                                        threshold={freeCapacityThreshold}
+                                        getString={getString}
+                                        locale={locale}
+                                        compact
+                                    />
+                                </td>
                                 <td style={styles.td}>
                                     <div style={styles.chips}>
                                         {ordered.slice(0, Math.max(SUMMARY_CHIPS, conditionSkillIds.size)).map((skill) => (

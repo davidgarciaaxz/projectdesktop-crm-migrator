@@ -52,7 +52,7 @@ export const DirectoryTab: React.FC<DirectoryTabProps> = ({
     const conditionSkillIds = React.useMemo(() => new Set(filters.skills.map((condition) => condition.skillId)), [filters.skills]);
 
     const clearAll = (): void => {
-        onFiltersChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [] });
+        onFiltersChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [], onlyFreeCapacity: false });
         onClearSearch();
     };
     const showPanel = !narrow || filtersOpen;
@@ -85,7 +85,15 @@ export const DirectoryTab: React.FC<DirectoryTabProps> = ({
                         ) : view === "cards" ? (
                             <div style={styles.grid}>
                                 {visible.map((person) => (
-                                    <PersonCard key={person.id} person={person} conditionSkillIds={conditionSkillIds} getString={getString} onOpen={onOpen} />
+                                    <PersonCard
+                                        key={person.id}
+                                        person={person}
+                                        conditionSkillIds={conditionSkillIds}
+                                        getString={getString}
+                                        locale={locale}
+                                        freeCapacityThreshold={filters.freeCapacityThreshold}
+                                        onOpen={onOpen}
+                                    />
                                 ))}
                             </div>
                         ) : (
@@ -94,6 +102,7 @@ export const DirectoryTab: React.FC<DirectoryTabProps> = ({
                                 conditionSkillIds={conditionSkillIds}
                                 getString={getString}
                                 locale={locale}
+                                freeCapacityThreshold={filters.freeCapacityThreshold}
                                 onOpen={onOpen}
                             />
                         )}

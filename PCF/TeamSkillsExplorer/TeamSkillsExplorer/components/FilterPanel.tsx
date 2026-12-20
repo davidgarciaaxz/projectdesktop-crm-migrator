@@ -43,6 +43,10 @@ const styles: Record<string, React.CSSProperties> = {
         display: "inline-flex", alignItems: "center", gap: "6px", padding: "2px 4px 2px 10px", fontSize: "12px", borderRadius: "12px",
         backgroundColor: palette.soft, color: palette.navy, border: `1px solid ${palette.teal}`,
     },
+    chipSelect: {
+        maxWidth: "120px", padding: "0 2px", fontSize: "12px", color: palette.navy, backgroundColor: palette.card,
+        border: `1px solid ${palette.teal}`, borderRadius: "4px",
+    },
     chipRemove: {
         width: "18px", height: "18px", padding: 0, lineHeight: "16px", fontSize: "12px", cursor: "pointer", color: palette.navy,
         backgroundColor: "transparent", border: "none", borderRadius: "9px",
@@ -56,22 +60,37 @@ function toggle<T>(list: T[], item: T): T[] {
 
 export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts, getString, onChange }) => {
     const [query, setQuery] = React.useState("");
-    const [pendingMin, setPendingMin] = React.useState<number | null>(null);
+    // Condition whose level selector receives the focus once it is rendered (the one that has just been added).
+    const [focusSkillId, setFocusSkillId] = React.useState<string | null>(null);
+    const levelSelects = React.useRef(new Map<string, HTMLSelectElement>());
+
+    React.useEffect(() => {
+        const select = focusSkillId === null ? undefined : levelSelects.current.get(focusSkillId);
+        if (!select) return;
+        // Deferred so the focus is not taken back by the combobox that has just closed.
+        window.setTimeout(() => select.focus(), 0);
+        setFocusSkillId(null);
+    }, [focusSkillId, filters.skills]);
 
     const levelLabel = (value: number): string => {
         const option = data.levels.find((level) => level.value === value);
         return option ? `${value} · ${option.name}` : String(value);
     };
-    const conditionLabel = (skillId: string, minLevel: number | null): string => {
-        const name = data.skills.find((skill) => skill.id === skillId)?.name ?? "";
-        return minLevel === null ? name : fill(getString("SkillConditionMin"), name, levelLabel(minLevel).replace(" · ", " "));
+    const skillName = (skillId: string): string => data.skills.find((skill) => skill.id === skillId)?.name ?? "";
+    /** Levels offered by a condition: the real ones plus its current value when it no longer exists in the rating values. */
+    const levelValues = (current: number | null): number[] => {
+        const values = data.levels.map((level) => level.value);
+        return current !== null && !values.includes(current) ? [...values, current].sort((a, b) => a - b) : values;
+    };
+    const changeLevel = (skillId: string, minLevel: number | null): void => {
+        onChange({ ...filters, skills: filters.skills.map((item) => (item.skillId === skillId ? { ...item, minLevel } : item)) });
     };
 
     const chosen = new Set(filters.skills.map((condition) => condition.skillId));
     const needle = query.trim().toLowerCase();
     const skillOptions = data.skills.filter((skill) => !chosen.has(skill.id) && skill.name.toLowerCase().includes(needle));
     const count = (map: Map<string, number>, key: string): number => map.get(key) ?? 0;
-    const clearFilters = (): void => onChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [] });
+    const clearFilters = (): void => onChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [], onlyFreeCapacity: false });
 
     const checkboxes = (
         items: { key: string; label: string }[],
@@ -114,15 +133,30 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts,
                 {filters.skills.length > 0 ? (
                     <div style={styles.chips}>
                         {filters.skills.map((condition) => {
-                            const label = conditionLabel(condition.skillId, condition.minLevel);
+                            const name = skillName(condition.skillId);
+                            const label = fill(getString("RemoveCondition"), name);
                             return (
                                 <span key={condition.skillId} style={styles.chip}>
-                                    {label}
+                                    {name}
+                                    <select
+                                        ref={(element) => {
+                                            if (element) levelSelects.current.set(condition.skillId, element);
+                                            else levelSelects.current.delete(condition.skillId);
+                                        }}
+                                        style={styles.chipSelect}
+                                        aria-label={fill(getString("ConditionLevelLabel"), name)}
+                                        title={fill(getString("ConditionLevelLabel"), name)}
+                                        value={condition.minLevel === null ? "" : String(condition.minLevel)}
+                                        onChange={(event) => changeLevel(condition.skillId, event.target.value === "" ? null : Number(event.target.value))}
+                                    >
+                                        <option value="">{getString("AnyLevel")}</option>
+                                        {levelValues(condition.minLevel).map((value) => <option key={value} value={String(value)}>{levelLabel(value)}</option>)}
+                                    </select>
                                     <button
                                         type="button"
                                         style={styles.chipRemove}
-                                        aria-label={fill(getString("RemoveCondition"), label)}
-                                        title={fill(getString("RemoveCondition"), label)}
+                                        aria-label={label}
+                                        title={label}
                                         onClick={() => onChange({
                                             ...filters,
                                             skills: filters.skills.filter((item) => item.skillId !== condition.skillId),
@@ -136,7 +170,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts,
                     </div>
                 ) : null}
                 {data.skills.length === 0 ? <span style={styles.muted}>{getString("NoSkillsAvailable")}</span> : (
-                    <>
+                    (
                         <Combobox
                             aria-label={getString("AddSkill")}
                             placeholder={getString("AddSkill")}
@@ -148,7 +182,8 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts,
                             }}
                             onOptionSelect={(_, selection) => {
                                 if (selection.optionValue) {
-                                    onChange({ ...filters, skills: [...filters.skills, { skillId: selection.optionValue, minLevel: pendingMin }] });
+                                    onChange({ ...filters, skills: [...filters.skills, { skillId: selection.optionValue, minLevel: null }] });
+                                    setFocusSkillId(selection.optionValue);
                                 }
                                 setQuery("");
                             }}
@@ -157,15 +192,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts,
                                 <Option value="" text="" disabled>{getString("NoSkillMatch")}</Option>
                             ) : skillOptions.map((skill) => <Option key={skill.id} value={skill.id} text={skill.name}>{skill.name}</Option>)}
                         </Combobox>
-                        <Select
-                            aria-label={getString("MinLevel")}
-                            value={pendingMin === null ? "" : String(pendingMin)}
-                            onChange={(_, selection) => setPendingMin(selection.value === "" ? null : Number(selection.value))}
-                        >
-                            <option value="">{getString("AnyLevel")}</option>
-                            {data.levels.map((level) => <option key={level.value} value={String(level.value)}>{levelLabel(level.value)}</option>)}
-                        </Select>
-                    </>
+                    )
                 )}
             </div>
 
@@ -195,6 +222,17 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({ data, filters, counts,
                     counts.types,
                     (next) => onChange({ ...filters, types: next.map(Number) }),
                 )}
+            </div>
+
+            <div style={styles.group}>
+                <h3 style={styles.groupTitle}>{getString("FilterWorkload")}</h3>
+                <div title={fill(getString("FilterFreeCapacityTip"), String(filters.freeCapacityThreshold))}>
+                    <Checkbox
+                        label={fill(getString("FilterFreeCapacity"), String(filters.freeCapacityThreshold))}
+                        checked={filters.onlyFreeCapacity}
+                        onChange={() => onChange({ ...filters, onlyFreeCapacity: !filters.onlyFreeCapacity })}
+                    />
+                </div>
             </div>
 
             <Button appearance="secondary" disabled={!hasActiveFilters(filters)} onClick={clearFilters}>

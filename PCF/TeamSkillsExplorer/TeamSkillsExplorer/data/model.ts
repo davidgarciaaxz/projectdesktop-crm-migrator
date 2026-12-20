@@ -36,8 +36,26 @@ export interface SkillAssignment {
     level: LevelValue | null;
 }
 
+/** Occupancy of the next 4 weeks of a person: calculated in the background after the main load. */
+export type PersonWorkload =
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | {
+        status: "ready";
+        loadHours: number;
+        capacityHours: number;
+        /** Rounded occupancy; null when the calendar has no working hours in the period ("No capacity"). */
+        percent: number | null;
+        periodStart: Date;
+        /** Last day of the period (inclusive). */
+        periodEnd: Date;
+    };
+
 export interface Person {
     id: string;
+    /** Calendar of the resource (used for its capacity); null when it has none. */
+    calendarId: string | null;
+    workload: PersonWorkload;
     /** Name without the professional category suffix. */
     name: string;
     resourceType: number;

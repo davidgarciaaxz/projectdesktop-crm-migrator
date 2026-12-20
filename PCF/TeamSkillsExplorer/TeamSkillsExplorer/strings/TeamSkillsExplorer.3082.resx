@@ -110,9 +110,9 @@
   <data name="HelpGeneral_S4_B1" xml:space="preserve"><value>Una persona cuenta como “experta” en un conocimiento cuando su nivel (valor de valoración) es igual o superior al nivel de experto. Se define en la propiedad del control “Nivel de experto” (por defecto 3). La matriz de conocimientos lo usa en su fila “Expertos” y el mapa del equipo lo usa para los conocimientos en riesgo y el color de las burbujas.</value></data>
   <data name="HelpDirectory_S1_Title" xml:space="preserve"><value>Filtros</value></data>
   <data name="HelpDirectory_S1_B1" xml:space="preserve"><value>Rol: marca uno o varios roles. Se muestra a la persona si tiene alguno de ellos (O). Una persona con varios roles cuenta en cada uno.</value></data>
-  <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Condiciones de conocimiento: el orden es conocimiento y después nivel mínimo. Elige el conocimiento en “Añadir conocimiento…”; el selector de nivel mínimo situado debajo se aplica al siguiente conocimiento que añadas (elige antes el nivel si lo necesitas). Cada condición aparece como una etiqueta que puedes quitar con ✕. Deben cumplirse todas las condiciones (Y).</value></data>
-  <data name="HelpDirectory_S1_B3" xml:space="preserve"><value>Nivel mínimo: las opciones son los niveles reales de vuestros valores de valoración, por ejemplo “3 · Bueno”. La persona cumple la condición con ese nivel o superior. “Cualquier nivel” solo exige tener el conocimiento.</value></data>
-  <data name="HelpDirectory_S1_B4" xml:space="preserve"><value>Categoría profesional, Unidad organizativa y Tipo de recurso acotan más la lista. Los filtros de grupos distintos se combinan (Y).</value></data>
+  <data name="HelpDirectory_S1_B2" xml:space="preserve"><value>Condiciones de conocimiento: elige el conocimiento en “Añadir conocimiento…”. Se añade con “Cualquier nivel” y el foco pasa al selector de nivel de su etiqueta. Cada etiqueta tiene su propio selector de nivel mínimo, que puedes cambiar en cualquier momento, y una ✕ para quitarla. Deben cumplirse todas las condiciones (Y).</value></data>
+  <data name="HelpDirectory_S1_B3" xml:space="preserve"><value>Nivel mínimo: las opciones de cada etiqueta son los niveles reales de vuestros valores de valoración, por ejemplo “3 · Bueno”. La persona cumple la condición con ese nivel o superior. “Cualquier nivel” solo exige tener el conocimiento.</value></data>
+  <data name="HelpDirectory_S1_B4" xml:space="preserve"><value>Categoría profesional, Unidad organizativa y Tipo de recurso acotan más la lista. Los filtros de grupos distintos se combinan (Y). “Solo con capacidad libre” se explica en la sección Carga más abajo.</value></data>
   <data name="HelpDirectory_S1_B5" xml:space="preserve"><value>El número junto a cada opción es cuántas personas la cumplen con el resto de filtros aplicados.</value></data>
   <data name="HelpDirectory_S1_B6" xml:space="preserve"><value>Quitar filtros restablece todos los filtros. El buscador de la barra superior (persona, rol o conocimiento) se combina con los filtros.</value></data>
   <data name="HelpDirectory_S2_Title" xml:space="preserve"><value>Colores de nivel</value></data>
@@ -123,7 +123,6 @@
   <data name="HelpDirectory_S3_B1" xml:space="preserve"><value>Sin condiciones de conocimiento las personas se ordenan por nombre.</value></data>
   <data name="HelpDirectory_S3_B2" xml:space="preserve"><value>Con condiciones de conocimiento se ordenan por la suma de los niveles de esos conocimientos (de mayor a menor) y después por nombre. En la vista de lista puedes pulsar la cabecera de una columna para ordenar por ella.</value></data>
   <data name="HelpDirectory_S3_B3" xml:space="preserve"><value>Haz clic en una tarjeta o fila para abrir la ficha del recurso.</value></data>
-  <data name="HelpDirectory_S3_B4" xml:space="preserve"><value>“Carga próximas 4 semanas” está reservado y mostrará datos en una versión posterior.</value></data>
   <data name="HelpTeamMap_S1_Title" xml:space="preserve"><value>Mapa del equipo</value></data>
   <data name="HelpTeamMap_S1_B1" xml:space="preserve"><value>Un resumen de las personas de la lista actual: indicadores, personas por rol y categoría profesional, los conocimientos del equipo y los conocimientos en riesgo. Todo se calcula con los recursos de la vista, sin recursos genéricos.</value></data>
   <data name="HelpTeamMap_S1_B2" xml:space="preserve"><value>Usa las mismas personas y los mismos filtros que el directorio y la matriz de conocimientos (buscador y panel de filtros). Aquí el panel está plegado por defecto: ábrelo con “Filtros”. Un filtro cambiado aquí se aplica también en las otras pestañas.</value></data>
@@ -132,7 +131,7 @@
   <data name="HelpTeamMap_S2_B2" xml:space="preserve"><value>Roles: número de roles que tienen al menos una persona en la lista.</value></data>
   <data name="HelpTeamMap_S2_B3" xml:space="preserve"><value>Conocimientos: número de conocimientos que tiene al menos una persona de la lista. La tarjeta indica también cuántos conocimientos activos hay en el catálogo.</value></data>
   <data name="HelpTeamMap_S2_B4" xml:space="preserve"><value>Conocimientos en riesgo: número de conocimientos del catálogo con 0 o 1 personas cuyo nivel es igual o superior al nivel de experto (propiedad del control “Nivel de experto”, por defecto 3). También cuentan los conocimientos que nadie de la lista tiene. La tarjeta se muestra en rojo si hay alguno.</value></data>
-  <data name="HelpTeamMap_S2_B5" xml:space="preserve"><value>Carga próximas 4 semanas: reservado. Muestra “—” y mostrará datos en una versión posterior.</value></data>
+  <data name="HelpTeamMap_S2_B5" xml:space="preserve"><value>Carga próximas 4 semanas: ocupación de las personas de la lista = carga total ÷ capacidad total, contando solo a las personas con capacidad (mismo periodo de 4 semanas, carga y capacidad que en el directorio). La tarjeta indica cuántas personas superan el 100 %. Muestra “—” mientras se calcula o si nadie tiene capacidad. El filtro “Solo con capacidad libre” también se aplica a esta tarjeta.</value></data>
   <data name="HelpTeamMap_S3_Title" xml:space="preserve"><value>Personas por rol y categoría</value></data>
   <data name="HelpTeamMap_S3_B1" xml:space="preserve"><value>Personas por rol: una barra por rol con su número de personas, de más a menos. Una persona con varios roles cuenta en cada uno, así que las barras pueden sumar más que el número de recursos. Las personas sin rol se agrupan en “Sin rol”, siempre al final (no se puede usar como filtro).</value></data>
   <data name="HelpTeamMap_S3_B2" xml:space="preserve"><value>Categoría profesional: número de personas de cada código de categoría (leído del final del nombre del recurso) y de “Sin categoría”.</value></data>
@@ -152,7 +151,6 @@
   <data name="TeamMapKpiCatalogue" xml:space="preserve"><value>{0} en el catálogo</value></data>
   <data name="TeamMapKpiAtRisk" xml:space="preserve"><value>Conocimientos en riesgo</value></data>
   <data name="TeamMapKpiAtRiskHint" xml:space="preserve"><value>Menos de 2 personas con nivel ≥ {0}</value></data>
-  <data name="TeamMapKpiWorkloadSoon" xml:space="preserve"><value>Disponible en una versión posterior</value></data>
   <data name="TeamMapPeopleByRole" xml:space="preserve"><value>Personas por rol</value></data>
   <data name="TeamMapFilterTooltip" xml:space="preserve"><value>{0}: {1} · clic para filtrar en el Directorio</value></data>
   <data name="TeamMapSkillsTitle" xml:space="preserve"><value>Conocimientos del equipo</value></data>
@@ -206,4 +204,66 @@
   <data name="MatrixLegendRisk" xml:space="preserve"><value>0–1 (riesgo)</value></data>
   <data name="MatrixLegendWatch" xml:space="preserve"><value>2</value></data>
   <data name="MatrixLegendOk" xml:space="preserve"><value>3 o más</value></data>
+  <data name="FreeCapacityThreshold_Display" xml:space="preserve"><value>Umbral de capacidad libre (%)</value></data>
+  <data name="FreeCapacityThreshold_Desc" xml:space="preserve"><value>% de ocupación por debajo del cual una persona tiene capacidad libre (1-100, por defecto 85). También es donde empieza la franja ámbar de la barra de carga</value></data>
+  <data name="WorkloadCalculating" xml:space="preserve"><value>Calculando…</value></data>
+  <data name="WorkloadUnavailable" xml:space="preserve"><value>No disponible</value></data>
+  <data name="WorkloadNoCapacity" xml:space="preserve"><value>Sin capacidad</value></data>
+  <data name="WorkloadTooltip" xml:space="preserve"><value>Carga {0} h / Capacidad {1} h ({2}–{3})</value></data>
+  <data name="ColWorkload" xml:space="preserve"><value>Carga 4 sem</value></data>
+  <data name="FilterWorkload" xml:space="preserve"><value>Carga</value></data>
+  <data name="FilterFreeCapacity" xml:space="preserve"><value>Solo con capacidad libre (&lt; {0} %)</value></data>
+  <data name="FilterFreeCapacityTip" xml:space="preserve"><value>Oculta a las personas con una ocupación en las próximas 4 semanas del {0} % o más, y también a las personas cuya carga aún se está calculando, no está disponible o no tienen capacidad.</value></data>
+  <data name="ConditionLevelLabel" xml:space="preserve"><value>Nivel mínimo de {0}</value></data>
+  <data name="TeamMapKpiAboveOne" xml:space="preserve"><value>{0} persona por encima del 100 %</value></data>
+  <data name="TeamMapKpiAboveMany" xml:space="preserve"><value>{0} personas por encima del 100 %</value></data>
+  <data name="HelpGeneral_S5_Title" xml:space="preserve"><value>Carga próximas 4 semanas</value></data>
+  <data name="HelpGeneral_S5_B1" xml:space="preserve"><value>Periodo: hoy más 27 días, es decir, 28 días naturales (según tu fecha local).</value></data>
+  <data name="HelpGeneral_S5_B2" xml:space="preserve"><value>Carga: la misma definición que la pestaña Carga del calendario del recurso. Para cada día y proyecto se toma la mayor de las horas reservadas (reservas confirmadas y propuestas; las canceladas no cuentan) y las horas planificadas en las asignaciones del recurso. La carga de un día es la suma de sus proyectos y la del periodo es la suma de sus días. Las horas de una asignación se reparten entre los días laborables de la asignación.</value></data>
+  <data name="HelpGeneral_S5_B3" xml:space="preserve"><value>Capacidad: las horas laborables del calendario del recurso en el periodo, descontados festivos, vacaciones y excepciones. Un recurso sin calendario no tiene capacidad.</value></data>
+  <data name="HelpGeneral_S5_B4" xml:space="preserve"><value>Ocupación % = carga ÷ capacidad × 100, redondeado. Con 0 h de capacidad no se muestra porcentaje (“Sin capacidad”). Colores: por debajo del umbral verde, desde el umbral hasta el 100 % ámbar, por encima del 100 % rojo. El umbral es la propiedad del control “Umbral de capacidad libre” (por defecto 85 %).</value></data>
+  <data name="HelpGeneral_S5_B5" xml:space="preserve"><value>Se calcula en segundo plano al abrir la pantalla, así que puede tardar unos segundos (más con muchas personas o calendarios) y no se actualiza hasta que se vuelve a cargar la pantalla. Mientras tanto se muestra “Calculando…”; si falla, “No disponible” (pasa el ratón para ver el motivo) y el resto de la pantalla sigue funcionando.</value></data>
+  <data name="HelpDirectory_S4_Title" xml:space="preserve"><value>Carga próximas 4 semanas</value></data>
+  <data name="HelpDirectory_S4_B1" xml:space="preserve"><value>Cada tarjeta muestra una barra con el % de ocupación: verde por debajo del umbral, ámbar desde el umbral hasta el 100 %, rojo por encima del 100 % (la barra queda llena). Pasa el ratón para ver “Carga X h / Capacidad Y h (dd/mm–dd/mm)”. El periodo, la carga y la capacidad se explican en la ayuda general. “Calculando…” indica que sigue en curso, “No disponible” que el cálculo ha fallado (pasa el ratón para ver el motivo) y “Sin capacidad” que el calendario no tiene horas laborables en el periodo.</value></data>
+  <data name="HelpDirectory_S4_B2" xml:space="preserve"><value>En la vista de lista, la columna “Carga 4 sem” muestra la misma barra y se ordena pulsando su cabecera; las personas sin porcentaje van siempre al final.</value></data>
+  <data name="HelpDirectory_S4_B3" xml:space="preserve"><value>“Solo con capacidad libre (&lt; X %)” del panel de filtros (X es el umbral) oculta a las personas con una ocupación del X % o más, y también a aquellas cuyo dato aún no está listo, no está disponible o no tienen capacidad. Se recuerda con el resto de filtros.</value></data>
+  <data name="ExportExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="ExportPdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="ExportExcelTip" xml:space="preserve"><value>Descargar la lista filtrada actual en un fichero Excel</value></data>
+  <data name="ExportPdfTip" xml:space="preserve"><value>Imprimir la lista filtrada actual o guardarla como PDF</value></data>
+  <data name="ExportWaiting" xml:space="preserve"><value>Disponible cuando termine el cálculo de la carga</value></data>
+  <data name="ExportError" xml:space="preserve"><value>No se pudo generar el fichero Excel: {0}</value></data>
+  <data name="ExportTitle" xml:space="preserve"><value>Equipo y competencias</value></data>
+  <data name="ExportNoFilters" xml:space="preserve"><value>Sin filtros aplicados</value></data>
+  <data name="ExportDate" xml:space="preserve"><value>Fecha</value></data>
+  <data name="ExportPeriod" xml:space="preserve"><value>Periodo de ocupación</value></data>
+  <data name="ExportColFilter" xml:space="preserve"><value>Filtro</value></data>
+  <data name="ExportColValue" xml:space="preserve"><value>Valor</value></data>
+  <data name="ExportColIndicator" xml:space="preserve"><value>Indicador</value></data>
+  <data name="ColWorkloadPct" xml:space="preserve"><value>Ocupación 4 sem (%)</value></data>
+  <data name="ColCapacityHours" xml:space="preserve"><value>Capacidad (h)</value></data>
+  <data name="ColLoadHours" xml:space="preserve"><value>Carga (h)</value></data>
+  <data name="ColPeople" xml:space="preserve"><value>Personas</value></data>
+  <data name="ColAverage" xml:space="preserve"><value>Nivel medio</value></data>
+  <data name="ColExpertCount" xml:space="preserve"><value>Expertos</value></data>
+  <data name="SkillTypeSkill" xml:space="preserve"><value>Conocimiento</value></data>
+  <data name="SkillTypeCertification" xml:space="preserve"><value>Certificación</value></data>
+  <data name="SkillSituationOk" xml:space="preserve"><value>OK</value></data>
+  <data name="PrintBlocked" xml:space="preserve"><value>El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes de este sitio e inténtalo de nuevo.</value></data>
+  <data name="PrintDialogTitle" xml:space="preserve"><value>Exportar a PDF</value></data>
+  <data name="PrintDialogIntro" xml:space="preserve"><value>Elige las secciones que quieres incluir. El informe usa las personas de la lista filtrada actual.</value></data>
+  <data name="PrintDialogSections" xml:space="preserve"><value>Secciones</value></data>
+  <data name="PrintDialogHint" xml:space="preserve"><value>En la ventana de impresión desmarca “Encabezados y pies de página” para que el navegador no añada la fecha ni la dirección. Las páginas son A4 apaisado.</value></data>
+  <data name="PrintDialogConfirm" xml:space="preserve"><value>Imprimir / Guardar como PDF</value></data>
+  <data name="PrintDialogCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="PrintGenerated" xml:space="preserve"><value>Generado el {0}</value></data>
+  <data name="PrintFilters" xml:space="preserve"><value>Filtros aplicados</value></data>
+  <data name="PrintPeople" xml:space="preserve"><value>Personas en la lista: {0}</value></data>
+  <data name="PrintSkillsRange" xml:space="preserve"><value>Conocimientos {0}–{1} de {2}</value></data>
+  <data name="HelpGeneral_S6_Title" xml:space="preserve"><value>Exportar a Excel y PDF</value></data>
+  <data name="HelpGeneral_S6_B1" xml:space="preserve"><value>“Excel” descarga el fichero “Equipo y competencias - aaaa-mm-dd.xlsx” con la lista filtrada actual: se aplican los filtros y el buscador, estés en la pestaña que estés. Los dos botones de exportación esperan a que termine el cálculo de la carga.</value></data>
+  <data name="HelpGeneral_S6_B2" xml:space="preserve"><value>Hojas: “Directorio” (nombre, roles, categoría, unidad, tipo, ocupación %, capacidad y carga en horas, número de conocimientos y conocimientos como “Nombre (nivel · nombre del nivel)”), “Matriz de conocimientos”, “Conocimientos” (tipo, personas, nivel medio, expertos y situación: Sin experto, Un solo experto u OK) y “Filtros” (filtros aplicados, nivel de experto, umbral de capacidad libre, fecha y periodo de ocupación).</value></data>
+  <data name="HelpGeneral_S6_B3" xml:space="preserve"><value>Hoja “Matriz de conocimientos”: una fila por persona y una columna por cada conocimiento mostrado en la pestaña de la matriz, con el valor del nivel (vacío si la persona no tiene el conocimiento, un guion si está asignado sin nivel). La última fila “Expertos (≥ nivel)” cuenta los expertos de cada conocimiento.</value></data>
+  <data name="HelpGeneral_S6_B4" xml:space="preserve"><value>“PDF” abre un diálogo para elegir las secciones que se imprimen (Mapa del equipo, Matriz de conocimientos y Directorio; todas marcadas por defecto). El informe empieza con una portada (título, fecha, filtros aplicados y número de personas) y después imprime las secciones elegidas con la lista filtrada actual.</value></data>
+  <data name="HelpGeneral_S6_B5" xml:space="preserve"><value>Las páginas son A4 apaisado. La matriz de conocimientos repite su cabecera en cada página y se divide en bloques de 20 conocimientos cuando no cabe. En la ventana de impresión desmarca “Encabezados y pies de página” para que el navegador no añada la fecha ni la dirección, y permite las ventanas emergentes si la ventana no se abre.</value></data>
 </root>

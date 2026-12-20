@@ -2,14 +2,21 @@ import {
     Button, FluentProvider, Input, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Theme,
 } from "@fluentui/react-components";
 import * as React from "react";
-import { TeamData } from "../data/model";
+import { PersonWorkload, TeamData } from "../data/model";
 import { loadTeamData } from "../data/loadData";
 import { EMPTY_FILTERS, FilterState, parseFilters, sanitizeFilters } from "../logic/filters";
 import { DirectoryTab, DirectoryView } from "./DirectoryTab";
 import { HelpPanel, HelpSection } from "./HelpPanel";
 import { MatrixTab } from "./MatrixTab";
 import { TeamMapTab } from "./TeamMapTab";
+import { loadOccupancy } from "../workload/occupancy";
+import { exportFileName, downloadWorkbook } from "../excel";
+import { ReportModel, buildReport } from "../logic/report";
+import { buildSheets } from "../logic/reportSheets";
 import { palette } from "./palette";
+import { PrintDialog } from "./PrintDialog";
+import { PrintReport, PrintSections } from "./PrintReport";
+import { PRINT_WIDTH_PX, openPrintReport } from "./print";
 import { fill, readStored, writeStored } from "./util";
 
 export interface TeamSkillsExplorerProps {
@@ -18,6 +25,8 @@ export interface TeamSkillsExplorerProps {
     categoryCodes: string;
     /** Minimum rating value that counts a person as an expert in a skill. */
     expertLevel: number;
+    /** Occupancy % below which a person has free capacity. */
+    freeCapacityThreshold: number;
     webAPI: ComponentFramework.WebApi;
     navigation: ComponentFramework.Navigation;
     getString: (key: string) => string;
@@ -41,10 +50,10 @@ const FILTERS_KEY = "axz_tse_filters";
 const NARROW_WIDTH = 760;
 
 // Help content: number of bullets of each section (titles and texts live in the resx files).
-const HELP_GENERAL = { prefix: "HelpGeneral", bullets: [2, 5, 2, 1] };
+const HELP_GENERAL = { prefix: "HelpGeneral", bullets: [2, 5, 2, 1, 5, 5] };
 const HELP_STRUCTURE: Record<TabKey, { prefix: string; bullets: number[] }> = {
     teamMap: { prefix: "HelpTeamMap", bullets: [2, 5, 3, 4, 3] },
-    directory: { prefix: "HelpDirectory", bullets: [6, 3, 4] },
+    directory: { prefix: "HelpDirectory", bullets: [6, 3, 3, 3] },
     matrix: { prefix: "HelpMatrix", bullets: [2, 3, 2, 2] },
 };
 
@@ -52,6 +61,11 @@ type LoadState =
     | { status: "loading" }
     | { status: "error"; message: string }
     | { status: "ready"; data: TeamData };
+
+type OccupancyState =
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; byPerson: Map<string, PersonWorkload> };
 
 function isTabKey(value: unknown): value is TabKey {
     return TABS.some((tab) => tab.key === value);
@@ -71,10 +85,18 @@ const styles: Record<string, React.CSSProperties> = {
         borderRadius: "9px", fontSize: "12px", fontWeight: 600, backgroundColor: palette.tealText, color: palette.card,
     },
     panel: { minWidth: 0 },
+    printHost: { position: "fixed", top: 0, left: "-10000px", width: `${PRINT_WIDTH_PX}px` },
 };
 
+const ALL_SECTIONS: PrintSections = { teamMap: true, matrix: true, directory: true };
+
+interface PrintJob {
+    model: ReportModel;
+    sections: PrintSections;
+}
+
 export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props) => {
-    const { resourceIds, datasetReady, categoryCodes, expertLevel, getString, locale, theme, width, height } = props;
+    const { resourceIds, datasetReady, categoryCodes, expertLevel, freeCapacityThreshold, getString, locale, theme, width, height } = props;
     const webAPIRef = React.useRef(props.webAPI);
     webAPIRef.current = props.webAPI;
     const navigationRef = React.useRef(props.navigation);
@@ -89,9 +111,17 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
     const [view, setView] = React.useState<DirectoryView>(() => (readStored(VIEW_KEY) === "list" ? "list" : "cards"));
     const [filters, setFilters] = React.useState<FilterState>(() => parseFilters(readStored(FILTERS_KEY)));
     const [search, setSearch] = React.useState("");
+    const [occupancy, setOccupancy] = React.useState<OccupancyState>({ status: "loading" });
     const [helpOpen, setHelpOpen] = React.useState(false);
     const [filtersOpen, setFiltersOpen] = React.useState(false);
     const helpButtonRef = React.useRef<HTMLButtonElement>(null);
+    const [printDialogOpen, setPrintDialogOpen] = React.useState(false);
+    const [printSections, setPrintSections] = React.useState<PrintSections>(ALL_SECTIONS);
+    const [printJob, setPrintJob] = React.useState<PrintJob | null>(null);
+    const [exportError, setExportError] = React.useState<string | null>(null);
+    const printRootRef = React.useRef<HTMLDivElement>(null);
+    const getStringRef = React.useRef(getString);
+    getStringRef.current = getString;
 
     React.useEffect(() => {
         if (!datasetReady) {
@@ -116,7 +146,72 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
 
     const data = state.status === "ready" ? state.data : null;
     // Stored selections that no longer exist in the data are ignored.
-    const effectiveFilters = React.useMemo(() => (data ? sanitizeFilters(filters, data) : EMPTY_FILTERS), [filters, data]);
+    const effectiveFilters = React.useMemo(
+        () => ({ ...(data ? sanitizeFilters(filters, data) : EMPTY_FILTERS), freeCapacityThreshold }),
+        [filters, data, freeCapacityThreshold],
+    );
+
+    // The occupancy of the next 4 weeks is calculated in the background once the people are loaded.
+    React.useEffect(() => {
+        if (!data) return undefined;
+        let cancelled = false;
+        setOccupancy({ status: "loading" });
+        const run = async (): Promise<void> => {
+            try {
+                const byPerson = await loadOccupancy(webAPIRef.current, data.people.map((person) => ({ id: person.id, calendarId: person.calendarId })));
+                if (!cancelled) setOccupancy({ status: "ready", byPerson });
+            } catch (error: unknown) {
+                if (!cancelled) setOccupancy({ status: "error", message: error instanceof Error ? error.message : String(error) });
+            }
+        };
+        void run();
+        return () => {
+            cancelled = true;
+        };
+    }, [data]);
+
+    // People with their occupancy (still "loading" until the background calculation ends).
+    const viewData = React.useMemo((): TeamData | null => {
+        if (!data || occupancy.status === "loading") return data;
+        const workloadOf = (person: TeamData["people"][number]): PersonWorkload => (
+            occupancy.status === "error"
+                ? { status: "error", message: occupancy.message }
+                : occupancy.byPerson.get(person.id) ?? { status: "error", message: "" }
+        );
+        return { ...data, people: data.people.map((person) => ({ ...person, workload: workloadOf(person) })) };
+    }, [data, occupancy]);
+
+    // The report is rendered off-screen and then copied to a print window.
+    React.useEffect(() => {
+        if (!printJob) return;
+        const root = printRootRef.current;
+        if (root && !openPrintReport(root, { windowTitle: getStringRef.current("ExportTitle"), generatedAt: printJob.model.generatedAt })) {
+            setExportError(getStringRef.current("PrintBlocked"));
+        }
+        setPrintJob(null);
+    }, [printJob]);
+
+    // Both exports need the occupancy, so they wait for its calculation.
+    const exportReady = viewData !== null && occupancy.status !== "loading";
+    const createReport = (): ReportModel | null => (viewData ? buildReport({
+        data: viewData, filters: effectiveFilters, search, expertLevel, locale, getString, generatedAt: new Date(),
+    }) : null);
+
+    const exportExcel = (): void => {
+        const model = createReport();
+        if (!model) return;
+        setExportError(null);
+        downloadWorkbook(exportFileName(getString("ExportTitle"), model.generatedAt), buildSheets(model, getString, locale)).catch((error: unknown) => {
+            setExportError(fill(getString("ExportError"), error instanceof Error ? error.message : String(error)));
+        });
+    };
+    const confirmPrint = (): void => {
+        const model = createReport();
+        setPrintDialogOpen(false);
+        if (!model) return;
+        setExportError(null);
+        setPrintJob({ model, sections: printSections });
+    };
 
     const selectTab = (value: unknown): void => {
         if (!isTabKey(value)) return;
@@ -197,13 +292,58 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                                 </Button>
                             </div>
                         ) : null}
-                        {/* Reserved: Excel and PDF export buttons go here in a later part. */}
+                        <Button disabled={!exportReady} title={getString(exportReady ? "ExportExcelTip" : "ExportWaiting")} onClick={exportExcel}>
+                            {getString("ExportExcel")}
+                        </Button>
+                        <Button
+                            disabled={!exportReady}
+                            title={getString(exportReady ? "ExportPdfTip" : "ExportWaiting")}
+                            aria-haspopup="dialog"
+                            onClick={() => setPrintDialogOpen(true)}
+                        >
+                            {getString("ExportPdf")}
+                        </Button>
                         <Button ref={helpButtonRef} aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
                             <span style={styles.helpMark} aria-hidden="true">?</span>
                             {getString("HelpButton")}
                         </Button>
                     </div>
                 </div>
+                {exportError !== null ? (
+                    <MessageBar intent="error">
+                        <MessageBarBody>{exportError}</MessageBarBody>
+                        <MessageBarActions>
+                            <Button onClick={() => setExportError(null)}>{getString("HelpClose")}</Button>
+                        </MessageBarActions>
+                    </MessageBar>
+                ) : null}
+                {printDialogOpen ? (
+                    <PrintDialog
+                        title={getString("PrintDialogTitle")}
+                        intro={getString("PrintDialogIntro")}
+                        hint={getString("PrintDialogHint")}
+                        sectionsLabel={getString("PrintDialogSections")}
+                        labels={{ teamMap: getString("TabTeamMap"), matrix: getString("TabMatrix"), directory: getString("TabDirectory") }}
+                        sections={printSections}
+                        confirmLabel={getString("PrintDialogConfirm")}
+                        cancelLabel={getString("PrintDialogCancel")}
+                        onChange={setPrintSections}
+                        onConfirm={confirmPrint}
+                        onCancel={() => setPrintDialogOpen(false)}
+                    />
+                ) : null}
+                {printJob ? (
+                    <div style={styles.printHost} aria-hidden="true">
+                        <PrintReport
+                            model={printJob.model}
+                            sections={printJob.sections}
+                            theme={theme}
+                            locale={locale}
+                            getString={getString}
+                            rootRef={printRootRef}
+                        />
+                    </div>
+                ) : null}
                 {helpOpen ? (
                     <HelpPanel
                         title={getString("HelpTitle")}
@@ -215,9 +355,9 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                     />
                 ) : null}
                 <div style={styles.panel}>
-                    {tab === "teamMap" && data ? (
+                    {tab === "teamMap" && viewData ? (
                         <TeamMapTab
-                            data={data}
+                            data={viewData}
                             filters={effectiveFilters}
                             search={search}
                             getString={getString}
@@ -229,9 +369,9 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                             onClearSearch={() => setSearch("")}
                             onOpen={openResource}
                         />
-                    ) : tab === "directory" && data ? (
+                    ) : tab === "directory" && viewData ? (
                         <DirectoryTab
-                            data={data}
+                            data={viewData}
                             filters={effectiveFilters}
                             search={search}
                             view={view}
@@ -243,9 +383,9 @@ export const TeamSkillsExplorerView: React.FC<TeamSkillsExplorerProps> = (props)
                             onClearSearch={() => setSearch("")}
                             onOpen={openResource}
                         />
-                    ) : tab === "matrix" && data ? (
+                    ) : tab === "matrix" && viewData ? (
                         <MatrixTab
-                            data={data}
+                            data={viewData}
                             filters={effectiveFilters}
                             search={search}
                             getString={getString}

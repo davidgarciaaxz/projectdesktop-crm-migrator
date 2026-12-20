@@ -44,7 +44,6 @@ const styles: Record<string, React.CSSProperties> = {
         display: "flex", flexDirection: "column", gap: "2px", padding: "10px 12px", minWidth: 0, backgroundColor: palette.card,
         border: `1px solid ${palette.border}`, borderRadius: "8px",
     },
-    kpiReserved: { borderStyle: "dashed" },
     kpiLabel: { fontSize: "12px", fontWeight: 600, color: palette.textMuted },
     kpiValue: { fontSize: "28px", fontWeight: 700, lineHeight: "34px", color: palette.navy },
     kpiHint: { fontSize: "12px", color: palette.textMuted },
@@ -123,7 +122,7 @@ export const TeamMapTab: React.FC<TeamMapTabProps> = ({
     const maxRole = Math.max(1, ...roleBars.map((bar) => bar.count));
 
     const clearAll = (): void => {
-        onFiltersChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [] });
+        onFiltersChange({ ...filters, roles: [], skills: [], categories: [], unit: "", types: [], onlyFreeCapacity: false });
         onClearSearch();
     };
     const closePanel = (): void => setSelectedSkillId(null);
@@ -133,8 +132,8 @@ export const TeamMapTab: React.FC<TeamMapTabProps> = ({
         onJump(withSkill(filters, selectedSkillId, minLevel));
     };
 
-    const kpiCard = (key: string, label: string, value: string, hint: string | null, risk = false, reserved = false): React.ReactNode => {
-        const cardStyle = { ...styles.kpi, ...(reserved ? styles.kpiReserved : {}), ...(risk ? { backgroundColor: EXPERT_TONES.risk.background } : {}) };
+    const kpiCard = (key: string, label: string, value: string, hint: string | null, risk = false): React.ReactNode => {
+        const cardStyle = { ...styles.kpi, ...(risk ? { backgroundColor: EXPERT_TONES.risk.background } : {}) };
         return (
             <div key={key} style={cardStyle}>
                 <span style={styles.kpiLabel}>{label}</span>
@@ -146,6 +145,11 @@ export const TeamMapTab: React.FC<TeamMapTabProps> = ({
 
     const renderSummary = (): React.ReactNode => {
         const excluded = fill(getString(kpis.genericExcluded === 1 ? "GenericExcludedOne" : "GenericExcludedMany"), String(kpis.genericExcluded));
+        const workloadValue = kpis.workload === null ? dash : `${kpis.workload} %`;
+        const workloadHints = { loading: "WorkloadCalculating", error: "WorkloadUnavailable", none: "WorkloadNoCapacity" };
+        const workloadHint = kpis.workloadStatus === "ready"
+            ? fill(getString(kpis.workloadAbove === 1 ? "TeamMapKpiAboveOne" : "TeamMapKpiAboveMany"), String(kpis.workloadAbove))
+            : getString(workloadHints[kpis.workloadStatus]);
         return (
             <div style={styles.kpis}>
                 {kpiCard("resources", getString("TeamMapKpiResources"), String(kpis.resources), kpis.genericExcluded > 0 ? excluded : null)}
@@ -158,14 +162,7 @@ export const TeamMapTab: React.FC<TeamMapTabProps> = ({
                     fill(getString("TeamMapKpiAtRiskHint"), String(expertLevel)),
                     kpis.atRisk > 0,
                 )}
-                {kpiCard(
-                    "workload",
-                    getString("WorkloadLabel"),
-                    kpis.workload === null ? dash : String(kpis.workload),
-                    getString("TeamMapKpiWorkloadSoon"),
-                    false,
-                    true,
-                )}
+                {kpiCard("workload", getString("WorkloadLabel"), workloadValue, workloadHint)}
             </div>
         );
     };

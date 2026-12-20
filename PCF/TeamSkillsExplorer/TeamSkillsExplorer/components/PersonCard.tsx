@@ -2,6 +2,7 @@ import * as React from "react";
 import { Person } from "../data/model";
 import { palette } from "./palette";
 import { SkillChip } from "./SkillChip";
+import { WorkloadBar } from "./WorkloadBar";
 import { GetString, fill, initials, resourceTypeLabel } from "./util";
 
 export interface PersonCardProps {
@@ -9,6 +10,9 @@ export interface PersonCardProps {
     /** Skill ids used by the skill conditions: shown first and highlighted. */
     conditionSkillIds: Set<string>;
     getString: GetString;
+    locale: string;
+    /** Occupancy % from which the workload bar turns amber. */
+    freeCapacityThreshold: number;
     onOpen: (id: string) => void;
 }
 
@@ -30,12 +34,12 @@ const styles: Record<string, React.CSSProperties> = {
     type: { fontSize: "11px", color: palette.textMuted },
     chips: { display: "flex", flexWrap: "wrap", gap: "4px" },
     workload: {
-        display: "flex", justifyContent: "space-between", paddingTop: "6px", fontSize: "12px", color: palette.textMuted,
+        display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", paddingTop: "6px", fontSize: "12px", color: palette.textMuted,
         borderTop: `1px dashed ${palette.border}`,
     },
 };
 
-export const PersonCard: React.FC<PersonCardProps> = ({ person, conditionSkillIds, getString, onOpen }) => {
+export const PersonCard: React.FC<PersonCardProps> = ({ person, conditionSkillIds, getString, locale, freeCapacityThreshold, onOpen }) => {
     const separator = getString("MetaSeparator");
     const roles = person.roles.length > 0 ? person.roles.map((role) => role.name).join(", ") : getString("NoRoles");
     const meta = [person.category, person.unitName].filter((part): part is string => !!part).join(separator);
@@ -76,7 +80,7 @@ export const PersonCard: React.FC<PersonCardProps> = ({ person, conditionSkillId
             </div>
             <div style={styles.workload}>
                 <span>{getString("WorkloadLabel")}</span>
-                <span>{getString("Dash")}</span>
+                <WorkloadBar workload={person.workload} threshold={freeCapacityThreshold} getString={getString} locale={locale} />
             </div>
         </div>
     );

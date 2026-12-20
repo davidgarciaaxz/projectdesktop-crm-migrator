@@ -5,7 +5,7 @@ import * as React from "react";
 import { Skill, TeamData } from "../data/model";
 import { FilterState, hasActiveFilters, matchesFilters } from "../logic/filters";
 import {
-    MatrixMode, MatrixPrefs, buildColumns, buildLookup, buildRows, countExperts, distinctLevels, expertLabel, expertTone, parseMatrixPrefs,
+    MATRIX_PREFS_KEY as MATRIX_KEY, MatrixMode, MatrixPrefs, buildColumns, buildLookup, buildRows, countExperts, distinctLevels, expertLabel, expertTone, parseMatrixPrefs,
     sanitizeColumns,
 } from "../logic/matrix";
 import { FilterPanel, buildFilterCounts } from "./FilterPanel";
@@ -30,7 +30,6 @@ export interface MatrixTabProps {
     onOpen: (id: string) => void;
 }
 
-const MATRIX_KEY = "axz_tse_matrix";
 const NAME_WIDTH = 200;
 const CATEGORY_WIDTH = 84;
 const CELL_WIDTH = 36;

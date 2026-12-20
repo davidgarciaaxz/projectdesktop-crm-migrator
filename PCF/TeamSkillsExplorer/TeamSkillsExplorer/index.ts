@@ -2,6 +2,7 @@ import { Theme, webLightTheme } from "@fluentui/react-components";
 import * as React from "react";
 import { TeamSkillsExplorerView } from "./components/TeamSkillsExplorer";
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
+import { DEFAULT_FREE_CAPACITY_THRESHOLD } from "./logic/filters";
 import { DEFAULT_EXPERT_LEVEL } from "./logic/matrix";
 
 const PAGE_SIZE = 5000;
@@ -40,12 +41,17 @@ export class TeamSkillsExplorer implements ComponentFramework.ReactControl<IInpu
         }
         const expertRaw = context.parameters.expertLevel.raw;
         const expertLevel = expertRaw !== null && expertRaw !== undefined && expertRaw >= 1 ? expertRaw : DEFAULT_EXPERT_LEVEL;
+        const thresholdRaw = context.parameters.freeCapacityThreshold.raw;
+        const freeCapacityThreshold = thresholdRaw !== null && thresholdRaw !== undefined && thresholdRaw >= 1 && thresholdRaw <= 100
+            ? thresholdRaw
+            : DEFAULT_FREE_CAPACITY_THRESHOLD;
         const language = context.userSettings.languageId ?? 1033;
         return React.createElement(TeamSkillsExplorerView, {
             resourceIds: this.resourceIds,
             datasetReady,
             categoryCodes: context.parameters.categoryCodes.raw ?? "",
             expertLevel,
+            freeCapacityThreshold,
             webAPI: context.webAPI,
             navigation: context.navigation,
             getString: this.getString,

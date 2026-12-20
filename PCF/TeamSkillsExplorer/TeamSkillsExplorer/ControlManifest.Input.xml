@@ -6,14 +6,16 @@
     <property name="categoryCodes" display-name-key="CategoryCodes_Display" description-key="CategoryCodes_Desc" of-type="SingleLine.Text" usage="input" required="false" default-value="IS,IJ,OP" />
     <!-- Minimum rating value (ratingvalue.value) that counts a person as an expert in a skill. -->
     <property name="expertLevel" display-name-key="ExpertLevel_Display" description-key="ExpertLevel_Desc" of-type="Whole.None" usage="input" required="false" default-value="3" />
+    <!-- Occupancy % below which a person has free capacity (1-100). Also where the amber band of the workload bar starts. -->
+    <property name="freeCapacityThreshold" display-name-key="FreeCapacityThreshold_Display" description-key="FreeCapacityThreshold_Desc" of-type="Whole.None" usage="input" required="false" default-value="85" />
     <!-- View of bookable resources. Only the record ids are used: the view decides which resources are analysed. -->
     <data-set name="resources" display-name-key="Resources_Dataset" />
     <resources>
       <code path="index.ts" order="1" />
       <platform-library name="React" version="16.14.0" />
       <platform-library name="Fluent" version="9.46.2" />
-      <resx path="strings/TeamSkillsExplorer.1033.resx" version="1.0.1" />
-      <resx path="strings/TeamSkillsExplorer.3082.resx" version="1.0.1" />
+      <resx path="strings/TeamSkillsExplorer.1033.resx" version="1.0.2" />
+      <resx path="strings/TeamSkillsExplorer.3082.resx" version="1.0.2" />
     </resources>
     <feature-usage>
       <uses-feature name="Utility" required="true" />

@@ -17,8 +17,12 @@ export interface TeamMapKpis {
     catalogue: number;
     /** Catalogue skills with 0 or 1 people at the expert level or above. */
     atRisk: number;
-    /** Reserved for the occupancy part: null until it is calculated. */
+    /** Occupancy % of the people in the list that have capacity (total load / total capacity); null when it cannot be calculated. */
     workload: number | null;
+    /** People of the list above 100 %. */
+    workloadAbove: number;
+    /** loading: some data is still being calculated; error: nothing could be calculated; none: nobody has capacity. */
+    workloadStatus: "loading" | "error" | "none" | "ready";
 }
 
 export interface SkillHolder {
@@ -82,6 +86,27 @@ export function buildSkillStats(people: Person[], catalogue: Skill[], expertLeve
     return Array.from(stats.values());
 }
 
+function buildWorkloadKpi(people: Person[]): Pick<TeamMapKpis, "workload" | "workloadAbove" | "workloadStatus"> {
+    let load = 0;
+    let capacity = 0;
+    let above = 0;
+    let loading = false;
+    let failed = false;
+    for (const person of people) {
+        const workload = person.workload;
+        if (workload.status === "loading") loading = true;
+        else if (workload.status === "error") failed = true;
+        else if (workload.percent !== null) {
+            load += workload.loadHours;
+            capacity += workload.capacityHours;
+            if (workload.percent > 100) above++;
+        }
+    }
+    if (loading) return { workload: null, workloadAbove: 0, workloadStatus: "loading" };
+    if (capacity > 0) return { workload: Math.round((load / capacity) * 100), workloadAbove: above, workloadStatus: "ready" };
+    return { workload: null, workloadAbove: 0, workloadStatus: failed ? "error" : "none" };
+}
+
 export function buildKpis(people: Person[], data: TeamData, stats: SkillStat[]): TeamMapKpis {
     const roleIds = new Set<string>();
     for (const person of people) {
@@ -94,7 +119,7 @@ export function buildKpis(people: Person[], data: TeamData, stats: SkillStat[]):
         skills: stats.filter((stat) => stat.holders.length > 0).length,
         catalogue: data.catalogue.length,
         atRisk: stats.filter((stat) => stat.expertCount <= 1).length,
-        workload: null,
+        ...buildWorkloadKpi(people),
     };
 }
 

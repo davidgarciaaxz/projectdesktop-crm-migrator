@@ -1,5 +1,8 @@
 import { LevelOption, LevelValue, Person, Skill, SkillAssignment } from "../data/model";
 
+/** Local storage key of the matrix preferences (shared by the matrix tab and the exports). */
+export const MATRIX_PREFS_KEY = "axz_tse_matrix";
+
 export type MatrixMode = "person" | "role";
 
 export interface MatrixPrefs {

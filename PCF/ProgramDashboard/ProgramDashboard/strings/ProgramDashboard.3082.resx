@@ -1,0 +1,71 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref=" xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Panel de programa</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Resumen del programa y panel EVM para el comité de seguimiento</value></data>
+  <data name="BoundField_Display" xml:space="preserve"><value>Columna ancla</value></data>
+  <data name="BoundField_Desc" xml:space="preserve"><value>Columna usada solo para colocar el control en el formulario del programa. Cualquier columna de texto de una línea. Su valor no se usa.</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Unnamed" xml:space="preserve"><value>(sin nombre)</value></data>
+  <data name="Loading" xml:space="preserve"><value>Cargando el programa…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se pudo cargar el programa: {0}</value></data>
+  <data name="SaveProgram" xml:space="preserve"><value>Guarda el programa para ver el panel</value></data>
+  <data name="NoProjects" xml:space="preserve"><value>Este programa no tiene proyectos activos</value></data>
+  <data name="CrumbProgram" xml:space="preserve"><value>Programa</value></data>
+  <data name="ProjectCount" xml:space="preserve"><value>{0} proyectos</value></data>
+  <data name="MetaCode" xml:space="preserve"><value>Código: {0}</value></data>
+  <data name="MetaCompany" xml:space="preserve"><value>Sociedad: {0}</value></data>
+  <data name="MetaOwner" xml:space="preserve"><value>Responsable: {0}</value></data>
+  <data name="MetaCutoff" xml:space="preserve"><value>Corte {0}</value></data>
+  <data name="TabSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="TabSchedule" xml:space="preserve"><value>Cronograma e hitos</value></data>
+  <data name="TabBudget" xml:space="preserve"><value>Presupuesto</value></data>
+  <data name="TabTrend" xml:space="preserve"><value>Tendencia y riesgos</value></data>
+  <data name="ComingSoon" xml:space="preserve"><value>Disponible próximamente</value></data>
+  <data name="KpiBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="KpiEv" xml:space="preserve"><value>EV</value></data>
+  <data name="KpiEvHint" xml:space="preserve"><value>{0} del BAC</value></data>
+  <data name="KpiAc" xml:space="preserve"><value>AC</value></data>
+  <data name="KpiCpi" xml:space="preserve"><value>CPI</value></data>
+  <data name="KpiSpi" xml:space="preserve"><value>SPI</value></data>
+  <data name="ProjectsTitle" xml:space="preserve"><value>Proyectos del programa</value></data>
+  <data name="ColProject" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="ColBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="ColEv" xml:space="preserve"><value>EV</value></data>
+  <data name="ColAc" xml:space="preserve"><value>AC</value></data>
+  <data name="ColCpi" xml:space="preserve"><value>CPI</value></data>
+  <data name="ColSpi" xml:space="preserve"><value>SPI</value></data>
+  <data name="ColEac" xml:space="preserve"><value>EAC</value></data>
+  <data name="ColDeviation" xml:space="preserve"><value>Desviación a cierre</value></data>
+  <data name="TotalRow" xml:space="preserve"><value>Total programa</value></data>
+  <data name="NoSnapshot" xml:space="preserve"><value>Sin snapshot</value></data>
+  <data name="SnapshotOf" xml:space="preserve"><value>Snapshot de {0}</value></data>
+  <data name="LegendOnTarget" xml:space="preserve"><value>en objetivo</value></data>
+  <data name="LegendWatch" xml:space="preserve"><value>vigilar</value></data>
+  <data name="LegendOut" xml:space="preserve"><value>fuera</value></data>
+  <data name="TotalsNote" xml:space="preserve"><value>Totales: CPI = ΣEV/ΣAC, SPI = ΣEV/ΣPV</value></data>
+</root>

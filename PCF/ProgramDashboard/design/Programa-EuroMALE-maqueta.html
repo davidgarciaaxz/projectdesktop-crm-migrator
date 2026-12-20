@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Vista de programa - maqueta</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#1b2430;--muted:#5d6b7a;--line:#e3e8ee;--acc:#28C5C9;--acc2:#3A506B;--good:#1e7d4f;--goodbg:#e3f4ea;--warn:#8a5a00;--warnbg:#fff1d6;--bad:#b42318;--badbg:#fde4e1;--bud:#c9d3df;--act:#3A506B;--fc:#28C5C9}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b2129;--ink:#e8edf2;--muted:#9aa7b4;--line:#2c343e;--good:#6fd39b;--goodbg:#173a28;--warn:#f2c46b;--warnbg:#3d2f12;--bad:#ff8a7d;--badbg:#45201c;--bud:#3a4552;--act:#8fa9c9}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.wrap{max-width:1200px;margin-inline:auto;padding:20px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-block-end:14px;font-size:13px}
+header h1{margin:0;font-size:22px}
+header .crumb{color:var(--muted);font-size:13px;margin-block-end:4px}
+header .meta{color:var(--muted);margin-block-start:4px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-block:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi .lbl{font-size:12px;color:var(--muted)}.kpi .val{font-size:20px;font-weight:700;margin-block-start:4px}.kpi .sub{font-size:12px;color:var(--muted)}
+.kpi.good .val{color:var(--good)}.kpi.warn .val{color:var(--warn)}.kpi.bad .val{color:var(--bad)}
+.tabs>input{position:absolute;opacity:0}
+.tabs>label{display:inline-block;padding:8px 14px;cursor:pointer;color:var(--muted);border-block-end:3px solid transparent;font-weight:600}
+.tabs>input:checked+label{color:var(--ink);border-color:var(--acc)}
+.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-block-start:8px}
+#t1:checked~#p1,#t2:checked~#p2,#t3:checked~#p3,#t4:checked~#p4{display:block}
+h2{font-size:15px;margin:0 0 10px}h3{font-size:13px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-block-end:1px solid var(--line);text-align:start;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}.n{text-align:end;white-space:nowrap}
+tr.tot td{font-weight:700;border-block-start:2px solid var(--line)}
+.muted{color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:600;font-size:12px}
+.pill.good{background:var(--goodbg);color:var(--good)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.years{position:relative;height:18px;margin-inline-start:190px;color:var(--muted);font-size:11px}.years span{position:absolute}
+.grow,.brow{display:flex;align-items:center;gap:10px;padding-block:8px;border-block-end:1px solid var(--line)}
+.gname{width:180px;flex:none}
+.gtrack{position:relative;flex:1;height:26px;background:repeating-linear-gradient(90deg,transparent 0 calc(11.11% - 1px),var(--line) calc(11.11% - 1px) 11.11%)}
+.bar{position:absolute;top:8px;height:10px;border-radius:5px;background:var(--acc2)}
+.ms{position:absolute;top:5px;width:12px;height:12px;background:var(--acc);transform:translateX(-6px) rotate(45deg);border:2px solid var(--card)}
+.ms.late{background:var(--bad)}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);opacity:.6}
+.legend{display:flex;gap:16px;color:var(--muted);font-size:12px;margin-block-start:8px;flex-wrap:wrap}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:4px;vertical-align:-2px}
+.bbars{flex:1;display:grid;gap:3px}
+.bb{height:18px;border-radius:4px;position:relative;min-width:2px}
+.bb span{position:absolute;inset-inline-start:6px;top:1px;font-size:11px;white-space:nowrap;color:var(--ink)}
+.bb.bud{background:var(--bud)}.bb.act{background:var(--act)}.bb.act span{color:#fff}.bb.fc{background:var(--fc)}.bb.fc.over{background:var(--bad)}.bb.fc.over span{color:#fff}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+svg{width:100%;height:auto}svg text{font-size:11px;fill:var(--muted)}
+svg .gl{stroke:var(--line)}svg .ref{stroke:var(--muted);stroke-dasharray:4 3}
+svg .l1{fill:none;stroke:var(--acc2);stroke-width:2.5}svg .l2{fill:none;stroke:var(--acc);stroke-width:2.5}
+.ideas li{margin-block-end:6px}
+@media (max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.gname{width:110px}.years{margin-inline-start:120px}}
+@media print{body{background:#fff}.tabs>input,.tabs>label{display:none}.panel{display:block!important;break-inside:avoid;margin-block-end:12px}.note{border:1px solid #ccc}}
+</style>
+</head>
+<body><div class="wrap">
+<div class="note"><b>Maqueta con datos ilustrativos.</b> Los proyectos, importes, hitos y riesgos son de ejemplo para enseñar la idea; no son cifras reales de OESIA.</div>
+<header>
+<div class="crumb">Portafolio Defensa › Programa</div>
+<h1>Programa EuroMALE</h1>
+<div class="meta">4 proyectos · Cliente: Airbus Defence and Space · Pedido SAP 400002734 · Responsable: PMO · Corte 30/11/2026</div>
+</header>
+<div class="kpis"><div class="kpi "><div class="lbl">BAC del programa</div><div class="val">32.089.149 €</div><div class="sub"></div></div><div class="kpi "><div class="lbl">Valor ganado (EV)</div><div class="val">21.961.256 €</div><div class="sub">68,4 % del BAC</div></div><div class="kpi "><div class="lbl">Coste real (AC)</div><div class="val">22.320.000 €</div><div class="sub"></div></div><div class="kpi good"><div class="lbl">CPI</div><div class="val">0,98</div><div class="sub"></div></div><div class="kpi warn"><div class="lbl">SPI</div><div class="val">0,93</div><div class="sub"></div></div><div class="kpi "><div class="lbl">Presupuesto asignado</div><div class="val">97 %</div><div class="sub">33.100.000 € de 34.000.000 €</div></div></div>
+<div class="tabs">
+<input type="radio" name="t" id="t1" checked><label for="t1">Resumen</label>
+<input type="radio" name="t" id="t2"><label for="t2">Cronograma e hitos</label>
+<input type="radio" name="t" id="t3"><label for="t3">Presupuesto</label>
+<input type="radio" name="t" id="t4"><label for="t4">Tendencia y riesgos</label>
+
+<section class="panel" id="p1">
+<h2>Proyectos del programa (EVM a la fecha de corte)</h2>
+<table><thead><tr><th>Proyecto</th><th class="n">BAC</th><th class="n">EV</th><th class="n">AC</th><th class="n">CPI</th><th class="n">SPI</th><th class="n">EAC</th><th class="n">Desviación a cierre</th></tr></thead><tbody><tr><td><b>I-0130.1.1.1</b><br><span class="muted">EuroMALE CDS</span></td><td class="n">9.400.000 €</td><td class="n">5.650.000 €</td><td class="n">5.980.000 €</td><td class="n"><span class="pill warn">0,94</span></td><td class="n"><span class="pill warn">0,93</span></td><td class="n">9.949.027 €</td><td class="n">549.027 €</td></tr><tr><td><b>I-0130.1.1.2</b><br><span class="muted">EuroMALE Cross D</span></td><td class="n">6.200.000 €</td><td class="n">3.950.000 €</td><td class="n">3.700.000 €</td><td class="n"><span class="pill good">1,07</span></td><td class="n"><span class="pill good">1,01</span></td><td class="n">5.807.595 €</td><td class="n">-392.405 €</td></tr><tr><td><b>I-0131</b><br><span class="muted">EuroMALE VCS</span></td><td class="n">14.189.149 €</td><td class="n">11.601.256 €</td><td class="n">11.950.000 €</td><td class="n"><span class="pill good">0,97</span></td><td class="n"><span class="pill warn">0,90</span></td><td class="n">14.615.687 €</td><td class="n">426.538 €</td></tr><tr><td><b>I-0132</b><br><span class="muted">EuroMALE Soporte</span></td><td class="n">2.300.000 €</td><td class="n">760.000 €</td><td class="n">690.000 €</td><td class="n"><span class="pill good">1,10</span></td><td class="n"><span class="pill good">0,95</span></td><td class="n">2.088.158 €</td><td class="n">-211.842 €</td></tr><tr class="tot"><td>Total programa</td><td class="n">32.089.149 €</td><td class="n">21.961.256 €</td><td class="n">22.320.000 €</td><td class="n"><span class="pill good">0,98</span></td><td class="n"><span class="pill warn">0,93</span></td><td class="n">32.613.335 €</td><td class="n">524.186 €</td></tr></tbody></table>
+<div class="legend"><span><span class="pill good">≥ 0,95</span> en objetivo</span><span><span class="pill warn">0,90–0,95</span> vigilar</span><span><span class="pill bad">&lt; 0,90</span> fuera</span><span>Totales: CPI = ΣEV/ΣAC, SPI = ΣEV/ΣPV, EAC = BAC/CPI (umbrales de prueba)</span></div>
+<h3>De dónde sale cada dato</h3>
+<ul class="ideas"><li>KPI y tabla: último snapshot EVM activo de cada proyecto (<code>axz_evmsnapshot</code>), sumado por programa.</li><li>Programa: nueva búsqueda en el proyecto (p. ej. tabla <code>axz_program</code> o el contrato/pedido SAP como programa).</li></ul>
+</section>
+
+<section class="panel" id="p2">
+<h2>Cronograma resumido del programa</h2>
+<div class="years"><span style="inset-inline-start:0.00%">2021</span><span style="inset-inline-start:11.10%">2022</span><span style="inset-inline-start:22.21%">2023</span><span style="inset-inline-start:33.31%">2024</span><span style="inset-inline-start:44.45%">2025</span><span style="inset-inline-start:55.55%">2026</span><span style="inset-inline-start:66.66%">2027</span><span style="inset-inline-start:77.76%">2028</span><span style="inset-inline-start:88.90%">2029</span></div>
+<div class="grow"><div class="gname"><b>I-0130.1.1.1</b><br><span class="muted">EuroMALE CDS</span></div><div class="gtrack"><div class="bar" style="inset-inline-start:17.55%;width:65.71%"></div><i class="ms late" style="inset-inline-start:61.03%" title="CDR: base 31/03/2026, previsión 30/06/2026"></i><i class="ms late" style="inset-inline-start:75.87%" title="Ensayos de vuelo: base 30/06/2027, previsión 31/10/2027"></i><div class="today" style="inset-inline-start:66.26%"></div></div></div><div class="grow"><div class="gname"><b>I-0130.1.1.2</b><br><span class="muted">EuroMALE Cross D</span></div><div class="gtrack"><div class="bar" style="inset-inline-start:19.41%;width:58.32%"></div><i class="ms " style="inset-inline-start:63.83%" title="DDR: base 30/09/2026, previsión 30/09/2026"></i><i class="ms late" style="inset-inline-start:71.68%" title="Entrega modelos: base 31/05/2027, previsión 15/06/2027"></i><div class="today" style="inset-inline-start:66.26%"></div></div></div><div class="grow"><div class="gname"><b>I-0131</b><br><span class="muted">EuroMALE VCS</span></div><div class="gtrack"><div class="bar" style="inset-inline-start:1.79%;width:73.14%"></div><i class="ms late" style="inset-inline-start:68.42%" title="DDP: base 30/11/2026, previsión 28/02/2027"></i><i class="ms late" style="inset-inline-start:74.93%" title="Primera serie: base 31/07/2027, previsión 30/09/2027"></i><div class="today" style="inset-inline-start:66.26%"></div></div></div><div class="grow"><div class="gname"><b>I-0132</b><br><span class="muted">EuroMALE Soporte</span></div><div class="gtrack"><div class="bar" style="inset-inline-start:44.45%;width:55.52%"></div><i class="ms " style="inset-inline-start:45.36%" title="Arranque soporte: base 31/01/2025, previsión 31/01/2025"></i><div class="today" style="inset-inline-start:66.26%"></div></div></div>
+<div class="legend"><span><b style="background:var(--acc2)"></b>Duración del proyecto</span><span><b style="background:var(--acc)"></b>Hito en fecha</span><span><b style="background:var(--bad)"></b>Hito retrasado respecto a la línea base</span><span><b style="background:var(--bad);opacity:.6;width:3px"></b>Hoy</span></div>
+<h3>Hitos clave: línea base frente a previsión</h3>
+<table><thead><tr><th>Proyecto</th><th>Hito</th><th class="n">Línea base</th><th class="n">Previsión</th><th class="n">Desviación</th></tr></thead><tbody><tr><td>I-0130.1.1.1</td><td>CDR</td><td class="n">31/03/2026</td><td class="n">30/06/2026</td><td class="n"><span class="pill bad">+91 d</span></td></tr><tr><td>I-0130.1.1.1</td><td>Ensayos de vuelo</td><td class="n">30/06/2027</td><td class="n">31/10/2027</td><td class="n"><span class="pill bad">+123 d</span></td></tr><tr><td>I-0130.1.1.2</td><td>DDR</td><td class="n">30/09/2026</td><td class="n">30/09/2026</td><td class="n"><span class="pill good">en fecha</span></td></tr><tr><td>I-0130.1.1.2</td><td>Entrega modelos</td><td class="n">31/05/2027</td><td class="n">15/06/2027</td><td class="n"><span class="pill bad">+15 d</span></td></tr><tr><td>I-0131</td><td>DDP</td><td class="n">30/11/2026</td><td class="n">28/02/2027</td><td class="n"><span class="pill bad">+90 d</span></td></tr><tr><td>I-0131</td><td>Primera serie</td><td class="n">31/07/2027</td><td class="n">30/09/2027</td><td class="n"><span class="pill bad">+61 d</span></td></tr><tr><td>I-0132</td><td>Arranque soporte</td><td class="n">31/01/2025</td><td class="n">31/01/2025</td><td class="n"><span class="pill good">en fecha</span></td></tr></tbody></table>
+</section>
+
+<section class="panel" id="p3">
+<h2>Presupuesto del programa: 34.000.000 €</h2>
+<div class="brow"><div class="gname"><b>I-0130.1.1.1</b><br><span class="muted">EuroMALE CDS</span></div><div class="bbars"><div class="bb bud" style="width:66.7%"><span>Presupuesto 9.800.000 €</span></div><div class="bb act" style="width:40.7%"><span>Real 5.980.000 € · 61 %</span></div><div class="bb fc over" style="width:68.4%"><span>Previsión a cierre 10.050.000 €</span></div></div></div><div class="brow"><div class="gname"><b>I-0130.1.1.2</b><br><span class="muted">EuroMALE Cross D</span></div><div class="bbars"><div class="bb bud" style="width:43.5%"><span>Presupuesto 6.400.000 €</span></div><div class="bb act" style="width:25.2%"><span>Real 3.700.000 € · 58 %</span></div><div class="bb fc " style="width:41.8%"><span>Previsión a cierre 6.150.000 €</span></div></div></div><div class="brow"><div class="gname"><b>I-0131</b><br><span class="muted">EuroMALE VCS</span></div><div class="bbars"><div class="bb bud" style="width:98.6%"><span>Presupuesto 14.500.000 €</span></div><div class="bb act" style="width:81.3%"><span>Real 11.950.000 € · 82 %</span></div><div class="bb fc over" style="width:100.0%"><span>Previsión a cierre 14.700.000 €</span></div></div></div><div class="brow"><div class="gname"><b>I-0132</b><br><span class="muted">EuroMALE Soporte</span></div><div class="bbars"><div class="bb bud" style="width:16.3%"><span>Presupuesto 2.400.000 €</span></div><div class="bb act" style="width:4.7%"><span>Real 690.000 € · 29 %</span></div><div class="bb fc " style="width:16.0%"><span>Previsión a cierre 2.350.000 €</span></div></div></div>
+<div class="legend"><span><b style="background:var(--bud)"></b>Presupuesto asignado</span><span><b style="background:var(--act)"></b>Coste real</span><span><b style="background:var(--fc)"></b>Previsión a cierre</span><span><b style="background:var(--bad)"></b>Previsión por encima del presupuesto</span></div>
+<p class="muted">Presupuesto del programa sin asignar a proyectos: 900.000 €. La previsión a cierre saldría de la Previsión económica (<code>axz_GetFinancialForecast</code>) y, cuando exista, de la foto fija mensual.</p>
+</section>
+
+<section class="panel" id="p4">
+<div class="two">
+<div><h2>CPI y SPI del programa, últimos 6 meses</h2><svg viewBox="0 0 560 200" role="img" aria-label="Tendencia CPI y SPI del programa"><line x1="40" x2="540" y1="170.0" y2="170.0" class="gl"/><text x="34" y="174.0" text-anchor="end">0,85</text><line x1="40" x2="540" y1="130.0" y2="130.0" class="gl"/><text x="34" y="134.0" text-anchor="end">0,90</text><line x1="40" x2="540" y1="90.0" y2="90.0" class="gl"/><text x="34" y="94.0" text-anchor="end">0,95</text><line x1="40" x2="540" y1="50.0" y2="50.0" class="ref"/><text x="34" y="54.0" text-anchor="end">1,00</text><line x1="40" x2="540" y1="10.0" y2="10.0" class="gl"/><text x="34" y="14.0" text-anchor="end">1,05</text><text x="40.0" y="192" text-anchor="middle">jun</text><text x="140.0" y="192" text-anchor="middle">jul</text><text x="240.0" y="192" text-anchor="middle">ago</text><text x="340.0" y="192" text-anchor="middle">sep</text><text x="440.0" y="192" text-anchor="middle">oct</text><text x="540.0" y="192" text-anchor="middle">nov</text><path d="M40.0,50.0 L140.0,58.0 L240.0,58.0 L340.0,66.0 L440.0,66.0 L540.0,66.0" class="l1"/><path d="M40.0,74.0 L140.0,82.0 L240.0,90.0 L340.0,90.0 L440.0,98.0 L540.0,106.0" class="l2"/></svg>
+<div class="legend"><span><b style="background:var(--acc2)"></b>CPI 0,98</span><span><b style="background:var(--acc)"></b>SPI 0,93</span><span>Línea discontinua: 1,00</span></div></div>
+<div><h2>Principales riesgos del programa</h2>
+<table><thead><tr><th>Riesgo</th><th>Proyecto</th><th class="n">Puntuación</th></tr></thead><tbody><tr><td>Retraso en la entrega del proveedor</td><td>I-0131</td><td class="n"><span class="pill bad">16 · Alta</span></td></tr><tr><td>Repetición de ensayos de calificación</td><td>I-0130.1.1.1</td><td class="n"><span class="pill bad">12 · Alta</span></td></tr><tr><td>Rotación del equipo de ingeniería</td><td>I-0130.1.1.2</td><td class="n"><span class="pill warn">6 · Media</span></td></tr><tr><td>Cambio de normativa de aeronavegabilidad</td><td>I-0130.1.1.1</td><td class="n"><span class="pill good">4 · Baja</span></td></tr></tbody></table></div>
+</div>
+</section>
+</div>
+</div></body></html>

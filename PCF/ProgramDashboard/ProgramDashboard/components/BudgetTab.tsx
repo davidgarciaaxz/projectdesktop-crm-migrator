@@ -1,17 +1,25 @@
 import * as React from "react";
 import {
-    Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, makeStyles,
+    MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, makeStyles,
 } from "@fluentui/react-components";
 import { fill } from "../metrics";
+import { ForecastSource } from "../models";
 import { BudgetRow, BudgetSummary } from "../programBudget";
 import { formatMoney, formatMonth, formatNumber } from "./format";
 import { palette } from "./palette";
+
+/** Financial forecast not ready yet: progress of the load, or the error that stopped it. */
+export type ForecastLoadView = { status: "loading"; done: number; total: number } | { status: "error"; message: string };
 
 export interface BudgetTabProps {
     budget: BudgetSummary;
     currency: string;
     locale: string;
     getString: (key: string) => string;
+    source: ForecastSource;
+    /** Without it (print report) the selector is not shown. */
+    onSourceChange?: (source: ForecastSource) => void;
+    forecastLoad?: ForecastLoadView;
 }
 
 const ACTUAL_COLOR = palette.teal;
@@ -47,12 +55,18 @@ const useStyles = makeStyles({
     note: { margin: 0, fontSize: "12px", color: palette.textMuted },
     number: { textAlign: "end", whiteSpace: "nowrap", justifyContent: "flex-end" },
     total: { fontWeight: 700, borderTop: `2px solid ${palette.border}` },
+    selector: { display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: "12px" },
+    selectorLabel: { fontSize: "13px", fontWeight: 600, color: palette.text },
+    center: { display: "flex", justifyContent: "center", padding: "32px" },
+    error: { margin: 0, color: palette.bad, fontSize: "13px" },
     tag: {
         display: "inline-block", padding: "0 6px", borderRadius: "8px", fontSize: "11px", fontWeight: 600,
     },
 });
 
-export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, getString }) => {
+export const BudgetTab: React.FC<BudgetTabProps> = ({
+    budget, currency, locale, getString, source, onSourceChange, forecastLoad,
+}) => {
     const styles = useStyles();
     const dash = getString("Dash");
     const money = (value: number | null): string => formatMoney(locale, currency, value, dash, 0);
@@ -66,14 +80,21 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
     const at = (value: number | null): string => `${scale > 0 && value !== null ? Math.min(100, (value / scale) * 100) : 0}%`;
 
     const renderTag = (row: BudgetRow): React.ReactNode => {
+        const tags: React.ReactNode[] = [];
         if (row.status === "none") {
-            return <span className={styles.tag} style={{ color: palette.textMuted, backgroundColor: palette.headerBg }}>{getString("NoSnapshot")}</span>;
-        }
-        if (row.status === "older" && row.snapshotMonth) {
+            tags.push(<span key="none" className={styles.tag} style={{ color: palette.textMuted, backgroundColor: palette.headerBg }}>{getString("NoSnapshot")}</span>);
+        } else if (row.status === "older" && row.snapshotMonth) {
             const label = fill(getString("SnapshotOf"), formatMonth(row.snapshotMonth, locale));
-            return <span className={styles.tag} style={{ color: palette.warning, backgroundColor: palette.warningBg }}>{label}</span>;
+            tags.push(<span key="older" className={styles.tag} style={{ color: palette.warning, backgroundColor: palette.warningBg }}>{label}</span>);
         }
-        return null;
+        if (row.labourWarning !== null) {
+            tags.push(
+                <span key="labour" className={styles.tag} style={{ color: palette.warning, backgroundColor: palette.warningBg }} title={row.labourWarning}>
+                    {getString("LabourNotAvailable")}
+                </span>,
+            );
+        }
+        return tags.length === 0 ? null : <>{tags}</>;
     };
 
     const renderBar = (row: BudgetRow): React.ReactNode => {
@@ -84,7 +105,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
                 {renderTag(row)}
             </div>
         );
-        if (row.status === "none") {
+        if (row.status === "none" && row.forecast === null) {
             return <div key={row.projectId} className={styles.barRow}>{nameCell}<div /><div /></div>;
         }
         const markerColor = row.overBudget ? palette.bad : FORECAST_COLOR;
@@ -95,13 +116,15 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
                 {nameCell}
                 <div>
                     <div className={styles.track}>
-                        <div className={styles.trackBudget} style={{ width: at(row.budget) }} />
-                        <div className={styles.trackActual} style={{ width: at(row.actual), backgroundColor: ACTUAL_COLOR }} />
+                        {row.budget === null ? null : <div className={styles.trackBudget} style={{ width: at(row.budget) }} />}
+                        {row.actual === null ? null : (
+                            <div className={styles.trackActual} style={{ width: at(row.actual), backgroundColor: ACTUAL_COLOR }} />
+                        )}
                         {row.forecast === null ? null : (
                             <div className={styles.marker} style={{ left: at(row.forecast), backgroundColor: markerColor }} />
                         )}
                     </div>
-                    <div className={styles.actualLabel}>{actualLabel}</div>
+                    <div className={styles.actualLabel}>{row.status === "none" ? dash : actualLabel}</div>
                 </div>
                 <div className={styles.side}>{side}</div>
             </div>
@@ -119,8 +142,8 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
                 <TableCell className={styles.number}>{hasData ? money(row.budget) : dash}</TableCell>
                 <TableCell className={styles.number}>{hasData ? money(row.actual) : dash}</TableCell>
                 <TableCell className={styles.number}>{hasData ? percent(row.consumedPercent) : dash}</TableCell>
-                <TableCell className={styles.number}>{hasData ? money(row.forecast) : dash}</TableCell>
-                <TableCell className={styles.number} style={deviationStyle(row.deviation)}>{hasData ? money(row.deviation) : dash}</TableCell>
+                <TableCell className={styles.number}>{money(row.forecast)}</TableCell>
+                <TableCell className={styles.number} style={deviationStyle(row.deviation)}>{money(row.deviation)}</TableCell>
             </TableRow>
         );
     };
@@ -130,10 +153,46 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
     const coverage = totals && totals.eacCount < totals.snapshotCount
         ? fill(getString("BudgetCoverage"), String(totals.eacCount), String(totals.snapshotCount))
         : null;
+    const withoutSnapshot = totals && totals.forecastCount > totals.eacCount && source === "financial"
+        ? fill(getString("BudgetForecastNoSnapshot"), String(totals.forecastCount - totals.eacCount))
+        : null;
+    const financial = source === "financial";
+
+    const selector = onSourceChange ? (
+        <div className={styles.selector}>
+            <span className={styles.selectorLabel} id="axz-pd-forecast-source">{getString("ForecastSourceLabel")}</span>
+            <RadioGroup
+                layout="horizontal"
+                aria-labelledby="axz-pd-forecast-source"
+                value={source}
+                onChange={(_, data) => onSourceChange(data.value === "financial" ? "financial" : "eac")}
+            >
+                <Radio value="eac" label={getString("ForecastSourceEac")} />
+                <Radio value="financial" label={getString("ForecastSourceFinancial")} />
+            </RadioGroup>
+        </div>
+    ) : null;
+
+    if (forecastLoad) {
+        return (
+            <div className={styles.root}>
+                <h2 className={styles.title}>{getString("BudgetTitle")}</h2>
+                {selector}
+                {forecastLoad.status === "error" ? (
+                    <MessageBar intent="error"><MessageBarBody>{fill(getString("ForecastLoadError"), forecastLoad.message)}</MessageBarBody></MessageBar>
+                ) : (
+                    <div className={styles.center}>
+                        <Spinner label={fill(getString("LoadingForecast"), String(forecastLoad.done), String(forecastLoad.total))} />
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className={styles.root}>
             <h2 className={styles.title}>{getString("BudgetTitle")}</h2>
+            {selector}
             {/* TODO: add a program-level budget field (axz_program) and "budget not allocated to projects" once OESIA confirms what a program is. */}
             <p className={styles.header}>
                 {fill(
@@ -150,7 +209,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
             <div className={styles.legend}>
                 <span><span className={styles.swatch} style={{ backgroundColor: palette.soft, border: `1px solid ${palette.border}` }} />{getString("LegendBudget")}</span>
                 <span><span className={styles.swatch} style={{ backgroundColor: ACTUAL_COLOR }} />{getString("LegendActual")}</span>
-                <span><span className={styles.markerSwatch} style={{ backgroundColor: FORECAST_COLOR }} />{getString("LegendForecastEac")}</span>
+                <span><span className={styles.markerSwatch} style={{ backgroundColor: FORECAST_COLOR }} />{getString(financial ? "LegendForecastFinancial" : "LegendForecastEac")}</span>
                 <span><span className={styles.markerSwatch} style={{ backgroundColor: palette.bad }} />{getString("LegendForecastOver")}</span>
             </div>
             <Table size="small" aria-label={getString("BudgetTitle")}>
@@ -176,7 +235,8 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({ budget, currency, locale, 
                 </TableBody>
             </Table>
             {coverage ? <p className={styles.note}>{coverage}</p> : null}
-            <p className={styles.note}>{getString("BudgetSource")}</p>
+            {withoutSnapshot ? <p className={styles.note}>{withoutSnapshot}</p> : null}
+            <p className={styles.note}>{getString(financial ? "BudgetSourceFinancial" : "BudgetSource")}</p>
         </div>
     );
 };

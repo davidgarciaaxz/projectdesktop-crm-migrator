@@ -1,12 +1,12 @@
 import * as React from "react";
 import { FluentProvider, Theme } from "@fluentui/react-components";
 import { MetricKey, ThresholdRule, fill } from "../metrics";
-import { ProgramBundle, ScheduleData } from "../models";
+import { ForecastSource, ProgramBundle, ScheduleData } from "../models";
 import { BudgetSummary } from "../programBudget";
 import { ProgramGroup, ProgramSummary } from "../programMetrics";
 import { RiskRow } from "../programRisks";
 import { ProgramTrend } from "../programTrend";
-import { BudgetTab } from "./BudgetTab";
+import { BudgetTab, ForecastLoadView } from "./BudgetTab";
 import { formatDay } from "./format";
 import { palette } from "./palette";
 import { PRINT_WIDTH_PX } from "./print";
@@ -31,6 +31,8 @@ export interface PrintReportProps {
     currency: string;
     summary: ProgramSummary;
     budget: BudgetSummary;
+    forecastSource: ForecastSource;
+    forecastLoad?: ForecastLoadView;
     rules: Partial<Record<MetricKey, ThresholdRule>>;
     schedule: PrintPart<ScheduleData>;
     trend: PrintPart<PrintTrendView>;
@@ -47,7 +49,7 @@ const sectionTitleStyle: React.CSSProperties = { margin: "8px 0 0", fontSize: "1
 
 /** Print-only report: the four tabs one after another, each on its own page with the program header and the source footer. */
 export const PrintReport: React.FC<PrintReportProps> = ({
-    groups, programNames, program, projects, currency, summary, budget, rules, schedule, trend, printedOn, theme, locale, getString, rootRef,
+    groups, programNames, program, projects, currency, summary, budget, forecastSource, forecastLoad, rules, schedule, trend, printedOn, theme, locale, getString, rootRef,
 }) => {
     const dash = getString("Dash");
     const programCrumb = program.portfolio ? `${program.portfolio} › ${getString("CrumbProgram")}` : getString("CrumbProgram");
@@ -58,13 +60,14 @@ export const PrintReport: React.FC<PrintReportProps> = ({
     if (summary.cutoffDate) meta.push(fill(getString("MetaCutoff"), formatDay(locale, summary.cutoffDate, dash)));
     meta.push(fill(getString("PrintedOn"), printedOn));
 
-    const section = (label: string, body: React.ReactNode): React.ReactNode => (
+    const section = (label: string, body: React.ReactNode, subtitle?: string): React.ReactNode => (
         <section data-print-section="">
             <header className="program-report-header">
                 <p>{crumb}</p>
                 <h1>{program.name || getString("Unnamed")}</h1>
                 <p>{meta.join(" · ")}</p>
                 <h2 style={sectionTitleStyle}>{getString(label)}</h2>
+                {subtitle ? <p>{subtitle}</p> : null}
             </header>
             {body}
             <p className="program-report-footer">{getString("PrintSource")}</p>
@@ -112,7 +115,11 @@ export const PrintReport: React.FC<PrintReportProps> = ({
                 />,
             )}
             {section("TabSchedule", scheduleBody)}
-            {section("TabBudget", <BudgetTab budget={budget} currency={currency} locale={locale} getString={getString} />)}
+            {section(
+                "TabBudget",
+                <BudgetTab budget={budget} currency={currency} locale={locale} getString={getString} source={forecastSource} forecastLoad={forecastLoad} />,
+                fill(getString("ForecastSourceHeader"), getString(forecastSource === "financial" ? "ForecastSourceFinancial" : "ForecastSourceEac")),
+            )}
             {section("TabTrend", trendBody)}
         </FluentProvider>
     );

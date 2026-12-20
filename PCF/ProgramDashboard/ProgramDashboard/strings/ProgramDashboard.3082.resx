@@ -41,12 +41,16 @@
   <data name="CrumbProgram" xml:space="preserve"><value>Programa</value></data>
   <data name="CrumbPortfolio" xml:space="preserve"><value>Portafolio</value></data>
   <data name="ProgramCount" xml:space="preserve"><value>{0} programas</value></data>
+  <data name="ProgramCountOne" xml:space="preserve"><value>{0} programa</value></data>
+  <data name="ProgramCountMany" xml:space="preserve"><value>{0} programas</value></data>
   <data name="NoProgram" xml:space="preserve"><value>Sin programa</value></data>
   <data name="ColProgram" xml:space="preserve"><value>Programa</value></data>
   <data name="SubtotalRow" xml:space="preserve"><value>Subtotal</value></data>
   <data name="TotalRowPortfolio" xml:space="preserve"><value>Total portafolio</value></data>
   <data name="ProjectsTitlePortfolio" xml:space="preserve"><value>Proyectos del portafolio</value></data>
   <data name="ProjectCount" xml:space="preserve"><value>{0} proyectos</value></data>
+  <data name="ProjectCountOne" xml:space="preserve"><value>{0} proyecto</value></data>
+  <data name="ProjectCountMany" xml:space="preserve"><value>{0} proyectos</value></data>
   <data name="MetaCode" xml:space="preserve"><value>Código: {0}</value></data>
   <data name="MetaCompany" xml:space="preserve"><value>Sociedad: {0}</value></data>
   <data name="MetaOwner" xml:space="preserve"><value>Responsable: {0}</value></data>
@@ -129,6 +133,16 @@
   <data name="ColForecastCompletion" xml:space="preserve"><value>Previsión a cierre</value></data>
   <data name="BudgetCoverage" xml:space="preserve"><value>Previsión/desviación sobre {0} de {1} proyectos con EAC</value></data>
   <data name="BudgetSource" xml:space="preserve"><value>Fuente: último snapshot EVM activo de cada proyecto (axz_evmsnapshot). Previsión a cierre = EAC del snapshot.</value></data>
+  <data name="BudgetSourceFinancial" xml:space="preserve"><value>Previsión a cierre = previsión económica de cada proyecto (mano de obra del plan + líneas de estimación de materiales y gastos), igual que la pestaña 'Previsión económica' del proyecto. Pendiente de confirmar con Control (11/01/2027).</value></data>
+  <data name="BudgetForecastNoSnapshot" xml:space="preserve"><value>Proyectos sin snapshot: {0}. Su previsión está en el total, pero no tienen presupuesto, así que no entran en la desviación.</value></data>
+  <data name="ForecastSourceLabel" xml:space="preserve"><value>Origen de la previsión</value></data>
+  <data name="ForecastSourceEac" xml:space="preserve"><value>EAC (EVM)</value></data>
+  <data name="ForecastSourceFinancial" xml:space="preserve"><value>Previsión económica</value></data>
+  <data name="ForecastSourceHeader" xml:space="preserve"><value>Origen de la previsión: {0}</value></data>
+  <data name="LoadingForecast" xml:space="preserve"><value>Cargando previsión {0} de {1}…</value></data>
+  <data name="ForecastLoadError" xml:space="preserve"><value>No se pudo cargar la previsión económica: {0}</value></data>
+  <data name="LabourNotAvailable" xml:space="preserve"><value>Mano de obra no disponible</value></data>
+  <data name="LegendForecastFinancial" xml:space="preserve"><value>Previsión a cierre (previsión económica)</value></data>
   <data name="LoadingTrend" xml:space="preserve"><value>Cargando tendencia y riesgos…</value></data>
   <data name="TrendLoadError" xml:space="preserve"><value>No se pudieron cargar la tendencia y los riesgos: {0}</value></data>
   <data name="TrendTitle" xml:space="preserve"><value>CPI y SPI del programa, últimos 6 meses</value></data>
@@ -180,6 +194,7 @@
   <data name="HelpBudget_S1_Title" xml:space="preserve"><value>Cómo leer el presupuesto</value></data>
   <data name="HelpBudget_S1_B1" xml:space="preserve"><value>Por proyecto: Presupuesto = BAC, Real = AC y % consumido = AC / BAC, Previsión a cierre = EAC, todo del último snapshot EVM.</value></data>
   <data name="HelpBudget_S1_B2" xml:space="preserve"><value>Barra: pista clara = presupuesto, barra sólida = coste real, marca vertical = previsión a cierre (roja si supera el presupuesto).</value></data>
+  <data name="HelpBudget_S1_B3" xml:space="preserve"><value>Origen de la previsión: 'EAC (EVM)' usa la estimación a cierre del último snapshot EVM; 'Previsión económica' usa la previsión económica del proyecto (mano de obra + materiales y gastos), la misma cifra que la pestaña 'Previsión económica'.</value></data>
   <data name="HelpBudget_S2_Title" xml:space="preserve"><value>Presupuesto del programa</value></data>
   <data name="HelpBudget_S2_B1" xml:space="preserve"><value>Hoy el presupuesto del programa es la suma de los presupuestos de sus proyectos; más adelante se añadirá un presupuesto a nivel de programa.</value></data>
   <data name="HelpTrend_S1_Title" xml:space="preserve"><value>Tendencia</value></data>

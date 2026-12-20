@@ -3,13 +3,14 @@ import {
     FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles,
 } from "@fluentui/react-components";
 import { loadProgramBundle, loadProgramSchedule, loadProgramTrend } from "../api";
+import { ProjectForecast, loadFinancialForecasts } from "../financialForecast";
 import { fill, indexThresholds } from "../metrics";
-import { DashboardMode, ProgramBundle, ScheduleData, TrendData } from "../models";
-import { buildBudget } from "../programBudget";
+import { DashboardMode, ForecastSource, ProgramBundle, ScheduleData, TrendData } from "../models";
+import { buildBudget, buildFinancialBudget } from "../programBudget";
 import { buildSummary, groupByProgram } from "../programMetrics";
 import { buildRisks } from "../programRisks";
 import { buildTrend } from "../programTrend";
-import { BudgetTab } from "./BudgetTab";
+import { BudgetTab, ForecastLoadView } from "./BudgetTab";
 import { formatDay } from "./format";
 import { HelpPanel, HelpSection } from "./HelpPanel";
 import { palette } from "./palette";
@@ -45,7 +46,7 @@ const TABS: { key: TabKey; label: string }[] = [
 const HELP_STRUCTURE: Record<TabKey, { prefix: string; bullets: number[] }> = {
     summary: { prefix: "HelpSummary", bullets: [2, 4, 4] },
     schedule: { prefix: "HelpSchedule", bullets: [1, 3] },
-    budget: { prefix: "HelpBudget", bullets: [2, 1] },
+    budget: { prefix: "HelpBudget", bullets: [3, 1] },
     trend: { prefix: "HelpTrend", bullets: [3, 1] },
 };
 
@@ -65,6 +66,30 @@ type TrendState =
     | { status: "loading" }
     | { status: "error"; message: string }
     | { status: "ready"; data: TrendData };
+
+type ForecastState =
+    | { status: "idle" }
+    | { status: "loading"; done: number; total: number }
+    | { status: "error"; message: string }
+    | { status: "ready"; data: Map<string, ProjectForecast> };
+
+const FORECAST_SOURCE_KEY = "axz_pd_forecastsource";
+
+function readForecastSource(): ForecastSource {
+    try {
+        return window.localStorage.getItem(FORECAST_SOURCE_KEY) === "financial" ? "financial" : "eac";
+    } catch {
+        return "eac";
+    }
+}
+
+function saveForecastSource(source: ForecastSource): void {
+    try {
+        window.localStorage.setItem(FORECAST_SOURCE_KEY, source);
+    } catch {
+        // Storage can be blocked by the browser; the choice is simply not remembered.
+    }
+}
 
 const useStyles = makeStyles({
     root: {
@@ -109,6 +134,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const scheduleRun = React.useRef(0);
     const [trend, setTrend] = React.useState<TrendState>({ status: "idle" });
     const trendRun = React.useRef(0);
+    const [forecastSource, setForecastSource] = React.useState<ForecastSource>(readForecastSource);
+    const [forecast, setForecast] = React.useState<ForecastState>({ status: "idle" });
+    const forecastRun = React.useRef(0);
     const [printing, setPrinting] = React.useState(false);
     const [printBlocked, setPrintBlocked] = React.useState(false);
     const reportRef = React.useRef<HTMLDivElement>(null);
@@ -122,6 +150,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         setSchedule({ status: "idle" });
         trendRun.current += 1;
         setTrend({ status: "idle" });
+        forecastRun.current += 1;
+        setForecast({ status: "idle" });
         loadProgramBundle(webAPI, mode, recordId)
             .then((bundle): LoadState => (cancelled ? { status: "loading" } : { status: "ready", bundle }))
             .then((next) => {
@@ -151,16 +181,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
             });
     }, [tab, printing, schedule.status, state, webAPI]);
 
+    // The financial forecast is loaded the first time it is needed (Budget tab or print with that source) and kept for the session.
+    React.useEffect(() => {
+        const needed = forecastSource === "financial" && (tab === "budget" || printing);
+        if (!needed || forecast.status !== "idle" || state.status !== "ready") return;
+        const run = ++forecastRun.current;
+        const projectIds = state.bundle.projects.map((project) => project.id);
+        setForecast({ status: "loading", done: 0, total: projectIds.length });
+        loadFinancialForecasts(
+            webAPI,
+            projectIds,
+            (done, total) => {
+                if (run === forecastRun.current) setForecast({ status: "loading", done, total });
+            },
+            () => run !== forecastRun.current,
+        )
+            .then((data) => {
+                if (run === forecastRun.current) setForecast({ status: "ready", data });
+                return data;
+            })
+            .catch((error: unknown) => {
+                if (run === forecastRun.current) setForecast({ status: "error", message: error instanceof Error ? error.message : String(error) });
+            });
+    }, [tab, printing, forecastSource, forecast.status, state, webAPI]);
+
     React.useEffect(() => () => {
         scheduleRun.current += 1;
         trendRun.current += 1;
+        forecastRun.current += 1;
     }, []);
 
     const summary = React.useMemo(
         () => (state.status === "ready" ? buildSummary(state.bundle.projects, state.bundle.snapshots) : null),
         [state],
     );
-    const budget = React.useMemo(() => (summary ? buildBudget(summary) : null), [summary]);
+    const budget = React.useMemo(
+        () => {
+            if (!summary) return null;
+            return forecastSource === "financial" && forecast.status === "ready"
+                ? buildFinancialBudget(summary, forecast.data)
+                : buildBudget(summary);
+        },
+        [summary, forecastSource, forecast],
+    );
     // Portfolio mode only: projects grouped by program with subtotals, and the program name of each project for the Program columns.
     const groups = React.useMemo(
         () => (state.status === "ready" && summary && state.bundle.mode === "portfolio"
@@ -213,7 +276,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         : schedule.status === "error" ? { error: schedule.message } : null;
     const trendPart: PrintPart<PrintTrendView> | null = trendView ? { data: trendView }
         : trend.status === "error" ? { error: trend.message } : null;
-    const reportReady = printing && summary !== null && budget !== null && schedulePart !== null && trendPart !== null;
+    const forecastSettled = forecastSource === "eac" || forecast.status === "ready" || forecast.status === "error";
+    const reportReady = printing && summary !== null && budget !== null && schedulePart !== null && trendPart !== null && forecastSettled;
 
     React.useEffect(() => {
         if (!reportReady) return undefined;
@@ -237,6 +301,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         // Like opening the tab again, printing retries a load that failed before.
         setSchedule((current) => (current.status === "error" ? { status: "idle" } : current));
         setTrend((current) => (current.status === "error" ? { status: "idle" } : current));
+        setForecast((current) => (current.status === "error" ? { status: "idle" } : current));
         setPrinting(true);
     };
 
@@ -246,6 +311,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
         // Opening the tab again after a failure retries the load.
         if (value === "schedule") setSchedule((current) => (current.status === "error" ? { status: "idle" } : current));
         if (value === "trend") setTrend((current) => (current.status === "error" ? { status: "idle" } : current));
+    };
+
+    const selectForecastSource = (value: ForecastSource): void => {
+        setForecastSource(value);
+        saveForecastSource(value);
+        // Selecting the financial forecast again after a failure retries the load.
+        if (value === "financial") setForecast((current) => (current.status === "error" ? { status: "idle" } : current));
+    };
+
+    const forecastLoadView = (projectTotal: number): ForecastLoadView | undefined => {
+        if (forecastSource !== "financial" || forecast.status === "ready") return undefined;
+        if (forecast.status === "error") return { status: "error", message: forecast.message };
+        return { status: "loading", done: forecast.status === "loading" ? forecast.done : 0, total: projectTotal };
     };
 
     const buildHelpSections = (): HelpSection[] => {
@@ -298,10 +376,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
         const { bundle } = state;
         const dash = getString("Dash");
-        const meta: string[] = [fill(getString("ProjectCount"), String(bundle.projects.length))];
+        const projectCount = bundle.projects.length;
+        const meta: string[] = [fill(getString(projectCount === 1 ? "ProjectCountOne" : "ProjectCountMany"), String(projectCount))];
         if (portfolio) {
             const programCount = new Set(bundle.projects.map((project) => project.programId).filter((id) => id !== "")).size;
-            meta.push(fill(getString("ProgramCount"), String(programCount)));
+            meta.push(fill(getString(programCount === 1 ? "ProgramCountOne" : "ProgramCountMany"), String(programCount)));
         } else if (bundle.program.code) {
             meta.push(fill(getString("MetaCode"), bundle.program.code));
         }
@@ -367,7 +446,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     onOpenProgram={onOpenProgram}
                                 />
                             ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : tab === "budget" ? (
-                                <BudgetTab budget={budget} currency={bundle.currency} locale={locale} getString={getString} />
+                                <BudgetTab
+                                    budget={budget}
+                                    currency={bundle.currency}
+                                    locale={locale}
+                                    getString={getString}
+                                    source={forecastSource}
+                                    onSourceChange={selectForecastSource}
+                                    forecastLoad={forecastLoadView(bundle.projects.length)}
+                                />
                             ) : renderTrendTab(bundle.projects.length)}
                         </div>
                     </>
@@ -382,6 +469,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             currency={bundle.currency}
                             summary={summary}
                             budget={budget}
+                            forecastSource={forecastSource}
+                            forecastLoad={forecastLoadView(bundle.projects.length)}
                             rules={rules}
                             schedule={schedulePart}
                             trend={trendPart}

@@ -1,3 +1,4 @@
+import { ProjectForecast } from "./financialForecast";
 import { ProgramSummary, ProjectRow, SnapshotStatus, safeRatio } from "./programMetrics";
 
 export interface BudgetRow {
@@ -18,6 +19,8 @@ export interface BudgetRow {
     deviation: number | null;
     /** EAC > BAC. */
     overBudget: boolean;
+    /** Financial forecast source only: error of the labour API for this project (forecast is then materials and expenses only). */
+    labourWarning: string | null;
 }
 
 export interface BudgetTotals {
@@ -33,8 +36,10 @@ export interface BudgetTotals {
     deviation: number | null;
     /** Projects with a snapshot (denominator of the coverage note). */
     snapshotCount: number;
-    /** Projects counted in forecast / deviation (snapshot with EAC). */
+    /** Projects counted in the deviation (budget and forecast both known). */
     eacCount: number;
+    /** Projects counted in the forecast total (equals eacCount with the EAC source). */
+    forecastCount: number;
 }
 
 export interface BudgetSummary {
@@ -69,20 +74,21 @@ function toBudgetRow(row: ProjectRow): BudgetRow {
         forecast: row.eac,
         deviation: row.deviation,
         overBudget: isOverBudget(row.bac, row.eac),
+        labourWarning: null,
     };
+}
+
+function scaleOf(rows: BudgetRow[]): number {
+    return rows.reduce((max, row) => Math.max(max, row.budget ?? 0, row.forecast ?? 0, row.actual ?? 0), 0);
 }
 
 /** Budget view of the Summary data: same projects, same order, same latest snapshots. No extra queries. */
 export function buildBudget(summary: ProgramSummary): BudgetSummary {
     const rows = summary.rows.map(toBudgetRow);
     const totals = summary.totals;
-    const scaleMax = rows.reduce(
-        (max, row) => Math.max(max, row.budget ?? 0, row.forecast ?? 0, row.actual ?? 0),
-        0,
-    );
     return {
         rows,
-        scaleMax,
+        scaleMax: scaleOf(rows),
         totals: totals === null ? null : {
             budget: totals.bac,
             actual: totals.ac,
@@ -91,6 +97,42 @@ export function buildBudget(summary: ProgramSummary): BudgetSummary {
             deviation: totals.deviation,
             snapshotCount: totals.snapshotCount,
             eacCount: totals.eacCount,
+            forecastCount: totals.eacCount,
+        },
+    };
+}
+
+/**
+ * Budget view using the financial forecast of each project as forecast at completion. Budget and actual still come from the latest snapshot;
+ * projects without snapshot keep their forecast. Totals: forecast over projects with a forecast, deviation over projects with budget and forecast.
+ */
+export function buildFinancialBudget(summary: ProgramSummary, forecasts: ReadonlyMap<string, ProjectForecast>): BudgetSummary {
+    const rows = summary.rows.map((row): BudgetRow => {
+        const found = forecasts.get(row.projectId);
+        const forecast = found ? found.total : null;
+        return {
+            ...toBudgetRow(row),
+            forecast,
+            deviation: row.bac !== null && forecast !== null ? row.bac - forecast : null,
+            overBudget: isOverBudget(row.bac, forecast),
+            labourWarning: found?.labourError ?? null,
+        };
+    });
+    const totals = summary.totals;
+    const withForecast = rows.filter((row) => row.forecast !== null);
+    const compared = rows.filter((row) => row.forecast !== null && row.deviation !== null);
+    return {
+        rows,
+        scaleMax: scaleOf(rows),
+        totals: totals === null ? null : {
+            budget: totals.bac,
+            actual: totals.ac,
+            consumedPercent: consumedPercentOf(totals.ac, totals.bac),
+            forecast: withForecast.length === 0 ? null : withForecast.reduce((sum, row) => sum + (row.forecast ?? 0), 0),
+            deviation: compared.length === 0 ? null : compared.reduce((sum, row) => sum + (row.deviation ?? 0), 0),
+            snapshotCount: totals.snapshotCount,
+            eacCount: compared.length,
+            forecastCount: withForecast.length,
         },
     };
 }

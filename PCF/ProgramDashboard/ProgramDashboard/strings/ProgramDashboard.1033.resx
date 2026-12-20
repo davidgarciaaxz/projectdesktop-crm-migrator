@@ -41,12 +41,16 @@
   <data name="CrumbProgram" xml:space="preserve"><value>Program</value></data>
   <data name="CrumbPortfolio" xml:space="preserve"><value>Portfolio</value></data>
   <data name="ProgramCount" xml:space="preserve"><value>{0} programs</value></data>
+  <data name="ProgramCountOne" xml:space="preserve"><value>{0} program</value></data>
+  <data name="ProgramCountMany" xml:space="preserve"><value>{0} programs</value></data>
   <data name="NoProgram" xml:space="preserve"><value>No program</value></data>
   <data name="ColProgram" xml:space="preserve"><value>Program</value></data>
   <data name="SubtotalRow" xml:space="preserve"><value>Subtotal</value></data>
   <data name="TotalRowPortfolio" xml:space="preserve"><value>Portfolio total</value></data>
   <data name="ProjectsTitlePortfolio" xml:space="preserve"><value>Portfolio projects</value></data>
   <data name="ProjectCount" xml:space="preserve"><value>{0} projects</value></data>
+  <data name="ProjectCountOne" xml:space="preserve"><value>{0} project</value></data>
+  <data name="ProjectCountMany" xml:space="preserve"><value>{0} projects</value></data>
   <data name="MetaCode" xml:space="preserve"><value>Code: {0}</value></data>
   <data name="MetaCompany" xml:space="preserve"><value>Company: {0}</value></data>
   <data name="MetaOwner" xml:space="preserve"><value>Owner: {0}</value></data>
@@ -129,6 +133,16 @@
   <data name="ColForecastCompletion" xml:space="preserve"><value>Forecast at completion</value></data>
   <data name="BudgetCoverage" xml:space="preserve"><value>Forecast/deviation over {0} of {1} projects with EAC</value></data>
   <data name="BudgetSource" xml:space="preserve"><value>Source: latest active EVM snapshot of each project (axz_evmsnapshot). Forecast at completion = EAC of the snapshot.</value></data>
+  <data name="BudgetSourceFinancial" xml:space="preserve"><value>Forecast at completion = financial forecast of each project (labour from the plan + materials and expenses estimate lines), same as the project's 'Previsión económica' tab. Pending confirmation with Control (11/01/2027).</value></data>
+  <data name="BudgetForecastNoSnapshot" xml:space="preserve"><value>Projects without snapshot: {0}. Their forecast is in the total, but they have no budget, so they are not in the deviation.</value></data>
+  <data name="ForecastSourceLabel" xml:space="preserve"><value>Forecast source</value></data>
+  <data name="ForecastSourceEac" xml:space="preserve"><value>EAC (EVM)</value></data>
+  <data name="ForecastSourceFinancial" xml:space="preserve"><value>Financial forecast</value></data>
+  <data name="ForecastSourceHeader" xml:space="preserve"><value>Forecast source: {0}</value></data>
+  <data name="LoadingForecast" xml:space="preserve"><value>Loading forecast {0} of {1}…</value></data>
+  <data name="ForecastLoadError" xml:space="preserve"><value>Could not load the financial forecast: {0}</value></data>
+  <data name="LabourNotAvailable" xml:space="preserve"><value>Labour not available</value></data>
+  <data name="LegendForecastFinancial" xml:space="preserve"><value>Forecast at completion (financial forecast)</value></data>
   <data name="LoadingTrend" xml:space="preserve"><value>Loading trend and risks…</value></data>
   <data name="TrendLoadError" xml:space="preserve"><value>Could not load the trend and risks: {0}</value></data>
   <data name="TrendTitle" xml:space="preserve"><value>Program CPI and SPI, last 6 months</value></data>
@@ -180,6 +194,7 @@
   <data name="HelpBudget_S1_Title" xml:space="preserve"><value>Reading the budget</value></data>
   <data name="HelpBudget_S1_B1" xml:space="preserve"><value>For each project: Budget = BAC, Actual = AC and % consumed = AC / BAC, Forecast at completion = EAC, all from the latest EVM snapshot.</value></data>
   <data name="HelpBudget_S1_B2" xml:space="preserve"><value>Bar: light track = budget, solid bar = actual cost, vertical marker = forecast at completion (red when above budget).</value></data>
+  <data name="HelpBudget_S1_B3" xml:space="preserve"><value>Forecast source: 'EAC (EVM)' uses the estimate at completion of the latest EVM snapshot; 'Financial forecast' uses the project's financial forecast (labour + materials and expenses), the same figure as the 'Previsión económica' tab.</value></data>
   <data name="HelpBudget_S2_Title" xml:space="preserve"><value>Program budget</value></data>
   <data name="HelpBudget_S2_B1" xml:space="preserve"><value>The program budget is today the sum of its projects' budgets; a program-level budget will be added later.</value></data>
   <data name="HelpTrend_S1_Title" xml:space="preserve"><value>Trend</value></data>

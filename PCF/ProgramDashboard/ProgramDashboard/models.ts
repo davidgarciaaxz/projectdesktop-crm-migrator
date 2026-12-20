@@ -5,6 +5,9 @@ export const DEFAULT_CURRENCY = "EUR";
 /** program: form of axz_program (projects of the program). portfolio: form of axz_portfolio (all projects of the portfolio). */
 export type DashboardMode = "program" | "portfolio";
 
+/** Forecast at completion shown in the Budget tab: EAC of the latest EVM snapshot, or the project's financial forecast. */
+export type ForecastSource = "eac" | "financial";
+
 /** Header data of the record the dashboard is on (a program or a portfolio; a portfolio has no parent portfolio). */
 export interface ProgramInfo {
     name: string;

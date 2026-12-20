@@ -13,6 +13,8 @@ export interface ProgramTimelineProps {
     today: string;
     locale: string;
     getString: (key: string) => string;
+    /** Print mode: fixed SVG width in px instead of the measured container width. */
+    fixedWidth?: number;
 }
 
 const LABEL_WIDTH = 190;
@@ -48,12 +50,12 @@ function tickLabel(tick: AxisTick, locale: string, getString: (key: string) => s
     return formatMonth(`${tick.year}-${tick.month < 10 ? "0" : ""}${tick.month}`, locale);
 }
 
-function useWidth(): [React.RefObject<HTMLDivElement>, number] {
+function useWidth(fixedWidth: number | undefined): [React.RefObject<HTMLDivElement>, number] {
     const ref = React.useRef<HTMLDivElement>(null);
     const [width, setWidth] = React.useState(DEFAULT_WIDTH);
     React.useEffect(() => {
         const element = ref.current;
-        if (!element) return undefined;
+        if (!element || fixedWidth !== undefined) return undefined;
         const update = (): void => {
             const measured = element.clientWidth;
             if (measured > 0) setWidth(Math.max(MIN_WIDTH, measured));
@@ -63,8 +65,8 @@ function useWidth(): [React.RefObject<HTMLDivElement>, number] {
         const observer = new ResizeObserver(update);
         observer.observe(element);
         return () => observer.disconnect();
-    }, []);
-    return [ref, width];
+    }, [fixedWidth]);
+    return [ref, fixedWidth ?? width];
 }
 
 function tooltip(row: MilestoneRow, locale: string, getString: (key: string) => string): string {
@@ -78,9 +80,9 @@ function tooltip(row: MilestoneRow, locale: string, getString: (key: string) => 
     ].join("\n");
 }
 
-export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, milestones, today, locale, getString }) => {
+export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, milestones, today, locale, getString, fixedWidth }) => {
     const styles = useStyles();
-    const [ref, width] = useWidth();
+    const [ref, width] = useWidth(fixedWidth);
     const range: TimelineRange | null = React.useMemo(() => timelineRange(projects, milestones), [projects, milestones]);
     const ticks = React.useMemo(() => (range ? axisTicks(range) : []), [range]);
     const byProject = React.useMemo(() => {

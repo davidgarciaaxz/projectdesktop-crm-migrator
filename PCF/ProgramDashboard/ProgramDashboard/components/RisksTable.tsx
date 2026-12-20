@@ -7,6 +7,8 @@ import { palette } from "./palette";
 export interface RisksTableProps {
     risks: RiskRow[];
     getString: (key: string) => string;
+    /** Print mode: every risk, no show-all button. */
+    print?: boolean;
 }
 
 const TOP_COUNT = 10;
@@ -33,14 +35,14 @@ const useStyles = makeStyles({
     toggle: { marginTop: "6px" },
 });
 
-export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString }) => {
+export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString, print = false }) => {
     const styles = useStyles();
     const [showAll, setShowAll] = React.useState(false);
     const dash = getString("Dash");
 
     if (risks.length === 0) return <p className={styles.empty}>{getString("RisksEmpty")}</p>;
 
-    const visible = showAll ? risks : risks.slice(0, TOP_COUNT);
+    const visible = showAll || print ? risks : risks.slice(0, TOP_COUNT);
     const scoreText = (row: RiskRow): string => (
         row.score === null || row.severity === null ? getString("RiskNotRated") : `${row.score} · ${getString(SEVERITY_KEYS[row.severity])}`
     );
@@ -76,7 +78,7 @@ export const RisksTable: React.FC<RisksTableProps> = ({ risks, getString }) => {
                     ))}
                 </tbody>
             </table>
-            {risks.length > TOP_COUNT ? (
+            {risks.length > TOP_COUNT && !print ? (
                 <Button className={styles.toggle} appearance="transparent" size="small" onClick={() => setShowAll((current) => !current)}>
                     {showAll ? fill(getString("RiskShowTop"), String(TOP_COUNT)) : fill(getString("RiskShowAll"), String(risks.length))}
                 </Button>

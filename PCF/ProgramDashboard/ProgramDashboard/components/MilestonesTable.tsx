@@ -9,6 +9,8 @@ export interface MilestonesTableProps {
     milestones: MilestoneRow[];
     locale: string;
     getString: (key: string) => string;
+    /** Print mode: every milestone, no toggle and no sorting controls. */
+    print?: boolean;
 }
 
 type SortKey = "project" | "milestone" | "baseline" | "forecast" | "deviation" | "status";
@@ -57,18 +59,18 @@ function compareBy(key: SortKey, a: MilestoneRow, b: MilestoneRow): number {
     }
 }
 
-export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, locale, getString }) => {
+export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, locale, getString, print = false }) => {
     const styles = useStyles();
     const [onlyDelayed, setOnlyDelayed] = React.useState(false);
     const [sort, setSort] = React.useState<{ key: SortKey; direction: SortDirection }>({ key: "forecast", direction: "asc" });
     const counts = React.useMemo(() => countMilestones(milestones), [milestones]);
     const rows = React.useMemo(() => {
         const factor = sort.direction === "asc" ? 1 : -1;
-        const visible = onlyDelayed ? milestones.filter(isDelayed) : milestones;
+        const visible = onlyDelayed && !print ? milestones.filter(isDelayed) : milestones;
         return [...visible].sort((a, b) => (
             factor * compareBy(sort.key, a, b) || a.forecastDate.localeCompare(b.forecastDate) || a.projectIndex - b.projectIndex
         ));
-    }, [milestones, onlyDelayed, sort]);
+    }, [milestones, onlyDelayed, print, sort]);
 
     if (milestones.length === 0) return <p>{getString("NoMilestones")}</p>;
 
@@ -98,7 +100,9 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
                         {fill(getString("MilestoneCounter"), String(counts.total), String(counts.delayed), String(counts.overdue))}
                     </span>
                 </div>
-                <Switch checked={onlyDelayed} label={getString("OnlyDelayed")} onChange={(_, data) => setOnlyDelayed(data.checked)} />
+                {print ? null : (
+                    <Switch checked={onlyDelayed} label={getString("OnlyDelayed")} onChange={(_, data) => setOnlyDelayed(data.checked)} />
+                )}
             </div>
             <div className={styles.wrap}>
                 <table className={styles.table}>
@@ -117,9 +121,9 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
                                     key={column.key}
                                     className={`${styles.th} ${column.numeric ? styles.num : ""}`}
                                     aria-sort={ariaSort(column.key)}
-                                    onClick={() => toggle(column.key)}
+                                    onClick={print ? undefined : () => toggle(column.key)}
                                 >
-                                    {getString(column.label)}{arrow(column.key)}
+                                    {getString(column.label)}{print ? "" : arrow(column.key)}
                                 </th>
                             ))}
                         </tr>

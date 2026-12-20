@@ -14,6 +14,8 @@ export interface TrendTabProps {
     projectTotal: number;
     locale: string;
     getString: (key: string) => string;
+    /** Print mode: fixed chart width in px, every risk, no controls. */
+    printWidth?: number;
 }
 
 const MIN_MONTHS = 2;
@@ -25,18 +27,26 @@ const useStyles = makeStyles({
     footer: { margin: 0, color: palette.textMuted, fontSize: "12px" },
 });
 
-export const TrendTab: React.FC<TrendTabProps> = ({ trend, risks, rules, projectTotal, locale, getString }) => {
+export const TrendTab: React.FC<TrendTabProps> = ({ trend, risks, rules, projectTotal, locale, getString, printWidth }) => {
     const styles = useStyles();
     return (
         <div className={styles.root}>
             <section>
                 <h2 className={styles.title}>{getString("TrendTitle")}</h2>
-                <TrendChart trend={trend} cpiRule={rules.cpi} spiRule={rules.spi} projectTotal={projectTotal} locale={locale} getString={getString} />
+                <TrendChart
+                    trend={trend}
+                    cpiRule={rules.cpi}
+                    spiRule={rules.spi}
+                    projectTotal={projectTotal}
+                    locale={locale}
+                    getString={getString}
+                    fixedWidth={printWidth}
+                />
                 {trend.monthsWithData < MIN_MONTHS ? <p className={styles.note}>{getString("TrendNotEnough")}</p> : null}
             </section>
             <section>
                 <h2 className={styles.title}>{getString("RisksTitle")}</h2>
-                <RisksTable risks={risks} getString={getString} />
+                <RisksTable risks={risks} getString={getString} print={printWidth !== undefined} />
             </section>
             <p className={styles.footer}>{getString("TrendFooter")}</p>
         </div>

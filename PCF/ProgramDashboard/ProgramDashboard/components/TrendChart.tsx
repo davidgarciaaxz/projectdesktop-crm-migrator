@@ -13,6 +13,8 @@ export interface TrendChartProps {
     projectTotal: number;
     locale: string;
     getString: (key: string) => string;
+    /** Print mode: fixed SVG width in px instead of the measured container width. */
+    fixedWidth?: number;
 }
 
 type Metric = "cpi" | "spi";
@@ -40,12 +42,12 @@ const useStyles = makeStyles({
     strong: { color: palette.text, fontWeight: 600 },
 });
 
-function useWidth(): [React.RefObject<HTMLDivElement>, number] {
+function useWidth(fixedWidth: number | undefined): [React.RefObject<HTMLDivElement>, number] {
     const ref = React.useRef<HTMLDivElement>(null);
     const [width, setWidth] = React.useState(DEFAULT_WIDTH);
     React.useEffect(() => {
         const element = ref.current;
-        if (!element) return undefined;
+        if (!element || fixedWidth !== undefined) return undefined;
         const measure = (): void => {
             const next = Math.floor(element.getBoundingClientRect().width);
             if (next > 0) setWidth(Math.max(MIN_WIDTH, next));
@@ -55,8 +57,8 @@ function useWidth(): [React.RefObject<HTMLDivElement>, number] {
         const observer = new ResizeObserver(measure);
         observer.observe(element);
         return () => observer.disconnect();
-    }, []);
-    return [ref, width];
+    }, [fixedWidth]);
+    return [ref, fixedWidth ?? width];
 }
 
 function monthLabel(month: string, locale: string): string {
@@ -89,9 +91,9 @@ function sameRule(a: ThresholdRule | undefined, b: ThresholdRule | undefined): T
     return a ?? b;
 }
 
-export const TrendChart: React.FC<TrendChartProps> = ({ trend, cpiRule, spiRule, projectTotal, locale, getString }) => {
+export const TrendChart: React.FC<TrendChartProps> = ({ trend, cpiRule, spiRule, projectTotal, locale, getString, fixedWidth }) => {
     const styles = useStyles();
-    const [ref, width] = useWidth();
+    const [ref, width] = useWidth(fixedWidth);
     const dash = getString("Dash");
     const months = trend.months;
     const values = months.flatMap((item) => [item.cpi, item.spi]).filter((value): value is number => value !== null);

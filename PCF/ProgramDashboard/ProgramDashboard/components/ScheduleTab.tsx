@@ -11,6 +11,8 @@ export interface ScheduleTabProps {
     data: ScheduleData;
     locale: string;
     getString: (key: string) => string;
+    /** Print mode: fixed timeline width in px, all milestones, no controls. */
+    printWidth?: number;
 }
 
 const useStyles = makeStyles({
@@ -19,7 +21,7 @@ const useStyles = makeStyles({
     section: { borderTop: `1px solid ${palette.border}`, paddingTop: "16px" },
 });
 
-export const ScheduleTab: React.FC<ScheduleTabProps> = ({ projects, data, locale, getString }) => {
+export const ScheduleTab: React.FC<ScheduleTabProps> = ({ projects, data, locale, getString, printWidth }) => {
     const styles = useStyles();
     const today = todayKey();
     const milestones = React.useMemo(() => buildMilestoneRows(projects, data, today), [projects, data, today]);
@@ -27,10 +29,10 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ projects, data, locale
         <div className={styles.root}>
             <section>
                 <h3 className={styles.title}>{getString("TimelineTitle")}</h3>
-                <ProgramTimeline projects={projects} milestones={milestones} today={today} locale={locale} getString={getString} />
+                <ProgramTimeline projects={projects} milestones={milestones} today={today} locale={locale} getString={getString} fixedWidth={printWidth} />
             </section>
             <section className={styles.section}>
-                <MilestonesTable milestones={milestones} locale={locale} getString={getString} />
+                <MilestonesTable milestones={milestones} locale={locale} getString={getString} print={printWidth !== undefined} />
             </section>
         </div>
     );

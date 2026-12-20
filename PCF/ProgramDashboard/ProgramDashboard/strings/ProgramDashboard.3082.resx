@@ -138,4 +138,43 @@
   <data name="SeverityHigh" xml:space="preserve"><value>Alta</value></data>
   <data name="SeverityCritical" xml:space="preserve"><value>Crítica</value></data>
   <data name="TrendFooter" xml:space="preserve"><value>Tendencia: snapshots EVM activos (axz_evmsnapshot) por mes; el CPI solo sobre proyectos con coste real. Riesgos: riesgos abiertos de proyecto, con la misma puntuación que el panel de cronograma.</value></data>
+  <data name="HelpButton" xml:space="preserve"><value>Cómo leer esta pantalla</value></data>
+  <data name="HelpTitle" xml:space="preserve"><value>Cómo leer esta pantalla</value></data>
+  <data name="HelpClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="HelpPrintTip" xml:space="preserve"><value>Para imprimir: en el cuadro de impresión elige 'Guardar como PDF', orientación horizontal, y desmarca 'Encabezados y pies de página'.</value></data>
+  <data name="PrintButton" xml:space="preserve"><value>PDF</value></data>
+  <data name="PrintPreparing" xml:space="preserve"><value>Preparando informe…</value></data>
+  <data name="PrintBlocked" xml:space="preserve"><value>El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes de este sitio y vuelve a pulsar PDF.</value></data>
+  <data name="PrintedOn" xml:space="preserve"><value>Impreso el {0}</value></data>
+  <data name="PrintSource" xml:space="preserve"><value>Fuente: Dynamics 365 Project Operations – snapshots EVM, tareas de proyecto, líneas base y riesgos.</value></data>
+  <data name="HelpFooter" xml:space="preserve"><value>Los datos se actualizan al recargar el formulario. Los snapshots EVM los crea el cierre mensual.</value></data>
+  <data name="HelpSummary_S1_Title" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="HelpSummary_S1_B1" xml:space="preserve"><value>Las cifras EVM del programa, sumando el último snapshot EVM activo de cada proyecto asignado al programa.</value></data>
+  <data name="HelpSummary_S2_Title" xml:space="preserve"><value>Cifras</value></data>
+  <data name="HelpSummary_S2_B1" xml:space="preserve"><value>BAC = presupuesto a la finalización; EV = valor ganado (valor del trabajo realizado); AC = coste real; % del BAC = EV / BAC.</value></data>
+  <data name="HelpSummary_S2_B2" xml:space="preserve"><value>CPI = EV / AC (eficiencia en coste, por encima de 1 = por debajo del presupuesto). El CPI del programa = ΣEV / ΣAC solo sobre proyectos con coste real, para que los proyectos sin costes no lo inflen.</value></data>
+  <data name="HelpSummary_S2_B3" xml:space="preserve"><value>SPI = EV / PV (eficiencia en plazo, por encima de 1 = adelantado). El SPI del programa = ΣEV / ΣPV.</value></data>
+  <data name="HelpSummary_S2_B4" xml:space="preserve"><value>EAC = estimación a la finalización. Desviación a cierre = BAC − EAC: negativa (rojo) = sobrecoste previsto, positiva (verde) = ahorro previsto.</value></data>
+  <data name="HelpSummary_S3_Title" xml:space="preserve"><value>Avisos de la tabla y colores</value></data>
+  <data name="HelpSummary_S3_B1" xml:space="preserve"><value>"Sin snapshot": el proyecto aún no tiene snapshot EVM y no se suma a los totales.</value></data>
+  <data name="HelpSummary_S3_B2" xml:space="preserve"><value>"Snapshot de [mes]" (ámbar): el último snapshot del proyecto es anterior al último mes del programa.</value></data>
+  <data name="HelpSummary_S3_B3" xml:space="preserve"><value>Colores: verde en objetivo, ámbar vigilar, rojo fuera de rango, según los umbrales EVM configurados por la PMO.</value></data>
+  <data name="HelpSummary_S3_B4" xml:space="preserve"><value>La nota de cobertura bajo la tabla indica cuándo un total solo abarca una parte de los proyectos.</value></data>
+  <data name="HelpSchedule_S1_Title" xml:space="preserve"><value>Cronograma</value></data>
+  <data name="HelpSchedule_S1_B1" xml:space="preserve"><value>Una barra por proyecto desde su inicio hasta su fin; los rombos son hitos en su fecha prevista; la línea discontinua es hoy.</value></data>
+  <data name="HelpSchedule_S2_Title" xml:space="preserve"><value>Tabla de hitos</value></data>
+  <data name="HelpSchedule_S2_B1" xml:space="preserve"><value>Línea base = fecha de fin en la línea base vigente del proyecto (número de línea base más alto, completada o aprobada). Previsión = fin planificado actual. Desviación = previsión − línea base, en días naturales.</value></data>
+  <data name="HelpSchedule_S2_B2" xml:space="preserve"><value>Estado: Completado (100 %), Vencido (no completado y con fecha prevista ya pasada), En riesgo (previsión posterior a la fecha contractual), Retrasado (posterior a la línea base), En fecha, Sin línea base. Mismas reglas que el panel de cronograma; se excluyen las tareas inactivas.</value></data>
+  <data name="HelpSchedule_S2_B3" xml:space="preserve"><value>"Solo retrasados" muestra los hitos retrasados, en riesgo y vencidos.</value></data>
+  <data name="HelpBudget_S1_Title" xml:space="preserve"><value>Cómo leer el presupuesto</value></data>
+  <data name="HelpBudget_S1_B1" xml:space="preserve"><value>Por proyecto: Presupuesto = BAC, Real = AC y % consumido = AC / BAC, Previsión a cierre = EAC, todo del último snapshot EVM.</value></data>
+  <data name="HelpBudget_S1_B2" xml:space="preserve"><value>Barra: pista clara = presupuesto, barra sólida = coste real, marca vertical = previsión a cierre (roja si supera el presupuesto).</value></data>
+  <data name="HelpBudget_S2_Title" xml:space="preserve"><value>Presupuesto del programa</value></data>
+  <data name="HelpBudget_S2_B1" xml:space="preserve"><value>Hoy el presupuesto del programa es la suma de los presupuestos de sus proyectos; más adelante se añadirá un presupuesto a nivel de programa.</value></data>
+  <data name="HelpTrend_S1_Title" xml:space="preserve"><value>Tendencia</value></data>
+  <data name="HelpTrend_S1_B1" xml:space="preserve"><value>CPI y SPI del programa por mes en los últimos 6 meses, con los snapshots de cada mes. Los meses sin datos no tienen punto.</value></data>
+  <data name="HelpTrend_S1_B2" xml:space="preserve"><value>Cada mes solo incluye los proyectos con snapshot en ese mes, por lo que el último punto puede diferir de la cifra del Resumen (que combina el último snapshot de cada proyecto).</value></data>
+  <data name="HelpTrend_S1_B3" xml:space="preserve"><value>Línea discontinua = 1,00; bandas sombreadas = umbrales de vigilancia y fuera de rango.</value></data>
+  <data name="HelpTrend_S2_Title" xml:space="preserve"><value>Riesgos</value></data>
+  <data name="HelpTrend_S2_B1" xml:space="preserve"><value>Riesgos abiertos de los proyectos del programa. Puntuación = banda de probabilidad (1–5) × impacto (1–5): Baja hasta 4, Media hasta 9, Alta hasta 16, Crítica por encima de 16 (misma puntuación que el panel de cronograma).</value></data>
 </root>

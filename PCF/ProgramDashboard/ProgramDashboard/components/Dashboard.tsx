@@ -2,12 +2,13 @@ import * as React from "react";
 import {
     FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles,
 } from "@fluentui/react-components";
-import { loadProgramBundle } from "../api";
+import { loadProgramBundle, loadProgramSchedule } from "../api";
 import { fill, indexThresholds } from "../metrics";
-import { ProgramBundle } from "../models";
+import { ProgramBundle, ScheduleData } from "../models";
 import { buildSummary } from "../programMetrics";
 import { formatDay } from "./format";
 import { palette } from "./palette";
+import { ScheduleTab } from "./ScheduleTab";
 import { SummaryTab } from "./SummaryTab";
 
 export interface DashboardProps {
@@ -33,6 +34,12 @@ type LoadState =
     | { status: "error"; message: string }
     | { status: "ready"; bundle: ProgramBundle };
 
+type ScheduleState =
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; data: ScheduleData };
+
 const useStyles = makeStyles({
     root: { display: "flex", flexDirection: "column", gap: "12px", padding: "12px", color: palette.text, backgroundColor: palette.paper },
     crumb: { margin: 0, color: palette.textMuted, fontSize: "12px" },
@@ -50,11 +57,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
     const styles = useStyles();
     const [state, setState] = React.useState<LoadState>({ status: "loading" });
     const [tab, setTab] = React.useState<TabKey>("summary");
+    const [schedule, setSchedule] = React.useState<ScheduleState>({ status: "idle" });
+    const scheduleRun = React.useRef(0);
 
     React.useEffect(() => {
         if (!programId) return undefined;
         let cancelled = false;
         setState({ status: "loading" });
+        scheduleRun.current += 1;
+        setSchedule({ status: "idle" });
         loadProgramBundle(webAPI, programId)
             .then((bundle): LoadState => (cancelled ? { status: "loading" } : { status: "ready", bundle }))
             .then((next) => {
@@ -69,6 +80,25 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         };
     }, [programId, webAPI]);
 
+    // The schedule data is loaded the first time the tab is opened and kept for the session (reset when the program changes).
+    React.useEffect(() => {
+        if (tab !== "schedule" || schedule.status !== "idle" || state.status !== "ready") return;
+        const run = ++scheduleRun.current;
+        setSchedule({ status: "loading" });
+        loadProgramSchedule(webAPI, state.bundle.projects.map((project) => project.id))
+            .then((data) => {
+                if (run === scheduleRun.current) setSchedule({ status: "ready", data });
+                return data;
+            })
+            .catch((error: unknown) => {
+                if (run === scheduleRun.current) setSchedule({ status: "error", message: error instanceof Error ? error.message : String(error) });
+            });
+    }, [tab, schedule.status, state, webAPI]);
+
+    React.useEffect(() => () => {
+        scheduleRun.current += 1;
+    }, []);
+
     const summary = React.useMemo(
         () => (state.status === "ready" ? buildSummary(state.bundle.projects, state.bundle.snapshots) : null),
         [state],
@@ -77,6 +107,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         () => (state.status === "ready" ? indexThresholds(state.bundle.thresholds) : {}),
         [state],
     );
+
+    const selectTab = (value: unknown): void => {
+        if (!isTabKey(value)) return;
+        setTab(value);
+        // Opening the tab again after a failure retries the load.
+        if (value === "schedule") setSchedule((current) => (current.status === "error" ? { status: "idle" } : current));
+    };
+
+    const renderScheduleTab = (projects: ProgramBundle["projects"]): React.ReactNode => {
+        if (schedule.status === "error") {
+            return <MessageBar intent="error"><MessageBarBody>{fill(getString("ScheduleLoadError"), schedule.message)}</MessageBarBody></MessageBar>;
+        }
+        if (schedule.status !== "ready") {
+            return <div className={styles.center}><Spinner label={getString("LoadingSchedule")} /></div>;
+        }
+        return <ScheduleTab projects={projects} data={schedule.data} locale={locale} getString={getString} />;
+    };
 
     const renderBody = (): React.ReactNode => {
         if (!programId) {
@@ -107,7 +154,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                     <MessageBar intent="info"><MessageBarBody>{getString("NoProjects")}</MessageBarBody></MessageBar>
                 ) : (
                     <>
-                        <TabList selectedValue={tab} onTabSelect={(_, data) => { if (isTabKey(data.value)) setTab(data.value); }}>
+                        <TabList selectedValue={tab} onTabSelect={(_, data) => selectTab(data.value)}>
                             {TABS.map((item) => <Tab key={item.key} value={item.key}>{getString(item.label)}</Tab>)}
                         </TabList>
                         <div className={styles.panel}>
@@ -120,7 +167,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                                     getString={getString}
                                     onOpenProject={onOpenProject}
                                 />
-                            ) : <p>{getString("ComingSoon")}</p>}
+                            ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : <p>{getString("ComingSoon")}</p>}
                         </div>
                     </>
                 )}

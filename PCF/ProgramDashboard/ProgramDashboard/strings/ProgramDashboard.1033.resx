@@ -70,4 +70,39 @@
   <data name="TotalsNote" xml:space="preserve"><value>Totals: CPI = ΣEV/ΣAC (projects with AC), SPI = ΣEV/ΣPV, VAC = BAC − EAC</value></data>
   <data name="CoverageCpi" xml:space="preserve"><value>CPI over {0} of {1} projects with actual cost</value></data>
   <data name="CoverageEac" xml:space="preserve"><value>EAC/VAC over {0} of {1} projects with EAC</value></data>
+  <data name="LoadingSchedule" xml:space="preserve"><value>Loading schedule and milestones…</value></data>
+  <data name="ScheduleLoadError" xml:space="preserve"><value>Could not load the schedule: {0}</value></data>
+  <data name="TimelineTitle" xml:space="preserve"><value>Program timeline</value></data>
+  <data name="TimelineNoDates" xml:space="preserve"><value>No dates</value></data>
+  <data name="TimelineToday" xml:space="preserve"><value>Today</value></data>
+  <data name="TimelineQuarter" xml:space="preserve"><value>Q{0} {1}</value></data>
+  <data name="TimelineAria" xml:space="preserve"><value>Program timeline with project bars and milestones</value></data>
+  <data name="LegendDuration" xml:space="preserve"><value>Project duration</value></data>
+  <data name="LegendMsOnTime" xml:space="preserve"><value>Milestone on time</value></data>
+  <data name="LegendMsDelayed" xml:space="preserve"><value>Milestone delayed vs baseline</value></data>
+  <data name="LegendMsOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="LegendMsNoBaseline" xml:space="preserve"><value>No baseline</value></data>
+  <data name="LegendToday" xml:space="preserve"><value>Today</value></data>
+  <data name="MilestonesTitle" xml:space="preserve"><value>Milestones: baseline vs forecast</value></data>
+  <data name="MilestoneCounter" xml:space="preserve"><value>{0} milestones · {1} delayed · {2} overdue</value></data>
+  <data name="OnlyDelayed" xml:space="preserve"><value>Only delayed</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>No milestones in the program projects</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="ColBaseline" xml:space="preserve"><value>Baseline</value></data>
+  <data name="ColForecast" xml:space="preserve"><value>Forecast</value></data>
+  <data name="ColMsDeviation" xml:space="preserve"><value>Deviation</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="DeviationDays" xml:space="preserve"><value>+{0} d</value></data>
+  <data name="DeviationOnTime" xml:space="preserve"><value>on time</value></data>
+  <data name="StatusOnTime" xml:space="preserve"><value>On time</value></data>
+  <data name="StatusLate" xml:space="preserve"><value>Delayed</value></data>
+  <data name="StatusAtRisk" xml:space="preserve"><value>At risk</value></data>
+  <data name="StatusOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="StatusCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="StatusNoBaseline" xml:space="preserve"><value>No baseline</value></data>
+  <data name="TipProject" xml:space="preserve"><value>Project: {0}</value></data>
+  <data name="TipMilestone" xml:space="preserve"><value>Milestone: {0}</value></data>
+  <data name="TipBaseline" xml:space="preserve"><value>Baseline: {0}</value></data>
+  <data name="TipForecast" xml:space="preserve"><value>Forecast: {0}</value></data>
+  <data name="TipDeviation" xml:space="preserve"><value>Deviation: {0}</value></data>
 </root>

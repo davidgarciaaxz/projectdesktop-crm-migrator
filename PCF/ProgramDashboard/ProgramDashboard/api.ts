@@ -1,8 +1,12 @@
 import { ThresholdInput, dayKey, num, text } from "./metrics";
-import { DEFAULT_CURRENCY, ProgramBundle, ProgramInfo, ProgramProject, SnapshotInput } from "./models";
+import { DEFAULT_CURRENCY, MilestoneInput, ProgramBundle, ProgramInfo, ProgramProject, ScheduleData, SnapshotInput } from "./models";
 
 const PAGE_CAP = 40;
 const BATCH_SIZE = 50;
+const SCHEDULE_BATCH_SIZE = 20;
+const BASELINE_COMPLETED = 2;
+const BASELINE_APPROVED = 4;
+const MILESTONE_SELECT = "msdyn_projecttaskid,_msdyn_project_value,msdyn_subject,msdyn_scheduledend,axz_pmpercentcomplete,axz_contractualdate";
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SNAPSHOT_SELECT = [
@@ -62,7 +66,7 @@ function currencyOf(row: Record<string, unknown>): string {
 async function loadProjects(
     webAPI: ComponentFramework.WebApi, programId: string,
 ): Promise<{ projects: ProgramProject[]; currency: string }> {
-    const query = `?$select=msdyn_projectid,msdyn_subject&$filter=_axz_programid_value eq ${programId} and statecode eq 0`
+    const query = `?$select=msdyn_projectid,msdyn_subject,msdyn_scheduledstart,msdyn_finish&$filter=_axz_programid_value eq ${programId} and statecode eq 0`
         + "&$expand=transactioncurrencyid($select=isocurrencycode)&$orderby=msdyn_subject asc";
     const rows = await allRecords(webAPI, "msdyn_project", query);
     const counts = new Map<string, number>();
@@ -72,7 +76,12 @@ async function loadProjects(
     }
     const currency = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? DEFAULT_CURRENCY;
     const projects = rows
-        .map((row) => ({ id: guid(row.msdyn_projectid), name: text(row.msdyn_subject) }))
+        .map((row) => ({
+            id: guid(row.msdyn_projectid),
+            name: text(row.msdyn_subject),
+            start: dayKey(row.msdyn_scheduledstart),
+            finish: dayKey(row.msdyn_finish),
+        }))
         .filter((project) => isGuid(project.id));
     return { projects, currency };
 }
@@ -120,6 +129,82 @@ async function loadSnapshots(webAPI: ComponentFramework.WebApi, projectIds: stri
         spi: num(row.axz_spi),
         percentComplete: num(row.axz_percentcomplete),
     }));
+}
+
+function orFilter(attribute: string, ids: string[]): string {
+    return `(${ids.map((id) => `${attribute} eq ${id}`).join(" or ")})`;
+}
+
+/** Runs one query per chunk of ids (20 per query) and concatenates the rows. */
+async function inChunks(
+    webAPI: ComponentFramework.WebApi, entity: string, ids: string[], buildQuery: (batch: string[]) => string,
+): Promise<Record<string, unknown>[]> {
+    const batches = await Promise.all(chunk(ids, SCHEDULE_BATCH_SIZE).map((batch) => allRecords(webAPI, entity, buildQuery(batch))));
+    return batches.flat();
+}
+
+/** Active milestone tasks (msdyn_ismilestone, as in ScheduleDashboard) that have a finish date. */
+async function loadMilestones(webAPI: ComponentFramework.WebApi, projectIds: string[]): Promise<MilestoneInput[]> {
+    const rows = await inChunks(webAPI, "msdyn_projecttask", projectIds, (batch) => (
+        `?$select=${MILESTONE_SELECT}&$filter=${orFilter("_msdyn_project_value", batch)} and msdyn_ismilestone eq true and statecode eq 0`
+    ));
+    const milestones: MilestoneInput[] = [];
+    for (const row of rows) {
+        const forecastFinish = dayKey(row.msdyn_scheduledend);
+        const id = guid(row.msdyn_projecttaskid);
+        const projectId = guid(row._msdyn_project_value);
+        if (id === "" || projectId === "" || forecastFinish === null) continue;
+        milestones.push({
+            id, projectId, name: text(row.msdyn_subject), forecastFinish, percent: num(row.axz_pmpercentcomplete),
+            contractualDate: dayKey(row.axz_contractualdate),
+        });
+    }
+    return milestones;
+}
+
+/** Current baseline of each project: highest axz_baselinenumber (then MPP number) among Completed or Approved ones. */
+async function loadCurrentBaselineIds(webAPI: ComponentFramework.WebApi, projectIds: string[]): Promise<string[]> {
+    const rows = await inChunks(webAPI, "axz_projectbaseline", projectIds, (batch) => (
+        `?$select=axz_baselinenumber,axz_mppbaselinenumber,axz_status,_axz_projectid_value&$filter=${orFilter("_axz_projectid_value", batch)}`
+    ));
+    const best = new Map<string, Record<string, unknown>>();
+    const rank = (row: Record<string, unknown>): number[] => [num(row.axz_baselinenumber) ?? -1, num(row.axz_mppbaselinenumber) ?? -1];
+    for (const row of rows) {
+        const status = num(row.axz_status);
+        const projectId = guid(row._axz_projectid_value);
+        if (projectId === "" || (status !== BASELINE_COMPLETED && status !== BASELINE_APPROVED)) continue;
+        const current = best.get(projectId);
+        const [number, mpp] = rank(row);
+        const [currentNumber, currentMpp] = current ? rank(current) : [-2, -2];
+        if (!current || number > currentNumber || (number === currentNumber && mpp > currentMpp)) best.set(projectId, row);
+    }
+    return [...best.values()].map((row) => guid(row.axz_projectbaselineid)).filter((id) => isGuid(id));
+}
+
+/** Baseline finish by task id for the given baselines (same join as ScheduleDashboard: axz_projecttaskbaseline.axz_projecttaskid). */
+async function loadBaselineFinish(webAPI: ComponentFramework.WebApi, baselineIds: string[]): Promise<Map<string, string>> {
+    const rows = await inChunks(webAPI, "axz_projecttaskbaseline", baselineIds, (batch) => (
+        `?$select=_axz_projecttaskid_value,axz_finish&$filter=${orFilter("_axz_projectbaselineid_value", batch)}`
+    ));
+    const finishes = new Map<string, string>();
+    for (const row of rows) {
+        const taskId = guid(row._axz_projecttaskid_value);
+        const finish = dayKey(row.axz_finish);
+        if (taskId !== "" && finish !== null) finishes.set(taskId, finish);
+    }
+    return finishes;
+}
+
+/** Milestones and current-baseline finish dates of the program projects. Loaded lazily by the schedule tab. */
+export async function loadProgramSchedule(webAPI: ComponentFramework.WebApi, projectIds: string[]): Promise<ScheduleData> {
+    if (projectIds.length === 0) return { milestones: [], baselineFinish: new Map() };
+    const [milestones, baselineIds] = await Promise.all([
+        loadMilestones(webAPI, projectIds), loadCurrentBaselineIds(webAPI, projectIds),
+    ]);
+    const baselineFinish = milestones.length > 0 && baselineIds.length > 0
+        ? await loadBaselineFinish(webAPI, baselineIds)
+        : new Map<string, string>();
+    return { milestones, baselineFinish };
 }
 
 export async function loadProgramBundle(webAPI: ComponentFramework.WebApi, programId: string): Promise<ProgramBundle> {

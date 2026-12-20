@@ -70,4 +70,39 @@
   <data name="TotalsNote" xml:space="preserve"><value>Totales: CPI = ΣEV/ΣAC (proyectos con AC), SPI = ΣEV/ΣPV, desviación = BAC − EAC</value></data>
   <data name="CoverageCpi" xml:space="preserve"><value>CPI sobre {0} de {1} proyectos con coste real</value></data>
   <data name="CoverageEac" xml:space="preserve"><value>EAC/desviación sobre {0} de {1} proyectos con EAC</value></data>
+  <data name="LoadingSchedule" xml:space="preserve"><value>Cargando cronograma e hitos…</value></data>
+  <data name="ScheduleLoadError" xml:space="preserve"><value>No se pudo cargar el cronograma: {0}</value></data>
+  <data name="TimelineTitle" xml:space="preserve"><value>Cronograma del programa</value></data>
+  <data name="TimelineNoDates" xml:space="preserve"><value>Sin fechas</value></data>
+  <data name="TimelineToday" xml:space="preserve"><value>Hoy</value></data>
+  <data name="TimelineQuarter" xml:space="preserve"><value>T{0} {1}</value></data>
+  <data name="TimelineAria" xml:space="preserve"><value>Cronograma del programa con barras de proyecto e hitos</value></data>
+  <data name="LegendDuration" xml:space="preserve"><value>Duración del proyecto</value></data>
+  <data name="LegendMsOnTime" xml:space="preserve"><value>Hito en fecha</value></data>
+  <data name="LegendMsDelayed" xml:space="preserve"><value>Hito retrasado respecto a la línea base</value></data>
+  <data name="LegendMsOverdue" xml:space="preserve"><value>Vencido</value></data>
+  <data name="LegendMsNoBaseline" xml:space="preserve"><value>Sin línea base</value></data>
+  <data name="LegendToday" xml:space="preserve"><value>Hoy</value></data>
+  <data name="MilestonesTitle" xml:space="preserve"><value>Hitos: línea base frente a previsión</value></data>
+  <data name="MilestoneCounter" xml:space="preserve"><value>{0} hitos · {1} retrasados · {2} vencidos</value></data>
+  <data name="OnlyDelayed" xml:space="preserve"><value>Solo retrasados</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>No hay hitos en los proyectos del programa</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="ColBaseline" xml:space="preserve"><value>Línea base</value></data>
+  <data name="ColForecast" xml:space="preserve"><value>Previsión</value></data>
+  <data name="ColMsDeviation" xml:space="preserve"><value>Desviación</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="DeviationDays" xml:space="preserve"><value>+{0} d</value></data>
+  <data name="DeviationOnTime" xml:space="preserve"><value>en fecha</value></data>
+  <data name="StatusOnTime" xml:space="preserve"><value>En fecha</value></data>
+  <data name="StatusLate" xml:space="preserve"><value>Retrasado</value></data>
+  <data name="StatusAtRisk" xml:space="preserve"><value>En riesgo</value></data>
+  <data name="StatusOverdue" xml:space="preserve"><value>Vencido</value></data>
+  <data name="StatusCompleted" xml:space="preserve"><value>Completado</value></data>
+  <data name="StatusNoBaseline" xml:space="preserve"><value>Sin línea base</value></data>
+  <data name="TipProject" xml:space="preserve"><value>Proyecto: {0}</value></data>
+  <data name="TipMilestone" xml:space="preserve"><value>Hito: {0}</value></data>
+  <data name="TipBaseline" xml:space="preserve"><value>Línea base: {0}</value></data>
+  <data name="TipForecast" xml:space="preserve"><value>Previsión: {0}</value></data>
+  <data name="TipDeviation" xml:space="preserve"><value>Desviación: {0}</value></data>
 </root>

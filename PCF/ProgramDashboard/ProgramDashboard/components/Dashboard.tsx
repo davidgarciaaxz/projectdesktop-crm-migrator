@@ -2,16 +2,19 @@ import * as React from "react";
 import {
     FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles,
 } from "@fluentui/react-components";
-import { loadProgramBundle, loadProgramSchedule } from "../api";
+import { loadProgramBundle, loadProgramSchedule, loadProgramTrend } from "../api";
 import { fill, indexThresholds } from "../metrics";
-import { ProgramBundle, ScheduleData } from "../models";
+import { ProgramBundle, ScheduleData, TrendData } from "../models";
 import { buildBudget } from "../programBudget";
 import { buildSummary } from "../programMetrics";
+import { buildRisks } from "../programRisks";
+import { buildTrend } from "../programTrend";
 import { BudgetTab } from "./BudgetTab";
 import { formatDay } from "./format";
 import { palette } from "./palette";
 import { ScheduleTab } from "./ScheduleTab";
 import { SummaryTab } from "./SummaryTab";
+import { TrendTab } from "./TrendTab";
 
 export interface DashboardProps {
     programId: string;
@@ -42,6 +45,12 @@ type ScheduleState =
     | { status: "error"; message: string }
     | { status: "ready"; data: ScheduleData };
 
+type TrendState =
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; data: TrendData };
+
 const useStyles = makeStyles({
     root: {
         display: "flex", flexDirection: "column", gap: "12px", padding: "12px", width: "100%", boxSizing: "border-box", minWidth: 0,
@@ -67,6 +76,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
     const [tab, setTab] = React.useState<TabKey>("summary");
     const [schedule, setSchedule] = React.useState<ScheduleState>({ status: "idle" });
     const scheduleRun = React.useRef(0);
+    const [trend, setTrend] = React.useState<TrendState>({ status: "idle" });
+    const trendRun = React.useRef(0);
 
     React.useEffect(() => {
         if (!programId) return undefined;
@@ -74,6 +85,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         setState({ status: "loading" });
         scheduleRun.current += 1;
         setSchedule({ status: "idle" });
+        trendRun.current += 1;
+        setTrend({ status: "idle" });
         loadProgramBundle(webAPI, programId)
             .then((bundle): LoadState => (cancelled ? { status: "loading" } : { status: "ready", bundle }))
             .then((next) => {
@@ -105,6 +118,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
 
     React.useEffect(() => () => {
         scheduleRun.current += 1;
+        trendRun.current += 1;
     }, []);
 
     const summary = React.useMemo(
@@ -112,6 +126,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         [state],
     );
     const budget = React.useMemo(() => (summary ? buildBudget(summary) : null), [summary]);
+    const cutoffMonth = summary?.cutoffMonth ?? null;
+
+    // The trend and risks are loaded the first time the tab is opened and kept for the session (reset when the program changes).
+    React.useEffect(() => {
+        if (tab !== "trend" || trend.status !== "idle" || state.status !== "ready") return;
+        const run = ++trendRun.current;
+        setTrend({ status: "loading" });
+        loadProgramTrend(webAPI, state.bundle.projects.map((project) => project.id), cutoffMonth)
+            .then((data) => {
+                if (run === trendRun.current) setTrend({ status: "ready", data });
+                return data;
+            })
+            .catch((error: unknown) => {
+                if (run === trendRun.current) setTrend({ status: "error", message: error instanceof Error ? error.message : String(error) });
+            });
+    }, [tab, trend.status, state, cutoffMonth, webAPI]);
+
+    const trendView = React.useMemo(() => {
+        if (state.status !== "ready" || trend.status !== "ready") return null;
+        const { projects } = state.bundle;
+        return {
+            trend: buildTrend(trend.data.snapshots, projects.map((project) => project.id), cutoffMonth),
+            risks: buildRisks(projects, trend.data.risks),
+        };
+    }, [state, trend, cutoffMonth]);
     const rules = React.useMemo(
         () => (state.status === "ready" ? indexThresholds(state.bundle.thresholds) : {}),
         [state],
@@ -122,6 +161,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         setTab(value);
         // Opening the tab again after a failure retries the load.
         if (value === "schedule") setSchedule((current) => (current.status === "error" ? { status: "idle" } : current));
+        if (value === "trend") setTrend((current) => (current.status === "error" ? { status: "idle" } : current));
     };
 
     const renderScheduleTab = (projects: ProgramBundle["projects"]): React.ReactNode => {
@@ -132,6 +172,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
             return <div className={styles.center}><Spinner label={getString("LoadingSchedule")} /></div>;
         }
         return <ScheduleTab projects={projects} data={schedule.data} locale={locale} getString={getString} />;
+    };
+
+    const renderTrendTab = (projectTotal: number): React.ReactNode => {
+        if (trend.status === "error") {
+            return <MessageBar intent="error"><MessageBarBody>{fill(getString("TrendLoadError"), trend.message)}</MessageBarBody></MessageBar>;
+        }
+        if (!trendView) return <div className={styles.center}><Spinner label={getString("LoadingTrend")} /></div>;
+        return (
+            <TrendTab
+                trend={trendView.trend}
+                risks={trendView.risks}
+                rules={rules}
+                projectTotal={projectTotal}
+                locale={locale}
+                getString={getString}
+            />
+        );
     };
 
     const renderBody = (): React.ReactNode => {
@@ -178,7 +235,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                                 />
                             ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : tab === "budget" ? (
                                 <BudgetTab budget={budget} currency={bundle.currency} locale={locale} getString={getString} />
-                            ) : <p>{getString("ComingSoon")}</p>}
+                            ) : renderTrendTab(bundle.projects.length)}
                         </div>
                     </>
                 )}

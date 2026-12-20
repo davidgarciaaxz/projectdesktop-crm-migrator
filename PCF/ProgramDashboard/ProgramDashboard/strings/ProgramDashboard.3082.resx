@@ -45,7 +45,6 @@
   <data name="TabSchedule" xml:space="preserve"><value>Cronograma e hitos</value></data>
   <data name="TabBudget" xml:space="preserve"><value>Presupuesto</value></data>
   <data name="TabTrend" xml:space="preserve"><value>Tendencia y riesgos</value></data>
-  <data name="ComingSoon" xml:space="preserve"><value>Disponible próximamente</value></data>
   <data name="KpiBac" xml:space="preserve"><value>BAC</value></data>
   <data name="KpiEv" xml:space="preserve"><value>EV</value></data>
   <data name="KpiEvHint" xml:space="preserve"><value>{0} del BAC</value></data>
@@ -120,4 +119,23 @@
   <data name="ColForecastCompletion" xml:space="preserve"><value>Previsión a cierre</value></data>
   <data name="BudgetCoverage" xml:space="preserve"><value>Previsión/desviación sobre {0} de {1} proyectos con EAC</value></data>
   <data name="BudgetSource" xml:space="preserve"><value>Fuente: último snapshot EVM activo de cada proyecto (axz_evmsnapshot). Previsión a cierre = EAC del snapshot.</value></data>
+  <data name="LoadingTrend" xml:space="preserve"><value>Cargando tendencia y riesgos…</value></data>
+  <data name="TrendLoadError" xml:space="preserve"><value>No se pudieron cargar la tendencia y los riesgos: {0}</value></data>
+  <data name="TrendTitle" xml:space="preserve"><value>CPI y SPI del programa, últimos 6 meses</value></data>
+  <data name="TrendAria" xml:space="preserve"><value>CPI y SPI mensuales del programa en los últimos 6 meses</value></data>
+  <data name="TrendTip" xml:space="preserve"><value>{0}: {1} {2} · {3} de {4} proyectos</value></data>
+  <data name="TrendNotEnough" xml:space="preserve"><value>Aún no hay suficiente histórico: la tendencia necesita al menos dos snapshots mensuales</value></data>
+  <data name="RisksTitle" xml:space="preserve"><value>Principales riesgos del programa</value></data>
+  <data name="RisksEmpty" xml:space="preserve"><value>No hay riesgos abiertos en los proyectos del programa</value></data>
+  <data name="RiskColRisk" xml:space="preserve"><value>Riesgo</value></data>
+  <data name="RiskColOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="RiskColScore" xml:space="preserve"><value>Puntuación</value></data>
+  <data name="RiskNotRated" xml:space="preserve"><value>Sin valorar</value></data>
+  <data name="RiskShowAll" xml:space="preserve"><value>Ver todos ({0})</value></data>
+  <data name="RiskShowTop" xml:space="preserve"><value>Ver los {0} primeros</value></data>
+  <data name="SeverityLow" xml:space="preserve"><value>Baja</value></data>
+  <data name="SeverityMedium" xml:space="preserve"><value>Media</value></data>
+  <data name="SeverityHigh" xml:space="preserve"><value>Alta</value></data>
+  <data name="SeverityCritical" xml:space="preserve"><value>Crítica</value></data>
+  <data name="TrendFooter" xml:space="preserve"><value>Tendencia: snapshots EVM activos (axz_evmsnapshot) por mes; el CPI solo sobre proyectos con coste real. Riesgos: riesgos abiertos de proyecto, con la misma puntuación que el panel de cronograma.</value></data>
 </root>

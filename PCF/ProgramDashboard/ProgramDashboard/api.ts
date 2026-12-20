@@ -1,5 +1,8 @@
 import { ThresholdInput, dayKey, num, text } from "./metrics";
-import { DEFAULT_CURRENCY, MilestoneInput, ProgramBundle, ProgramInfo, ProgramProject, ScheduleData, SnapshotInput } from "./models";
+import {
+    DEFAULT_CURRENCY, MilestoneInput, ProgramBundle, ProgramInfo, ProgramProject, RiskInput, ScheduleData, SnapshotInput, TrendData, TrendSnapshotInput,
+} from "./models";
+import { windowEnd, windowStart } from "./programTrend";
 
 const PAGE_CAP = 40;
 const BATCH_SIZE = 50;
@@ -7,6 +10,15 @@ const SCHEDULE_BATCH_SIZE = 20;
 const BASELINE_COMPLETED = 2;
 const BASELINE_APPROVED = 4;
 const MILESTONE_SELECT = "msdyn_projecttaskid,_msdyn_project_value,msdyn_subject,msdyn_scheduledend,axz_pmpercentcomplete,axz_contractualdate";
+const TREND_SELECT = "_axz_projectid_value,axz_periodstart,axz_cutoffdate,axz_pv,axz_ev,axz_ac,axz_cpi,axz_spi";
+const FORMATTED = "@OData.Community.Display.V1.FormattedValue";
+const MIN_IMPACT = 1;
+const MAX_IMPACT = 5;
+// Same entity and filter as ScheduleDashboard (open risks); falls back to fewer columns when the environment lacks axz_impact.
+const RISK_SELECTS = [
+    "msdyn_subject,msdyn_riskprobability,axz_impact,_ownerid_value,_msdyn_project_value",
+    "msdyn_subject,msdyn_riskprobability,_ownerid_value,_msdyn_project_value",
+];
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SNAPSHOT_SELECT = [
@@ -205,6 +217,60 @@ export async function loadProgramSchedule(webAPI: ComponentFramework.WebApi, pro
         ? await loadBaselineFinish(webAPI, baselineIds)
         : new Map<string, string>();
     return { milestones, baselineFinish };
+}
+
+/** Active snapshots of the last months (window ending at `endMonth`) of the program projects. */
+async function loadTrendSnapshots(webAPI: ComponentFramework.WebApi, projectIds: string[], endMonth: string): Promise<TrendSnapshotInput[]> {
+    const period = `axz_periodstart ge ${windowStart(endMonth)} and axz_periodstart lt ${windowEnd(endMonth)}`;
+    const rows = await inChunks(webAPI, "axz_evmsnapshot", projectIds, (batch) => (
+        `?$select=${TREND_SELECT}&$filter=${orFilter("_axz_projectid_value", batch)} and statecode eq 0 and ${period}`
+    ));
+    return rows.map((row) => ({
+        projectId: guid(row._axz_projectid_value),
+        periodStart: dayKey(row.axz_periodstart),
+        cutoffDate: dayKey(row.axz_cutoffdate),
+        pv: num(row.axz_pv),
+        ev: num(row.axz_ev),
+        ac: num(row.axz_ac),
+        cpi: num(row.axz_cpi),
+        spi: num(row.axz_spi),
+    })).filter((snapshot) => snapshot.projectId !== "" && snapshot.periodStart !== null);
+}
+
+/** Open risks (msdyn_projectrisk, statecode 0) of the program projects. Throws the last error when every column set fails. */
+async function loadRisks(webAPI: ComponentFramework.WebApi, projectIds: string[]): Promise<RiskInput[]> {
+    let lastError: unknown = null;
+    for (const select of RISK_SELECTS) {
+        try {
+            const rows = await inChunks(webAPI, "msdyn_projectrisk", projectIds, (batch) => (
+                `?$select=${select}&$filter=${orFilter("_msdyn_project_value", batch)} and statecode eq 0`
+            ));
+            return rows.map((row) => {
+                const level = num(row.axz_impact);
+                return {
+                    id: guid(row.msdyn_projectriskid),
+                    projectId: guid(row._msdyn_project_value),
+                    subject: text(row.msdyn_subject),
+                    probability: num(row.msdyn_riskprobability),
+                    impactLevel: level !== null && level >= MIN_IMPACT && level <= MAX_IMPACT ? level : null,
+                    owner: text(row[`_ownerid_value${FORMATTED}`]),
+                };
+            }).filter((risk) => risk.id !== "" && risk.projectId !== "");
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+/** Monthly snapshots (last 6 months up to `endMonth`, yyyy-MM) and open risks of the program projects. Loaded lazily by the trend tab. */
+export async function loadProgramTrend(webAPI: ComponentFramework.WebApi, projectIds: string[], endMonth: string | null): Promise<TrendData> {
+    if (projectIds.length === 0) return { snapshots: [], risks: [] };
+    const [snapshots, risks] = await Promise.all([
+        endMonth === null ? Promise.resolve([]) : loadTrendSnapshots(webAPI, projectIds, endMonth),
+        loadRisks(webAPI, projectIds),
+    ]);
+    return { snapshots, risks };
 }
 
 export async function loadProgramBundle(webAPI: ComponentFramework.WebApi, programId: string): Promise<ProgramBundle> {

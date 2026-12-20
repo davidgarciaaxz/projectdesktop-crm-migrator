@@ -55,6 +55,36 @@ export interface SnapshotInput {
     percentComplete: number | null;
 }
 
+/** Active EVM snapshot reduced to the columns of the trend. Dates are yyyy-MM-dd. */
+export interface TrendSnapshotInput {
+    projectId: string;
+    periodStart: string | null;
+    cutoffDate: string | null;
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    cpi: number | null;
+    spi: number | null;
+}
+
+/** Open project risk (msdyn_projectrisk, statecode 0), as ScheduleDashboard reads it. */
+export interface RiskInput {
+    id: string;
+    projectId: string;
+    subject: string;
+    /** msdyn_riskprobability (0-100); null when empty. */
+    probability: number | null;
+    /** axz_impact level 1 (very low) to 5 (very high); null when empty or out of range. */
+    impactLevel: number | null;
+    owner: string;
+}
+
+/** Data of the "Trend and risks" tab. Loaded lazily by the tab. */
+export interface TrendData {
+    snapshots: TrendSnapshotInput[];
+    risks: RiskInput[];
+}
+
 export interface ProgramBundle {
     program: ProgramInfo;
     projects: ProgramProject[];

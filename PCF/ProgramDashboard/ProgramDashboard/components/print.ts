@@ -31,13 +31,19 @@ html, body {
 #program-report svg { display: block; width: 100% !important; height: auto !important; max-width: 100%; break-inside: avoid; page-break-inside: avoid; }
 #program-report table {
     width: 100% !important; max-width: 100% !important; table-layout: fixed !important; border-collapse: collapse;
-    font-size: 9pt; break-inside: avoid; page-break-inside: avoid;
+    font-size: 9pt;
 }
 #program-report tr { break-inside: avoid; page-break-inside: avoid; }
 #program-report thead { display: table-header-group; }
 #program-report th, #program-report td { overflow: hidden; overflow-wrap: anywhere; word-wrap: break-word; min-width: 0; padding-left: 4px; padding-right: 4px; }
 #program-report th:first-child, #program-report td:first-child { width: 24%; }
-#program-report th[data-print-num], #program-report td[data-print-num] { white-space: nowrap; overflow-wrap: normal; word-wrap: normal; }
+#program-report td[data-print-num] { white-space: nowrap; overflow-wrap: normal; word-wrap: normal; }
+#program-report th, #program-report th[data-print-num] { white-space: normal; word-break: normal; overflow-wrap: anywhere; word-wrap: break-word; }
+#program-report h1, #program-report h2, #program-report h3, #program-report h4,
+#program-report :is(div, p, span):has(+ table), #program-report :is(div, p, span):has(+ svg), #program-report :is(div, p, span):has(+ div > table) {
+    break-after: avoid; page-break-after: avoid;
+}
+#program-report [data-print-card], #program-report [data-print-legend] { break-inside: avoid; page-break-inside: avoid; }
 #program-report td:first-child a, #program-report td:first-child span[data-print-name] {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden !important;
 }

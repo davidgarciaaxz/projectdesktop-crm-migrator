@@ -78,7 +78,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ summary, rules, currency
     if (totals && totals.eacCount < totals.snapshotCount) {
         coverage.push(fill(getString("CoverageEac"), String(totals.eacCount), String(totals.snapshotCount)));
     }
-    const totalsNote = coverage.length > 0 ? `${getString("TotalsNote")} — ${coverage.join(" · ")}` : getString("TotalsNote");
+    const totalsNote = coverage.length > 0 ? `${getString("TotalsNote")} · ${coverage.join(" · ")}` : getString("TotalsNote");
 
     return (
         <div className={styles.root}>

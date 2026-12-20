@@ -41,11 +41,17 @@ type ScheduleState =
     | { status: "ready"; data: ScheduleData };
 
 const useStyles = makeStyles({
-    root: { display: "flex", flexDirection: "column", gap: "12px", padding: "12px", color: palette.text, backgroundColor: palette.paper },
+    root: {
+        display: "flex", flexDirection: "column", gap: "12px", padding: "12px", width: "100%", boxSizing: "border-box", minWidth: 0,
+        color: palette.text, backgroundColor: palette.paper,
+    },
     crumb: { margin: 0, color: palette.textMuted, fontSize: "12px" },
     title: { margin: "2px 0 0", fontSize: "22px", fontWeight: 600 },
     meta: { margin: "4px 0 0", color: palette.textMuted, fontSize: "13px" },
-    panel: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "12px" },
+    panel: {
+        backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "12px",
+        width: "100%", boxSizing: "border-box", minWidth: 0,
+    },
     center: { display: "flex", justifyContent: "center", padding: "32px" },
 });
 

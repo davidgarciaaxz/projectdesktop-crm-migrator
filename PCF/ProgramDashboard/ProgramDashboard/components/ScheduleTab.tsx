@@ -14,7 +14,7 @@ export interface ScheduleTabProps {
 }
 
 const useStyles = makeStyles({
-    root: { display: "flex", flexDirection: "column", gap: "20px" },
+    root: { display: "flex", flexDirection: "column", gap: "20px", width: "100%", minWidth: 0, boxSizing: "border-box" },
     title: { margin: "0 0 8px", fontSize: "16px", fontWeight: 600 },
     section: { borderTop: `1px solid ${palette.border}`, paddingTop: "16px" },
 });

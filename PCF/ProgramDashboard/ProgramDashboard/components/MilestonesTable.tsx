@@ -28,7 +28,9 @@ const useStyles = makeStyles({
     title: { margin: 0, fontSize: "16px", fontWeight: 600 },
     counter: { color: palette.textMuted, fontSize: "13px" },
     wrap: { overflowX: "auto", marginTop: "8px" },
-    table: { width: "100%", borderCollapse: "collapse", fontSize: "13px" },
+    table: { width: "100%", borderCollapse: "collapse", fontSize: "13px", tableLayout: "fixed" },
+    projectCell: { maxWidth: "28%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+    plain: { whiteSpace: "nowrap" },
     th: {
         textAlign: "start", padding: "6px 8px", backgroundColor: palette.headerBg, borderBottom: `1px solid ${palette.border}`,
         whiteSpace: "nowrap", cursor: "pointer", userSelect: "none", fontWeight: 600,
@@ -100,6 +102,14 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
             </div>
             <div className={styles.wrap}>
                 <table className={styles.table}>
+                    <colgroup>
+                        <col style={{ width: "28%" }} />
+                        <col />
+                        <col style={{ width: "110px" }} />
+                        <col style={{ width: "110px" }} />
+                        <col style={{ width: "100px" }} />
+                        <col style={{ width: "120px" }} />
+                    </colgroup>
                     <thead>
                         <tr>
                             {columns.map((column) => (
@@ -119,12 +129,14 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ milestones, lo
                             const tone = statusTone(row.status, row.completedLate);
                             return (
                                 <tr key={row.id}>
-                                    <td className={styles.td}>{row.projectName || getString("Unnamed")}</td>
+                                    <td className={`${styles.td} ${styles.projectCell}`} title={row.projectName || getString("Unnamed")}>
+                                        {row.projectName || getString("Unnamed")}
+                                    </td>
                                     <td className={styles.td}>{row.name || getString("Unnamed")}</td>
                                     <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.baselineDate, dash)}</td>
                                     <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.forecastDate, dash)}</td>
                                     <td className={`${styles.td} ${styles.num}`}>{deviationText(row, getString)}</td>
-                                    <td className={styles.td}>
+                                    <td className={`${styles.td} ${styles.plain}`}>
                                         <span
                                             className={styles.pill}
                                             style={{

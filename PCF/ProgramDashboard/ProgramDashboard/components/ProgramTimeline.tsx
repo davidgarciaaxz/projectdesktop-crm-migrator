@@ -24,9 +24,10 @@ const DIAMOND = 7;
 const MIN_WIDTH = 480;
 const DEFAULT_WIDTH = 900;
 const CHAR_WIDTH = 6.5;
+const TODAY_AREA = 22;
 
 const useStyles = makeStyles({
-    container: { width: "100%", overflowX: "hidden" },
+    container: { width: "100%", minWidth: 0, boxSizing: "border-box", overflowX: "hidden" },
     svg: { display: "block", fontSize: "12px" },
     legend: { display: "flex", flexWrap: "wrap", gap: "6px 18px", marginTop: "8px", fontSize: "12px", color: palette.textMuted },
     legendItem: { display: "inline-flex", alignItems: "center", gap: "6px" },
@@ -96,7 +97,11 @@ export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, mile
     const origin = dayNumber(range.min);
     const span = Math.max(1, dayNumber(range.max) - origin);
     const xOf = (day: string): number => LABEL_WIDTH + ((dayNumber(day) - origin) / span) * plotWidth;
-    const height = AXIS_HEIGHT + projects.length * ROW_HEIGHT + 6;
+    const rowsBottom = AXIS_HEIGHT + projects.length * ROW_HEIGHT;
+    const height = rowsBottom + TODAY_AREA;
+    const todayText = getString("TimelineToday");
+    const todayHalf = (todayText.length * CHAR_WIDTH) / 2 + 2;
+    const todayLabelX = Math.min(Math.max(xOf(today), todayHalf), width - todayHalf);
     const maxChars = Math.floor((LABEL_WIDTH - 12) / CHAR_WIDTH);
     const showToday = today >= range.min && today <= range.max;
     const dash = getString("Dash");
@@ -106,7 +111,7 @@ export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, mile
             <svg className={styles.svg} width={width} height={height} role="img" aria-label={getString("TimelineAria")}>
                 {ticks.map((tick) => (
                     <g key={tick.day}>
-                        <line x1={xOf(tick.day)} x2={xOf(tick.day)} y1={AXIS_HEIGHT - 6} y2={height} stroke={palette.border} />
+                        <line x1={xOf(tick.day)} x2={xOf(tick.day)} y1={AXIS_HEIGHT - 6} y2={rowsBottom} stroke={palette.border} />
                         <text x={xOf(tick.day) + 4} y={AXIS_HEIGHT - 10} fill={palette.textMuted}>{tickLabel(tick, locale, getString)}</text>
                     </g>
                 ))}
@@ -132,7 +137,7 @@ export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, mile
                                     <title>{`${name}\n${formatDay(locale, start, dash)} – ${formatDay(locale, finish, dash)}`}</title>
                                 </rect>
                             ) : (
-                                <text x={LABEL_WIDTH + 8} y={middle + 4} fill={palette.textMuted} fontStyle="italic">{getString("TimelineNoDates")}</text>
+                                <text x={LABEL_WIDTH + 4} y={middle + 4} fill={palette.textMuted}>{getString("TimelineNoDates")}</text>
                             )}
                             {(byProject.get(project.id) ?? []).map((row) => {
                                 const cx = xOf(row.forecastDate);
@@ -148,8 +153,8 @@ export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, mile
                 })}
                 {showToday && (
                     <g>
-                        <line x1={xOf(today)} x2={xOf(today)} y1={AXIS_HEIGHT - 6} y2={height} stroke={palette.bad} strokeWidth={1.5} strokeDasharray="4 3" />
-                        <text x={xOf(today)} y={10} textAnchor="middle" fill={palette.bad} fontWeight={600}>{getString("TimelineToday")}</text>
+                        <line x1={xOf(today)} x2={xOf(today)} y1={AXIS_HEIGHT - 6} y2={rowsBottom + 2} stroke={palette.bad} strokeWidth={1.5} strokeDasharray="4 3" />
+                        <text x={todayLabelX} y={rowsBottom + 16} textAnchor="middle" fill={palette.bad} fontWeight={600}>{todayText}</text>
                     </g>
                 )}
             </svg>

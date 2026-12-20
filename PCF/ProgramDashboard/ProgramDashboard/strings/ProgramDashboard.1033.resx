@@ -105,4 +105,19 @@
   <data name="TipBaseline" xml:space="preserve"><value>Baseline: {0}</value></data>
   <data name="TipForecast" xml:space="preserve"><value>Forecast: {0}</value></data>
   <data name="TipDeviation" xml:space="preserve"><value>Deviation: {0}</value></data>
+  <data name="BudgetTitle" xml:space="preserve"><value>Program budget</value></data>
+  <data name="BudgetHeader" xml:space="preserve"><value>Program budget (Σ of project budgets): {0} · Actual {1} ({2}) · Forecast at completion {3}</value></data>
+  <data name="BudgetAria" xml:space="preserve"><value>Budget, actual cost and forecast at completion by project</value></data>
+  <data name="BudgetActualLabel" xml:space="preserve"><value>Actual {0} · {1}</value></data>
+  <data name="BudgetSide" xml:space="preserve"><value>Budget {0} · Forecast {1}</value></data>
+  <data name="LegendBudget" xml:space="preserve"><value>Budget</value></data>
+  <data name="LegendActual" xml:space="preserve"><value>Actual cost</value></data>
+  <data name="LegendForecastEac" xml:space="preserve"><value>Forecast at completion</value></data>
+  <data name="LegendForecastOver" xml:space="preserve"><value>Forecast above budget</value></data>
+  <data name="ColBudget" xml:space="preserve"><value>Budget</value></data>
+  <data name="ColActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="ColConsumed" xml:space="preserve"><value>Consumed %</value></data>
+  <data name="ColForecastCompletion" xml:space="preserve"><value>Forecast at completion</value></data>
+  <data name="BudgetCoverage" xml:space="preserve"><value>Forecast/deviation over {0} of {1} projects with EAC</value></data>
+  <data name="BudgetSource" xml:space="preserve"><value>Source: latest active EVM snapshot of each project (axz_evmsnapshot). Forecast at completion = EAC of the snapshot.</value></data>
 </root>

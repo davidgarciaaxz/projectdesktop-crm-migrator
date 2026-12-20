@@ -20,6 +20,8 @@ const RIGHT_PAD = 24;
 const AXIS_HEIGHT = 30;
 const ROW_HEIGHT = 38;
 const BAR_HEIGHT = 10;
+/** Narrower project bars (e.g. start = finish) are drawn this wide, centred on their dates, so they stay visible. */
+const MIN_BAR_WIDTH = 4;
 const DIAMOND = 7;
 const MIN_WIDTH = 480;
 const DEFAULT_WIDTH = 900;
@@ -131,7 +133,10 @@ export const ProgramTimeline: React.FC<ProgramTimelineProps> = ({ projects, mile
                             </text>
                             {hasDates ? (
                                 <rect
-                                    x={xOf(start)} y={middle - BAR_HEIGHT / 2} width={Math.max(2, xOf(finish) - xOf(start))} height={BAR_HEIGHT}
+                                    x={Math.min(xOf(start), (xOf(start) + xOf(finish)) / 2 - MIN_BAR_WIDTH / 2)}
+                                    y={middle - BAR_HEIGHT / 2}
+                                    width={Math.max(MIN_BAR_WIDTH, xOf(finish) - xOf(start))}
+                                    height={BAR_HEIGHT}
                                     rx={3} fill={palette.teal} fillOpacity={0.55}
                                 >
                                     <title>{`${name}\n${formatDay(locale, start, dash)} – ${formatDay(locale, finish, dash)}`}</title>

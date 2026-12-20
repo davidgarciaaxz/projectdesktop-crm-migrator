@@ -5,7 +5,9 @@ import {
 import { loadProgramBundle, loadProgramSchedule } from "../api";
 import { fill, indexThresholds } from "../metrics";
 import { ProgramBundle, ScheduleData } from "../models";
+import { buildBudget } from "../programBudget";
 import { buildSummary } from "../programMetrics";
+import { BudgetTab } from "./BudgetTab";
 import { formatDay } from "./format";
 import { palette } from "./palette";
 import { ScheduleTab } from "./ScheduleTab";
@@ -109,6 +111,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
         () => (state.status === "ready" ? buildSummary(state.bundle.projects, state.bundle.snapshots) : null),
         [state],
     );
+    const budget = React.useMemo(() => (summary ? buildBudget(summary) : null), [summary]);
     const rules = React.useMemo(
         () => (state.status === "ready" ? indexThresholds(state.bundle.thresholds) : {}),
         [state],
@@ -156,7 +159,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                     <h1 className={styles.title}>{bundle.program.name || getString("Unnamed")}</h1>
                     <p className={styles.meta}>{meta.join(" · ")}</p>
                 </header>
-                {bundle.projects.length === 0 || !summary ? (
+                {bundle.projects.length === 0 || !summary || !budget ? (
                     <MessageBar intent="info"><MessageBarBody>{getString("NoProjects")}</MessageBarBody></MessageBar>
                 ) : (
                     <>
@@ -173,7 +176,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ programId, webAPI, getStri
                                     getString={getString}
                                     onOpenProject={onOpenProject}
                                 />
-                            ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : <p>{getString("ComingSoon")}</p>}
+                            ) : tab === "schedule" ? renderScheduleTab(bundle.projects) : tab === "budget" ? (
+                                <BudgetTab budget={budget} currency={bundle.currency} locale={locale} getString={getString} />
+                            ) : <p>{getString("ComingSoon")}</p>}
                         </div>
                     </>
                 )}

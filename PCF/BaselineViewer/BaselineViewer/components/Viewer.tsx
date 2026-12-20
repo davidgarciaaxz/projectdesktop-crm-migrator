@@ -32,8 +32,8 @@ import { dayKey, fill, formatDay, formatNumber } from "../util";
 import { Comparison } from "./Comparison";
 import { CriticalPath, criticalByKey, onlyCriticalRows } from "./CriticalPath";
 import { Gantt } from "./Gantt";
-import { HelpDialog, HelpSection } from "./HelpDialog";
-import { palette } from "./palette";
+import { HelpDialog, HelpLegendItem, HelpTab } from "./HelpDialog";
+import { palette, statusColors } from "./palette";
 import { Column, GridRow, SortState, SortableGrid } from "./SortableGrid";
 
 export interface ViewerProps {
@@ -49,7 +49,6 @@ type TabName = "tasks" | "gantt" | "compare" | "critical";
 
 const INDENT_PX = 16;
 const EXPORT_MESSAGE_MS = 6000;
-const HELP_KEYS = ["Source", "ReadOnly", "Summaries", "Wbs", "Totals", "Gantt", "Compare"];
 const PLAN_TARGET = "plan";
 const KNOWN_STATUS = [1, 2, 3, 4, 5];
 const KNOWN_SOURCE = [1, 2];
@@ -581,7 +580,34 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     };
 
     const closeHelp = React.useCallback(() => setHelpOpen(false), []);
-    const helpSections: HelpSection[] = HELP_KEYS.map((key) => ({ title: getString(`Help${key}Title`), body: getString(`Help${key}`) }));
+    const helpLabels = { legend: getString("H2Legend"), keyPoints: getString("H2KeyPoints"), details: getString("H2Details") };
+    const helpKeys = (prefix: string, letter: string, count: number): string[] => (
+        Array.from({ length: count }, (_, index) => getString(`${prefix}${letter}${index + 1}`))
+    );
+    const helpTab = (value: TabName, label: string, prefix: string, points: number, details: number, legend: HelpLegendItem[]): HelpTab => ({
+        value,
+        label,
+        lead: getString(`${prefix}Lead`),
+        legend,
+        points: helpKeys(prefix, "B", points),
+        details: helpKeys(prefix, "D", details),
+    });
+    const legendItems = (prefix: string, shapes: [HelpLegendItem["shape"], string][]): HelpLegendItem[] => (
+        shapes.map(([shape, color], index) => ({ shape, color, label: getString(`${prefix}L${index + 1}`) }))
+    );
+    const helpTabs: HelpTab[] = [
+        helpTab("tasks", getString("TabTasks"), "H2Tasks", 4, 3, []),
+        helpTab("gantt", getString("TabGantt"), "H2Gantt", 3, 0, legendItems("H2Gantt", [
+            ["task", palette.teal], ["summary", palette.navy], ["milestone", palette.navy], ["today", palette.red],
+        ])),
+        helpTab("compare", getString("TabCompare"), "H2Cmp", 4, 2, legendItems("H2Cmp", [
+            ["task", statusColors.early], ["task", statusColors.same], ["task", statusColors.slight],
+            ["task", statusColors.late], ["task", statusColors.new], ["removed", palette.neutral],
+        ])),
+        helpTab("critical", getString("TabCritical"), "H2Cp", 4, 3, legendItems("H2Cp", [
+            ["task", palette.critical], ["task", palette.teal], ["summary", palette.navy],
+        ])),
+    ];
     const totals = view?.totals ?? null;
     const isCurrent = selectedId !== null && selectedId === currentId;
     const hasBaselines = !loading && !error && baselines.length > 0;
@@ -814,7 +840,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     </>
                 ) : null}
 
-                <HelpDialog open={helpOpen} title={getString("HowRead")} closeLabel={getString("Close")} sections={helpSections} onClose={closeHelp} />
+                <HelpDialog open={helpOpen} title={getString("HowRead")} closeLabel={getString("Close")} labels={helpLabels} tabs={helpTabs} activeTab={tab} onClose={closeHelp} />
             </div>
         </FluentProvider>
     );

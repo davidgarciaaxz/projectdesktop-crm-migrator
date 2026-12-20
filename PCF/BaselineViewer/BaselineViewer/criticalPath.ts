@@ -92,14 +92,17 @@ export function weekdayList(from: string, to: string): string[] {
     return days;
 }
 
-/** Latest finish allowed to the predecessor of a link, given the late start and late finish of its successor. */
+/**
+ * Latest finish allowed to the predecessor of a link, given the late start and late finish of its successor. The observed tolerance of the
+ * link in the current plan is added: the plan always meets its links, so a negative gap can only be hours rounded to whole days.
+ */
 function limitOf(type: number, pred: Node, succ: Node): number {
     const lateStart = succ.lateEnd - succ.duration;
     switch (type) {
-        case LINK_FS: return lateStart;
-        case LINK_SS: return lateStart + pred.duration;
-        case LINK_FF: return succ.lateEnd;
-        default: return succ.lateEnd + pred.duration;
+        case LINK_FS: return lateStart + Math.max(0, pred.end - succ.start);
+        case LINK_SS: return lateStart + pred.duration + Math.max(0, pred.start - succ.start);
+        case LINK_FF: return succ.lateEnd + Math.max(0, pred.end - succ.end);
+        default: return succ.lateEnd + pred.duration + Math.max(0, pred.start - succ.end);
     }
 }
 

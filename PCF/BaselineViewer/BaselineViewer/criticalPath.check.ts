@@ -97,6 +97,18 @@ function selfCheck(): void {
     );
     check(slack(grouped, "P") === 0 && critical(grouped, "P") && grouped.tasks.get("P")?.status === "ok", "summary rolls up its children");
 
+    // Same-day hand-over (Project Operations chains by hours): A ends on the day B starts, the slack is 0 and not -1.
+    const sameDay = run([task("A", "2025-03-03", "2025-03-05"), task("B", "2025-03-05", "2025-03-07")], [link("A", "B")]);
+    check(slack(sameDay, "A") === 0 && slack(sameDay, "B") === 0, `same-day FS slack is 0, got ${String(slack(sameDay, "A"))}`);
+    check(critical(sameDay, "A") && critical(sameDay, "B"), "same-day FS tasks are critical");
+
+    // The tolerance does not alter branches that are not affected.
+    const chain = run(
+        [task("X", "2025-03-03", "2025-03-05"), task("Y", "2025-03-05", "2025-03-07"), task("Z", "2025-03-03", "2025-03-05")],
+        [link("X", "Y")],
+    );
+    check(slack(chain, "X") === 0 && slack(chain, "Y") === 0 && slack(chain, "Z") === 2, `parallel branch keeps its slack, got ${String(slack(chain, "Z"))}`);
+
     check(run([], []).summary.projectFinish === null && run([], []).summary.criticalCount === 0, "empty plan");
 }
 

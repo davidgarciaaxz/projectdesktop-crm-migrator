@@ -19,8 +19,8 @@ const PLAN_TASK_SELECT = [
     "msdyn_scheduledstart", "msdyn_scheduledend", "msdyn_effort", "msdyn_summary", "msdyn_duration",
 ].join(",");
 
-/** The select of the critical path adds the milestone flag and the percent of the project manager. It is apart so the comparison never depends on them. */
-const CRITICAL_TASK_SELECT = [PLAN_TASK_SELECT, "axz_ismilestone", "axz_pmpercentcomplete"].join(",");
+/** The select of the critical path adds the percent of the project manager. It is apart so the comparison never depends on it. */
+const CRITICAL_TASK_SELECT = [PLAN_TASK_SELECT, "axz_pmpercentcomplete"].join(",");
 
 const DEPENDENCY_SELECT = "_msdyn_predecessortask_value,_msdyn_successortask_value,msdyn_projecttaskdependencylinktype";
 
@@ -131,8 +131,7 @@ export async function loadCriticalTasks(webAPI: ComponentFramework.WebApi, proje
         `?$select=${CRITICAL_TASK_SELECT}&$filter=_msdyn_project_value eq ${checkedId(projectId)}&$orderby=msdyn_displaysequence asc`,
     );
     return rows.map((row) => {
-        const task = planTaskOf(row);
-        return { ...task, isMilestone: task.isMilestone || row.axz_ismilestone === true, pmPercent: num(row.axz_pmpercentcomplete) };
+        return { ...planTaskOf(row), pmPercent: num(row.axz_pmpercentcomplete) };
     }).filter((task) => task.id !== "");
 }
 

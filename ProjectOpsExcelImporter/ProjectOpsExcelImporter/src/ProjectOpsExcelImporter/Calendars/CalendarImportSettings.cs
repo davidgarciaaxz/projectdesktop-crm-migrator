@@ -73,6 +73,8 @@ public sealed class CalendarImportSettings
     public string ManyLinksPolicy { get; set; } = Calendars.ManyLinksPolicy.Stop;
     /// <summary>Vínculos que no se cumplen por fechas en el MPP: "Keep" (predeterminado) o "SkipIfSuccessorCompleted" (no se crea el vínculo si la sucesora está al 100 %).</summary>
     public string UnmetLinkPolicy { get; set; } = Calendars.UnmetLinkPolicy.Keep;
+    /// <summary>Retardo de los vínculos que no se cumplen en el MPP con la sucesora sin empezar (0 %): "AdjustToMppDates" (predeterminado; se envía el tiempo laborable real entre las fechas del MPP) o "Keep" (se envía el retardo del MPP).</summary>
+    public string UnmetLinkLagPolicy { get; set; } = Calendars.UnmetLinkLagPolicy.AdjustToMppDates;
     /// <summary>Duración de las tareas hoja: "Off" (predeterminado; se envía la del MPP) o "Adjust" (si no es coherente con el tiempo laborable del calendario del proyecto entre Start y Finish, se envía la calculada con las fechas).</summary>
     public string DurationByDatesPolicy { get; set; } = Calendars.DurationByDatesPolicy.Off;
     /// <summary>Con DurationByDatesPolicy = Adjust: diferencia mínima en días (la diferencia debe ser MAYOR) entre la duración del MPP y la calculada por fechas. Predeterminado 1.</summary>
@@ -200,6 +202,8 @@ public sealed class CalendarImportSettings
             throw new InvalidOperationException($"CalendarImport.LongLeafTaskPolicy '{LongLeafTaskPolicy}' no válido. Valores: Stop, Split.");
         if (!new[] { Calendars.UnmetLinkPolicy.Keep, Calendars.UnmetLinkPolicy.SkipIfSuccessorCompleted }.Contains(UnmetLinkPolicy, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.UnmetLinkPolicy '{UnmetLinkPolicy}' no válido. Valores: Keep, SkipIfSuccessorCompleted.");
+        if (!new[] { Calendars.UnmetLinkLagPolicy.Keep, Calendars.UnmetLinkLagPolicy.AdjustToMppDates }.Contains(UnmetLinkLagPolicy, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"CalendarImport.UnmetLinkLagPolicy '{UnmetLinkLagPolicy}' no válido. Valores: Keep, AdjustToMppDates.");
         if (!new[] { Calendars.ManyLinksPolicy.Stop, Calendars.ManyLinksPolicy.Bridge }.Contains(ManyLinksPolicy, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"CalendarImport.ManyLinksPolicy '{ManyLinksPolicy}' no válido. Valores: Stop, Bridge.");
         if (!new[] { Calendars.ProjectCalendarSource.ProjectCalendar, Calendars.ProjectCalendarSource.DominantResourceBase }.Contains(ProjectCalendarSource, StringComparer.OrdinalIgnoreCase))

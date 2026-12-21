@@ -60,7 +60,59 @@ public class DependencyPlannerTests
     {
         var project = Parse(dependencies);
         var taskPlan = TaskImportPlanner.Build(project, Rules, selection ?? new TaskSelection(), ProjectId);
-        return DependencyImportPlanner.Build(project, taskPlan, Rules, settings ?? new CalendarImportSettings(), ProjectId);
+        // Por defecto Keep: estos tests comprueban tipo, lag y GUID tal como vienen del MPP; el ajuste a las fechas del MPP se prueba aparte.
+        return DependencyImportPlanner.Build(project, taskPlan, Rules, settings ?? new CalendarImportSettings { UnmetLinkLagPolicy = UnmetLinkLagPolicy.Keep }, ProjectId);
+    }
+
+    /// <summary>FS con lag de 60 días laborables (1728000 s) entre TRB (acaba el lunes 16/11/2026 a las 19:00) y FR; calendario 09-13/15-19 L-V (8 h/día).</summary>
+    internal static MppProject LagProject(decimal? successorPercent, string successorStart, string successorFinish)
+        => MppProjectReader.Parse(Build([Calendar(1, "A", WeekDays("09:00-13:00", "15:00-19:00"))], tasks:
+        [
+            TaskRow(1, "TRB", 1, 0, "2026-11-16T09:00:00", "2026-11-16T19:00:00"),
+            TaskRow(2, "FR", 1, 0, successorStart, successorFinish, percent: successorPercent)
+        ], dependencies: [Dependency(1, 1, 2, "FinishStart", 60, "Days")]));
+
+    private static PlannedDependency PlanLag(MppProject project, CalendarImportSettings? settings = null)
+    {
+        var taskPlan = TaskImportPlanner.Build(project, Rules, new TaskSelection(), ProjectId);
+        return Assert.Single(DependencyImportPlanner.Build(project, taskPlan, Rules, settings ?? new CalendarImportSettings(), ProjectId).Dependencies);
+    }
+
+    [Fact]
+    public void AdjustToMppDates_envia_el_tiempo_laborable_real_si_el_vinculo_no_se_cumple_y_la_sucesora_no_ha_empezado()
+    {
+        // 17 días completos (136 h) + 7 h el 10/12/2026 (09-13 y 15-18) = 143 h = 17,875 días laborables.
+        var d = PlanLag(LagProject(0m, "2026-12-10T18:00:00", "2026-12-10T19:00:00"));
+        Assert.Equal(514800L, d.LagSeconds);
+        Assert.Equal(1728000L, d.AdjustedFromLagSeconds);
+        Assert.Null(d.OriginalLagSeconds);
+    }
+
+    [Fact]
+    public void AdjustToMppDates_no_ajusta_si_la_sucesora_esta_completada_y_SkipIfSuccessorCompleted_la_omite()
+    {
+        var project = LagProject(100m, "2026-12-10T18:00:00", "2026-12-10T19:00:00");
+        var d = PlanLag(project);
+        Assert.Equal(1728000L, d.LagSeconds);
+        Assert.Null(d.AdjustedFromLagSeconds);
+
+        var workingTime = MppLinkChecker.TryBuildWorkingTime(project, new CalendarImportSettings());
+        Assert.NotNull(workingTime);
+        var (filtered, omitted) = UnmetLinkFilter.Apply(project, Rules, workingTime);
+        Assert.Single(omitted);
+        Assert.Empty(filtered.Dependencies);
+    }
+
+    [Fact]
+    public void AdjustToMppDates_no_ajusta_un_vinculo_que_si_se_cumple()
+    {
+        // 60 días laborables exactos tras el fin de TRB: la sucesora empieza el 9/2/2027 a las 09:00.
+        var project = LagProject(0m, "2027-02-09T09:00:00", "2027-02-09T19:00:00");
+        var d = PlanLag(project);
+        Assert.Equal(1728000L, d.LagSeconds);
+        Assert.Null(d.AdjustedFromLagSeconds);
+        Assert.Null(MppLinkChecker.Unmet(project.Tasks.Single(t => t.UniqueId == 2), project.Tasks.Single(t => t.UniqueId == 1), "FinishToStart", 1728000,
+            workingTime: MppLinkChecker.TryBuildWorkingTime(project, new CalendarImportSettings())));
     }
 
     [Theory]
@@ -241,11 +293,12 @@ public class DependencyImporterTests
         TaskRow(3, "C", 1, 0, "2026-11-17T09:00:00", "2026-11-17T17:00:00")
     ], dependencies: [Dependency(1, 1, 2), Dependency(2, 2, 3, "StartStart", 1)]));
 
-    private static CalendarImportSettings Settings() => new() { ImportDependencies = true, TaskReadbackTimeoutSeconds = 0 };
+    // Keep: estos tests comprueban lag y diferencias tal como vienen del MPP; el ajuste a las fechas del MPP se prueba en el último test de esta clase.
+    private static CalendarImportSettings Settings() => new() { ImportDependencies = true, TaskReadbackTimeoutSeconds = 0, UnmetLinkLagPolicy = UnmetLinkLagPolicy.Keep };
 
-    private static async Task<(FakeTasks Tasks, MppProject Project)> TasksCreatedAsync()
+    private static async Task<(FakeTasks Tasks, MppProject Project)> TasksCreatedAsync(MppProject? given = null)
     {
-        var project = Parse();
+        var project = given ?? Parse();
         var tasks = new FakeTasks();
         var plan = TaskImportPlanner.Build(project, new TaskDurationRules(), new TaskSelection(), ProjectId);
         await tasks.CreateTasksAsync(ProjectId, plan.Tasks.Select(t => TaskEntityBuilder.Build(t, ProjectId, tasks.Bucket, 105)).ToList(), CancellationToken.None);
@@ -318,6 +371,25 @@ public class DependencyImporterTests
         Assert.Contains("PO before", text);
         Assert.Contains("PO after", text);
         Assert.Contains("DIFFERENCE (it matched before)", text);
+    }
+
+    [Fact]
+    public async Task AdjustToMppDates_informa_del_lag_ajustado_y_lo_envia_y_compara_con_el_ajustado()
+    {
+        var (tasks, project) = await TasksCreatedAsync(DependencyPlannerTests.LagProject(0m, "2026-12-10T18:00:00", "2026-12-10T19:00:00"));
+        var deps = new FakeDependencies();
+        var writer = new StringWriter();
+        var settings = new CalendarImportSettings { ImportDependencies = true, TaskReadbackTimeoutSeconds = 0 };      // AdjustToMppDates por defecto
+        var summary = await new ProjectDependencyImporter(deps, tasks, settings, writer, (_, _) => Task.CompletedTask)
+            .RunAsync(ProjectId, project, new ImportState(), () => { }, CancellationToken.None);
+
+        Assert.Equal(514800L, Assert.Single(deps.CreatedEntities)["msdyn_projecttaskdependencylinklag"]!.GetValue<long>());
+        Assert.Equal(1, summary.Match);
+        var text = writer.ToString();
+        Assert.Contains("Lag adjusted", text);
+        Assert.Contains("1728000 s -> 514800 s", text);
+        Assert.Contains("Lags adjusted to MPP dates : 1", text);
+        Assert.Contains("lag MPP 60 d -> enviado 17.875 d", text);
     }
 
     [Fact]

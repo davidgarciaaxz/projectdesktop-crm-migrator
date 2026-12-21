@@ -8,7 +8,11 @@ namespace ProjectOpsExcelImporter.Calendars;
 // con las dependencias; aquí se observa y se compara con el MPP, sin corregir nada.
 
 public sealed record PlannedDependency(MppDependency Source, Guid DependencyId, PlannedTask Predecessor, PlannedTask Successor, string LinkTypeKey, int LinkTypeValue, long LagSeconds,
-    long? OriginalLagSeconds = null);
+    long? OriginalLagSeconds = null, long? AdjustedFromLagSeconds = null)
+{
+    /// <summary>Retardo del MPP en segundos (antes de la conversión de --convert-lags o del ajuste a las fechas del MPP).</summary>
+    public long MppLagSeconds => AdjustedFromLagSeconds ?? OriginalLagSeconds ?? LagSeconds;
+}
 
 public sealed record SkippedDependency(MppDependency Source, string Reason);
 
@@ -261,8 +265,11 @@ public static class DependencyImportPlanner
     /// <summary>Texto de un ciclo: 'UID "Nombre" → UID "Nombre" → ...'.</summary>
     public static string FormatCycle(IReadOnlyList<int> cycle, Func<int, string> nameOf) => string.Join(" → ", cycle.Select(uid => $"{uid} \"{nameOf(uid)}\""));
 
-    public static DependencyPlan Build(MppProject project, TaskPlan taskPlan, TaskDurationRules rules, CalendarImportSettings settings, Guid projectId)
+    public static DependencyPlan Build(MppProject project, TaskPlan taskPlan, TaskDurationRules rules, CalendarImportSettings settings, Guid projectId,
+        ProjectWorkingTime? workingTime = null)
     {
+        var adjustLags = string.Equals(settings.UnmetLinkLagPolicy, UnmetLinkLagPolicy.AdjustToMppDates, StringComparison.OrdinalIgnoreCase);
+        if (adjustLags) workingTime ??= MppLinkChecker.TryBuildWorkingTime(project, settings);
         var byUid = taskPlan.Tasks.ToDictionary(t => t.Source.UniqueId);
         var planned = new List<PlannedDependency>();
         var skipped = new List<SkippedDependency>();
@@ -290,7 +297,17 @@ public static class DependencyImportPlanner
                 throw Fail($"Falta DependencyLinkTypeValues.{key} en la configuración.");
             var lag = LagSeconds(d, rules);
 
-            var sentLag = converter?.Convert(pred.Source, succ.Source, key, lag) ?? lag;
+            // Vínculo no cumplido en el MPP con la sucesora sin empezar: se envía el tiempo laborable real entre las fechas del MPP (no se convierte después).
+            long? adjustedFrom = null;
+            long sentLag;
+            if (adjustLags && workingTime is not null && (succ.Source.PercentComplete ?? 0m) == 0m
+                && MppLinkChecker.Unmet(succ.Source, pred.Source, key, lag, MppLinkChecker.ToleranceMinutes, workingTime) is not null
+                && MppLinkChecker.WorkingLagSeconds(succ.Source, pred.Source, key, workingTime) is { } workingLag && workingLag != lag)
+            {
+                sentLag = workingLag;
+                adjustedFrom = lag;
+            }
+            else sentLag = converter?.Convert(pred.Source, succ.Source, key, lag) ?? lag;
             var id = DependencyId(projectId, pred.Source.UniqueId, succ.Source.UniqueId, key, sentLag);
             if (!seen.Add(id))
             {
@@ -305,7 +322,8 @@ public static class DependencyImportPlanner
                     $"{predecessor.Source.Name} → {pred.Source.Name}; {successor.Source.Name} → {succ.Source.Name}"));
             }
 
-            planned.Add(new PlannedDependency(d, id, pred, succ, key, value, sentLag, sentLag != lag ? lag : null));
+            planned.Add(new PlannedDependency(d, id, pred, succ, key, value, sentLag,
+                adjustedFrom is null && sentLag != lag ? lag : null, adjustedFrom));
         }
 
         if (settings.DependencyMaxCount is { } max) 
@@ -522,10 +540,14 @@ public sealed class ProjectDependencyImporter
     }
 
     public async Task<DependencyImportSummary> RunAsync(Guid projectId, MppProject project, ImportState state, Action save, CancellationToken ct,
-        IReadOnlyList<OmittedUnmetLink>? omittedUnmet = null)
+        IReadOnlyList<OmittedUnmetLink>? omittedUnmet = null, ProjectWorkingTime? workingTime = null)
     {
         var taskPlan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
-        var plan = DependencyImportPlanner.Build(project, taskPlan, _settings.DurationRules, _settings, projectId);
+        workingTime ??= MppLinkChecker.TryBuildWorkingTime(project, _settings);
+        var adjustLags = string.Equals(_settings.UnmetLinkLagPolicy, UnmetLinkLagPolicy.AdjustToMppDates, StringComparison.OrdinalIgnoreCase);
+        if (adjustLags && workingTime is null)
+            Line("WARNING", "unmetLinkLagPolicy = AdjustToMppDates not applied: the project calendar could not be resolved; MPP lags are sent as they are.");
+        var plan = DependencyImportPlanner.Build(project, taskPlan, _settings.DurationRules, _settings, projectId, workingTime);
         var skipped = plan.Skipped.ToList();
         
         // Registrar sustituciones (dependencias con tareas resumen que fueron reemplazadas)
@@ -593,12 +615,22 @@ public sealed class ProjectDependencyImporter
 
         // Efecto de las dependencias en las fechas: Project Operations reprograma las tareas sucesoras.
         var after = await ReadStableTasksAsync(projectId, taskPlan, ct).ConfigureAwait(false);
-        var report = ReportTaskMovement(taskPlan, usable, before, after);
+        var report = ReportTaskMovement(taskPlan, usable, before, after, workingTime);
 
         _out.WriteLine();
         _out.WriteLine("[Dependencies summary]");
         Line("Dependencies", $"{usable.Count} (MATCH {match}, DIFFERENCE {difference}); skipped {skipped.Count}");
         if (omittedUnmet is { Count: > 0 }) Line("Unmet links omitted", $"{omittedUnmet.Count} (omitido: vínculo no cumplido en el MPP con sucesora completada; unmetLinkPolicy = SkipIfSuccessorCompleted)");
+        if (adjustLags)
+        {
+            var adjusted = usable.Where(d => d.AdjustedFromLagSeconds is not null).ToList();
+            var secondsPerDay = _settings.DurationRules.HoursPerDay * 3600m;
+            string Days(long seconds) => secondsPerDay > 0 ? (seconds / secondsPerDay).ToString("0.###", CultureInfo.InvariantCulture) : "?";
+            _out.WriteLine($"      Lags adjusted to MPP dates : {adjusted.Count}");
+            foreach (var d in adjusted)
+                Line("WARNING", $"{d.Predecessor.Source.UniqueId} ({d.Predecessor.Source.Name}) -> {d.Successor.Source.UniqueId} ({d.Successor.Source.Name}) " +
+                                $"lag MPP {Days(d.AdjustedFromLagSeconds!.Value)} d -> enviado {Days(d.LagSeconds)} d");
+        }
         var bridgeMoved = usable.Count(d => d.Source.LinkLimitBridge?.StartsWith("moved", StringComparison.Ordinal) == true);
         var bridgeAdded = usable.Count(d => d.Source.LinkLimitBridge?.StartsWith("added", StringComparison.Ordinal) == true);
         if (bridgeMoved + bridgeAdded > 0)
@@ -671,7 +703,8 @@ public sealed class ProjectDependencyImporter
             }
             var isMatch = reasons.Count == 0;
             if (isMatch) match++; else difference++;
-            if (isMatch && ++printedMatches > MaxDetailedMatchBlocks) continue;       // con muchas dependencias solo se detallan las diferencias
+            // Con muchas dependencias solo se detallan las diferencias; los lags ajustados a las fechas del MPP se detallan siempre.
+            if (isMatch && d.AdjustedFromLagSeconds is null && ++printedMatches > MaxDetailedMatchBlocks) continue;
 
             _out.WriteLine();
             _out.WriteLine("[Dependency]");
@@ -682,6 +715,8 @@ public sealed class ProjectDependencyImporter
             Line("MPP Type", $"{d.Source.RelationType} -> {DependencyImportPlanner.LinkTypeDisplayText(d.LinkTypeKey)} ({d.LinkTypeKey} = {d.LinkTypeValue})");
             Line("MPP Lag", $"{d.Source.LagValue.ToString(CultureInfo.InvariantCulture)} {d.Source.LagUnits} -> {d.LagSeconds} s sent" +
                             (d.OriginalLagSeconds is { } originalLag ? $" (converted from {originalLag} s)" : string.Empty));
+            if (d.AdjustedFromLagSeconds is { } adjustedFrom)
+                Line("Lag adjusted", $"{adjustedFrom} s -> {d.LagSeconds} s (vínculo no cumplido en el MPP con sucesora sin empezar; se respetan las fechas del MPP)");
             Line("Project Operations ID", d.DependencyId.ToString("D"));
             var expectedMsProjectType = DependencyImportPlanner.MsProjectLinkType(d.LinkTypeKey);
             Line("PO Type", po?.MsProjectLinkType is { } mlT ? $"{GetLinkTypeTextFromMsProject(mlT)} ({mlT}) [msdyn_linktype={po.LinkType}]" : "-");
@@ -727,20 +762,21 @@ public sealed class ProjectDependencyImporter
 
     /// <summary>
     /// Vínculos entrantes de la tarea que NO se cumplen por fechas en el MPP (FS: la sucesora empieza antes de que acabe la predecesora, etc.).
-    /// Indica fechas reales/avance: MS Project las conserva aunque el vínculo no se cumpla. El retardo solo se aplica si es un adelanto (negativo; aproximación en tiempo natural).
+    /// Indica fechas reales/avance: MS Project las conserva aunque el vínculo no se cumpla. Misma comprobación que unmetLinkPolicy: retardo del MPP en tiempo laborable del calendario del proyecto.
     /// </summary>
-    private static List<string> UnmetIncomingLinks(MppTask successor, IEnumerable<PlannedDependency> incoming, int toleranceMinutes)
+    private static List<string> UnmetIncomingLinks(MppTask successor, IEnumerable<PlannedDependency> incoming, ProjectWorkingTime? workingTime)
     {
         var unmet = new List<string>();
         foreach (var d in incoming)
         {
-            if (MppLinkChecker.Unmet(successor, d.Predecessor.Source, d.LinkTypeKey, d.LagSeconds, toleranceMinutes) is { } u)
+            if (MppLinkChecker.Unmet(successor, d.Predecessor.Source, d.LinkTypeKey, d.MppLagSeconds, MppLinkChecker.ToleranceMinutes, workingTime) is { } u)
                 unmet.Add($"{d.Predecessor.Source.UniqueId} {u.Label} ({Fmt(u.Successor)} < {Fmt(u.Required)})");
         }
         return unmet;
     }
 
-    private MovementReport ReportTaskMovement(TaskPlan plan, IReadOnlyList<PlannedDependency> dependencies, Dictionary<Guid, TaskSnapshot> before, Dictionary<Guid, TaskSnapshot> after)
+    private MovementReport ReportTaskMovement(TaskPlan plan, IReadOnlyList<PlannedDependency> dependencies, Dictionary<Guid, TaskSnapshot> before, Dictionary<Guid, TaskSnapshot> after,
+        ProjectWorkingTime? workingTime)
     {
         var incomingBySuccessor = dependencies.GroupBy(d => d.Successor.TaskId).ToDictionary(g => g.Key, g => g.AsEnumerable());
         int withProgress = 0, withUnmet = 0, withConstraint = 0, withCascade = 0, unexplained = 0;
@@ -787,7 +823,7 @@ public sealed class ProjectDependencyImporter
             Line("PO before", b is null ? "-" : $"{FmtWithLocal(b.Start, b.Start is { } bs ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(bs, timeZoneCode) : null)} / {FmtWithLocal(b.End, b.End is { } be ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(be, timeZoneCode) : null)}");
             Line("PO after", a is null ? "-" : $"{FmtWithLocal(a.Start, a.Start is { } als ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(als, timeZoneCode) : null)} / {FmtWithLocal(a.End, a.End is { } ae ? (DateTime?)TimeZoneHelper.ConvertUtcToLocal(ae, timeZoneCode) : null)}");
             var progress = s.PercentComplete is { } pc && pc > 0;
-            var unmet = incomingBySuccessor.TryGetValue(task.TaskId, out var incoming) ? UnmetIncomingLinks(s, incoming, toleranceMinutes) : [];
+            var unmet = incomingBySuccessor.TryGetValue(task.TaskId, out var incoming) ? UnmetIncomingLinks(s, incoming, workingTime) : [];
             var constrained = HasConstraint(s);
             Line("MPP PercentComplete", s.PercentComplete is { } pcv ? $"{pcv.ToString("0.##", CultureInfo.InvariantCulture)} %" : "-");
             Line("MPP Constraint", constrained ? $"{s.ConstraintType}{(s.ConstraintDate is { } cdv ? " " + Fmt(cdv) : string.Empty)}" : "-");

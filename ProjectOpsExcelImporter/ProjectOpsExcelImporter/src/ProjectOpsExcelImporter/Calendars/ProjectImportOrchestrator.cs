@@ -175,9 +175,13 @@ public sealed class ProjectImportOrchestrator
             }
             var omittedUnmet = new List<OmittedUnmetLink>();
             // Vínculos no cumplidos en el MPP con sucesora completada: antes de Bridge para no crear puentes innecesarios.
-            if (_settings.ImportDependencies && string.Equals(_settings.UnmetLinkPolicy, UnmetLinkPolicy.SkipIfSuccessorCompleted, StringComparison.OrdinalIgnoreCase))
+            var skipUnmetCompleted = _settings.ImportDependencies && string.Equals(_settings.UnmetLinkPolicy, UnmetLinkPolicy.SkipIfSuccessorCompleted, StringComparison.OrdinalIgnoreCase);
+            var adjustUnmetLags = _settings.ImportDependencies && string.Equals(_settings.UnmetLinkLagPolicy, UnmetLinkLagPolicy.AdjustToMppDates, StringComparison.OrdinalIgnoreCase);
+            // Tiempo laborable del calendario del proyecto para medir el retardo de los vínculos (se reutiliza en el filtro, el recuento y la fase de dependencias).
+            var linkWorkingTime = skipUnmetCompleted || adjustUnmetLags ? MppLinkChecker.TryBuildWorkingTime(project, _settings) : null;
+            if (skipUnmetCompleted)
             {
-                var (filteredProject, omitted) = UnmetLinkFilter.Apply(project, _settings.DurationRules);
+                var (filteredProject, omitted) = UnmetLinkFilter.Apply(project, _settings.DurationRules, linkWorkingTime);
                 project = filteredProject;
                 omittedUnmet = omitted;
             }
@@ -242,6 +246,20 @@ public sealed class ProjectImportOrchestrator
             Line("Leaf tasks > 1250 days", $"{splitCount} split into parts");
             Line("Tasks with > 20 links", $"{bridgedTaskCount} bridged with {bridgeCount} bridge milestone(s)");
             Line("Unmet link policy", $"{_settings.UnmetLinkPolicy}" + (omittedUnmet.Count > 0 ? $" ({omittedUnmet.Count} links omitted; listed in [Dependencies])" : string.Empty));
+            // Número de lags que se ajustarán a las fechas del MPP: mismo plan que la fase de dependencias (offline; si el plan falla, ya lo dirá esa fase).
+            int? lagsAdjusted = null;
+            if (adjustUnmetLags && linkWorkingTime is not null)
+            {
+                try
+                {
+                    var lagGuid = project.ProjectGuid ?? Guid.Empty;
+                    var lagTaskPlan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), lagGuid);
+                    var lagPlan = DependencyImportPlanner.Build(project, lagTaskPlan, _settings.DurationRules, _settings, lagGuid, linkWorkingTime);
+                    lagsAdjusted = lagPlan.Dependencies.Count(x => x.AdjustedFromLagSeconds is not null);
+                }
+                catch (CalendarImportException) { lagsAdjusted = null; }
+            }
+            Line("Unmet link lag policy", $"{_settings.UnmetLinkLagPolicy}" + (lagsAdjusted is > 0 ? $" ({lagsAdjusted} lags adjusted to MPP dates; listed in [Dependencies])" : string.Empty));
             foreach (var o in omittedUnmet)
                 _out.WriteLine($"          omitted link {o.Link.PredecessorUniqueId} -> {o.Link.SuccessorUniqueId} [{o.Link.RelationType} lag {o.Link.LagValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {o.Link.LagUnits}]: {o.Detail}");
             if (_settings.ImportTasks)
@@ -675,7 +693,7 @@ public sealed class ProjectImportOrchestrator
                 _out.WriteLine();
                 _out.WriteLine("[Dependencies] Task dependencies (type and lag; no resources, assignments, costs or progress)");
                 await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Dependencies, cancellationToken).ConfigureAwait(false);
-                await new ProjectDependencyImporter(dependencyService, taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken, omittedUnmet).ConfigureAwait(false);
+                await new ProjectDependencyImporter(dependencyService, taskService, _settings, _out, _delay).RunAsync(proj.ProjectId.Value, project, state, Save, cancellationToken, omittedUnmet, linkWorkingTime).ConfigureAwait(false);
                 Lap("Dependencies");
                 ImportStateService.MarkStage(state, stage);
                 Save();

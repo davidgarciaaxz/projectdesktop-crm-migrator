@@ -6,7 +6,12 @@
 .DESCRIPTION
   Per file (smallest first): MppReader -> validate-schema -> exists-in-DEV check -> calendar template check -> import.
   A failure in one file never stops the batch. The ActualDatesPlugin steps are disabled once before the loop and
-  re-enabled in a finally block (not in -DryRun). Output: <OutFolder>\<code>\ logs, resumen.csv and a screen summary.
+  re-enabled in a finally block (not in -DryRun). Output: <OutFolder>\<code>\ logs, resumen-<yyyyMMdd-HHmmss>.csv
+  (resumen-<yyyyMMdd-HHmmss>-dryrun.csv with -DryRun; one file per execution) and a screen summary.
+
+  A code whose folder <OutFolder>\<code>\ already holds an import-state-*.json is SKIPPED-IMPORTED: it is neither converted
+  nor touched (re-converting would overwrite the JSON and break the state's sourceHash, blocking later reloads such as the
+  EVM baseline). Delete that folder to import it again. This check also runs in -DryRun.
 
   Use PowerShell 7 and a window opened after setting UTF-8 in the profile (see README, "Tildes y enes").
 
@@ -23,12 +28,30 @@ param(
     [string[]]$Only,
     [string]$ProjectName,
     [switch]$DryRun,
-    [switch]$NoPluginToggle
+    [switch]$NoPluginToggle,
+    [Parameter(DontShow)][string]$RunStamp
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
-if (-not [string]::IsNullOrWhiteSpace($ProjectName) -and @($Only | Where-Object { $_ }).Count -ne 1) {
+# Normalizes a code list: accepts A,B / 'A,B' / the relaunched form. Splits on commas, trims, drops empties and case-insensitive duplicates.
+function ConvertTo-CodeList {
+    param($Value)
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $list = [Collections.Generic.List[string]]::new()
+    foreach ($item in @($Value)) {
+        foreach ($part in ("$item" -split ',')) {
+            $code = $part.Trim().Trim("'", '"').Trim()
+            if ($code.Length -gt 0 -and $seen.Add($code)) { $list.Add($code) }
+        }
+    }
+    return , $list.ToArray()
+}
+$Only = ConvertTo-CodeList $Only
+$Exclude = ConvertTo-CodeList $Exclude
+# One timestamp per execution (the relaunched child reuses the parent's) so that only one summary CSV is written.
+if ([string]::IsNullOrWhiteSpace($RunStamp)) { $RunStamp = (Get-Date).ToString('yyyyMMdd-HHmmss') }
+if (-not [string]::IsNullOrWhiteSpace($ProjectName) -and $Only.Count -ne 1) {
     Write-Host 'ERROR: -ProjectName is only allowed when -Only contains exactly one code (e.g. -Only I-0022 -ProjectName ''X'').' -ForegroundColor Red
     exit 1
 }
@@ -183,6 +206,32 @@ function Invoke-MppImport {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         $dir = Join-Path $OutFolder $Code
+
+        # a0) already imported by the batch (import-state present): do not convert or touch anything in the folder
+        $stateFile = $null
+        if (Test-Path -LiteralPath $dir) {
+            $stateFile = Get-ChildItem -LiteralPath $dir -Filter 'import-state-*.json' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        if ($stateFile) {
+            $row.Status = 'SKIPPED-IMPORTED'
+            $row.Detail = 'ya importado por el lote (import-state presente); borra la carpeta para reimportar'
+            try {
+                $state = Get-Content -LiteralPath $stateFile.FullName -Raw | ConvertFrom-Json
+                $idProperty = $state.PSObject.Properties | Where-Object { $_.Name -imatch '^project_?id$' } | Select-Object -First 1
+                if ($idProperty -and $idProperty.Value) { $row.ProjectId = [string]$idProperty.Value }
+            }
+            catch { Write-Step "    No se pudo leer $($stateFile.Name): $($_.Exception.Message)" 'Yellow' }
+            $existingJson = Join-Path $dir "$($File.BaseName).json"
+            if (Test-Path -LiteralPath $existingJson) {
+                try {
+                    $existingInfo = Get-MppJsonInfo -Path $existingJson -MppBaseName $File.BaseName -ForcedName ''
+                    $row.ProjectName = [string]$existingInfo.Name
+                    $row.Tasks = $existingInfo.TaskCount
+                }
+                catch { Write-Step "    No se pudo leer $($File.BaseName).json: $($_.Exception.Message)" 'Yellow' }
+            }
+            return $row
+        }
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
         # a) MppReader -> JSON
@@ -347,7 +396,7 @@ if (-not $DryRun -and -not $NoPluginToggle) {
     $pwshPath = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
     $innerParts = @('&', (ConvertTo-Literal $pwshPath), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (ConvertTo-Literal $PSCommandPath))
     foreach ($entry in $PSBoundParameters.GetEnumerator()) {
-        if ($entry.Key -eq 'NoPluginToggle') { continue }
+        if ($entry.Key -in @('NoPluginToggle', 'RunStamp', 'Only', 'Exclude')) { continue }
         if ($entry.Value -is [switch]) {
             if ($entry.Value.IsPresent) { $innerParts += "-$($entry.Key)" }
             continue
@@ -355,6 +404,11 @@ if (-not $DryRun -and -not $NoPluginToggle) {
         $innerParts += "-$($entry.Key)"
         $innerParts += (@($entry.Value) | ForEach-Object { ConvertTo-Literal ([string]$_) }) -join ','
     }
+    # -Only / -Exclude go as ONE quoted comma-separated literal ('A,B'); the child normalizes them. The child reuses this run's timestamp.
+    if ($Only.Count -gt 0) { $innerParts += '-Only'; $innerParts += (ConvertTo-Literal ($Only -join ',')) }
+    if ($PSBoundParameters.ContainsKey('Exclude')) { $innerParts += '-Exclude'; $innerParts += (ConvertTo-Literal ($Exclude -join ',')) }
+    $innerParts += '-RunStamp'
+    $innerParts += (ConvertTo-Literal $RunStamp)
     $innerParts += '-NoPluginToggle'
     $innerCommand = "$($innerParts -join ' '); exit `$LASTEXITCODE"
     $outerStatements = @(
@@ -425,7 +479,8 @@ finally {
             }
         })
     if ($summary.Count -gt 0) {
-        $csvPath = Join-Path $OutFolder 'resumen.csv'
+        $csvName = if ($DryRun) { "resumen-$RunStamp-dryrun.csv" } else { "resumen-$RunStamp.csv" }
+        $csvPath = Join-Path $OutFolder $csvName
         $summary | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Delimiter ';' -Encoding utf8BOM
         Write-Host ''
         $summary | Select-Object * -ExcludeProperty Detalle | Format-Table -AutoSize | Out-Host

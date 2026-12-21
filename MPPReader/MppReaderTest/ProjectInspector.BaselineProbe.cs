@@ -223,6 +223,7 @@ public sealed partial class ProjectInspector
             Work = Money(work)
         };
 
+        var calendar = Safe(() => a.Task?.Calendar, ctx + ".Task.Calendar") ?? Safe(() => _project.DefaultCalendar, "ProjectFile.DefaultCalendar");
         var months = new MonthAcc();
         var costMonths = new MonthAcc();
         var workMonths = new MonthAcc();
@@ -230,12 +231,12 @@ public sealed partial class ProjectInspector
         var hasWork = false;
         var method = "none";
 
-        // Raw time-phased segments (Start/Finish/TotalAmount); a segment crossing months is prorated by calendar days.
+        // Raw time-phased segments (Start/Finish/TotalAmount); a segment crossing months is prorated by working hours.
         var rawCost = Safe(() => a.GetRawTimephasedBaselineCost(n)?.ToList(), ctx + ".GetRawTimephasedBaselineCost");
         foreach (var s in rawCost ?? new List<TimephasedCost>())
         {
             if (s.Start == null || s.Finish == null || s.TotalAmount == null) continue;
-            Prorate(costMonths, s.Start.Value, s.Finish.Value, s.TotalAmount.Value, true);
+            Prorate(costMonths, s.Start.Value, s.Finish.Value, s.TotalAmount.Value, true, calendar);
             hasCost = true;
             method = "raw";
         }
@@ -245,7 +246,7 @@ public sealed partial class ProjectInspector
         {
             var hours = WorkHours(s.TotalAmount, isMaterial);
             if (s.Start == null || s.Finish == null || hours == null) continue;
-            Prorate(workMonths, s.Start.Value, s.Finish.Value, hours.Value, false);
+            Prorate(workMonths, s.Start.Value, s.Finish.Value, hours.Value, false, calendar);
             hasWork = true;
             method = "raw";
         }
@@ -305,13 +306,41 @@ public sealed partial class ProjectInspector
         return dump;
     }
 
-    /// <summary>Adds the amount to the months touched by [start, finish], prorated by natural calendar days of the segment.</summary>
-    private static void Prorate(MonthAcc target, DateTime start, DateTime finish, double amount, bool isCost)
+    /// <summary>
+    /// Adds the amount to the months touched by [start, finish], prorated by the working hours of the calendar.
+    /// Without calendar or without working time in the segment it falls back to natural calendar days.
+    /// </summary>
+    private void Prorate(MonthAcc target, DateTime start, DateTime finish, double amount, bool isCost, ProjectCalendar? calendar)
     {
         var first = start.Date;
         var last = finish.Date;
         if (finish > start && finish.TimeOfDay == TimeSpan.Zero) last = last.AddDays(-1);
         if (last < first) last = first;
+        if (last > first && calendar != null)
+        {
+            var hours = new SortedDictionary<string, double>(StringComparer.Ordinal);
+            var total = 0.0;
+            for (var month = new DateTime(start.Year, start.Month, 1); month <= finish; month = month.AddMonths(1))
+            {
+                var from = start > month ? start : month;
+                var next = month.AddMonths(1);
+                var to = finish < next ? finish : next;
+                if (to <= from) continue;
+                var worked = Safe(() => calendar.GetWork(from, to, TimeUnit.Hours)?.DurationValue, "ProjectCalendar.GetWork") ?? 0;
+                if (worked <= 0) continue;
+                hours[month.ToString("yyyy-MM", ProbeInv)] = worked;
+                total += worked;
+            }
+            if (total > 0)
+            {
+                foreach (var kv in hours)
+                {
+                    var part = amount * kv.Value / total;
+                    target.Add(kv.Key, isCost ? part : 0, isCost ? 0 : part);
+                }
+                return;
+            }
+        }
         var totalDays = (last - first).Days + 1;
         var cursor = first;
         while (cursor <= last)

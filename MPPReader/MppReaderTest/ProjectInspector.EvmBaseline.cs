@@ -332,9 +332,30 @@ public sealed partial class ProjectInspector
     /// <summary>
     /// Spreads the amount linearly over the working days of [start, finish] using ProjectCalendar.IsWorkingDate.
     /// Without working days (milestone, 1-day task, no calendar) everything goes to the start month.
+    /// The primary criterion is the calendar working hours of each monthly slice (exact start/finish time, partial days),
+    /// like MS Project and the OESIA macro; whole working days are the fallback when there is no calendar or no hours.
     /// </summary>
     private SortedDictionary<string, double> SpreadWorkingDays(DateTime start, DateTime finish, double amount, ProjectCalendar? calendar)
     {
+        if (calendar != null && finish > start)
+        {
+            var totalHours = Safe(() => calendar.GetWork(start, finish, TimeUnit.Hours)?.DurationValue, "ProjectCalendar.GetWork") ?? 0;
+            if (totalHours > 0)
+            {
+                var hours = new SortedDictionary<string, double>(StringComparer.Ordinal);
+                for (var month = new DateTime(start.Year, start.Month, 1); month <= finish; month = month.AddMonths(1))
+                {
+                    var from = start > month ? start : month;
+                    var next = month.AddMonths(1);
+                    var to = finish < next ? finish : next;
+                    if (to <= from) continue;
+                    var worked = Safe(() => calendar.GetWork(from, to, TimeUnit.Hours)?.DurationValue, "ProjectCalendar.GetWork") ?? 0;
+                    if (worked > 0) hours[month.ToString("yyyy-MM", EvmInv)] = amount * worked / totalHours;
+                }
+                if (hours.Count > 0) return FitToTotal(hours, amount);
+            }
+        }
+
         var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var total = 0;
         if (calendar != null && finish.Date >= start.Date)

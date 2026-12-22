@@ -596,11 +596,12 @@ export type CompareFilter = "all" | "changed" | "late";
 /** A finish more than this many working days later than the baseline is a delay; up to it, a slight delay. */
 export const LATE_DAYS = 10;
 
-/** Dates and effort of one task on one side of the comparison. */
+/** Dates, effort and cost of one task on one side of the comparison. The cost is null when the side has none (the current plan). */
 export interface CompareSide {
     start: string | null;
     finish: string | null;
     effort: number | null;
+    cost: number | null;
 }
 
 /** A task of the target of the comparison (the current plan or another baseline). */
@@ -621,6 +622,16 @@ export interface ComparisonRow extends BaselineRow {
     finishDays: number | null;
     /** Target effort minus baseline effort, in hours. */
     effortDelta: number | null;
+    /**
+     * Cost and hours deviation (target minus baseline), its percent of the baseline value and the earned value (PM percent of the
+     * baseline cost). A task uses its own two sides; a summary adds the values of its leaves and computes the percents on those sums.
+     * A percent is null when the baseline value is 0.
+     */
+    costDelta: number | null;
+    costDeltaPercent: number | null;
+    hoursDelta: number | null;
+    hoursDeltaPercent: number | null;
+    earnedValue: number | null;
 }
 
 export interface CompareTotals {
@@ -664,7 +675,7 @@ export function deviationStatus(finishDays: number | null): CompareStatus {
     return finishDays > LATE_DAYS ? "late" : "slight";
 }
 
-/** Tasks of the current plan as the target of a comparison. A summary uses its own dates and effort. */
+/** Tasks of the current plan as the target of a comparison. A summary uses its own dates and effort. The plan has no cost per task. */
 export function planTargets(plan: PlanTask[]): CompareTarget[] {
     return plan.map((task) => ({
         key: `t:${task.id}`,
@@ -673,6 +684,7 @@ export function planTargets(plan: PlanTask[]): CompareTarget[] {
         start: task.start,
         finish: task.finish,
         effort: task.effort,
+        cost: null,
         kind: task.isSummary ? "summary" : task.isMilestone ? "milestone" : "task",
     }));
 }
@@ -680,7 +692,7 @@ export function planTargets(plan: PlanTask[]): CompareTarget[] {
 /** Rows of another baseline (its synthesized summaries included) as the target of a comparison. */
 export function viewTargets(view: BaselineView): CompareTarget[] {
     return view.rows.filter((row) => !row.group).map((row) => ({
-        key: row.key, taskId: row.taskId, name: row.name, start: row.start, finish: row.finish, effort: row.effort, kind: row.kind,
+        key: row.key, taskId: row.taskId, name: row.name, start: row.start, finish: row.finish, effort: row.effort, cost: row.cost, kind: row.kind,
     }));
 }
 
@@ -693,20 +705,89 @@ interface Entry {
 }
 
 function side(source: CompareSide | null): CompareSide | null {
-    return source === null ? null : { start: source.start, finish: source.finish, effort: source.effort };
+    return source === null ? null : { start: source.start, finish: source.finish, effort: source.effort, cost: source.cost };
+}
+
+function round2(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+/** Deviation of one value: target minus baseline, rounded to 2 decimals. Null when a side or a value is missing. */
+function delta(base: number | null | undefined, target: number | null | undefined): number | null {
+    return base === null || base === undefined || target === null || target === undefined ? null : round2(target - base);
+}
+
+/** Percent of the deviation over the baseline value. Null when one is missing or the baseline value is 0. */
+export function deltaPercent(value: number | null, base: number | null): number | null {
+    return value === null || base === null || base === 0 ? null : (value / base) * 100;
+}
+
+/** Earned value: PM percent (0-100) of the baseline cost, rounded to 2 decimals. Null when one is missing. */
+export function earnedValue(percent: number | null | undefined, baseCost: number | null | undefined): number | null {
+    return percent === null || percent === undefined || baseCost === null || baseCost === undefined ? null : round2((percent / 100) * baseCost);
+}
+
+/** Sums a summary adds up from its leaves: the deviations, the baseline values they were taken on, and the earned value. */
+interface ValueSums {
+    costDelta: number | null;
+    costBase: number | null;
+    hoursDelta: number | null;
+    hoursBase: number | null;
+    earnedValue: number | null;
+}
+
+function addTo(target: number | null, value: number | null): number | null {
+    return value === null ? target : round2((target ?? 0) + value);
+}
+
+/**
+ * Cost, hours and earned value of every row. A task or milestone uses its own deviations. A summary (or the group, or any row with children) adds those of its
+ * leaves, at any depth, and its percents are the summed deviation over the summed baseline value of the leaves that have one.
+ */
+function applyValueSums(rows: ComparisonRow[]): void {
+    const sums = new Map<string, ValueSums>();
+    const empty = (): ValueSums => ({ costDelta: null, costBase: null, hoursDelta: null, hoursBase: null, earnedValue: null });
+    // Rows come parent first, so going backwards every child is done before its parent.
+    for (let index = rows.length - 1; index >= 0; index--) {
+        const row = rows[index];
+        let own: ValueSums;
+        // A row with children adds its leaves even when its task is not flagged as a summary.
+        if (row.kind === "summary" || row.group || row.hasChildren) {
+            own = sums.get(row.key) ?? empty();
+            row.costDelta = own.costDelta;
+            row.hoursDelta = own.hoursDelta;
+            row.earnedValue = own.earnedValue;
+        } else {
+            own = {
+                costDelta: row.costDelta,
+                costBase: row.costDelta === null ? null : row.base?.cost ?? null,
+                hoursDelta: row.hoursDelta,
+                hoursBase: row.hoursDelta === null ? null : row.base?.effort ?? null,
+                earnedValue: row.earnedValue,
+            };
+        }
+        row.costDeltaPercent = deltaPercent(row.costDelta, own.costBase);
+        row.hoursDeltaPercent = deltaPercent(row.hoursDelta, own.hoursBase);
+        if (row.parentKey === null) continue;
+        const above = sums.get(row.parentKey) ?? empty();
+        above.costDelta = addTo(above.costDelta, own.costDelta);
+        above.costBase = addTo(above.costBase, own.costBase);
+        above.hoursDelta = addTo(above.hoursDelta, own.hoursDelta);
+        above.hoursBase = addTo(above.hoursBase, own.hoursBase);
+        above.earnedValue = addTo(above.earnedValue, own.earnedValue);
+        sums.set(row.parentKey, above);
+    }
 }
 
 function comparisonRow(
-    entry: Entry, parentKey: string | null, level: number, wbs: string, isWorking?: WorkingDayTest,
+    entry: Entry, parentKey: string | null, level: number, wbs: string, isWorking?: WorkingDayTest, percent: number | null = null,
 ): ComparisonRow {
     const { base, target } = entry;
     const baseSide = side(base);
     const targetSide = side(target);
     const startDays = base && target ? workingDelta(base.start, target.start, isWorking) : null;
     const finishDays = base && target ? workingDelta(base.finish, target.finish, isWorking) : null;
-    const effortDelta = base && target && base.effort !== null && target.effort !== null
-        ? Math.round((target.effort - base.effort) * 100) / 100
-        : null;
+    const effortDelta = delta(base?.effort, target?.effort);
     const kind = target?.kind ?? base?.kind ?? "task";
     return {
         key: entry.key,
@@ -732,6 +813,12 @@ function comparisonRow(
         startDays,
         finishDays,
         effortDelta,
+        // Summaries get these from their leaves in applyValueSums.
+        costDelta: delta(base?.cost, target?.cost),
+        costDeltaPercent: null,
+        hoursDelta: effortDelta,
+        hoursDeltaPercent: null,
+        earnedValue: earnedValue(percent, base?.cost),
     };
 }
 
@@ -739,9 +826,11 @@ function comparisonRow(
  * Compares a baseline (`base`) with a target, task by task. They are paired by the current task they point to. A task only in the
  * target is New; one only in the base is Removed; the others take their status from the working days between the two finishes.
  * The hierarchy and the order are those of the current plan. Tasks outside the plan go last, in a group named `orphanLabel`.
+ * `pmPercent` is the PM percent complete (0-100) by current task id, for the earned value; without it the earned value is empty.
  */
 export function compareRows(
     base: BaselineView, targets: CompareTarget[], plan: PlanTask[], orphanLabel: string, isWorking?: WorkingDayTest,
+    pmPercent?: ReadonlyMap<string, number | null>,
 ): Comparison {
     const planIds = new Set(plan.map((task) => task.id));
     const parents = parentMap(plan);
@@ -793,7 +882,8 @@ export function compareRows(
     const rows: ComparisonRow[] = [];
     const emit = (list: Entry[], parentKey: string | null, level: number, orphans: boolean): void => {
         for (const entry of list) {
-            rows.push(comparisonRow(entry, parentKey, level, orphans ? "" : wbs.get(entry.taskId) ?? "", isWorking));
+            const percent = pmPercent?.get(entry.taskId) ?? null;
+            rows.push(comparisonRow(entry, parentKey, level, orphans ? "" : wbs.get(entry.taskId) ?? "", isWorking, percent));
             emit(entry.children, entry.key, level + 1, orphans);
         }
     };
@@ -803,9 +893,11 @@ export function compareRows(
             key: "group", parentKey: null, taskId: "", level: 0, wbs: "", baselineWbs: "", name: orphanLabel, start: null, finish: null,
             durationDays: null, effort: null, cost: null, kind: "summary", synthesized: true, counts: false, hasChildren: true, group: true,
             status: "same", base: null, target: null, startDays: null, finishDays: null, effortDelta: null,
+            costDelta: null, costDeltaPercent: null, hoursDelta: null, hoursDeltaPercent: null, earnedValue: null,
         });
         emit(lost, "group", 1, true);
     }
+    applyValueSums(rows);
     return { rows, totals: compareTotals(rows, isWorking) };
 }
 

@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Button, FluentProvider, MessageBar, MessageBarBody, Spinner, Tab, TabList, Theme, makeStyles } from "@fluentui/react-components";
 import {
-    CriticalInput, addMonths, loadBaselineTasks, loadBaselines, loadCriticalInput, loadPlanTasks, loadProjectCalendarId, loadProjectName,
-    loadWorkingDays,
+    CriticalInput, addMonths, loadBaselineTasks, loadBaselines, loadCriticalInput, loadPlanTasks, loadPmPercents, loadProjectCalendarId,
+    loadProjectName, loadWorkingDays,
 } from "../api";
 import {
     BaselineInfo,
@@ -193,6 +193,9 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     const [cpInput, setCpInput] = React.useState<CriticalInput | null>(null);
     const [cpError, setCpError] = React.useState<string | null>(null);
     const [cpOnly, setCpOnly] = React.useState(false);
+    /** PM percent of the current tasks for the EV of the comparison: read the first time the tab opens. `failed` leaves EV empty. */
+    const [pmPercents, setPmPercents] = React.useState<{ map: Map<string, number | null>; failed: boolean } | null>(null);
+    const [showValues, setShowValues] = React.useState(false);
 
     React.useEffect(() => {
         if (!projectId || blocked) { setLoading(false); return undefined; }
@@ -223,6 +226,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                 setCollapsed(new Set());
                 setCpInput(null);
                 setCpError(null);
+                setPmPercents(null);
                 setLoading(false);
             } catch (reason: unknown) {
                 if (cancel) return;
@@ -284,6 +288,23 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         void load();
         return () => { cancel = true; };
     }, [tab, planReady, cpInput === null]);
+
+    // The comparison never waits for the PM percent and does not fail without it: only the EV column stays empty.
+    React.useEffect(() => {
+        if (tab !== "compare" || !planReady || pmPercents) return undefined;
+        let cancel = false;
+        const load = async (): Promise<void> => {
+            try {
+                const map = await loadPmPercents(webAPI, projectId);
+                if (!cancel) setPmPercents({ map, failed: false });
+            } catch (reason: unknown) {
+                console.warn(`BaselineViewer: PM percent query failed: ${errorText(reason, "unknown error")}`);
+                if (!cancel) setPmPercents({ map: new Map(), failed: true });
+            }
+        };
+        void load();
+        return () => { cancel = true; };
+    }, [tab, planReady, pmPercents === null]);
 
     React.useEffect(() => () => window.clearTimeout(exportTimer.current), []);
 
@@ -378,11 +399,12 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         ),
         [target, targetLoaded, plan, orphanLabel, isWorking],
     );
+    const percentMap = pmPercents?.map;
     const comparison = React.useMemo(() => {
         if (!view) return null;
-        if (target === PLAN_TARGET) return compareRows(view, planTargets(plan), plan, orphanLabel, isWorking);
-        return targetView ? compareRows(view, viewTargets(targetView), plan, orphanLabel, isWorking) : null;
-    }, [view, target, targetView, plan, orphanLabel, isWorking]);
+        if (target === PLAN_TARGET) return compareRows(view, planTargets(plan), plan, orphanLabel, isWorking, percentMap);
+        return targetView ? compareRows(view, viewTargets(targetView), plan, orphanLabel, isWorking, percentMap) : null;
+    }, [view, target, targetView, plan, orphanLabel, isWorking, percentMap]);
     const cmpFiltered = React.useMemo(() => (comparison ? filterComparison(comparison.rows, cmpFilter) : []), [comparison, cmpFilter]);
     const searching = query.trim() !== "";
     const cmpShown = React.useMemo(() => visibleRows(cmpFiltered, collapsed, query), [cmpFiltered, collapsed, query]);
@@ -556,11 +578,13 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                         allColumns[0].label, getString("ColLevel"), allColumns[1].label, getString("ColType"), getString("CmpColStatus"),
                         getString("CmpXStartBase"), getString("CmpXFinishBase"), getString("CmpXStartTarget"), getString("CmpXFinishTarget"),
                         getString("CmpXDeltaStart"), getString("CmpXDeltaFinish"),
-                        getString("CmpXEffortBase"), getString("CmpXEffortTarget"), getString("CmpXDeltaEffort"),
+                        getString("CmpXEffortBase"), getString("CmpXEffortTarget"), getString("CmpColCostDelta"), getString("CmpColCostDeltaPct"),
+                        getString("CmpColHoursDelta"), getString("CmpColHoursDeltaPct"), getString("CmpXEv"),
                     ],
                     sheetName: getString("CmpExcelSheet"),
                     typeLabel: kindLabel,
                     statusLabel: (row: ComparisonRow) => (row.group ? "" : getString(`CmpStatus_${row.status}`)),
+                    costNotAvailable: target === PLAN_TARGET ? getString("CmpNotAvailable") : null,
                 });
                 return;
             }
@@ -600,7 +624,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         helpTab("gantt", getString("TabGantt"), "H2Gantt", 3, 0, legendItems("H2Gantt", [
             ["task", palette.teal], ["summary", palette.navy], ["milestone", palette.navy], ["today", palette.red],
         ])),
-        helpTab("compare", getString("TabCompare"), "H2Cmp", 4, 2, legendItems("H2Cmp", [
+        helpTab("compare", getString("TabCompare"), "H2Cmp", 8, 4, legendItems("H2Cmp", [
             ["task", statusColors.early], ["task", statusColors.same], ["task", statusColors.slight],
             ["task", statusColors.late], ["task", statusColors.new], ["removed", palette.neutral],
         ])),
@@ -701,6 +725,9 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                                 planTarget={target === PLAN_TARGET}
                                 resetKey={`${selectedId ?? ""}|${target}`}
                                 calendarNote={calendarNote}
+                                showValues={showValues}
+                                onShowValues={setShowValues}
+                                percentFailed={pmPercents?.failed === true}
                                 getString={getString}
                                 locale={locale}
                             />

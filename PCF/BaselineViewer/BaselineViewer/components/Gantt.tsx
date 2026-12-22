@@ -3,7 +3,7 @@ import { Button, makeStyles } from "@fluentui/react-components";
 import {
     BaselineRow, CompareStatus, ComparisonRow, ScaleUnit, TimeScale, barSpan, defaultScale, ganttRange, spanOf, timeScale,
 } from "../baseline";
-import { dayKey, formatDay, formatNumber } from "../util";
+import { dayKey, fill, formatDay, formatNumber } from "../util";
 import { palette, statusColors } from "./palette";
 
 /** Optional data that turns the chart into the comparison view: two bars per row and finish columns with the deviation. */
@@ -13,6 +13,10 @@ export interface GanttCompare {
     statusLabel: (status: CompareStatus) => string;
     /** Header of the column with the finish of the target. */
     targetHeader: string;
+    /** Shows the Δ cost, Δ cost %, Δ hours, Δ hours % and EV columns. */
+    showValues: boolean;
+    /** False when the target has no cost per task (the current plan): the cost deviation shows "n/a". */
+    costAvailable: boolean;
 }
 
 /** Optional data that paints the critical tasks and adds the slack column. Ignored when the chart is a comparison. */
@@ -67,6 +71,11 @@ const BRACKET = 7;
 const HALF_DIAMOND = 5;
 const MIN_BAR_W = 3;
 const DELTA_W = 80;
+const MONEY_W = 95;
+const HOURS_W = 75;
+const PERCENT_W = 70;
+const VALUES_W = 2 * MONEY_W + HOURS_W + 2 * PERCENT_W;
+const PANE_MAX_SHARE = 0.85;
 const BASE_BAR_H = 6;
 const BASE_BAR_OFFSET = 5;
 const TARGET_LIFT = 5;
@@ -193,9 +202,15 @@ function storedLeft(): number {
     }
 }
 
-function signed(locale: string, value: number | null, decimals: number, dash: string): string {
+function signed(locale: string, value: number | null, decimals: number, dash: string, fixed = false): string {
     if (value === null) return dash;
-    return `${value > 0 ? "+" : ""}${formatNumber(locale, value, decimals, dash)}`;
+    return `${value > 0 ? "+" : ""}${formatNumber(locale, value, decimals, dash, fixed)}`;
+}
+
+/** More cost or hours than the baseline in red, less in green, none without colour. */
+function deviationColor(value: number | null): string | undefined {
+    if (value === null || value === 0) return undefined;
+    return value > 0 ? palette.danger : palette.success;
 }
 
 interface Handlers {
@@ -283,10 +298,13 @@ export const Gantt: React.FC<GanttProps> = ({
     const drag = React.useRef<{ startX: number; startW: number } | null>(null);
     // Never wider than 60 % of the area, never narrower than the minimum.
     const leftW = viewW > 0 ? Math.min(Math.max(savedLeft, LEFT_MIN), Math.max(LEFT_MIN, viewW * LEFT_MAX_SHARE)) : savedLeft;
+    // The cost, hours and EV columns widen the left part, up to 85 % of the area so some of the chart stays visible.
+    const valuesOn = compare?.showValues === true;
+    const paneW = valuesOn ? Math.max(leftW, Math.min(leftW + VALUES_W, viewW > 0 ? viewW * PANE_MAX_SHARE : leftW + VALUES_W)) : leftW;
     const todayKey = React.useMemo(() => dayKey(new Date().toISOString()), []);
     const range = React.useMemo(() => ganttRange(allRows), [allRows]);
     const unit = choice ?? (range ? defaultScale(range.min, range.max) : "month");
-    const available = Math.max(0, viewW - leftW);
+    const available = Math.max(0, viewW - paneW);
     const scale = React.useMemo(
         () => (range ? timeScale(range.min, range.max, unit, { locale, quarterPrefix }, available) : null),
         [range, unit, locale, quarterPrefix, available],
@@ -318,7 +336,7 @@ export const Gantt: React.FC<GanttProps> = ({
     const goToday = (): void => {
         const element = scrollRef.current;
         if (!element || todayX === null) return;
-        element.scrollTo({ left: Math.max(0, todayX - (element.clientWidth - leftW) / 2), behavior: "smooth" });
+        element.scrollTo({ left: Math.max(0, todayX - (element.clientWidth - paneW) / 2), behavior: "smooth" });
     };
     const showTip = (row: BaselineRow, event: React.MouseEvent): void => {
         const box = wrapRef.current?.getBoundingClientRect();
@@ -344,6 +362,31 @@ export const Gantt: React.FC<GanttProps> = ({
         } catch {
             // Storage can be blocked: the width just is not remembered.
         }
+    };
+
+    /** Δ cost, Δ cost %, Δ hours, Δ hours % and EV of a comparison row. Without a cost on the target the cost columns show "n/a". */
+    const valueCells = (info: ComparisonRow | undefined): React.ReactNode => {
+        const costAvailable = compare?.costAvailable === true;
+        const value = (width: number, text: string, color?: string): React.ReactNode => (
+            <span className={styles.cell} style={{ width, color, textAlign: "right" }}>{text}</span>
+        );
+        const percent = (number: number | null): string => (number === null ? dash : fill(getString("CmpPercentValue"), signed(locale, number, 1, dash)));
+        const notAvailable = (width: number): React.ReactNode => (
+            <span className={styles.cell} style={{ width, color: palette.textMuted, textAlign: "right" }} title={getString("CmpCostPlanHint")}>
+                {getString("CmpNotAvailable")}
+            </span>
+        );
+        const costDelta = info?.costDelta ?? null;
+        const hoursDelta = info?.hoursDelta ?? null;
+        return (
+            <>
+                {costAvailable ? value(MONEY_W, signed(locale, costDelta, 2, dash, true), deviationColor(costDelta)) : notAvailable(MONEY_W)}
+                {costAvailable ? value(PERCENT_W, percent(info?.costDeltaPercent ?? null), deviationColor(costDelta)) : notAvailable(PERCENT_W)}
+                {value(HOURS_W, signed(locale, hoursDelta, 2, dash), deviationColor(hoursDelta))}
+                {value(PERCENT_W, percent(info?.hoursDeltaPercent ?? null), deviationColor(hoursDelta))}
+                {value(MONEY_W, formatNumber(locale, info?.earnedValue ?? null, 2, dash, true))}
+            </>
+        );
     };
 
     const leftRows = React.useMemo(() => slice.map((row) => {
@@ -385,6 +428,7 @@ export const Gantt: React.FC<GanttProps> = ({
                         <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(info?.base?.finish ?? null, dash)}</span>
                         <span className={styles.cell} style={{ width: DATE_W }}>{formatDay(info?.target?.finish ?? null, dash)}</span>
                         <span className={styles.cell} style={{ width: DELTA_W, color: deltaColor, fontWeight: 700, textAlign: "right" }}>{deltaText}</span>
+                        {valuesOn ? valueCells(info) : null}
                     </>
                 ) : (
                     <>
@@ -402,7 +446,7 @@ export const Gantt: React.FC<GanttProps> = ({
                 )}
             </div>
         );
-    }), [slice, collapsed, searching, dash, styles, getString, onToggle, compare, cp, locale]);
+    }), [slice, collapsed, searching, dash, styles, getString, onToggle, compare, cp, locale, valuesOn]);
 
     const bars = React.useMemo(() => {
         if (!scale) return null;
@@ -453,7 +497,7 @@ export const Gantt: React.FC<GanttProps> = ({
         [getString("CmpXEffortTarget"), formatNumber(locale, tipInfo.target?.effort ?? null, 2, dash)],
         [getString("CmpXDeltaStart"), signed(locale, tipInfo.startDays, 0, dash)],
         [getString("CmpXDeltaFinish"), signed(locale, tipInfo.finishDays, 0, dash)],
-        [getString("CmpXDeltaEffort"), signed(locale, tipInfo.effortDelta, 2, dash)],
+        [getString("CmpColHoursDelta"), signed(locale, tipInfo.hoursDelta, 2, dash)],
     ] : []) : tip ? [
         [getString("ColWbs"), tip.row.wbs || dash],
         [getString("ColStart"), formatDay(tip.row.start, dash)],
@@ -495,9 +539,9 @@ export const Gantt: React.FC<GanttProps> = ({
             {!scale || total === 0 ? <p className={styles.empty}>{getString("NoRows")}</p> : (
                 <div ref={wrapRef} className={styles.wrap}>
                     <div ref={scrollRef} className={styles.scroller} style={{ maxHeight: VIEW_H }} onScroll={onScroll}>
-                        <div style={{ width: leftW + scale.width }}>
+                        <div style={{ width: paneW + scale.width }}>
                             <div className={styles.header}>
-                                <div className={styles.headLeft} style={{ width: leftW }}>
+                                <div className={styles.headLeft} style={{ width: paneW }}>
                                     <span className={styles.cell} style={{ width: WBS_W }}>{getString("ColWbs")}</span>
                                     <span className={styles.taskCell}>{getString("ColTask")}</span>
                                     {compare ? (
@@ -505,6 +549,17 @@ export const Gantt: React.FC<GanttProps> = ({
                                             <span className={styles.cell} style={{ width: DATE_W }}>{getString("CmpColFinishBase")}</span>
                                             <span className={styles.cell} style={{ width: DATE_W }}>{compare.targetHeader}</span>
                                             <span className={styles.cell} style={{ width: DELTA_W, textAlign: "right" }}>{getString("CmpColDelta")}</span>
+                                            {valuesOn ? (
+                                                <>
+                                                    <span className={styles.cell} style={{ width: MONEY_W, textAlign: "right" }}>{getString("CmpColCostDelta")}</span>
+                                                    <span className={styles.cell} style={{ width: PERCENT_W, textAlign: "right" }}>{getString("CmpColCostDeltaPct")}</span>
+                                                    <span className={styles.cell} style={{ width: HOURS_W, textAlign: "right" }}>{getString("CmpColHoursDelta")}</span>
+                                                    <span className={styles.cell} style={{ width: PERCENT_W, textAlign: "right" }}>{getString("CmpColHoursDeltaPct")}</span>
+                                                    <span className={styles.cell} style={{ width: MONEY_W, textAlign: "right" }} title={getString("CmpEvTitle")}>
+                                                        {getString("CmpColEv")}
+                                                    </span>
+                                                </>
+                                            ) : null}
                                         </>
                                     ) : (
                                         <>
@@ -536,7 +591,7 @@ export const Gantt: React.FC<GanttProps> = ({
                                 </svg>
                             </div>
                             <div className={styles.flexRow}>
-                                <div className={styles.left} style={{ width: leftW }}>
+                                <div className={styles.left} style={{ width: paneW }}>
                                     <div
                                         className={styles.handle}
                                         role="separator"

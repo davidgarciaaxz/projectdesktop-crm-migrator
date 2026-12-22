@@ -35,7 +35,10 @@ export async function exportBaseline(request: ExportRequest): Promise<void> {
 }
 
 const EFFORT_FORMAT = "#,##0.00";
-const COMPARE_EFFORT_COLUMNS = [11, 12, 13];
+const PERCENT_FORMAT = "#,##0.0";
+const COMPARE_EFFORT_COLUMNS = [11, 12];
+/** Δ cost, Δ cost %, Δ hours, Δ hours % and EV, after the effort columns. */
+const COMPARE_VALUE_FORMATS: Record<number, string> = { 13: COST_FORMAT, 14: PERCENT_FORMAT, 15: EFFORT_FORMAT, 16: PERCENT_FORMAT, 17: COST_FORMAT };
 
 export interface ComparisonExportRequest {
     projectName: string;
@@ -44,11 +47,13 @@ export interface ComparisonExportRequest {
     targetName: string;
     /** Rows to export: the filter and the search are already applied. */
     rows: ComparisonRow[];
-    /** WBS, Level, Task, Type, Status, then the dates, deviations and effort columns. */
+    /** WBS, Level, Task, Type, Status, the dates and their deviations, baseline and target effort, then Δ cost, Δ cost %, Δ hours, Δ hours % and EV. */
     header: string[];
     sheetName: string;
     typeLabel: (row: BaselineRow) => string;
     statusLabel: (row: ComparisonRow) => string;
+    /** Text of the cost deviation columns when the target has no cost (the current plan). Null when the target has one. */
+    costNotAvailable: string | null;
 }
 
 /** Downloads the comparison as "<project> - <baseline> vs <target> - ddMMyyyy.xlsx". Rejects when the file cannot be built. */
@@ -67,9 +72,13 @@ export async function exportComparison(request: ComparisonExportRequest): Promis
         row.finishDays,
         roundedNumber(row.base?.effort ?? null),
         roundedNumber(row.target?.effort ?? null),
-        roundedNumber(row.effortDelta),
+        request.costNotAvailable ?? roundedNumber(row.costDelta),
+        request.costNotAvailable ?? roundedNumber(row.costDeltaPercent),
+        roundedNumber(row.hoursDelta),
+        roundedNumber(row.hoursDeltaPercent),
+        roundedNumber(row.earnedValue),
     ]);
-    const formats: Record<number, string> = {};
+    const formats: Record<number, string> = { ...COMPARE_VALUE_FORMATS };
     for (const column of COMPARE_EFFORT_COLUMNS) formats[column] = EFFORT_FORMAT;
     const fileName = exportFileName(request.projectName, `${request.baselineName} vs ${request.targetName}`);
     await buildAndDownload(fileName, request.sheetName, request.header, lines, formats);

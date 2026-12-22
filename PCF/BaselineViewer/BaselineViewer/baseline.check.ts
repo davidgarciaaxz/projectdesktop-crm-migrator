@@ -278,6 +278,62 @@ function compareCheck(): void {
     check(delayed.join(",") === "Slight,Late,Edge 10,Edge 11", `only delayed rows, got ${delayed.join(",")}`);
 }
 
+function valuesCheck(): void {
+    // Baseline and another baseline with cost and hours; Phase 1 (p1) is a summary with two leaves (t1, t2), Phase 2 (p2) has t3.
+    const close = (value: number | null, expected: number): boolean => value !== null && Math.abs(value - expected) < 1e-9;
+    const baseView = buildView([
+        record("b1", "t1", "1", "One", { effort: 10, totalCost: 100 }),
+        record("b2", "t2", "2", "Two", { effort: 20, totalCost: 200 }),
+        record("b3", "t3", "3", "Free", { effort: 0, totalCost: 0 }),
+    ], plan, GROUP);
+    const otherView = buildView([
+        record("o1", "t1", "1", "One", { effort: 12, totalCost: 130 }),
+        record("o2", "t2", "2", "Two", { effort: 15, totalCost: 220 }),
+        record("o3", "t3", "3", "Free", { effort: 4, totalCost: 10 }),
+    ], plan, GROUP);
+    const percents = new Map<string, number | null>([["t1", 50], ["t2", 25], ["t3", null]]);
+    const result = compareRows(baseView, viewTargets(otherView), plan, GROUP, undefined, percents);
+    const byKey = new Map(result.rows.map((row) => [row.taskId, row] as const));
+    const one = byKey.get("t1")!;
+    const two = byKey.get("t2")!;
+    const phase = byKey.get("p1")!;
+
+    // Δ cost = target − baseline; Δ cost % = Δ / baseline.
+    check(one.costDelta === 30 && close(one.costDeltaPercent, 30), `Δ cost of a leaf, got ${String(one.costDelta)} / ${String(one.costDeltaPercent)}`);
+    check(two.costDelta === 20 && close(two.costDeltaPercent, 10), "Δ cost of the second leaf");
+    // Δ hours = target − baseline; Δ hours % = Δ / baseline.
+    check(one.hoursDelta === 2 && close(one.hoursDeltaPercent, 20), `Δ hours of a leaf, got ${String(one.hoursDelta)} / ${String(one.hoursDeltaPercent)}`);
+    check(two.hoursDelta === -5 && close(two.hoursDeltaPercent, -25), "fewer hours give a negative Δ");
+    // EV = PM % / 100 × baseline cost.
+    check(one.earnedValue === 50 && two.earnedValue === 50, `EV of the leaves, got ${String(one.earnedValue)} / ${String(two.earnedValue)}`);
+    // A baseline value of 0 leaves the percent empty; without PM % there is no EV.
+    const free = byKey.get("t3")!;
+    check(free.costDelta === 10 && free.costDeltaPercent === null && free.hoursDeltaPercent === null, "baseline 0: Δ without percent");
+    check(free.earnedValue === null, "without PM % the EV is empty");
+
+    // A summary with two leaves adds their values and recalculates the percents on the sums (not an average).
+    check(phase.kind === "summary" && phase.costDelta === 50 && close(phase.costDeltaPercent, (50 / 300) * 100), `summary Δ cost, got ${String(phase.costDelta)}`);
+    check(phase.hoursDelta === -3 && close(phase.hoursDeltaPercent, -10), `summary Δ hours, got ${String(phase.hoursDelta)} / ${String(phase.hoursDeltaPercent)}`);
+    check(phase.earnedValue === 100, `summary EV is the sum of its leaves, got ${String(phase.earnedValue)}`);
+    check(phase.finishDays === null && phase.status === "same", "summary dates and Δ finish are not changed");
+    const phase2 = byKey.get("p2")!;
+    check(phase2.costDelta === 10 && phase2.costDeltaPercent === null && phase2.earnedValue === null, "a summary on a baseline of 0 has no percent");
+
+    // Against the current plan: no cost per task, so no Δ cost; EV and Δ hours still work.
+    const live = plan.map((task) => ({ ...task, effort: task.id === "t1" ? 11 : task.effort }));
+    const againstPlan = compareRows(baseView, planTargets(live), live, GROUP, undefined, percents);
+    const planOne = againstPlan.rows.find((row) => row.taskId === "t1")!;
+    check(planOne.costDelta === null && planOne.costDeltaPercent === null, "against the plan there is no Δ cost");
+    check(planOne.hoursDelta === 1 && planOne.earnedValue === 50, "against the plan Δ hours and EV are kept");
+    // p1 is not flagged as a summary in this plan: having children is enough to add its leaves.
+    check(againstPlan.rows.find((row) => row.taskId === "p1")!.earnedValue === 100, "against the plan the summary EV adds its leaves");
+
+    // Without the PM percent the comparison still works, with an empty EV.
+    const noPercent = compareRows(baseView, viewTargets(otherView), plan, GROUP);
+    check(noPercent.rows.every((row) => row.earnedValue === null) && noPercent.rows.find((row) => row.taskId === "p1")!.costDelta === 50, "no PM %: EV empty");
+}
+
 selfCheck();
 compareCheck();
+valuesCheck();
 console.log("BaselineViewer checks passed.");

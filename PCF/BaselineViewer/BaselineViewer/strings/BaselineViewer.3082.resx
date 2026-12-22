@@ -109,11 +109,22 @@
   <data name="CmpXDeltaFinish" xml:space="preserve"><value>Δ fin (días lab.)</value></data>
   <data name="CmpXEffortBase" xml:space="preserve"><value>Esfuerzo LB (h)</value></data>
   <data name="CmpXEffortTarget" xml:space="preserve"><value>Esfuerzo destino (h)</value></data>
-  <data name="CmpXDeltaEffort" xml:space="preserve"><value>Δ esfuerzo (h)</value></data>
   <data name="CmpExcelSheet" xml:space="preserve"><value>Comparación</value></data>
   <data name="CmpLegendHint" xml:space="preserve"><value>Barra fina gris: la línea base. Barra superior: {0}, coloreada según su estado. Una barra gris discontinua es una tarea que ya no está.</value></data>
   <data name="CmpCalendarProject" xml:space="preserve"><value>Días laborables según el calendario del proyecto</value></data>
   <data name="CmpCalendarFallback" xml:space="preserve"><value>Días laborables de lunes a viernes (no se pudo leer el calendario del proyecto)</value></data>
+  <data name="CmpShowValues" xml:space="preserve"><value>Coste / horas / EV</value></data>
+  <data name="CmpColCostDelta" xml:space="preserve"><value>Δ coste</value></data>
+  <data name="CmpColCostDeltaPct" xml:space="preserve"><value>Δ coste %</value></data>
+  <data name="CmpColHoursDelta" xml:space="preserve"><value>Δ horas</value></data>
+  <data name="CmpColHoursDeltaPct" xml:space="preserve"><value>Δ horas %</value></data>
+  <data name="CmpColEv" xml:space="preserve"><value>EV</value></data>
+  <data name="CmpXEv" xml:space="preserve"><value>Valor ganado (EV)</value></data>
+  <data name="CmpEvTitle" xml:space="preserve"><value>Valor ganado: % avance PM × coste LB</value></data>
+  <data name="CmpPercentValue" xml:space="preserve"><value>{0} %</value></data>
+  <data name="CmpNotAvailable" xml:space="preserve"><value>n/d</value></data>
+  <data name="CmpCostPlanHint" xml:space="preserve"><value>El coste planificado actual por tarea no está disponible en el plan; compara contra otra línea base para ver la desviación de coste.</value></data>
+  <data name="CmpEvUnavailable" xml:space="preserve"><value>No se pudo leer el % de avance PM: la columna EV queda vacía.</value></data>
   <data name="TabCritical" xml:space="preserve"><value>Camino crítico</value></data>
   <data name="CpCritical" xml:space="preserve"><value>Tareas críticas</value></data>
   <data name="CpDelayed" xml:space="preserve"><value>Críticas retrasadas</value></data>
@@ -159,9 +170,15 @@
   <data name="H2CmpB1" xml:space="preserve"><value>Desviación: días laborables del calendario del proyecto; positiva = más tarde.</value></data>
   <data name="H2CmpB2" xml:space="preserve"><value>Barras: gris fina = línea base; de color = destino.</value></data>
   <data name="H2CmpB3" xml:space="preserve"><value>Tarjetas: cuentan tareas e hitos, no resúmenes.</value></data>
-  <data name="H2CmpB4" xml:space="preserve"><value>Filtros: Todas, Solo cambiadas, Retrasadas. El Excel añade la diferencia de esfuerzo en horas.</value></data>
+  <data name="H2CmpB4" xml:space="preserve"><value>Filtros: Todas, Solo cambiadas, Retrasadas. El Excel incluye siempre las columnas Δ coste, Δ horas y EV.</value></data>
+  <data name="H2CmpB5" xml:space="preserve"><value>Coste / horas / EV: este interruptor (desactivado por defecto) muestra cinco columnas más a la izquierda del gráfico.</value></data>
+  <data name="H2CmpB6" xml:space="preserve"><value>Δ coste y Δ horas: valor del destino − valor LB; Δ % = Δ / valor LB (vacío si el valor LB es 0).</value></data>
+  <data name="H2CmpB7" xml:space="preserve"><value>EV (valor ganado): % avance PM / 100 × coste LB de la tarea.</value></data>
+  <data name="H2CmpB8" xml:space="preserve"><value>Colores: rojo = más coste u horas que la LB, verde = menos, sin color = sin cambio. El EV no lleva color.</value></data>
   <data name="H2CmpD1" xml:space="preserve"><value>Cada tarea se empareja con su equivalente a través de la tarea actual. Si no se puede leer el calendario del proyecto, se usa lunes a viernes.</value></data>
   <data name="H2CmpD2" xml:space="preserve"><value>La tarjeta de fin del proyecto compara el fin más tardío de cada lado.</value></data>
+  <data name="H2CmpD3" xml:space="preserve"><value>Los resúmenes suman el Δ coste, el Δ horas y el EV de sus tareas; sus Δ % se recalculan con esos totales, no se promedian. Las tareas nuevas o eliminadas no tienen Δ y no suman. Las fechas y el Δ fin de los resúmenes no cambian.</value></data>
+  <data name="H2CmpD4" xml:space="preserve"><value>El coste planificado actual por tarea no está disponible en el plan: contra el plan actual, Δ coste y Δ coste % muestran n/d; compara contra otra línea base para verlos. El EV usa el % de avance PM del plan actual; si no se puede leer, el EV queda vacío.</value></data>
   <data name="H2CpLead" xml:space="preserve"><value>Las tareas del plan actual que fijan el fin del proyecto: si una se retrasa, el proyecto termina más tarde.</value></data>
   <data name="H2CpL1" xml:space="preserve"><value>Crítica</value></data>
   <data name="H2CpL2" xml:space="preserve"><value>Con margen</value></data>

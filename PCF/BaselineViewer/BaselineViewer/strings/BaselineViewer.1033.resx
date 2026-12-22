@@ -109,11 +109,22 @@
   <data name="CmpXDeltaFinish" xml:space="preserve"><value>Δ finish (working days)</value></data>
   <data name="CmpXEffortBase" xml:space="preserve"><value>Baseline effort (h)</value></data>
   <data name="CmpXEffortTarget" xml:space="preserve"><value>Target effort (h)</value></data>
-  <data name="CmpXDeltaEffort" xml:space="preserve"><value>Δ effort (h)</value></data>
   <data name="CmpExcelSheet" xml:space="preserve"><value>Comparison</value></data>
   <data name="CmpLegendHint" xml:space="preserve"><value>Thin grey bar: the baseline. Upper bar: {0}, coloured by status. A dashed grey bar is a task that is no longer there.</value></data>
   <data name="CmpCalendarProject" xml:space="preserve"><value>Working days according to the project calendar</value></data>
   <data name="CmpCalendarFallback" xml:space="preserve"><value>Working days from Monday to Friday (the project calendar could not be read)</value></data>
+  <data name="CmpShowValues" xml:space="preserve"><value>Cost / hours / EV</value></data>
+  <data name="CmpColCostDelta" xml:space="preserve"><value>Δ cost</value></data>
+  <data name="CmpColCostDeltaPct" xml:space="preserve"><value>Δ cost %</value></data>
+  <data name="CmpColHoursDelta" xml:space="preserve"><value>Δ hours</value></data>
+  <data name="CmpColHoursDeltaPct" xml:space="preserve"><value>Δ hours %</value></data>
+  <data name="CmpColEv" xml:space="preserve"><value>EV</value></data>
+  <data name="CmpXEv" xml:space="preserve"><value>Earned value (EV)</value></data>
+  <data name="CmpEvTitle" xml:space="preserve"><value>Earned value: PM % complete × baseline cost</value></data>
+  <data name="CmpPercentValue" xml:space="preserve"><value>{0}%</value></data>
+  <data name="CmpNotAvailable" xml:space="preserve"><value>n/a</value></data>
+  <data name="CmpCostPlanHint" xml:space="preserve"><value>The current planned cost per task is not available in the plan; compare against another baseline to see the cost deviation.</value></data>
+  <data name="CmpEvUnavailable" xml:space="preserve"><value>The PM % complete could not be read: the EV column is empty.</value></data>
   <data name="TabCritical" xml:space="preserve"><value>Critical path</value></data>
   <data name="CpCritical" xml:space="preserve"><value>Critical tasks</value></data>
   <data name="CpDelayed" xml:space="preserve"><value>Delayed critical</value></data>
@@ -159,9 +170,15 @@
   <data name="H2CmpB1" xml:space="preserve"><value>Deviation: working days of the project calendar; positive means later.</value></data>
   <data name="H2CmpB2" xml:space="preserve"><value>Bars: thin grey = baseline, coloured = target.</value></data>
   <data name="H2CmpB3" xml:space="preserve"><value>Cards: count tasks and milestones, not summaries.</value></data>
-  <data name="H2CmpB4" xml:space="preserve"><value>Filters: All, Only changed, Delayed. Excel adds the effort difference in hours.</value></data>
+  <data name="H2CmpB4" xml:space="preserve"><value>Filters: All, Only changed, Delayed. Excel always includes the Δ cost, Δ hours and EV columns.</value></data>
+  <data name="H2CmpB5" xml:space="preserve"><value>Cost / hours / EV: this switch (off by default) shows five more columns on the left of the chart.</value></data>
+  <data name="H2CmpB6" xml:space="preserve"><value>Δ cost and Δ hours: target value − baseline value; Δ % = Δ / baseline value (empty when the baseline value is 0).</value></data>
+  <data name="H2CmpB7" xml:space="preserve"><value>EV (earned value): PM % complete / 100 × baseline cost of the task.</value></data>
+  <data name="H2CmpB8" xml:space="preserve"><value>Colours: red = more cost or hours than the baseline, green = less, no colour = no change. EV has no colour.</value></data>
   <data name="H2CmpD1" xml:space="preserve"><value>Each task is matched with its counterpart through the current task. If the project calendar cannot be read, Monday to Friday is used.</value></data>
   <data name="H2CmpD2" xml:space="preserve"><value>The project finish card compares the latest finish of each side.</value></data>
+  <data name="H2CmpD3" xml:space="preserve"><value>Summaries add up the Δ cost, Δ hours and EV of their tasks; their Δ % are recalculated with those totals, not averaged. New or removed tasks have no Δ and do not add up. Dates and Δ finish of summaries do not change.</value></data>
+  <data name="H2CmpD4" xml:space="preserve"><value>The current planned cost per task is not available in the plan: against the current plan Δ cost and Δ cost % show n/a; compare against another baseline to see them. EV uses the PM % complete of the current plan; if it cannot be read, EV stays empty.</value></data>
   <data name="H2CpLead" xml:space="preserve"><value>The tasks of the current plan that set the project finish: if one slips, the project finishes later.</value></data>
   <data name="H2CpL1" xml:space="preserve"><value>Critical</value></data>
   <data name="H2CpL2" xml:space="preserve"><value>With slack</value></data>

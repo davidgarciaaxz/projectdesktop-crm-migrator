@@ -135,6 +135,24 @@ export async function loadCriticalTasks(webAPI: ComponentFramework.WebApi, proje
     }).filter((task) => task.id !== "");
 }
 
+/**
+ * PM percent complete (0-100) of every current task, by task id, for the earned value of the comparison. It is a query of its own,
+ * like the one of the critical path, so the comparison still loads when the extension column cannot be read.
+ */
+export async function loadPmPercents(webAPI: ComponentFramework.WebApi, projectId: string): Promise<Map<string, number | null>> {
+    const rows = await allRecords(
+        webAPI,
+        "msdyn_projecttask",
+        `?$select=msdyn_projecttaskid,axz_pmpercentcomplete&$filter=_msdyn_project_value eq ${checkedId(projectId)}`,
+    );
+    const percents = new Map<string, number | null>();
+    for (const row of rows) {
+        const id = guid(row.msdyn_projecttaskid);
+        if (id !== "") percents.set(id, num(row.axz_pmpercentcomplete));
+    }
+    return percents;
+}
+
 /** Active dependencies of the project. A link whose type is missing gets -1 and is ignored by the calculation. */
 export async function loadDependencies(webAPI: ComponentFramework.WebApi, projectId: string): Promise<CpLink[]> {
     const rows = await allRecords(

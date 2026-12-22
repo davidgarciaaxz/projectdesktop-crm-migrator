@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button, makeStyles } from "@fluentui/react-components";
+import { Button, Switch, makeStyles } from "@fluentui/react-components";
 import { CompareFilter, CompareStatus, Comparison as ComparisonData, ComparisonRow } from "../baseline";
 import { fill, formatDay, formatNumber } from "../util";
 import { Gantt } from "./Gantt";
@@ -25,6 +25,11 @@ interface ComparisonProps {
     resetKey: string;
     /** Which rule counts the working days. Null while the project calendar loads. */
     calendarNote: string | null;
+    /** Shows the cost, hours and EV columns in the left part of the chart. Off by default. */
+    showValues: boolean;
+    onShowValues: (value: boolean) => void;
+    /** True when the PM percent could not be read: the EV column stays empty. */
+    percentFailed: boolean;
     getString: (key: string) => string;
     locale: string;
 }
@@ -76,7 +81,7 @@ function signed(locale: string, value: number | null, dash: string): string {
 
 export const Comparison: React.FC<ComparisonProps> = ({
     comparison, shown, filter, onFilter, collapsed, searching, query, onQuery, onToggle, onExpandAll, onCollapseAll,
-    targetName, planTarget, resetKey, calendarNote, getString, locale,
+    targetName, planTarget, resetKey, calendarNote, showValues, onShowValues, percentFailed, getString, locale,
 }) => {
     const styles = useStyles();
     const dash = getString("Dash");
@@ -87,8 +92,15 @@ export const Comparison: React.FC<ComparisonProps> = ({
         [getString],
     );
     const gantt = React.useMemo(
-        () => ({ byKey, statusLabel, targetHeader: getString(planTarget ? "CmpColFinishCurrent" : "CmpColFinishTarget") }),
-        [byKey, statusLabel, getString, planTarget],
+        () => ({
+            byKey,
+            statusLabel,
+            targetHeader: getString(planTarget ? "CmpColFinishCurrent" : "CmpColFinishTarget"),
+            showValues,
+            // The current plan has no cost per task: the cost deviation is only available against another baseline.
+            costAvailable: !planTarget,
+        }),
+        [byKey, statusLabel, getString, planTarget, showValues],
     );
 
     const days = totals.endWorkingDays;
@@ -138,6 +150,11 @@ export const Comparison: React.FC<ComparisonProps> = ({
                             {getString(item.key)}
                         </Button>
                     ))}
+                    <Switch
+                        checked={showValues}
+                        label={getString("CmpShowValues")}
+                        onChange={(_, data) => onShowValues(data.checked)}
+                    />
                 </div>
                 <Gantt
                     key={resetKey}
@@ -174,6 +191,8 @@ export const Comparison: React.FC<ComparisonProps> = ({
                 </div>
                 <p className={styles.legendHint}>{fill(getString("CmpLegendHint"), targetName)}</p>
                 {calendarNote ? <p className={styles.legendHint}>{calendarNote}</p> : null}
+                {showValues && planTarget ? <p className={styles.legendHint}>{getString("CmpCostPlanHint")}</p> : null}
+                {showValues && percentFailed ? <p className={styles.legendHint}>{getString("CmpEvUnavailable")}</p> : null}
             </div>
         </>
     );

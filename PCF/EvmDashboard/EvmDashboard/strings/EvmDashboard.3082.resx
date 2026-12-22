@@ -187,7 +187,7 @@
   <data name="HelpEvolution" xml:space="preserve"><value>Una fila por cada snapshot mensual guardado del proyecto (los mismos de la tabla de Snapshots): los últimos 12 hasta el mes mostrado, del más antiguo al más reciente. Los valores son los guardados en cada snapshot, no se recalculan. CV = EV − AC y SV = EV − PV de cada mes; CV, SV, CPI y SPI se colorean con las mismas reglas que las tarjetas. Respeta el selector Coste / Horas.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Estimación a la conclusión. Método por defecto (acordado con la PMO): EAC = AC + ETC, donde ETC es el coste pendiente del plan vigente tras el corte (mano de obra planificada de las asignaciones × precio de coste + líneas de estimación de material/gasto). Debajo: desviación en % frente al BAC y el EAC por desempeño (BAC / CPI), que supone que se mantiene la eficiencia de coste actual. Si el coste pendiente del plan no está disponible, se usa BAC / CPI. El proyecto puede elegir otro método EAC.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>En modo horas: EAC h = BAC h / CPI h (misma fórmula que en coste; Project Desktop no tiene EAC en horas).</value></data>
-  <data name="HelpMargin" xml:space="preserve"><value>Precio contractual − EAC. n/d si el proyecto no tiene precio contractual.</value></data>
+  <data name="HelpMargin" xml:space="preserve"><value>Margen a cierre = precio contractual − EAC (el EAC principal: AC + ETC del plan). Debajo: margen % sobre el precio contractual = (precio contractual − EAC) / precio contractual, como en el FRP de OESIA. En rojo si el margen es negativo. n/d si el proyecto no tiene precio contractual (campo Precio contractual del proyecto).</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Importe pendiente de cobro. n/d hasta que exista la integración con SAP.</value></data>
   <data name="HelpBac" xml:space="preserve"><value>Presupuesto total de la línea base vigente.</value></data>
   <data name="HelpPv" xml:space="preserve"><value>Valor planificado: coste de la línea base previsto hasta la fecha de corte (meses completos más la parte del mes de corte por días laborables).</value></data>
@@ -256,4 +256,5 @@
   <data name="VacByPerformance" xml:space="preserve"><value>por desempeño {0}</value></data>
   <data name="SeriesEacForecast" xml:space="preserve"><value>EAC previsto</value></data>
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV previsto</value></data>
+  <data name="MarginPctHint" xml:space="preserve"><value>{0} s/ precio contractual</value></data>
 </root>

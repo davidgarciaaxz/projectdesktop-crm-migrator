@@ -31,6 +31,7 @@ import {
     costSummary,
     eacByPerformance,
     mainEac,
+    marginPct,
     vacPct,
     vacRule,
     costVariance,
@@ -1058,7 +1059,15 @@ function kpiPrimary(
     const eac = mainEac(header);
     const deviation = eacDeviation(eac, header.bac);
     const margin = marginAtCompletion(contractPrice, eac);
-    const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0, help: helpText(text, "HelpMargin") };
+    const marginPercent = marginPct(contractPrice, eac);
+    const marginCard: KpiItem = {
+        label: text("KpiMargin"),
+        value: margin === null ? text("NotAvailable") : money(margin),
+        hint: marginPercent === null ? undefined : fill(text("MarginPctHint"), `${signed(marginPercent)} %`),
+        tone: margin === null ? "neutral" : margin < 0 ? "red" : "neutral",
+        negative: margin !== null && margin < 0,
+        help: helpText(text, "HelpMargin"),
+    };
     const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpCollection") };
     if (unit === "hours") {
         const eacH = eacHours(header.bacHours, header.evHours, header.acHours);

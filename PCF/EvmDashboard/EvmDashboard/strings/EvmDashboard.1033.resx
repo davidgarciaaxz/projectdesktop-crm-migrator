@@ -187,7 +187,7 @@
   <data name="HelpEvolution" xml:space="preserve"><value>One row per saved monthly snapshot of the project (the same snapshots as the Snapshots table): the last 12 up to the month shown, oldest first. Values are those stored in each snapshot, not recalculated. CV = EV − AC and SV = EV − PV per month; CV, SV, CPI and SPI are coloured with the same rules as the cards. Follows the Cost / Hours switch.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Estimate at completion. Default method (agreed with the PMO): EAC = AC + ETC, where ETC is the remaining cost of the current plan after the cutoff (planned labor of the assignments × cost price + material/expense estimate lines). Below: deviation in % vs BAC and the EAC by performance (BAC / CPI), which assumes the current cost efficiency continues. If the plan's remaining cost is not available, BAC / CPI is used. The project can choose another EAC method.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>In hours mode: EAC h = BAC h / CPI h (same formula as cost; Project Desktop has no EAC in hours).</value></data>
-  <data name="HelpMargin" xml:space="preserve"><value>Contract price − EAC. n/d if the project has no contract price.</value></data>
+  <data name="HelpMargin" xml:space="preserve"><value>Margin at completion = contract price − EAC (the main EAC: AC + ETC of the plan). Below: margin % over the contract price = (contract price − EAC) / contract price, as in OESIA's FRP. Red when the margin is negative. n/d if the project has no contract price (field Contract price of the project).</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Amount pending collection. n/d until the SAP integration is available.</value></data>
   <data name="HelpBac" xml:space="preserve"><value>Total budget of the current baseline.</value></data>
   <data name="HelpPv" xml:space="preserve"><value>Planned value: baseline cost planned up to the cutoff date (full months plus the share of the cutoff month by working days).</value></data>
@@ -256,4 +256,5 @@
   <data name="VacByPerformance" xml:space="preserve"><value>by performance {0}</value></data>
   <data name="SeriesEacForecast" xml:space="preserve"><value>EAC forecast</value></data>
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV forecast</value></data>
+  <data name="MarginPctHint" xml:space="preserve"><value>{0} of contract price</value></data>
 </root>

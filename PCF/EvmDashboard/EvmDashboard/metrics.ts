@@ -264,6 +264,12 @@ export function marginAtCompletion(contractPrice: number | null, eac: number | n
     return contractPrice - eac;
 }
 
+/** Margin % over the contract price (PMO OESIA): (contract price − EAC) / contract price × 100. */
+export function marginPct(contractPrice: number | null, eac: number | null): number | null {
+    if (contractPrice === null || eac === null || contractPrice === 0) return null;
+    return ((contractPrice - eac) / contractPrice) * 100;
+}
+
 export interface CostPlanPeriod {
     value: number;
     labor: number;
@@ -760,6 +766,7 @@ export function selfCheck(): string[] {
     assert(eacHours(0, 1, 1) === null && eacHours(1, 0, 1) === null && eacHours(1, 1, null) === null, "eac hours empty", failures);
     assert(marginAtCompletion(300, 110) === 190, "margin", failures);
     assert(marginAtCompletion(null, 110) === null, "margin empty", failures);
+    assert(marginPct(200, 150) === 25 && marginPct(100, 110) === -10 && marginPct(0, 1) === null && marginPct(null, 1) === null, "margin percent", failures);
     assert(trendDelta(0.88, 0.94) === -0.06 && trendDelta(1.02, 0.98) === 0.04 && trendDelta(0.9, 0.9) === 0, "trend delta", failures);
     assert(trendDelta(0.9, 0.904) === 0 && trendDelta(1, 0) === 1 && trendDelta(null, 1) === null && trendDelta(1, null) === null, "trend delta edge", failures);
     assert(costVariance(100, 90) === 10 && scheduleVariance(100, 120) === -20 && costVariance(null, 1) === null, "cv and sv", failures);

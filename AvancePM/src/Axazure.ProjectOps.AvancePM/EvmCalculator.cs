@@ -15,6 +15,10 @@ namespace Axazure.ProjectOps.AvancePM
     /// <summary>Cost bucket of a PO actual (msdyn_transactionclassification: Time → Labor, Material → Material, Expense/other → Expense).</summary>
     public enum CostKind { Expense, Labor, Material }
     public class EvmActual { public Guid? TaskId; public decimal Amount, Hours; public CostKind Kind; }
+    /// <summary>Planned cost of the current plan on a local day (labor from assignments, material/expense from estimate lines). Used for ETC (plan) and the forecast part of the S-curve.</summary>
+    public class EvmForecastItem { public DateTime Day; public decimal Amount; }
+    /// <summary>Forecast month after the cutoff: planned cost (ETC of the month) and EV expected to be earned in it.</summary>
+    public class EvmForecastMonth { public DateTime Month; public decimal Cost, Ev; }
 
     public class EvmRow
     {
@@ -44,6 +48,14 @@ namespace Axazure.ProjectOps.AvancePM
         public decimal? Spi, Cpi, Eac, EacCpi, EacCpiSpi, EacManual, Etc, Vac, Tcpi, SpiHours, CpiHours;
         public decimal? PercentPlanned, PercentComplete;
         public decimal? EsDays, AtDays, SvtDays, Spit;
+        // PMO OESIA 22/12/2026: EAC = AC + ETC of the current plan (main), BAC / CPI as "by performance" (secondary).
+        public decimal? EtcPlan, EacPlan, VacPlan, VacCpi;
+        // Earned Schedule in months (fractional ES), AT from the first month with PV of the current baseline, both included.
+        public decimal? EsMonths, AtMonths, SvtMonths;
+        // SCD = last month with PV; EAC_t = last month with planned cost; durations in months from the first PV month.
+        public DateTime? Scd, Eact;
+        public decimal? PdMonths, EactMonths, VactMonths, EactEsMonths, VactEsMonths;
+        public List<EvmForecastMonth> Forecast;
     }
 
     public static class EvmCalculator
@@ -55,6 +67,14 @@ namespace Axazure.ProjectOps.AvancePM
         public static EvmResult Calculate(DateTime cutoff, int evMethod, int eacMethod, decimal? eacManual,
             IList<EvmBaselineTask> baseline, IList<EvmPeriod> periods, IList<EvmTask> tasks, IList<EvmOpening> openings,
             IList<EvmActual> actuals, Func<DateTime, bool> isWorkday)
+        {
+            return Calculate(cutoff, evMethod, eacMethod, eacManual, baseline, periods, tasks, openings, actuals, isWorkday, null);
+        }
+
+        /// <param name="forecast">Planned cost of the current plan per local day; null = not available (ETC/EAC plan and EAC_t stay empty).</param>
+        public static EvmResult Calculate(DateTime cutoff, int evMethod, int eacMethod, decimal? eacManual,
+            IList<EvmBaselineTask> baseline, IList<EvmPeriod> periods, IList<EvmTask> tasks, IList<EvmOpening> openings,
+            IList<EvmActual> actuals, Func<DateTime, bool> isWorkday, IList<EvmForecastItem> forecast)
         {
             var res = new EvmResult { Cutoff = cutoff.Date, EvMethod = evMethod, EacMethod = eacMethod, EacManual = eacManual };
             var po = tasks.ToDictionary(t => t.Id);
@@ -180,12 +200,84 @@ namespace Axazure.ProjectOps.AvancePM
                 case 2: res.Eac = res.EacBudget; break;
                 case 3: res.Eac = res.EacCpiSpi; break;
                 case 4: res.Eac = eacManual; break;
-                default: res.Eac = res.EacCpi; break;
+                default: res.Eac = res.EacCpi; break;   // 1, and 5 until the plan is known (set below)
             }
             res.Etc = res.Eac - res.Ac; res.Vac = res.Bac - res.Eac; res.Tcpi = Div(res.Bac - res.Ev, res.Bac - res.Ac);
 
             EarnedSchedule(res, periods, cutoff.Date);
+            PlanForecast(res, forecast, cutoff.Date);
+            ScheduleInMonths(res, periods, cutoff.Date, frac);
+            if (eacMethod == 5)   // AC + ETC of the current plan (PMO OESIA default)
+            {
+                if (res.EacPlan.HasValue) res.Eac = res.EacPlan;
+                else { res.Eac = res.EacCpi; res.Warnings.Add("EAC method 'AC + ETC (plan)': the plan's remaining cost is not available, EAC = BAC / CPI."); }
+                res.Etc = res.Eac - res.Ac; res.Vac = res.Bac - res.Eac;
+            }
             return res;
+        }
+
+        /// <summary>ETC (plan) = planned cost after the cutoff day; EAC (plan) = AC + ETC; VAC (plan) = BAC − EAC. Also the monthly forecast for the S-curve:
+        /// cost per month after the cutoff (the rest of the cutoff month goes to the cutoff month) and the EV still to earn (BAC − EV) spread in proportion to that cost.</summary>
+        static void PlanForecast(EvmResult r, IList<EvmForecastItem> forecast, DateTime cutoff)
+        {
+            r.VacCpi = r.EacCpi.HasValue ? r.Bac - r.EacCpi.Value : (decimal?)null;
+            if (forecast == null) return;
+            var future = forecast.Where(f => f.Day.Date > cutoff).ToList();
+            decimal etc = future.Sum(f => f.Amount);
+            r.EtcPlan = etc; r.EacPlan = r.Ac + etc; r.VacPlan = r.Bac - r.EacPlan;
+            var months = future.GroupBy(f => new DateTime(f.Day.Year, f.Day.Month, 1)).OrderBy(g => g.Key)
+                .Select(g => new EvmForecastMonth { Month = g.Key, Cost = g.Sum(f => f.Amount) }).Where(m => m.Cost != 0m).ToList();
+            decimal remainingEv = r.Bac - r.Ev;
+            foreach (var m in months) m.Ev = etc == 0m ? 0m : remainingEv * m.Cost / etc;
+            r.Forecast = months;
+            // EAC_t = last month with planned cost (the cutoff month when nothing is left).
+            var cutMonth = new DateTime(cutoff.Year, cutoff.Month, 1);
+            r.Eact = months.Count > 0 ? months[months.Count - 1].Month : cutMonth;
+        }
+
+        /// <summary>Earned Schedule in months (PMI): ES = C + (EV − PV_C) / (PV_C+1 − PV_C), C = complete months whose cumulative PV ≤ EV.
+        /// AT = months from the first month with PV up to the cutoff month, both included (cutoff month prorated with <paramref name="cutoffFraction"/>).
+        /// PD = months from the first to the last month with PV; SCD = last month with PV. EAC_t (plan) and VAC_t (plan) use the last month with planned cost;
+        /// EAC_t (ES) = PD / SPI(t) and VAC_t (ES) = PD − EAC_t (ES). Negative VAC_t = finishing later than planned.</summary>
+        static void ScheduleInMonths(EvmResult r, IList<EvmPeriod> periods, DateTime cutoff, decimal cutoffFraction)
+        {
+            var byMonth = periods.GroupBy(p => p.Month).OrderBy(g => g.Key).Select(g => new { Month = g.Key, Cost = g.Sum(p => p.Cost) }).ToList();
+            int first = byMonth.FindIndex(m => m.Cost != 0m), last = byMonth.FindLastIndex(m => m.Cost != 0m);
+            if (first < 0) return;
+            DateTime start = byMonth[first].Month;
+            var plan = new List<decimal>();
+            for (DateTime m = start; m <= byMonth[last].Month; m = m.AddMonths(1))
+            {
+                var hit = byMonth.FirstOrDefault(x => x.Month == m);
+                plan.Add(hit == null ? 0m : hit.Cost);
+            }
+            r.PdMonths = plan.Count;
+            r.Scd = byMonth[last].Month;
+
+            decimal es = plan.Count, before = 0m;
+            for (int i = 0; i < plan.Count; i++)
+            {
+                decimal next = before + plan[i];
+                if (r.Ev < next)
+                {
+                    es = i + (next == before ? 0m : Math.Max(0m, Math.Min(1m, (r.Ev - before) / (next - before))));
+                    break;
+                }
+                before = next;
+            }
+            var cutMonth = new DateTime(cutoff.Year, cutoff.Month, 1);
+            int monthsBefore = (cutMonth.Year - start.Year) * 12 + cutMonth.Month - start.Month;
+            decimal at = monthsBefore < 0 ? 0m : monthsBefore + cutoffFraction;
+            if (at > 0m)
+            {
+                r.EsMonths = es; r.AtMonths = at; r.SvtMonths = es - at; r.Spit = es / at;
+                if (r.Spit.Value != 0m) { r.EactEsMonths = r.PdMonths / r.Spit.Value; r.VactEsMonths = r.PdMonths - r.EactEsMonths; }
+            }
+            if (r.Eact.HasValue)
+            {
+                r.EactMonths = (r.Eact.Value.Year - start.Year) * 12 + r.Eact.Value.Month - start.Month + 1;
+                r.VactMonths = r.PdMonths - r.EactMonths;
+            }
         }
 
         /// <summary>Share of the cutoff month already elapsed, by working days of the project calendar (month with no working days: 1 only when the cutoff is the last day).</summary>

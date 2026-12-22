@@ -8,6 +8,11 @@
     <AssemblyOriginatorKeyFile>..\..\Axazure.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Same planned-cost logic as the Financial Forecast (ETC of the plan, PMO OESIA 22/12/2026): linked, not copied. -->
+    <Compile Include="..\..\..\FinancialForecast\src\Axazure.ProjectOps.FinancialForecast\FinancialForecastCalculator.cs" Link="Shared\FinancialForecastCalculator.cs" />
+    <Compile Include="..\..\..\FinancialForecast\src\Axazure.ProjectOps.FinancialForecast\ForecastSupport.cs" Link="Shared\ForecastSupport.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.59" />
   </ItemGroup>
 </Project>

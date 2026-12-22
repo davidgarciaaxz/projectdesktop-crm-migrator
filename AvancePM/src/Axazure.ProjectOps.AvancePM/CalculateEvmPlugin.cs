@@ -9,6 +9,7 @@ using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
+using Axazure.ProjectOps.FinancialForecast;
 
 namespace Axazure.ProjectOps.AvancePM
 {
@@ -80,10 +81,11 @@ namespace Axazure.ProjectOps.AvancePM
                 trace.Trace("EVM data: baseline tasks {0}, periods {1}, tasks {2}, openings {3}, actuals {4}", baseline.Count, periods.Count, tasks.Count, openings.Count, actuals.Count);
 
                 Func<DateTime, bool> workday = Workdays(svc, project, month, cutoff, warnings, trace);
+                var forecast = Forecast(svc, target.Id, cutoff, warnings, trace);
                 long readMs = total.ElapsedMilliseconds;
                 var phase = Stopwatch.StartNew();
-                var res = EvmCalculator.Calculate(cutoff, OptionInt(project, "axz_evmethod", 1), OptionInt(project, "axz_eacmethod", 1),
-                    Money(project, "axz_eacmanual"), baseline, periods, tasks, openings, actuals, workday);
+                var res = EvmCalculator.Calculate(cutoff, OptionInt(project, "axz_evmethod", 1), OptionInt(project, "axz_eacmethod", 5),
+                    Money(project, "axz_eacmanual"), baseline, periods, tasks, openings, actuals, workday, forecast);
                 res.Warnings.AddRange(warnings);
 
                 string json = Json(project.GetAttributeValue<string>("msdyn_subject"), month, header, res);
@@ -146,12 +148,12 @@ namespace Axazure.ProjectOps.AvancePM
 
         DateTime Today() { return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone()).Date; }
 
-        /// <summary>Option set value (OptionSetValue or int) as int; unknown/empty/out of 1-4 → fallback.</summary>
+        /// <summary>Option set value (OptionSetValue or int) as int; unknown/empty/out of 1-5 → fallback.</summary>
         static int OptionInt(Entity e, string name, int fallback)
         {
             object v; if (!e.Attributes.TryGetValue(name, out v)) return fallback;
             int n = v is OptionSetValue ? ((OptionSetValue)v).Value : v is int ? (int)v : fallback;
-            return n >= 1 && n <= 4 ? n : fallback;
+            return n >= 1 && n <= 5 ? n : fallback;
         }
 
         static decimal? Dec(Entity e, string name)
@@ -265,6 +267,69 @@ namespace Axazure.ProjectOps.AvancePM
             return list;
         }
 
+        // ---------- planned cost of the current plan (ETC plan, PMO OESIA 22/12/2026) ----------
+
+        const int EstimateCost = 192350000, ClassTimeEstimate = 192350000;
+
+        /// <summary>Planned cost per local day after the cutoff: labor = assignments' planned work × cost contour (the same calculation as the Financial Forecast,
+        /// FinancialForecastCalculator), material/expense = cost estimate lines on their local start day (Time lines are left out: labor comes from assignments).
+        /// Returns null if the labor part cannot be read (ETC plan stays empty); an estimate-line failure only adds a warning.</summary>
+        List<EvmForecastItem> Forecast(IOrganizationService svc, Guid projectId, DateTime cutoff, List<string> warnings, ITracingService trace)
+        {
+            var zone = Zone();
+            var items = new List<EvmForecastItem>();
+            try
+            {
+                var q = new QueryExpression("msdyn_resourceassignment") { ColumnSet = new ColumnSet("msdyn_plannedwork", "msdyn_plannedcostcontour", "msdyn_taskid", "msdyn_projectteamid") };
+                q.Criteria.AddCondition("msdyn_projectid", ConditionOperator.Equal, projectId);
+                q.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+                var assignments = All(svc, q).Select(e => new ForecastAssignment
+                {
+                    Id = e.Id,
+                    TaskId = e.GetAttributeValue<EntityReference>("msdyn_taskid") == null ? (Guid?)null : e.GetAttributeValue<EntityReference>("msdyn_taskid").Id,
+                    ProjectTeamId = e.GetAttributeValue<EntityReference>("msdyn_projectteamid") == null ? (Guid?)null : e.GetAttributeValue<EntityReference>("msdyn_projectteamid").Id,
+                    PlannedWorkJson = e.GetAttributeValue<string>("msdyn_plannedwork"),
+                    ContourJson = e.GetAttributeValue<string>("msdyn_plannedcostcontour")
+                }).ToList();
+                var labor = FinancialForecastCalculator.Calculate(1, 2, zone, cutoff.AddDays(1), null, assignments, null, null);
+                foreach (var row in labor.Rows)
+                {
+                    DateTime day;
+                    if (DateTime.TryParseExact(row.Period, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day))
+                        items.Add(new EvmForecastItem { Day = day, Amount = row.Amount });
+                }
+                if (labor.Warnings.Count > 0) warnings.Add("Planned labor: " + labor.Warnings.Count + " warning(s), e.g. " + labor.Warnings[0]);
+            }
+            catch (Exception ex)
+            {
+                trace.Trace("Forecast (labor) failed: " + ex);
+                warnings.Add("The planned labor cost could not be read (" + ex.Message + "): ETC (plan), EAC (plan) and EAC_t are left empty.");
+                return null;
+            }
+            try
+            {
+                var q = new QueryExpression("msdyn_estimateline") { ColumnSet = new ColumnSet("msdyn_amount", "msdyn_startdatetime", "msdyn_transactionclassification") };
+                q.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
+                q.Criteria.AddCondition("msdyn_transactiontypecode", ConditionOperator.Equal, EstimateCost);
+                foreach (var e in All(svc, q))
+                {
+                    var cls = e.GetAttributeValue<OptionSetValue>("msdyn_transactionclassification");
+                    if (cls != null && cls.Value == ClassTimeEstimate) continue;
+                    var start = e.GetAttributeValue<DateTime?>("msdyn_startdatetime");
+                    if (!start.HasValue) continue;
+                    DateTime day = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start.Value, DateTimeKind.Utc), zone).Date;
+                    if (day <= cutoff) continue;
+                    items.Add(new EvmForecastItem { Day = day, Amount = Dec(e, "msdyn_amount") ?? 0m });
+                }
+            }
+            catch (Exception ex)
+            {
+                trace.Trace("Forecast (estimate lines) failed: " + ex);
+                warnings.Add("Material and expense estimate lines could not be read (" + ex.Message + "): ETC (plan) only includes labor.");
+            }
+            return items;
+        }
+
         static bool IsUserLocal(IOrganizationService svc, string entity, string attribute, List<string> warnings)
         {
             try
@@ -375,6 +440,13 @@ namespace Axazure.ProjectOps.AvancePM
             Set(snap, "axz_bachours", r.BacHours); Set(snap, "axz_pvhours", r.PvHours); Set(snap, "axz_evhours", r.EvHours); Set(snap, "axz_achours", r.AcHours);
             Set(snap, "axz_svhours", r.SvHours); Set(snap, "axz_spihours", r.SpiHours); Set(snap, "axz_cpihours", r.CpiHours);
             Set(snap, "axz_esdays", r.EsDays); Set(snap, "axz_atdays", r.AtDays); Set(snap, "axz_svtdays", r.SvtDays); Set(snap, "axz_spit", r.Spit);
+            // PMO OESIA 22/12/2026 (columns created by EvmSchemaSetup).
+            Set(snap, "axz_etcplan", M(r.EtcPlan)); Set(snap, "axz_eacplan", M(r.EacPlan)); Set(snap, "axz_vacplan", M(r.VacPlan)); Set(snap, "axz_vaccpi", M(r.VacCpi));
+            Set(snap, "axz_esmonths", r.EsMonths); Set(snap, "axz_atmonths", r.AtMonths); Set(snap, "axz_svtmonths", r.SvtMonths);
+            Set(snap, "axz_pdmonths", r.PdMonths); Set(snap, "axz_eactmonths", r.EactMonths); Set(snap, "axz_vactmonths", r.VactMonths);
+            Set(snap, "axz_eactesmonths", r.EactEsMonths); Set(snap, "axz_vactesmonths", r.VactEsMonths);
+            snap["axz_scd"] = r.Scd; snap["axz_eact"] = r.Eact;
+            snap["axz_forecastjson"] = ForecastJson(r);
 
             // New month: header, lines (CreateMultiple in batches of 100), project.
             // Existing month: lines are reconciled by key (update / create / delete only the surplus); if the keys are not unique,
@@ -546,6 +618,12 @@ namespace Axazure.ProjectOps.AvancePM
             Num(sb, "bacHours", r.BacHours); Num(sb, "pvHours", r.PvHours); Num(sb, "evHours", r.EvHours); Num(sb, "acHours", r.AcHours);
             Num(sb, "svHours", r.SvHours); Num(sb, "spiHours", r.SpiHours); Num(sb, "cpiHours", r.CpiHours);
             Num(sb, "esDays", r.EsDays); Num(sb, "atDays", r.AtDays); Num(sb, "svtDays", r.SvtDays); Num(sb, "spit", r.Spit);
+            Num(sb, "etcPlan", r.EtcPlan); Num(sb, "eacPlan", r.EacPlan); Num(sb, "vacPlan", r.VacPlan); Num(sb, "vacCpi", r.VacCpi);
+            Num(sb, "esMonths", r.EsMonths); Num(sb, "atMonths", r.AtMonths); Num(sb, "svtMonths", r.SvtMonths);
+            Num(sb, "pdMonths", r.PdMonths); Num(sb, "eactMonths", r.EactMonths); Num(sb, "vactMonths", r.VactMonths);
+            Num(sb, "eactEsMonths", r.EactEsMonths); Num(sb, "vactEsMonths", r.VactEsMonths);
+            Str(sb, "scd", r.Scd.HasValue ? r.Scd.Value.ToString("yyyy-MM-dd") : null); Str(sb, "eact", r.Eact.HasValue ? r.Eact.Value.ToString("yyyy-MM-dd") : null);
+            sb.Append("\"forecast\":").Append(ForecastJson(r) ?? "null").Append(',');
             sb.Append("\"warnings\":[").Append(string.Join(",", r.Warnings.Select(w => Quote(w)))).Append("],\"tasks\":[");
             sb.Append(string.Join(",", r.Rows.Select(x =>
             {
@@ -559,6 +637,14 @@ namespace Axazure.ProjectOps.AvancePM
                 return t.Append("}").ToString();
             })));
             return sb.Append("]}").ToString();
+        }
+
+        /// <summary>Monthly forecast after the cutoff for the S-curve: [{"month":"yyyy-MM","cost":n,"ev":n}]; null when there is none.</summary>
+        static string ForecastJson(EvmResult r)
+        {
+            if (r.Forecast == null) return null;
+            return "[" + string.Join(",", r.Forecast.Select(m => "{\"month\":\"" + m.Month.ToString("yyyy-MM") + "\",\"cost\":"
+                + Math.Round(m.Cost, 2).ToString(CultureInfo.InvariantCulture) + ",\"ev\":" + Math.Round(m.Ev, 2).ToString(CultureInfo.InvariantCulture) + "}")) + "]";
         }
 
         static void Str(StringBuilder sb, string k, string v) { sb.Append('"').Append(k).Append("\":").Append(v == null ? "null" : Quote(v)).Append(','); }

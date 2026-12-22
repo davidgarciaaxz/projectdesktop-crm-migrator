@@ -97,7 +97,7 @@
   <data name="CutoffShort" xml:space="preserve"><value>Corte</value></data>
   <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV y AC se dibujan con los snapshots mensuales guardados; este proyecto solo tiene {0}. Al guardar el cierre de cada mes se irán formando sus curvas.</value></data>
   <data name="ScurveNoSnapshot" xml:space="preserve"><value>ninguno</value></data>
-  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): reparto mensual de la línea base. EV y AC: un punto por cada snapshot mensual guardado (los proyectos migrados solo tienen el saldo inicial, sin histórico). BAC: línea discontinua horizontal. La línea vertical marca la fecha de corte. La parte prevista (coste real + previsión y EV futuro hasta el BAC) todavía no se muestra. Respeta el selector Coste / Horas.</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): reparto mensual de la línea base. EV y AC: un punto por cada snapshot mensual guardado (los proyectos migrados solo tienen el saldo inicial, sin histórico). BAC: línea discontinua horizontal. La línea vertical marca la fecha de corte. Tras el corte, dos líneas discontinuas muestran la previsión: EAC previsto = AC + coste pendiente acumulado del plan vigente (termina en el EAC y en el mes de fin previsto) y EV previsto = EV + el valor pendiente de ganar (BAC − EV) repartido como ese coste (termina en el BAC). La previsión solo se ve en modo Coste y en snapshots calculados desde el 22/12/2026. Respeta el selector Coste / Horas.</value></data>
   <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Descripción</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impacto</value></data>
@@ -185,7 +185,7 @@
   <data name="HelpCv" xml:space="preserve"><value>Desviación en coste: CV = EV − AC. Positivo = ahorro, negativo = sobrecoste. Debajo, el CV en % sobre el EV. Color: verde si CV ≥ 0, ámbar si el CV está entre −5 % del EV y 0, rojo por debajo de −5 % del EV.</value></data>
   <data name="HelpSv" xml:space="preserve"><value>Desviación en plazo: SV = EV − PV. Positivo = adelanto sobre el plan, negativo = retraso. Debajo, el SV en % sobre el PV. Color: el mismo que la tarjeta SPI (umbrales del SPI).</value></data>
   <data name="HelpEvolution" xml:space="preserve"><value>Una fila por cada snapshot mensual guardado del proyecto (los mismos de la tabla de Snapshots): los últimos 12 hasta el mes mostrado, del más antiguo al más reciente. Los valores son los guardados en cada snapshot, no se recalculan. CV = EV − AC y SV = EV − PV de cada mes; CV, SV, CPI y SPI se colorean con las mismas reglas que las tarjetas. Respeta el selector Coste / Horas.</value></data>
-  <data name="HelpEac" xml:space="preserve"><value>Coste estimado a la finalización según el método EAC del proyecto (por defecto BAC / CPI). Debajo, la desviación en % frente al BAC.</value></data>
+  <data name="HelpEac" xml:space="preserve"><value>Estimación a la conclusión. Método por defecto (acordado con la PMO): EAC = AC + ETC, donde ETC es el coste pendiente del plan vigente tras el corte (mano de obra planificada de las asignaciones × precio de coste + líneas de estimación de material/gasto). Debajo: desviación en % frente al BAC y el EAC por desempeño (BAC / CPI), que supone que se mantiene la eficiencia de coste actual. Si el coste pendiente del plan no está disponible, se usa BAC / CPI. El proyecto puede elegir otro método EAC.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>En modo horas: EAC h = BAC h / CPI h (misma fórmula que en coste; Project Desktop no tiene EAC en horas).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Precio contractual − EAC. n/d si el proyecto no tiene precio contractual.</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Importe pendiente de cobro. n/d hasta que exista la integración con SAP.</value></data>
@@ -193,8 +193,8 @@
   <data name="HelpPv" xml:space="preserve"><value>Valor planificado: coste de la línea base previsto hasta la fecha de corte (meses completos más la parte del mes de corte por días laborables).</value></data>
   <data name="HelpEv" xml:space="preserve"><value>Valor ganado: BAC × % de avance del jefe de proyecto.</value></data>
   <data name="HelpAc" xml:space="preserve"><value>Coste real: saldo inicial migrado + costes reales de Project Operations hasta la fecha de corte.</value></data>
-  <data name="HelpEtc" xml:space="preserve"><value>Coste estimado para terminar: EAC − AC.</value></data>
-  <data name="HelpVac" xml:space="preserve"><value>Desviación a la finalización: BAC − EAC. Negativo = sobrecoste previsto.</value></data>
+  <data name="HelpEtc" xml:space="preserve"><value>Coste estimado para terminar: coste pendiente del plan vigente tras el corte (mano de obra planificada + líneas de estimación de material/gasto). En snapshots antiguos: EAC − AC.</value></data>
+  <data name="HelpVac" xml:space="preserve"><value>Desviación a la conclusión: BAC − EAC (plan). Positivo = ahorro, negativo = sobrecoste previsto. Debajo: el VAC en % sobre el BAC y el VAC por desempeño (BAC − BAC / CPI). Color por VAC %: verde ≥ 0 %, ámbar entre −5 % y 0 %, rojo por debajo de −5 % (o el registro de umbral VAC % si existe).</value></data>
   <data name="HelpTcpi" xml:space="preserve"><value>Eficiencia necesaria en el trabajo pendiente para terminar en presupuesto: (BAC − EV) / (BAC − AC).</value></data>
   <data name="HelpHoursPct" xml:space="preserve"><value>Horas consumidas / horas de la línea base. Debajo, la diferencia en puntos frente al % EV (positivo = más esfuerzo que avance).</value></data>
   <data name="HelpReserve" xml:space="preserve"><value>Reserva de contingencia del contrato. n/d si no está informada.</value></data>
@@ -243,4 +243,17 @@
   <data name="ExpSheetSummary" xml:space="preserve"><value>Resumen</value></data>
   <data name="ExpSheetTasks" xml:space="preserve"><value>Tareas</value></data>
   <data name="ExpSheetMonthly" xml:space="preserve"><value>Línea base mensual</value></data>
+  <data name="KpiSvt" xml:space="preserve"><value>Retraso (meses)</value></data>
+  <data name="HelpSvt" xml:space="preserve"><value>Desviación de plazo en meses (Earned Schedule): SV_t = ES − AT. ES = hasta qué mes del PV de la línea base llega el EV actual, con decimales; AT = meses transcurridos desde el primer mes con PV hasta el corte (mes de corte prorrateado). Negativo = retraso, positivo = adelanto. Ejemplo I-0015: ES 17,1, AT 19 → unos −1,9 meses. Color: verde ≥ 0, ámbar entre −1 y 0, rojo por debajo de −1 mes.</value></data>
+  <data name="SvtHint" xml:space="preserve"><value>ES {0} / AT {1} meses</value></data>
+  <data name="MonthsValue" xml:space="preserve"><value>{0} meses</value></data>
+  <data name="KpiEact" xml:space="preserve"><value>Fin previsto</value></data>
+  <data name="HelpEact" xml:space="preserve"><value>EAC_t: último mes con coste planificado en el plan vigente. Debajo: el fin de la línea base (SCD, último mes con PV), VAC_t = duración planificada − duración prevista (negativo = se termina más tarde) y VAC_t por Earned Schedule (duración planificada − duración planificada / SPI(t)), que supone que se mantiene la eficiencia de plazo actual. Color por VAC_t: verde ≥ 0, ámbar entre −1 y 0, rojo por debajo de −1 mes.</value></data>
+  <data name="EactVsScd" xml:space="preserve"><value>fin LB {0}</value></data>
+  <data name="VactValue" xml:space="preserve"><value>VAC_t {0}</value></data>
+  <data name="VactEsValue" xml:space="preserve"><value>por ES {0}</value></data>
+  <data name="EacByPerformance" xml:space="preserve"><value>por desempeño (BAC/CPI) {0}</value></data>
+  <data name="VacByPerformance" xml:space="preserve"><value>por desempeño {0}</value></data>
+  <data name="SeriesEacForecast" xml:space="preserve"><value>EAC previsto</value></data>
+  <data name="SeriesEvForecast" xml:space="preserve"><value>EV previsto</value></data>
 </root>

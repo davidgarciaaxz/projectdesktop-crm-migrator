@@ -94,6 +94,7 @@ internal sealed partial class SchemaSetup
         CreateDashboardColumns();
         DescribeDashboardColumns();
         CreateSnapshotColumns();
+        AddEacPlanOption();
         WidenMoneyRanges();
         Publish();
 
@@ -442,8 +443,84 @@ internal sealed partial class SchemaSetup
         {
             SnapshotMoney("axz_acopening"),
             SnapshotMoney("axz_acprojectops"),
-            SnapshotSource()
+            SnapshotSource(),
+            // PMO OESIA 22/12/2026: EAC = AC + ETC of the plan, Earned Schedule in months, SCD / EAC_t / VAC_t.
+            SnapshotMoney("axz_etcplan"),
+            SnapshotMoney("axz_eacplan"),
+            SnapshotMoney("axz_vacplan"),
+            SnapshotMoney("axz_vaccpi"),
+            SnapshotMonths("axz_esmonths"),
+            SnapshotMonths("axz_atmonths"),
+            SnapshotMonths("axz_svtmonths"),
+            SnapshotMonths("axz_pdmonths"),
+            SnapshotMonths("axz_eactmonths"),
+            SnapshotMonths("axz_vactmonths"),
+            SnapshotMonths("axz_eactesmonths"),
+            SnapshotMonths("axz_vactesmonths"),
+            SnapshotMonth("axz_scd"),
+            SnapshotMonth("axz_eact"),
+            SnapshotForecastJson()
         };
+    }
+
+    /// <summary>Signed decimal in months (SV_t and VAC_t are negative when late).</summary>
+    private static AttributeMetadata SnapshotMonths(string name) => new DecimalAttributeMetadata
+    {
+        SchemaName = name,
+        DisplayName = L(name),
+        Description = L($"{name}.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        Precision = 4,
+        MinValue = -100000m,
+        MaxValue = 100000m
+    };
+
+    /// <summary>Monthly forecast after the cutoff for the S-curve: [{"month":"yyyy-MM","cost":n,"ev":n}].</summary>
+    private static AttributeMetadata SnapshotForecastJson() => new MemoAttributeMetadata
+    {
+        SchemaName = "axz_forecastjson",
+        DisplayName = L("axz_forecastjson"),
+        Description = L("axz_forecastjson.desc"),
+        RequiredLevel = Required(AttributeRequiredLevel.None),
+        Format = StringFormat.TextArea,
+        MaxLength = 100000
+    };
+
+    /// <summary>Month as a date only (first day of the month).</summary>
+    private static AttributeMetadata SnapshotMonth(string name)
+    {
+        AttributeMetadata column = Date(name, AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly);
+        column.Description = L($"{name}.desc");
+        return column;
+    }
+
+    /// <summary>Adds option 5 "AC + ETC (plan)" to axz_eacmethod (project and snapshot). Global option set: added once.</summary>
+    private void AddEacPlanOption()
+    {
+        const int value = 5;
+        var done = new HashSet<string>();
+        foreach (string entity in new[] { ProjectEntity, SnapshotEntity })
+        {
+            if (entity == ProjectEntity && !_projectSolutionOk) continue;
+            if (entity == SnapshotEntity && !_snapshotOk) continue;
+            PicklistAttributeMetadata? pick = null;
+            try
+            {
+                var resp = (RetrieveAttributeResponse)_service.Execute(new RetrieveAttributeRequest { EntityLogicalName = entity, LogicalName = "axz_eacmethod", RetrieveAsIfPublished = true });
+                pick = resp.AttributeMetadata as PicklistAttributeMetadata;
+            }
+            catch (System.ServiceModel.FaultException<OrganizationServiceFault>) { }
+            if (pick == null) { _warnings++; Console.WriteLine($"AVISO: {entity}.axz_eacmethod no existe o no es una opción"); continue; }
+            bool global = pick.OptionSet.IsGlobal == true;
+            if (global && !done.Add(pick.OptionSet.Name)) continue;
+            Step($"opción {value} de {entity}.axz_eacmethod", () => pick.OptionSet.Options.Any(o => o.Value == value), () =>
+            {
+                var req = new InsertOptionValueRequest { Value = value, Label = L("eacmethod.plan"), SolutionUniqueName = SolutionFor(entity) };
+                if (global) req.OptionSetName = pick.OptionSet.Name;
+                else { req.EntityLogicalName = entity; req.AttributeLogicalName = "axz_eacmethod"; }
+                _service.Execute(req);
+            });
+        }
     }
 
     private static AttributeMetadata SnapshotMoney(string name)

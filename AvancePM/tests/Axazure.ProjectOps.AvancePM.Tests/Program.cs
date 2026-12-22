@@ -114,6 +114,42 @@ Ok(ActualDatesCalculator.TodayIn("Romance Standard Time", U("2026-11-29T23:30:00
     Ok(nb.BaselineTaskId == null && nb.Bac == 0m && nb.Pv == 0m && nb.Ev == 0m && nb.Ac == 10m && nb.Spi == null && nb.Cpi == null && nb.Percent == 40m, "task without baseline");
     Ok(br.Rows.Find(x => x.TaskId == null && x.BaselineTaskId == null).Percent == null, "no task: percent empty");
 }
+// --- EvmCalculator: ETC/EAC of the plan, Earned Schedule in months, SCD / EAC_t / VAC_t (PMO OESIA 22/12/2026) ---
+{
+    var tk1 = Guid.NewGuid(); var bk1 = Guid.NewGuid();
+    var bl = new List<EvmBaselineTask> { new EvmBaselineTask { Id = bk1, TaskId = tk1, Name = "A", Bac = 400m } };
+    var per = new List<EvmPeriod>();
+    foreach (var m in new[] { "2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01" }) per.Add(new EvmPeriod { TaskBaselineId = bk1, Month = D(m), Cost = 100m });
+    var tk = new List<EvmTask> { new EvmTask { Id = tk1, Subject = "A", Percent = 37.5m } };   // EV = 150
+    var op = new List<EvmOpening> { new EvmOpening { TaskId = tk1, Cost = 160m } };
+    var fc = new List<EvmForecastItem> {
+        new EvmForecastItem { Day = D("2026-02-10"), Amount = 999m },   // before the cutoff: not ETC
+        new EvmForecastItem { Day = D("2026-03-15"), Amount = 100m },
+        new EvmForecastItem { Day = D("2026-05-10"), Amount = 150m } };
+    Func<DateTime, bool> wd = d => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday;
+    var x = EvmCalculator.Calculate(D("2026-02-28"), 1, 1, null, bl, per, tk, op, new List<EvmActual>(), wd, fc);
+    Eq(x.Ev, 150m, "plan EV"); Eq(x.EtcPlan, 250m, "ETC plan"); Eq(x.EacPlan, 410m, "EAC plan = AC + ETC"); Eq(x.VacPlan, -10m, "VAC plan");
+    Eq(x.VacCpi, 400m - 400m / (150m / 160m), "VAC by performance");
+    Eq(x.EsMonths, 1.5m, "ES months (fractional)"); Eq(x.AtMonths, 2m, "AT months"); Eq(x.SvtMonths, -0.5m, "SV_t months"); Eq(x.Spit, 0.75m, "SPI(t)");
+    Eq(x.PdMonths, 4m, "PD months"); Ok(x.Scd == D("2026-04-01"), "SCD = last month with PV"); Ok(x.Eact == D("2026-05-01"), "EAC_t = last month with planned cost");
+    Eq(x.EactMonths, 5m, "EAC_t months"); Eq(x.VactMonths, -1m, "VAC_t months");
+    Ok(x.EactEsMonths.HasValue && Math.Abs(x.EactEsMonths.Value - 16m / 3m) < 0.0001m, "EAC_t by ES = PD / SPI(t)");
+    Ok(x.VactEsMonths.HasValue && Math.Abs(x.VactEsMonths.Value + 4m / 3m) < 0.0001m, "VAC_t by ES");
+    Ok(x.Forecast.Count == 2 && x.Forecast[0].Cost == 100m && x.Forecast[0].Ev == 100m && x.Forecast[1].Ev == 150m, "forecast months and future EV");
+    // EAC method 5 = AC + ETC (plan); without forecast it falls back to BAC / CPI
+    var e5 = EvmCalculator.Calculate(D("2026-02-28"), 1, 5, null, bl, per, tk, op, new List<EvmActual>(), wd, fc);
+    Eq(e5.Eac, 410m, "EAC method 5"); Eq(e5.Etc, 250m, "ETC method 5"); Eq(e5.Vac, -10m, "VAC method 5");
+    Eq(EvmCalculator.Calculate(D("2026-02-28"), 1, 5, null, bl, per, tk, op, new List<EvmActual>(), wd).Eac, x.EacCpi.Value, "EAC method 5 fallback");
+    // Without forecast data: plan fields empty, ES still calculated; old overload unchanged
+    var y = EvmCalculator.Calculate(D("2026-02-28"), 1, 1, null, bl, per, tk, op, new List<EvmActual>(), wd);
+    Ok(y.EtcPlan == null && y.EacPlan == null && y.Eact == null && y.EactMonths == null && y.EsMonths == 1.5m, "no forecast");
+    // Nothing left to do: ETC 0, EAC = AC, EAC_t = cutoff month
+    var z = EvmCalculator.Calculate(D("2026-02-28"), 1, 1, null, bl, per, tk, op, new List<EvmActual>(), wd, new List<EvmForecastItem>());
+    Ok(z.EtcPlan == 0m && z.EacPlan == 160m && z.Eact == D("2026-02-01"), "empty forecast");
+    // EV beyond the whole plan: ES = PD
+    var tkDone = new List<EvmTask> { new EvmTask { Id = tk1, Subject = "A", Percent = 100m } };
+    Eq(EvmCalculator.Calculate(D("2026-02-28"), 1, 1, null, bl, per, tkDone, op, new List<EvmActual>(), wd, fc).EsMonths, 4m, "ES capped at PD");
+}
 // --- SnapshotLineReconciler ---
 {
     KeyValuePair<Guid, string> OL(Guid id, string k) => new KeyValuePair<Guid, string>(id, k);

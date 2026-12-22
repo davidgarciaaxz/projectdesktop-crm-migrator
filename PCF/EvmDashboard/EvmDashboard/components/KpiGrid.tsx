@@ -6,6 +6,7 @@ import { palette, toneColor } from "./palette";
 export interface KpiItem {
     label: string;
     value: string;
+    subtitle?: string;
     hint?: string;
     tone: Rag;
     negative?: boolean;
@@ -15,10 +16,10 @@ export interface KpiItem {
 const useStyles = makeStyles({
     grid: {
         display: "grid",
-        gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
+        gridTemplateColumns: "repeat(8, minmax(0, 1fr))",
         gap: "8px",
-        "@media (max-width: 1100px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
-        "@media print": { gridTemplateColumns: "repeat(6, minmax(0, 1fr))" },
+        "@media (max-width: 1100px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+        "@media print": { gridTemplateColumns: "repeat(8, minmax(0, 1fr))" },
     },
     detail: {
         display: "grid",
@@ -62,6 +63,12 @@ const useStyles = makeStyles({
         textOverflow: "ellipsis",
         minWidth: 0,
     },
+    subtitle: {
+        margin: "2px 0 0",
+        color: palette.textMuted,
+        fontSize: "11px",
+        lineHeight: "1.3",
+    },
     hint: {
         margin: "4px 0 0",
         color: palette.textMuted,
@@ -100,6 +107,7 @@ export const KpiGrid: React.FC<{ items: KpiItem[]; detail?: boolean; helpLabel?:
                             <p className={styles.label}>{item.label}</p>
                             {item.help ? <HelpIcon help={item.help} label={helpLabel ?? item.label} /> : null}
                         </div>
+                        {item.subtitle ? <p className={styles.subtitle}>{item.subtitle}</p> : null}
                         <p className={styles.value} style={{ fontSize: valueFontSize(item.value), ...(valueColor ? { color: valueColor } : {}) }} title={item.value}>{item.value}</p>
                         {item.hint ? <p className={styles.hint}>{item.hint}</p> : null}
                     </article>

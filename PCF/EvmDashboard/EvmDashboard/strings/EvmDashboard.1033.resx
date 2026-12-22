@@ -66,6 +66,15 @@
   <data name="KpiTcpi" xml:space="preserve"><value>TCPI</value></data>
   <data name="KpiHours" xml:space="preserve"><value>% hours</value></data>
   <data name="KpiReserve" xml:space="preserve"><value>Reserve</value></data>
+  <data name="KpiCv" xml:space="preserve"><value>CV</value></data>
+  <data name="KpiSv" xml:space="preserve"><value>SV</value></data>
+  <data name="KpiCvSubtitle" xml:space="preserve"><value>Savings (+) / Overrun (−)</value></data>
+  <data name="KpiSvSubtitle" xml:space="preserve"><value>Ahead (+) / Behind (−)</value></data>
+  <data name="CvPctOfEv" xml:space="preserve"><value>{0} of EV</value></data>
+  <data name="SvPctOfPv" xml:space="preserve"><value>{0} of PV</value></data>
+  <data name="SectionEvolution" xml:space="preserve"><value>Last 12 months trend</value></data>
+  <data name="ColMonthShort" xml:space="preserve"><value>Month</value></data>
+  <data name="EvolutionEmpty" xml:space="preserve"><value>No saved snapshots</value></data>
   <data name="KpiCpiHours" xml:space="preserve"><value>CPI (hours)</value></data>
   <data name="KpiSpiHours" xml:space="preserve"><value>SPI (hours)</value></data>
   <data name="NotAvailable" xml:space="preserve"><value>n/d</value></data>
@@ -170,6 +179,9 @@
   <data name="HelpEvPct" xml:space="preserve"><value>Earned progress: EV / BAC.</value></data>
   <data name="HelpCpi" xml:space="preserve"><value>Cost efficiency: EV / AC. Above 1 = spending less than planned for the work done.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Schedule efficiency: EV / PV. Above 1 = ahead of plan.</value></data>
+  <data name="HelpCv" xml:space="preserve"><value>Cost variance: CV = EV − AC. Positive = savings, negative = overrun. Below: CV as % of EV. Colour: green if CV ≥ 0, amber if CV is between −5 % of EV and 0, red below −5 % of EV.</value></data>
+  <data name="HelpSv" xml:space="preserve"><value>Schedule variance: SV = EV − PV. Positive = ahead of plan, negative = behind. Below: SV as % of PV. Colour: the same as the SPI card (SPI thresholds).</value></data>
+  <data name="HelpEvolution" xml:space="preserve"><value>One row per saved monthly snapshot of the project (the same snapshots as the Snapshots table): the last 12 up to the month shown, oldest first. Values are those stored in each snapshot, not recalculated. CV = EV − AC and SV = EV − PV per month; CV, SV, CPI and SPI are coloured with the same rules as the cards. Follows the Cost / Hours switch.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Estimate at completion, using the project's EAC method (default BAC / CPI). Below: deviation in % vs BAC.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>In hours mode: EAC h = BAC h / CPI h (same formula as cost; Project Desktop has no EAC in hours).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Contract price − EAC. n/d if the project has no contract price.</value></data>
@@ -187,10 +199,10 @@
   <data name="HelpHoursSuffix" xml:space="preserve"><value> In Hours mode, the same indicator in hours instead of amounts.</value></data>
   <data name="HowCalculated" xml:space="preserve"><value>How it is calculated</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Indices are calculated on project totals, never as an average of tasks. If the divisor is 0, the index is left empty.</value></data>
-  <data name="LegendColors" xml:space="preserve"><value>Colours: green, amber and red according to the configured EVM thresholds. Grey = no threshold configured for that indicator.</value></data>
+  <data name="LegendColors" xml:space="preserve"><value>Colours: green, amber and red according to the configured EVM thresholds. Grey = no threshold configured for that indicator. Exceptions: CV uses a fixed rule (green ≥ 0, amber down to −5 % of EV, red below) and SV takes the colour of SPI.</value></data>
   <data name="LegendCalcSave" xml:space="preserve"><value>Calculate EVM: calculates as of today without saving. Save snapshot: calculates as of today and stores it in the reporting month (asks for confirmation if it already exists). For a past reporting month the cutoff is the last day of that month.</value></data>
   <data name="LegendCutoff" xml:space="preserve"><value>Review date = cutoff date of the snapshot shown. Progress (% complete) has no history: save the snapshot at each month-end close.</value></data>
-  <data name="LegendVariances" xml:space="preserve"><value>Task variances: CV = EV − AC, SV = EV − PV. Negative = worse than plan.</value></data>
+  <data name="LegendVariances" xml:space="preserve"><value>Variances: CV = EV − AC (savings / overrun), SV = EV − PV (ahead / behind), for the project in the CV and SV cards and for each task in the task detail. Negative = worse than plan.</value></data>
   <data name="LegendRiskScore" xml:space="preserve"><value>Risks: Score = probability level × impact level (1-25), same scale as the risk matrix. Severity: 1-4 Low, 5-9 Medium, 10-16 High, 17-25 Critical. Showstoppers are listed first.</value></data>
   <data name="Close" xml:space="preserve"><value>Close</value></data>
   <data name="ColIndicator" xml:space="preserve"><value>Indicator</value></data>

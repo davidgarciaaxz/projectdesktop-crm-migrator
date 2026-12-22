@@ -66,6 +66,15 @@
   <data name="KpiTcpi" xml:space="preserve"><value>TCPI</value></data>
   <data name="KpiHours" xml:space="preserve"><value>% horas</value></data>
   <data name="KpiReserve" xml:space="preserve"><value>Reserva</value></data>
+  <data name="KpiCv" xml:space="preserve"><value>CV</value></data>
+  <data name="KpiSv" xml:space="preserve"><value>SV</value></data>
+  <data name="KpiCvSubtitle" xml:space="preserve"><value>Ahorro (+) / Sobrecoste (−)</value></data>
+  <data name="KpiSvSubtitle" xml:space="preserve"><value>Adelanto (+) / Retraso (−)</value></data>
+  <data name="CvPctOfEv" xml:space="preserve"><value>{0} sobre EV</value></data>
+  <data name="SvPctOfPv" xml:space="preserve"><value>{0} sobre PV</value></data>
+  <data name="SectionEvolution" xml:space="preserve"><value>Evolución últimos 12 meses</value></data>
+  <data name="ColMonthShort" xml:space="preserve"><value>Mes</value></data>
+  <data name="EvolutionEmpty" xml:space="preserve"><value>Sin snapshots guardados</value></data>
   <data name="KpiCpiHours" xml:space="preserve"><value>CPI (horas)</value></data>
   <data name="KpiSpiHours" xml:space="preserve"><value>SPI (horas)</value></data>
   <data name="NotAvailable" xml:space="preserve"><value>n/d</value></data>
@@ -170,6 +179,9 @@
   <data name="HelpEvPct" xml:space="preserve"><value>Avance ganado: EV / BAC.</value></data>
   <data name="HelpCpi" xml:space="preserve"><value>Eficiencia en coste: EV / AC. Mayor que 1 = se gasta menos de lo previsto para el trabajo hecho.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Eficiencia en plazo: EV / PV. Mayor que 1 = por delante del plan.</value></data>
+  <data name="HelpCv" xml:space="preserve"><value>Desviación en coste: CV = EV − AC. Positivo = ahorro, negativo = sobrecoste. Debajo, el CV en % sobre el EV. Color: verde si CV ≥ 0, ámbar si el CV está entre −5 % del EV y 0, rojo por debajo de −5 % del EV.</value></data>
+  <data name="HelpSv" xml:space="preserve"><value>Desviación en plazo: SV = EV − PV. Positivo = adelanto sobre el plan, negativo = retraso. Debajo, el SV en % sobre el PV. Color: el mismo que la tarjeta SPI (umbrales del SPI).</value></data>
+  <data name="HelpEvolution" xml:space="preserve"><value>Una fila por cada snapshot mensual guardado del proyecto (los mismos de la tabla de Snapshots): los últimos 12 hasta el mes mostrado, del más antiguo al más reciente. Los valores son los guardados en cada snapshot, no se recalculan. CV = EV − AC y SV = EV − PV de cada mes; CV, SV, CPI y SPI se colorean con las mismas reglas que las tarjetas. Respeta el selector Coste / Horas.</value></data>
   <data name="HelpEac" xml:space="preserve"><value>Coste estimado a la finalización según el método EAC del proyecto (por defecto BAC / CPI). Debajo, la desviación en % frente al BAC.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>En modo horas: EAC h = BAC h / CPI h (misma fórmula que en coste; Project Desktop no tiene EAC en horas).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Precio contractual − EAC. n/d si el proyecto no tiene precio contractual.</value></data>
@@ -187,10 +199,10 @@
   <data name="HelpHoursSuffix" xml:space="preserve"><value> En modo Horas, el mismo indicador en horas en lugar de importes.</value></data>
   <data name="HowCalculated" xml:space="preserve"><value>Cómo se calcula</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Los índices se calculan sobre los totales del proyecto, nunca como media de las tareas. Si el divisor es 0, el índice queda vacío.</value></data>
-  <data name="LegendColors" xml:space="preserve"><value>Colores: verde, ámbar y rojo según los umbrales EVM configurados. Gris = sin umbral configurado para ese indicador.</value></data>
+  <data name="LegendColors" xml:space="preserve"><value>Colores: verde, ámbar y rojo según los umbrales EVM configurados. Gris = sin umbral configurado para ese indicador. Excepciones: el CV usa una regla fija (verde ≥ 0, ámbar hasta −5 % del EV, rojo por debajo) y el SV toma el color del SPI.</value></data>
   <data name="LegendCalcSave" xml:space="preserve"><value>Calcular EVM: calcula a fecha de hoy sin guardar. Guardar snapshot: calcula a fecha de hoy y lo guarda en el mes de reporte (si ya existe, pide confirmación). En un mes de reporte pasado el corte es el último día de ese mes.</value></data>
   <data name="LegendCutoff" xml:space="preserve"><value>Fecha de revisión = fecha de corte del snapshot mostrado. El avance (% completado) no tiene histórico: guarda el snapshot al cierre de cada mes.</value></data>
-  <data name="LegendVariances" xml:space="preserve"><value>Desviaciones por tarea: CV = EV − AC, SV = EV − PV. Negativo = peor que el plan.</value></data>
+  <data name="LegendVariances" xml:space="preserve"><value>Desviaciones: CV = EV − AC (ahorro / sobrecoste), SV = EV − PV (adelanto / retraso), del proyecto en las tarjetas CV y SV y de cada tarea en el detalle por tarea. Negativo = peor que el plan.</value></data>
   <data name="LegendRiskScore" xml:space="preserve"><value>Riesgos: Puntuación = nivel de probabilidad × nivel de impacto (1-25), con la misma escala que la matriz de riesgos. Gravedad: 1-4 Bajo, 5-9 Medio, 10-16 Alto, 17-25 Crítico. Los showstopper se muestran primero.</value></data>
   <data name="Close" xml:space="preserve"><value>Cerrar</value></data>
   <data name="ColIndicator" xml:space="preserve"><value>Indicador</value></data>

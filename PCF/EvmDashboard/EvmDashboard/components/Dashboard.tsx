@@ -25,9 +25,16 @@ import {
     Notice,
     Rag,
     UnitMode,
+    EvolutionRow,
     costSummary,
+    costVariance,
     currentMonth,
     cutoffDateIso,
+    cvRag,
+    evolutionRows,
+    scheduleVariance,
+    unitValues,
+    variancePct,
     lastDayOfMonthText,
     monthRelation,
     eacDeviation,
@@ -55,7 +62,7 @@ import { Phase2Blocks } from "./Phase2";
 import { riskScore } from "../risk";
 import { palette } from "./palette";
 import { formatGenerated, openPrintReport } from "./print";
-import { BoardLine, BoardTable, CostSummaryTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
+import { BoardLine, BoardTable, CostSummaryTable, EvolutionTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
 
 export interface DashboardProps {
     projectId: string;
@@ -168,6 +175,8 @@ const HELP_ROWS: [string, string][] = [
     ["KpiEv", "HelpEvPct"],
     ["KpiCpi", "HelpCpi"],
     ["KpiSpi", "HelpSpi"],
+    ["KpiCv", "HelpCv"],
+    ["KpiSv", "HelpSv"],
     ["KpiEac", "HelpEac"],
     ["KpiMargin", "HelpMargin"],
     ["KpiCollection", "HelpCollection"],
@@ -181,7 +190,19 @@ const HELP_ROWS: [string, string][] = [
     ["KpiHours", "HelpHoursPct"],
     ["KpiReserve", "HelpReserve"],
     ["Trend", "HelpTrend"],
+    ["SectionEvolution", "HelpEvolution"],
 ];
+
+const EVOLUTION_MONTHS = 12;
+
+/** yyyy-MM as mmm-yy in the user's language, e.g. dic-26 / Dec-26. */
+function shortMonth(month: string, locale: string): string {
+    const year = Number(month.slice(0, 4));
+    const number = Number(month.slice(5, 7));
+    if (!Number.isFinite(year) || !Number.isFinite(number)) return month;
+    const name = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(year, number - 1, 1))).replace(/\.$/, "");
+    return `${name}-${month.slice(2, 4)}`;
+}
 
 function helpText(text: (key: string) => string, key: string, hoursMode = false): string {
     return hoursMode ? `${text(key)}${text("HelpHoursSuffix")}` : text(key);
@@ -517,6 +538,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const costs = header ? costSummary(header, bundle?.plan ?? []) : null;
     const costPercent = (value: number | null): string => (value === null ? dash : `${formatNumber(locale, value, 1, dash)} %`);
     const noPreviousText =previous ? getString("TrendNoPreviousValue") : getString("NoPrevious");
+    const evolutionUntil = header?.reportingMonth ?? null;
+    const evolution = evolutionRows(bundle?.snapshots ?? [], evolutionUntil, unit, EVOLUTION_MONTHS);
+    const evolutionAmount = unit === "hours" ? hours : money;
+    const evolutionVariance = (value: number | null): string => signedAmount(value, unit, money, hours, signed);
+    const evolutionTone = (row: EvolutionRow, key: "cv" | "sv" | "cpi" | "spi"): Rag => {
+        if (key === "cv") return cvRag(row.cv, row.ev);
+        if (key === "cpi") return tone(unit === "hours" ? "cpiHours" : "cpi", row.cpi);
+        return tone(unit === "hours" ? "spiHours" : "spi", row.spi);
+    };
 
     return (
         <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
@@ -754,6 +784,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </section>
             ) : null}
 
+            {bundle ? (
+                <section className={styles.section}>
+                    <h2 className={styles.label}>
+                        {getString("SectionEvolution")}
+                        <HelpIcon help={helpText(getString, "HelpEvolution")} label={getString("HowCalculated")} />
+                    </h2>
+                    <EvolutionTable
+                        rows={evolution}
+                        labels={{
+                            month: getString("ColMonthShort"), pv: getString("KpiPv"), ev: getString("KpiEvAmount"), ac: getString("KpiAc"),
+                            cv: getString("ColCv"), sv: getString("ColSv"), cpi: getString("KpiCpi"), spi: getString("KpiSpi"),
+                        }}
+                        empty={getString("EvolutionEmpty")}
+                        month={(value) => shortMonth(value, locale)}
+                        amount={evolutionAmount}
+                        variance={evolutionVariance}
+                        index={index}
+                        tone={evolutionTone}
+                    />
+                </section>
+            ) : null}
+
             <Phase2Blocks
                 visible={false}
                 text={getString}
@@ -853,6 +905,55 @@ function Trend({ label, value, text, none }: { label: string; value: number | nu
     return <span>{label} <strong style={{ color }}>{arrow} {text(value)} %</strong></span>;
 }
 
+/** Variance with a visible sign: amount (+ for positive) in Cost mode, signed hours in Hours mode. */
+function signedAmount(
+    value: number | null,
+    unit: UnitMode,
+    money: (value: number | null) => string,
+    hours: (value: number | null) => string,
+    signed: (value: number | null) => string,
+): string {
+    if (value === null) return unit === "hours" ? hours(null) : money(null);
+    if (unit === "hours") return `${signed(value)} h`;
+    return value > 0 ? `+${money(value)}` : money(value);
+}
+
+/** CV and SV cards. CV colour: green ≥ 0, amber down to −5 % of EV, red below. SV colour: the SPI card's colour. */
+function varianceCards(
+    header: EvmHeader,
+    unit: UnitMode,
+    text: (key: string) => string,
+    money: (value: number | null) => string,
+    hours: (value: number | null) => string,
+    signed: (value: number | null) => string,
+    tone: (key: "spi" | "spiHours", value: number | null) => Rag,
+): KpiItem[] {
+    const values = unitValues(header, unit);
+    const cv = costVariance(values.ev, values.ac);
+    const sv = scheduleVariance(values.ev, values.pv);
+    const cvPct = variancePct(cv, values.ev);
+    const svPct = variancePct(sv, values.pv);
+    const hoursMode = unit === "hours";
+    return [
+        {
+            label: text("KpiCv"),
+            subtitle: text("KpiCvSubtitle"),
+            value: signedAmount(cv, unit, money, hours, signed),
+            hint: cvPct === null ? undefined : fill(text("CvPctOfEv"), `${signed(cvPct)} %`),
+            tone: cvRag(cv, values.ev),
+            help: helpText(text, "HelpCv", hoursMode),
+        },
+        {
+            label: text("KpiSv"),
+            subtitle: text("KpiSvSubtitle"),
+            value: signedAmount(sv, unit, money, hours, signed),
+            hint: svPct === null ? undefined : fill(text("SvPctOfPv"), `${signed(svPct)} %`),
+            tone: tone(hoursMode ? "spiHours" : "spi", values.spi),
+            help: helpText(text, "HelpSv", hoursMode),
+        },
+    ];
+}
+
 function kpiPrimary(
     header: EvmHeader,
     unit: UnitMode,
@@ -880,6 +981,7 @@ function kpiPrimary(
             { label: text("KpiHours"), value: percent(hoursPct), hint: pointsGap(hoursPct, header.percentComplete) === null ? undefined : fill(text("PointsVsEv"), signed(pointsGap(hoursPct, header.percentComplete))), tone: tone("hours", hoursPct), help: helpText(text, "HelpHoursPct") },
             { label: text("KpiCpiHours"), value: index(header.cpiHours), tone: tone("cpiHours", header.cpiHours), help: helpText(text, "HelpCpi", true) },
             { label: text("KpiSpiHours"), value: index(header.spiHours), tone: tone("spiHours", header.spiHours), help: helpText(text, "HelpSpi", true) },
+            ...varianceCards(header, unit, text, money, hours, signed, tone),
             {
                 label: text("KpiEac"),
                 value: eacH === null ? text("NotApplicable") : hours(eacH),
@@ -895,6 +997,7 @@ function kpiPrimary(
         { label: text("KpiEv"), value: percent(header.percentComplete), tone: tone("ev", header.percentComplete), help: helpText(text, "HelpEvPct") },
         { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi), help: helpText(text, "HelpCpi") },
         { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi), help: helpText(text, "HelpSpi") },
+        ...varianceCards(header, unit, text, money, hours, signed, tone),
         {
             label: text("KpiEac"),
             value: money(header.eac),

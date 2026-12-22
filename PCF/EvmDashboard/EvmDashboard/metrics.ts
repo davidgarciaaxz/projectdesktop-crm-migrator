@@ -256,6 +256,75 @@ export function trendPct(current: number | null, previous: number | null): numbe
     return ((current - previous) / previous) * 100;
 }
 
+/** CV below this share of EV, in percent, is red; between it and 0 it is amber. */
+export const CV_RED_LIMIT_PCT = 5;
+
+/** CV = EV − AC. Positive = savings, negative = overrun. */
+export function costVariance(ev: number | null, ac: number | null): number | null {
+    if (ev === null || ac === null) return null;
+    return ev - ac;
+}
+
+/** SV = EV − PV. Positive = ahead, negative = behind. */
+export function scheduleVariance(ev: number | null, pv: number | null): number | null {
+    if (ev === null || pv === null) return null;
+    return ev - pv;
+}
+
+/** Variance as a percent of its base (EV for CV, PV for SV). Empty when the base is missing or zero. */
+export function variancePct(value: number | null, base: number | null): number | null {
+    if (value === null || base === null || base === 0) return null;
+    return (value / base) * 100;
+}
+
+/** Green if CV ≥ 0; amber if −5 % of EV ≤ CV < 0; red below −5 % of EV. */
+export function cvRag(cv: number | null, ev: number | null): Rag {
+    if (cv === null) return "neutral";
+    if (cv >= 0) return "green";
+    const limit = -Math.abs(ev ?? 0) * (CV_RED_LIMIT_PCT / 100);
+    return cv >= limit ? "amber" : "red";
+}
+
+export interface UnitValues {
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    cpi: number | null;
+    spi: number | null;
+}
+
+/** PV, EV, AC, CPI and SPI of a header in the selected unit (amounts or hours). */
+export function unitValues(header: EvmHeader, unit: UnitMode): UnitValues {
+    if (unit === "hours") return { pv: header.pvHours, ev: header.evHours, ac: header.acHours, cpi: header.cpiHours, spi: header.spiHours };
+    return { pv: header.pv, ev: header.ev, ac: header.ac, cpi: header.cpi, spi: header.spi };
+}
+
+export interface EvolutionRow extends UnitValues {
+    month: string;
+    cv: number | null;
+    sv: number | null;
+}
+
+/**
+ * One row per saved monthly snapshot: the last `limit` months up to `untilMonth` included, oldest first.
+ * Snapshots come latest first; if a month repeats, the first one in that order is kept. Without `untilMonth` no month is cut.
+ */
+export function evolutionRows(snapshots: SnapshotHeader[], untilMonth: string | null, unit: UnitMode, limit = 12): EvolutionRow[] {
+    const byMonth = new Map<string, EvmHeader>();
+    for (const row of snapshots) {
+        const month = row.header.reportingMonth;
+        if (!month || (untilMonth && month > untilMonth) || byMonth.has(month)) continue;
+        byMonth.set(month, row.header);
+    }
+    return [...byMonth.entries()]
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .slice(-limit)
+        .map(([month, header]) => {
+            const values = unitValues(header, unit);
+            return { month, ...values, cv: costVariance(values.ev, values.ac), sv: scheduleVariance(values.ev, values.pv) };
+        });
+}
+
 export function previousByMonth<T extends { month: string }>(items: T[], month: string | null): T | null {
     if (!month) return null;
     const older = items.filter((item) => item.month < month).sort((a, b) => (a.month < b.month ? 1 : -1));
@@ -579,6 +648,18 @@ export function selfCheck(): string[] {
     const trend = trendPct(1.1, 1);
     assert(trend !== null && Math.abs(trend - 10) < 0.001, "trend", failures);
     assert(trendPct(1, 0) === null, "trend divide by zero", failures);
+    assert(costVariance(100, 90) === 10 && scheduleVariance(100, 120) === -20 && costVariance(null, 1) === null, "cv and sv", failures);
+    assert(variancePct(-5, 100) === -5 && variancePct(1, 0) === null, "variance percent", failures);
+    assert(cvRag(0, 100) === "green" && cvRag(-5, 100) === "amber" && cvRag(-5.01, 100) === "red" && cvRag(null, 100) === "neutral", "cv rag", failures);
+    const evolutionMonths = [
+        "2027-01", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03", "2026-02", "2026-01", "2025-12", "2025-11",
+    ];
+    const evolutionInput: SnapshotHeader[] = evolutionMonths.map((month) => ({
+        id: month, source: "manual", sourceLabel: "", header: { ...emptyHeader(), reportingMonth: month, ev: 20, ac: 10, pv: 25 },
+    }));
+    const evolution = evolutionRows(evolutionInput, "2026-12", "cost");
+    assert(evolution.length === 12 && evolution[0].month === "2026-01" && evolution[11].month === "2026-12", "evolution window and order", failures);
+    assert(evolution[11].cv === 10 && evolution[11].sv === -5, "evolution cv and sv", failures);
 
     const costHeader: EvmHeader = {
         ...emptyHeader(), bac: 100, ac: 60, acLabor: 30, acMaterial: 10, acExpense: 20, etc: 50, eac: 110, vac: -10,

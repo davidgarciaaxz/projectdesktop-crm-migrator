@@ -1,8 +1,8 @@
 import * as React from "react";
 import { makeStyles, tokens } from "@fluentui/react-components";
-import { CostKey, CostRow, EvmTask, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
+import { CostKey, CostRow, EvmTask, EvolutionRow, Rag, SnapshotHeader, UnitMode, compareWbs, taskCv, taskCvHours, taskSv, taskSvHours } from "../metrics";
 import { RiskSeverity } from "../risk";
-import { palette } from "./palette";
+import { palette, toneColor } from "./palette";
 
 const useStyles = makeStyles({
     wrap: { width: "100%", overflowX: "auto" },
@@ -244,6 +244,62 @@ export const TaskDetail: React.FC<TaskDetailProps> = ({ tasks, unit, title, outs
                     rows={[...outside.map((task) => [task.name || "—", money(task.ac)]), [outsideTitle, money(outsideTotal)]]}
                 />
             )}
+        </div>
+    );
+};
+
+interface EvolutionTableProps {
+    rows: EvolutionRow[];
+    labels: { month: string; pv: string; ev: string; ac: string; cv: string; sv: string; cpi: string; spi: string };
+    empty: string;
+    month: (value: string) => string;
+    amount: (value: number | null) => string;
+    variance: (value: number | null) => string;
+    index: (value: number | null) => string;
+    tone: (row: EvolutionRow, key: "cv" | "sv" | "cpi" | "spi") => Rag;
+}
+
+export const EvolutionTable: React.FC<EvolutionTableProps> = ({ rows, labels, empty, month, amount, variance, index, tone }) => {
+    const styles = useStyles();
+    const columns: Column[] = [
+        { key: "month", label: labels.month, fit: true },
+        { key: "pv", label: labels.pv, numeric: true },
+        { key: "ev", label: labels.ev, numeric: true },
+        { key: "ac", label: labels.ac, numeric: true },
+        { key: "cv", label: labels.cv, numeric: true },
+        { key: "sv", label: labels.sv, numeric: true },
+        { key: "cpi", label: labels.cpi, numeric: true },
+        { key: "spi", label: labels.spi, numeric: true },
+    ];
+    const head = (column: Column): string => [styles.th, column.numeric ? styles.thNum : "", styles.fit].join(" ").trim();
+    const numeric = `${styles.td} ${styles.num} ${styles.fit}`;
+    const colored = (row: EvolutionRow, key: "cv" | "sv" | "cpi" | "spi"): React.CSSProperties | undefined => {
+        const rag = tone(row, key);
+        return rag === "neutral" ? undefined : { color: toneColor(rag), fontWeight: 600 };
+    };
+    return (
+        <div className={styles.wrap}>
+            <table className={styles.table}>
+                <thead className={styles.head}>
+                    <tr>{columns.map((column) => <th key={column.key} className={head(column)}>{column.label}</th>)}</tr>
+                </thead>
+                <tbody>
+                    {rows.length === 0 ? (
+                        <tr><td className={`${styles.td} ${styles.empty}`} colSpan={columns.length}>{empty}</td></tr>
+                    ) : rows.map((row) => (
+                        <tr key={row.month}>
+                            <td className={`${styles.td} ${styles.fit}`}>{month(row.month)}</td>
+                            <td className={numeric}>{amount(row.pv)}</td>
+                            <td className={numeric}>{amount(row.ev)}</td>
+                            <td className={numeric}>{amount(row.ac)}</td>
+                            <td className={numeric} style={colored(row, "cv")}>{variance(row.cv)}</td>
+                            <td className={numeric} style={colored(row, "sv")}>{variance(row.sv)}</td>
+                            <td className={numeric} style={colored(row, "cpi")}>{index(row.cpi)}</td>
+                            <td className={numeric} style={colored(row, "spi")}>{index(row.spi)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 };

@@ -95,6 +95,9 @@
   <data name="SeriesAc" xml:space="preserve"><value>AC</value></data>
   <data name="SeriesBac" xml:space="preserve"><value>BAC</value></data>
   <data name="CutoffShort" xml:space="preserve"><value>Cutoff</value></data>
+  <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV and AC are drawn from the saved monthly snapshots; this project only has {0}. They will build up as each month-end snapshot is saved.</value></data>
+  <data name="ScurveNoSnapshot" xml:space="preserve"><value>none</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): monthly spread of the baseline. EV and AC: one point per saved monthly snapshot (migrated projects only have the opening balance, with no history). BAC: horizontal dashed line. The vertical line marks the cutoff date. The forecast part (actual cost + forecast, and future EV up to the BAC) is not shown yet. Follows the Cost / Hours switch.</value></data>
   <data name="ColType" xml:space="preserve"><value>Type</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Description</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impact</value></data>

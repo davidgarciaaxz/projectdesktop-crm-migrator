@@ -95,6 +95,9 @@
   <data name="SeriesAc" xml:space="preserve"><value>AC</value></data>
   <data name="SeriesBac" xml:space="preserve"><value>BAC</value></data>
   <data name="CutoffShort" xml:space="preserve"><value>Corte</value></data>
+  <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV y AC se dibujan con los snapshots mensuales guardados; este proyecto solo tiene {0}. Al guardar el cierre de cada mes se irán formando sus curvas.</value></data>
+  <data name="ScurveNoSnapshot" xml:space="preserve"><value>ninguno</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): reparto mensual de la línea base. EV y AC: un punto por cada snapshot mensual guardado (los proyectos migrados solo tienen el saldo inicial, sin histórico). BAC: línea discontinua horizontal. La línea vertical marca la fecha de corte. La parte prevista (coste real + previsión y EV futuro hasta el BAC) todavía no se muestra. Respeta el selector Coste / Horas.</value></data>
   <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Descripción</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impacto</value></data>

@@ -191,9 +191,18 @@ const HELP_ROWS: [string, string][] = [
     ["KpiReserve", "HelpReserve"],
     ["Trend", "HelpTrend"],
     ["SectionEvolution", "HelpEvolution"],
+    ["ChartS", "HelpScurve"],
 ];
 
 const EVOLUTION_MONTHS = 12;
+
+/** S-curve markers: EV diamond (half diagonal) and AC circle radius, in chart units; when they share a month EV shifts left and AC right. */
+const EV_MARKER_SIZE = 8;
+const AC_MARKER_SIZE = 7;
+const AC_MARKER_NUDGE = 4;
+
+/** Below this number of months with EV or AC in the S-curve range, a note explains where those points come from. */
+const SCURVE_MIN_SNAPSHOTS = 2;
 
 /** yyyy-MM as mmm-yy in the user's language, e.g. dic-26 / Dec-26. */
 function shortMonth(month: string, locale: string): string {
@@ -524,6 +533,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const zoomActive = showZoom && zoomMonths > 0 && cutoffMonth !== null && windowKeep.some(Boolean);
     const inZoom = <T,>(items: T[]): T[] => (zoomActive ? items.filter((_, position) => windowKeep[position]) : items);
     const visibleMonths = inZoom(curve.months);
+    const visibleEv = inZoom(curve.ev);
+    const visibleAc = inZoom(curve.ac);
+    const isPoint = (value: number | null | undefined): boolean => value !== null && value !== undefined && Number.isFinite(value);
+    const snapshotPointMonths = visibleMonths.filter((_, position) => isPoint(visibleEv[position]) || isPoint(visibleAc[position]));
     const cutoffIndex = header?.reportingMonth ? visibleMonths.indexOf(header.reportingMonth) : -1;
     const cutoffValue = (hoursValue: number | null | undefined, costValue: number | null | undefined): string | undefined => (
         header ? (unit === "hours" ? hours(hoursValue ?? null) : money(costValue ?? null)) : undefined
@@ -750,12 +763,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 cutoff={cutoffIndex >= 0 ? { index: cutoffIndex, label: `${getString("CutoffShort")} ${formatDay(locale, header?.cutoffDate ?? null, dash)}` } : undefined}
                                 series={[
                                     { label: getString("SeriesPv"), color: palette.teal, showDots: false, legendValue: cutoffValue(header?.pvHours, header?.pv), values: inZoom(pvSeries) },
-                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", markerLastOnly: true, legendValue: cutoffValue(header?.evHours, header?.ev), values: inZoom(curve.ev) },
-                                    { label: getString("SeriesAc"), color: palette.navy, marker: "circle", markerLastOnly: true, labelBelowOnOverlap: true, legendValue: cutoffValue(header?.acHours, header?.ac), values: inZoom(curve.ac) },
+                                    { label: getString("SeriesEv"), color: palette.purple, marker: "diamond", markerSize: EV_MARKER_SIZE, markerNudge: -AC_MARKER_NUDGE, legendValue: cutoffValue(header?.evHours, header?.ev), values: visibleEv },
+                                    {
+                                        label: getString("SeriesAc"),
+                                        color: palette.navy,
+                                        marker: "circle",
+                                        markerSize: AC_MARKER_SIZE,
+                                        markerOutline: true,
+                                        markerNudge: AC_MARKER_NUDGE,
+                                        labelBelowOnOverlap: true,
+                                        legendValue: cutoffValue(header?.acHours, header?.ac),
+                                        values: visibleAc,
+                                    },
                                     { label: getString("SeriesBac"), color: palette.neutral, showDots: false, dashed: true, legendValue: cutoffValue(header?.bacHours, header?.bac), values: inZoom(curve.bac) },
                                 ]}
                             />
                         )}
+                        {tab === "scurve" && visibleMonths.length > 0 && snapshotPointMonths.length < SCURVE_MIN_SNAPSHOTS ? (
+                            <p className={styles.hint}>
+                                {fill(getString("ScurveFewSnapshots"), snapshotPointMonths.length === 1 ? formatMonth(snapshotPointMonths[0], locale) : getString("ScurveNoSnapshot"))}
+                            </p>
+                        ) : null}
                     </div>
                 </div>
             </section>

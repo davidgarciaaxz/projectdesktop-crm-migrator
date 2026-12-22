@@ -12,6 +12,12 @@ export interface ChartSeries {
     marker?: "circle" | "diamond";
     /** With a marker, draws it only on the last point of the series (the line is drawn as usual). */
     markerLastOnly?: boolean;
+    /** Marker radius (half the diagonal for the diamond). Default 5.25 with a marker, 3.5 without. */
+    markerSize?: number;
+    /** Draws a 1.5 px border in the card colour around the marker. */
+    markerOutline?: boolean;
+    /** Horizontal shift of the marker when another series with a marker has a value in the same category. */
+    markerNudge?: number;
     /** When set, the legend shows "<label> <legendValue>" with the value in bold. */
     legendValue?: string;
     /** When this series' single-point label would overlap another series' label, it is drawn below the point. */
@@ -47,7 +53,26 @@ const useStyles = makeStyles({
     legend: { display: "flex", flexWrap: "wrap", gap: "12px", marginTop: "6px" },
     item: { display: "flex", alignItems: "center", gap: "6px", color: palette.muted, fontSize: "12px" },
     swatch: { width: "16px", height: "3px", borderRadius: "2px" },
+    symbol: { display: "block", flexShrink: 0 },
 });
+
+const MARKER_OUTLINE_WIDTH = 1.5;
+
+function markerRadius(item: ChartSeries): number {
+    return item.markerSize ?? (item.marker ? 5.25 : 3.5);
+}
+
+function renderMarker(item: ChartSeries, x: number, y: number, key: string): React.ReactElement {
+    const radius = markerRadius(item);
+    const outline = item.markerOutline ? { stroke: palette.card, strokeWidth: MARKER_OUTLINE_WIDTH } : {};
+    if (item.marker === "diamond") {
+        const points = `${x},${y - radius} ${x + radius},${y} ${x},${y + radius} ${x - radius},${y}`;
+        return <polygon key={key} points={points} fill={item.color} {...outline} />;
+    }
+    return <circle key={key} cx={x} cy={y} r={radius} fill={item.color} {...outline} />;
+}
+
+const hasNumber = (value: number | null | undefined): boolean => value !== null && value !== undefined && Number.isFinite(value);
 
 export const LineChart: React.FC<LineChartProps> = ({ categories, series, formatY, minZero, empty, label, hidePointLabels, cutoff, yMin, yMax, refLine, hoverTooltip }) => {
     const styles = useStyles();
@@ -85,7 +110,7 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
     const cutoffX = cutoff && Number.isInteger(cutoff.index) && cutoff.index >= 0 && cutoff.index < categories.length ? xAt(cutoff.index) : null;
 
     const prepared = series.map((item, seriesIndex) => {
-        const dots: { x: number; y: number; value: number }[] = [];
+        const dots: { x: number; y: number; value: number; index: number }[] = [];
         let open = false;
         const commands: string[] = [];
         item.values.forEach((value, index) => {
@@ -94,7 +119,7 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
             const y = yAt(value);
             commands.push(`${open ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`);
             open = true;
-            dots.push({ x, y, value });
+            dots.push({ x, y, value, index });
         });
         const single = dots.length === 1 ? dots[0] : null;
         const below = !!single && !!item.labelBelowOnOverlap
@@ -102,6 +127,10 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                 && Math.abs(other.x - single.x) < 1 && Math.abs(other.y - single.y) < labelHeight);
         return { item, dots, commands, single, below };
     });
+
+    const sharesCategory = (seriesIndex: number, index: number): boolean => series.some((other, otherIndex) => (
+        otherIndex !== seriesIndex && !!other.marker && other.showDots !== false && hasNumber(other.values[index])
+    ));
 
     const hasValue = (index: number): boolean => series.some((item) => {
         const value = item.values[index];
@@ -165,18 +194,14 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
                         ) : null}
                     </g>
                 )}
-                {prepared.map(({ item, dots, commands }) => (
+                {prepared.map(({ item, dots, commands }, seriesIndex) => (
                     <g key={item.label}>
                         {commands.length > 0 ? (
                             <path d={commands.join(" ")} fill="none" stroke={item.color} strokeWidth={item.dashed ? 1.5 : 2} strokeDasharray={item.dashed ? "6 4" : undefined} />
                         ) : null}
                         {item.showDots === false ? null : (item.marker && item.markerLastOnly ? dots.slice(-1) : dots).map((dot) => {
-                            const radius = item.marker ? 5.25 : 3.5;
-                            if (item.marker === "diamond") {
-                                const points = `${dot.x},${dot.y - radius} ${dot.x + radius},${dot.y} ${dot.x},${dot.y + radius} ${dot.x - radius},${dot.y}`;
-                                return <polygon key={`${item.label}-${dot.x}`} points={points} fill={item.color} />;
-                            }
-                            return <circle key={`${item.label}-${dot.x}`} cx={dot.x} cy={dot.y} r={radius} fill={item.color} />;
+                            const nudge = item.markerNudge && sharesCategory(seriesIndex, dot.index) ? item.markerNudge : 0;
+                            return renderMarker(item, dot.x + nudge, dot.y, `${item.label}-${dot.x}`);
                         })}
                     </g>
                 ))}
@@ -242,7 +267,14 @@ export const LineChart: React.FC<LineChartProps> = ({ categories, series, format
             <div className={styles.legend}>
                 {series.map((item) => (
                     <span key={item.label} className={styles.item}>
-                        <span className={styles.swatch} style={{ backgroundColor: item.color }} />
+                        {item.marker && item.showDots !== false ? (
+                            <svg className={styles.symbol} width="20" height="16" viewBox="-10 -8 20 16" aria-hidden="true">
+                                <line x1={-10} x2={10} y1={0} y2={0} stroke={item.color} strokeWidth={2} />
+                                {renderMarker(item, 0, 0, `${item.label}-legend`)}
+                            </svg>
+                        ) : (
+                            <span className={styles.swatch} style={{ backgroundColor: item.color }} />
+                        )}
                         {item.label}
                         {item.legendValue ? <strong>{item.legendValue}</strong> : null}
                     </span>

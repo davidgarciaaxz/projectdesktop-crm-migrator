@@ -2,7 +2,8 @@ export const CLASS_MATERIAL = 192350002;
 export const CLASS_EXPENSE = 192350001;export const TYPE_COST = 192350000;
 
 export type RowKind = "Material" | "Expense" | "Labour";
-export type GroupField = "product" | "task" | "kind";
+export type ProfessionalCategory = "IS" | "IJ" | "OP";
+export type GroupField = "product" | "task" | "kind" | "category";
 export type ThenField = GroupField | "none";
 export type Measure = "cost" | "sales";
 export type KindFilter = "all" | RowKind;
@@ -22,6 +23,21 @@ export interface EstimateRow {
     quantity: number;
     price: number;
     hours?: number;
+    /** Labour only: category taken from the team member name suffix; null = no category. */
+    category?: ProfessionalCategory | null;
+}
+
+// ---------- Professional category (labour) ----------
+
+// Last element of the name: IS, IJ or OP after a space, hyphen, underscore or dot (or alone), or inside () or []. Case-insensitive.
+const CATEGORY_SUFFIX = /(?:(?:^|[\s\-_.])(IS|IJ|OP)|\(\s*(IS|IJ|OP)\s*\)|\[\s*(IS|IJ|OP)\s*\])\s*$/i;
+
+export const CATEGORY_ORDER: readonly ProfessionalCategory[] = ["IS", "IJ", "OP"];
+
+export function professionalCategory(name: string | null | undefined): ProfessionalCategory | null {
+    const match = CATEGORY_SUFFIX.exec(name ?? "");
+    if (match === null) return null;
+    return (match[1] ?? match[2] ?? match[3]).toUpperCase() as ProfessionalCategory;
 }
 
 // ---------- axz_GetFinancialForecast response ----------
@@ -70,8 +86,8 @@ export const format = (template: string, ...args: (string | number)[]): string =
 
 // ---------- Persistence (localStorage, key axz_pff_<field>) ----------
 
-const GROUP_VALUES: readonly GroupField[] = ["product", "task", "kind"];
-const THEN_VALUES: readonly ThenField[] = ["none", "product", "task", "kind"];
+const GROUP_VALUES: readonly GroupField[] = ["product", "task", "kind", "category"];
+const THEN_VALUES: readonly ThenField[] = ["none", "product", "task", "kind", "category"];
 const MEASURE_VALUES: readonly Measure[] = ["cost", "sales"];
 const KIND_VALUES: readonly KindFilter[] = ["all", "Material", "Expense", "Labour"];
 
@@ -116,6 +132,7 @@ export interface Formatters {
     money2: (value: number) => string;
     compact: (value: number) => string;
     date: (value: Date) => string;
+    hours: (value: number) => string;
 }
 
 export function createFormatters(locale: string): Formatters {
@@ -123,7 +140,14 @@ export function createFormatters(locale: string): Formatters {
     const m2 = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
     const date = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
-    return { money0: (v) => m0.format(v), money2: (v) => m2.format(v), compact: (v) => compact.format(v), date: (d) => date.format(d) };
+    const hours = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    return {
+        money0: (v) => m0.format(v),
+        money2: (v) => m2.format(v),
+        compact: (v) => compact.format(v),
+        date: (d) => date.format(d),
+        hours: (v) => hours.format(v),
+    };
 }
 
 // ---------- Filtering and grouping ----------
@@ -133,19 +157,41 @@ export function filterRows(rows: EstimateRow[], settings: ForecastSettings): Est
     return rows.filter((r) => r.isCost === wantCost && (settings.kind === "all" || r.kind === settings.kind));
 }
 
-function groupLabel(row: EstimateRow, field: GroupField, t: Translate): string {
-    if (field === "product") return row.product;
-    if (field === "task") return row.task;
+function kindLabel(row: EstimateRow, t: Translate): string {
     if (row.kind === "Material") return t("kindMaterial");
     return row.kind === "Labour" ? t("kindLabour") : t("kindExpense");
 }
 
+interface GroupKey {
+    label: string;
+    rank: number; // sort order before the label: only the category grouping uses it
+}
+
+// Grouping by category only splits labour; materials and expenses keep their type label so the table still adds up to the total.
+const CATEGORY_NONE_RANK = CATEGORY_ORDER.length;
+const NON_LABOUR_RANK = CATEGORY_NONE_RANK + 1;
+
+function groupKey(row: EstimateRow, field: GroupField, t: Translate): GroupKey {
+    if (field === "product") return { label: row.product, rank: 0 };
+    if (field === "task") return { label: row.task, rank: 0 };
+    if (field === "kind" || row.kind !== "Labour") return { label: kindLabel(row, t), rank: field === "kind" ? 0 : NON_LABOUR_RANK };
+    const category = row.category ?? null;
+    return category === null ? { label: t("categoryNone"), rank: CATEGORY_NONE_RANK } : { label: category, rank: CATEGORY_ORDER.indexOf(category) };
+}
+
+export const showsHours = (groupBy: GroupField, thenBy: ThenField): boolean => groupBy === "category" || thenBy === "category";
+
 export interface PivotNode {
     key: string;
     label: string;
+    rank: number;
     months: Record<number, number>; // key = year * 12 + month (0-based)
     years: Record<number, number>;
     total: number;
+    /** Planned labour hours (materials and expenses add nothing). */
+    hoursMonths: Record<number, number>;
+    hoursYears: Record<number, number>;
+    hours: number;
     children: PivotNode[];
 }
 
@@ -155,7 +201,8 @@ export interface PivotData {
     years: number[];
 }
 
-const newNode = (label: string): PivotNode => ({ key: label, label, months: {}, years: {}, total: 0, children: [] });
+const newNode = (label: string, rank = 0): PivotNode =>
+    ({ key: label, label, rank, months: {}, years: {}, total: 0, hoursMonths: {}, hoursYears: {}, hours: 0, children: [] });
 
 function accumulate(node: PivotNode, row: EstimateRow): void {
     const year = row.date.getFullYear();
@@ -163,9 +210,14 @@ function accumulate(node: PivotNode, row: EstimateRow): void {
     node.months[monthIndex] = (node.months[monthIndex] ?? 0) + row.amount;
     node.years[year] = (node.years[year] ?? 0) + row.amount;
     node.total += row.amount;
+    const hours = row.kind === "Labour" ? row.hours ?? 0 : 0;
+    if (hours === 0) return;
+    node.hoursMonths[monthIndex] = (node.hoursMonths[monthIndex] ?? 0) + hours;
+    node.hoursYears[year] = (node.hoursYears[year] ?? 0) + hours;
+    node.hours += hours;
 }
 
-const byLabel = (a: PivotNode, b: PivotNode): number => a.label.localeCompare(b.label);
+const byRankAndLabel = (a: PivotNode, b: PivotNode): number => a.rank - b.rank || a.label.localeCompare(b.label);
 
 const ZERO_TOLERANCE = 0.005;
 const isZero = (value: number): boolean => Math.abs(value) < ZERO_TOLERANCE;
@@ -175,20 +227,20 @@ export function buildPivot(rows: EstimateRow[], groupBy: GroupField, thenBy: The
     const children = Object.create(null) as Record<string, PivotNode>;
     const totalRow = newNode("");
     rows.forEach((row) => {
-        const label1 = groupLabel(row, groupBy, t);
-        let root = roots[label1];
+        const key1 = groupKey(row, groupBy, t);
+        let root = roots[key1.label];
         if (!root) {
-            root = newNode(label1);
-            roots[label1] = root;
+            root = newNode(key1.label, key1.rank);
+            roots[key1.label] = root;
         }
         accumulate(root, row);
         accumulate(totalRow, row);
         if (thenBy === "none") return;
-        const label2 = groupLabel(row, thenBy, t);
-        const childId = `${label1}\u0001${label2}`;
+        const key2 = groupKey(row, thenBy, t);
+        const childId = `${key1.label}\u0001${key2.label}`;
         let child = children[childId];
         if (!child) {
-            child = newNode(label2);
+            child = newNode(key2.label, key2.rank);
             child.key = childId;
             children[childId] = child;
             root.children.push(child);
@@ -196,10 +248,13 @@ export function buildPivot(rows: EstimateRow[], groupBy: GroupField, thenBy: The
         accumulate(child, row);
     });
     // Groups whose total in the selected measure is zero are hidden at both levels (the totals row is unaffected).
+    // When the hours are shown, a group with hours but no amount stays visible so the hours also add up to the total.
     // Colours are assigned by index afterwards, so removing them here leaves no gaps.
-    const list = Object.keys(roots).map((k) => roots[k]).filter((root) => !isZero(root.total)).sort(byLabel);
+    const withHours = showsHours(groupBy, thenBy);
+    const visible = (node: PivotNode): boolean => !isZero(node.total) || (withHours && !isZero(node.hours));
+    const list = Object.keys(roots).map((k) => roots[k]).filter(visible).sort(byRankAndLabel);
     list.forEach((root) => {
-        root.children = root.children.filter((child) => !isZero(child.total)).sort(byLabel);
+        root.children = root.children.filter(visible).sort(byRankAndLabel);
     });
     const years = Object.keys(totalRow.years).map(Number).sort((a, b) => a - b);
     return { roots: list, totalRow, years };

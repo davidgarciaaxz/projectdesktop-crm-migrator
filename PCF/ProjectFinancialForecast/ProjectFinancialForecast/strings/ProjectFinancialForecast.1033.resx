@@ -51,6 +51,10 @@
   <data name="fieldProduct" xml:space="preserve"><value>Product / resource</value></data>
   <data name="fieldTask" xml:space="preserve"><value>Task</value></data>
   <data name="fieldType" xml:space="preserve"><value>Type</value></data>
+  <data name="fieldCategory" xml:space="preserve"><value>Professional category</value></data>
+  <data name="categoryNone" xml:space="preserve"><value>No category</value></data>
+  <data name="colHours" xml:space="preserve"><value>Total hours</value></data>
+  <data name="hoursValue" xml:space="preserve"><value>{0} h</value></data>
   <data name="noTask" xml:space="preserve"><value>(no task)</value></data>
   <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="kpiTotalCost" xml:space="preserve"><value>Total cost</value></data>
@@ -79,6 +83,8 @@
   <data name="howMaterialsTitle" xml:space="preserve"><value>Materials and expenses</value></data>
   <data name="howLabourTitle" xml:space="preserve"><value>Labour</value></data>
   <data name="howLabourFormula" xml:space="preserve"><value>Planned hours × role price in force that day</value></data>
+  <data name="howCategoryTitle" xml:space="preserve"><value>Professional category</value></data>
+  <data name="howCategory" xml:space="preserve"><value>Groups labour by the professional category of the team member: IS, IJ or OP. It is taken from the suffix of the member's name: the code must be the last element, separated by a space, hyphen, underscore or dot, or inside parentheses or brackets (for example "Analyst IS", "Analyst-IJ" or "Analyst (OP)"), case-insensitive. If the name does not end that way, the line goes to "No category": it is never dropped. The categories add up exactly to the labour total. Materials and expenses have no category and appear with their type; to see only the categories, choose Type = Labour. The Total hours column adds up the planned hours; hover over an amount to see the hours of that period.</value></data>
   <data name="howPeriodsTitle" xml:space="preserve"><value>Periods</value></data>
   <data name="howCumulativeTitle" xml:space="preserve"><value>Cumulative line</value></data>
   <data name="howExcludedTitle" xml:space="preserve"><value>Not included</value></data>

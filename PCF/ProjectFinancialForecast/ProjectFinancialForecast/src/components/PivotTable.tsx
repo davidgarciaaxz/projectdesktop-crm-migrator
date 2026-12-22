@@ -7,17 +7,20 @@ interface PivotTableProps {
     pivot: PivotData;
     fmt: Formatters;
     t: Translate;
+    /** Adds the total hours column and the hours of each cell to its tooltip (professional category grouping). */
+    showHours: boolean;
 }
 
 type Column =
     | { type: "month"; year: number; month: number }
     | { type: "year"; year: number }
-    | { type: "total" };
+    | { type: "total" }
+    | { type: "hours" };
 
 const cellBase: React.CSSProperties = { padding: "4px 10px", textAlign: "right", whiteSpace: "nowrap", borderBottom: `1px solid ${tokens.colorNeutralStroke2}` };
 const stickyBase: React.CSSProperties = { position: "sticky", left: 0, zIndex: 1, background: tokens.colorNeutralBackground1, textAlign: "left" };
 
-export const PivotTable: React.FC<PivotTableProps> = ({ pivot, fmt, t }) => {
+export const PivotTable: React.FC<PivotTableProps> = ({ pivot, fmt, t, showHours }) => {
     const [expandedYears, setExpandedYears] = React.useState<number[]>([]);
     const [collapsedGroups, setCollapsedGroups] = React.useState<string[]>([]);
     const monthNames = t("monthsShort").split(",");
@@ -33,11 +36,24 @@ export const PivotTable: React.FC<PivotTableProps> = ({ pivot, fmt, t }) => {
         columns.push({ type: "year", year });
     });
     columns.push({ type: "total" });
+    if (showHours) columns.push({ type: "hours" });
 
     const valueOf = (node: PivotNode, col: Column): number | undefined => {
         if (col.type === "month") return node.months[col.year * 12 + col.month];
         if (col.type === "year") return node.years[col.year];
+        if (col.type === "hours") return node.hours === 0 ? undefined : node.hours;
         return node.total;
+    };
+
+    const hoursOf = (node: PivotNode, col: Column): number => {
+        if (col.type === "month") return node.hoursMonths[col.year * 12 + col.month] ?? 0;
+        if (col.type === "year") return node.hoursYears[col.year] ?? 0;
+        return node.hours;
+    };
+
+    const tooltip = (node: PivotNode, col: Column, value: number): string => {
+        const hours = hoursOf(node, col);
+        return showHours && hours !== 0 ? `${fmt.money2(value)} · ${format(t("hoursValue"), fmt.hours(hours))}` : fmt.money2(value);
     };
 
     const renderCells = (node: PivotNode, bold: boolean): React.ReactNode[] =>
@@ -48,7 +64,8 @@ export const PivotTable: React.FC<PivotTableProps> = ({ pivot, fmt, t }) => {
             if (value === undefined) {
                 return <td key={i} style={{ ...style, color: tokens.colorNeutralForeground4 }}>—</td>;
             }
-            return <td key={i} style={style} title={fmt.money2(value)}>{fmt.money0(value)}</td>;
+            if (col.type === "hours") return <td key={i} style={style}>{fmt.hours(value)}</td>;
+            return <td key={i} style={style} title={tooltip(node, col, value)}>{fmt.money0(value)}</td>;
         });
 
     const renderHeader = (col: Column, i: number): React.ReactNode => {
@@ -57,6 +74,7 @@ export const PivotTable: React.FC<PivotTableProps> = ({ pivot, fmt, t }) => {
             return <th key={i} style={{ ...base, fontWeight: 400 }}>{`${monthNames[col.month]} ${String(col.year).slice(2)}`}</th>;
         }
         if (col.type === "total") return <th key={i} style={base}>{t("total")}</th>;
+        if (col.type === "hours") return <th key={i} style={base}>{t("colHours")}</th>;
         const expanded = expandedYears.includes(col.year);
         const label = format(t(expanded ? "collapseYear" : "expandYear"), col.year);
         return (

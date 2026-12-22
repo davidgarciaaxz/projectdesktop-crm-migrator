@@ -1,4 +1,4 @@
-import { CLASS_EXPENSE, CLASS_MATERIAL, EstimateRow, LabourApiResult, LabourApiRow, TYPE_COST } from "./model";
+import { CLASS_EXPENSE, CLASS_MATERIAL, EstimateRow, LabourApiResult, LabourApiRow, TYPE_COST, professionalCategory } from "./model";
 
 const ENTITY = "msdyn_estimateline";
 const PAGE_SIZE = 5000;
@@ -113,6 +113,7 @@ function toLabourRow(item: LabourApiRow, measure: number, noTaskText: string): E
         quantity: hours,
         price: hours === 0 ? 0 : amount / hours,
         hours,
+        category: professionalCategory(item.member),
     };
 }
 

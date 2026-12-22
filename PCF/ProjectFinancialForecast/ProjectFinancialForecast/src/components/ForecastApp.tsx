@@ -5,12 +5,12 @@ import {
 } from "@fluentui/react-components";
 import {
     ArrowClockwise16Regular, ArrowDownload16Regular, ArrowTrendingLines20Regular, Box20Regular, CalendarLtr20Regular, Filter20Regular,
-    Info16Regular, PeopleTeam20Regular,
+    Info16Regular, PeopleTeam20Regular, Tag20Regular,
 } from "@fluentui/react-icons";
 import { loadEstimateRows, loadLabourRows } from "../dataService";
 import {
     EstimateRow, ForecastSettings, GroupField, KindFilter, Measure, ThenField, buildKpis, buildPivot, createFormatters, filterRows,
-    format, loadSettings, normalizeSettings, saveSettings,
+    format, loadSettings, normalizeSettings, saveSettings, showsHours,
 } from "../model";
 import { ExportLabels, exportForecastToExcel } from "../exportExcel";
 import { ForecastChart } from "./ForecastChart";
@@ -28,6 +28,7 @@ export interface ForecastAppProps {
 const HOW_SECTIONS: { icon: React.ComponentType<{ style?: React.CSSProperties }>; titleKey: string; textKey: string }[] = [
     { icon: Box20Regular, titleKey: "howMaterialsTitle", textKey: "howMaterials" },
     { icon: PeopleTeam20Regular, titleKey: "howLabourTitle", textKey: "howLabour" },
+    { icon: Tag20Regular, titleKey: "howCategoryTitle", textKey: "howCategory" },
     { icon: CalendarLtr20Regular, titleKey: "howPeriodsTitle", textKey: "howPeriods" },
     { icon: ArrowTrendingLines20Regular, titleKey: "howCumulativeTitle", textKey: "howCumulative" },
     { icon: Filter20Regular, titleKey: "howExcludedTitle", textKey: "howExcluded" },
@@ -116,8 +117,10 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
     );
     const kpis = React.useMemo(() => buildKpis(filtered, pivot), [filtered, pivot]);
 
-    const fieldLabel = (field: GroupField): string => t(field === "product" ? "fieldProduct" : field === "task" ? "fieldTask" : "fieldType");
-    const groupFields: GroupField[] = ["product", "task", "kind"];
+    const fieldKeys: Record<GroupField, string> = { product: "fieldProduct", task: "fieldTask", kind: "fieldType", category: "fieldCategory" };
+    const fieldLabel = (field: GroupField): string => t(fieldKeys[field]);
+    const groupFields: GroupField[] = ["product", "task", "kind", "category"];
+    const withHours = showsHours(settings.groupBy, settings.thenBy);
     const monthNames = t("monthsLong").split(",");
 
     const handleExport = async (): Promise<void> => {
@@ -146,6 +149,8 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                 kindMaterial: t("kindMaterial"),
                 kindExpense: t("kindExpense"),
                 kindLabour: t("kindLabour"),
+                categoryNone: t("categoryNone"),
+                colHours: t("colHours"),
             };
             const now = new Date();
             const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
@@ -193,7 +198,7 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                     />
                 )}
                 {kpis.total !== 0 && <Text weight="semibold" size={400}>{t("tableTitle")}</Text>}
-                {kpis.total !== 0 && <PivotTable pivot={pivot} fmt={fmt} t={t} />}
+                {kpis.total !== 0 && <PivotTable pivot={pivot} fmt={fmt} t={t} showHours={withHours} />}
             </>
         );
     };

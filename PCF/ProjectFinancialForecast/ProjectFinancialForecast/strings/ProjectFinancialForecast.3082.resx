@@ -51,6 +51,10 @@
   <data name="fieldProduct" xml:space="preserve"><value>Producto / recurso</value></data>
   <data name="fieldTask" xml:space="preserve"><value>Tarea</value></data>
   <data name="fieldType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="fieldCategory" xml:space="preserve"><value>Categoría profesional</value></data>
+  <data name="categoryNone" xml:space="preserve"><value>Sin categoría</value></data>
+  <data name="colHours" xml:space="preserve"><value>Total horas</value></data>
+  <data name="hoursValue" xml:space="preserve"><value>{0} h</value></data>
   <data name="noTask" xml:space="preserve"><value>(sin tarea)</value></data>
   <data name="refresh" xml:space="preserve"><value>Refrescar</value></data>
   <data name="kpiTotalCost" xml:space="preserve"><value>Coste total</value></data>
@@ -79,6 +83,8 @@
   <data name="howMaterialsTitle" xml:space="preserve"><value>Materiales y gastos</value></data>
   <data name="howLabourTitle" xml:space="preserve"><value>Mano de obra</value></data>
   <data name="howLabourFormula" xml:space="preserve"><value>Horas planificadas × precio del rol vigente ese día</value></data>
+  <data name="howCategoryTitle" xml:space="preserve"><value>Categoría profesional</value></data>
+  <data name="howCategory" xml:space="preserve"><value>Agrupa la mano de obra por la categoría profesional del miembro del equipo: IS, IJ u OP. Se toma del sufijo de su nombre: el código debe ser el último elemento, separado por espacio, guion, guion bajo o punto, o entre paréntesis o corchetes (por ejemplo «Analista IS», «Analista-IJ» o «Analista (OP)»), sin distinguir mayúsculas. Si el nombre no termina así, la línea va a «Sin categoría»: nunca se descarta. La suma de las categorías es exactamente el total de mano de obra. Materiales y gastos no tienen categoría y aparecen con su tipo; para ver solo las categorías, elige Tipo = Mano de obra. La columna Total horas suma las horas planificadas; pasa el ratón por un importe para ver las horas de ese periodo.</value></data>
   <data name="howPeriodsTitle" xml:space="preserve"><value>Periodos</value></data>
   <data name="howCumulativeTitle" xml:space="preserve"><value>Línea de acumulado</value></data>
   <data name="howExcludedTitle" xml:space="preserve"><value>Qué no se incluye</value></data>

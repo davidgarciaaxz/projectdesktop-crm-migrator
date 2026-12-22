@@ -1,5 +1,5 @@
 import writeXlsxFile, { Cell, Row } from "write-excel-file";
-import { EstimateRow, GroupField, Measure, PivotNode, ThenField, Translate, buildPivot } from "./model";
+import { EstimateRow, GroupField, Measure, PivotNode, ThenField, Translate, buildPivot, showsHours } from "./model";
 
 export interface ExportLabels {
     title: string;
@@ -23,6 +23,8 @@ export interface ExportLabels {
     kindMaterial: string;
     kindExpense: string;
     kindLabour: string;
+    categoryNone: string;
+    colHours: string;
 }
 
 export interface ExportInput {
@@ -84,12 +86,16 @@ function formatGenerated(now: Date): string {
 
 function buildForecastSheet(input: ExportInput): { data: Row[]; widths: { width: number }[] } {
     const { labels, thenBy } = input;
-    const translate: Translate = (key) => {
-        if (key === "kindMaterial") return labels.kindMaterial;
-        return key === "kindLabour" ? labels.kindLabour : labels.kindExpense;
+    const translations: Record<string, string> = {
+        kindMaterial: labels.kindMaterial,
+        kindExpense: labels.kindExpense,
+        kindLabour: labels.kindLabour,
+        categoryNone: labels.categoryNone,
     };
+    const translate: Translate = (key) => translations[key] ?? key;
     const pivot = buildPivot(input.rows, input.groupBy, thenBy, translate);
     const withSecondLevel = thenBy !== "none";
+    const withHours = showsHours(input.groupBy, thenBy);
 
     // Candidate range: every month present in the visible groups (trimmed below using the rounded cell values).
     const candidateKeys: number[] = [];
@@ -131,6 +137,14 @@ function buildForecastSheet(input: ExportInput): { data: Row[]; widths: { width:
     const columnTotals = months.map((_, column) => sum2(pivot.roots.map((root) => (rootValues.get(root) ?? [])[column] ?? 0)));
     const grandTotal = sum2(columnTotals);
 
+    // Total hours (category grouping): same rule, each total is the sum of the rounded values it covers.
+    const hoursOf = new Map<PivotNode, number>();
+    pivot.roots.forEach((root) => {
+        root.children.forEach((child) => hoursOf.set(child, round2(child.hours)));
+        hoursOf.set(root, root.children.length > 0 ? sum2(root.children.map((child) => hoursOf.get(child) ?? 0)) : round2(root.hours));
+    });
+    const grandHours = sum2(pivot.roots.map((root) => hoursOf.get(root) ?? 0));
+
     const data: Row[] = [
         [text(labels.title, { fontWeight: "bold", fontSize: 14 })],
         [text(`${labels.measure}: ${labels.measureValue}`)],
@@ -145,20 +159,22 @@ function buildForecastSheet(input: ExportInput): { data: Row[]; widths: { width:
         header.push({ value: utcDate(Math.floor(index / 12), index % 12, 1), type: Date, format: MONTH_FORMAT, ...HEADER_RIGHT_STYLE });
     });
     header.push(text(labels.total, HEADER_RIGHT_STYLE));
+    if (withHours) header.push(text(labels.colHours, HEADER_RIGHT_STYLE));
     data.push(header);
 
-    const valuesRow = (values: number[], style: Style): Cell[] => {
+    const valuesRow = (node: PivotNode, values: number[], style: Style): Cell[] => {
         const cells: Cell[] = values.map((value) => num(value, MONEY_FORMAT, style));
         cells.push(num(sum2(values), MONEY_FORMAT, TOTAL_STYLE));
+        if (withHours) cells.push(num(hoursOf.get(node) ?? 0, NUMBER_FORMAT, TOTAL_STYLE));
         return cells;
     };
 
     pivot.roots.forEach((root) => {
         const lead: Cell[] = [text(root.label, BOLD_STYLE)];
         if (withSecondLevel) lead.push(null);
-        data.push([...lead, ...valuesRow(rootValues.get(root) ?? [], BOLD_STYLE)]);
+        data.push([...lead, ...valuesRow(root, rootValues.get(root) ?? [], BOLD_STYLE)]);
         root.children.forEach((child) => {
-            data.push([text(root.label), text(child.label), ...valuesRow(childValues.get(child) ?? [], {})]);
+            data.push([text(root.label), text(child.label), ...valuesRow(child, childValues.get(child) ?? [], {})]);
         });
     });
 
@@ -166,12 +182,14 @@ function buildForecastSheet(input: ExportInput): { data: Row[]; widths: { width:
     if (withSecondLevel) totalLead.push(blank(TOTAL_STYLE));
     const totalCells: Cell[] = columnTotals.map((value) => num(value, MONEY_FORMAT, TOTAL_STYLE));
     totalCells.push(num(grandTotal, MONEY_FORMAT, TOTAL_STYLE));
+    if (withHours) totalCells.push(num(grandHours, NUMBER_FORMAT, TOTAL_STYLE));
     data.push([...totalLead, ...totalCells]);
 
     const widths = [{ width: 34 }];
     if (withSecondLevel) widths.push({ width: 30 });
     months.forEach(() => widths.push({ width: 13 }));
     widths.push({ width: 15 });
+    if (withHours) widths.push({ width: 13 });
     return { data, widths };
 }
 

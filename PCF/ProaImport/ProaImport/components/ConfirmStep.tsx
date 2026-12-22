@@ -1,10 +1,10 @@
 import * as React from "react";
 import { Button, MessageBar, MessageBarBody, Spinner, Text, tokens } from "@fluentui/react-components";
 import { DataService } from "../data/dataService";
-import { buildJson } from "../proa/analyzer";
 import { buildImportRecord } from "../proa/importRecord";
 import { IMPORT_ENTITY, STATUS_PENDING } from "../proa/importStatus";
-import { buildProaForm, missingFields } from "../proa/projectForm";
+import { buildPayloadText } from "../proa/payload";
+import { missingFields } from "../proa/projectForm";
 import { DuplicateInfo, ProaFileInfo, ProaModel, ProjectForm, Translate } from "../proa/types";
 import { DuplicateAlerts } from "./DuplicateAlerts";
 import { StepHeader } from "./StepHeader";
@@ -107,8 +107,7 @@ export const ConfirmStep: React.FC<IConfirmStepProps> = ({
     const limitsBlocked = limits.errors.length > 0;
     const canCreate = !!dataService && missing.length === 0 && !model.hasErr && !limitsBlocked && !busy;
 
-    const buildPayload = (compact: boolean): string =>
-        JSON.stringify(buildJson(model, fileInfo.name, buildProaForm(model, form, fileInfo.hash)), null, compact ? undefined : 1);
+    const buildPayload = (compact: boolean): string => buildPayloadText(model, fileInfo.name, form, fileInfo.hash, compact);
 
     const onCreate = async (): Promise<void> => {
         if (!dataService || !canCreate) return;

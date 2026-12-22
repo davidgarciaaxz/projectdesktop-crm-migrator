@@ -384,6 +384,31 @@ public class OrchestratorTests
         Assert.Equal(0, second.WorkWeeks.Created + second.Exceptions.Created);
     }
 
+    [Fact]
+    public async Task WorkWeek_entre_la_primera_tarea_y_la_Fecha_de_comienzo_del_MPP_se_aplica()
+    {
+        // Fecha de comienzo del MPP 02/05/2025; primera tarea 12/11/2024. La WorkWeek de dic-2024 a ene-2025 cae entre ambas:
+        // con el inicio del proyecto = comienzo de la primera tarea se aplica (antes se descartaba).
+        var (o, _, _, c, w, state) = Setup();
+        object[] workWeek =
+        [
+            new
+            {
+                Name = "Invierno", From = "2024-12-01", To = "2025-01-31",
+                Days = new object[] { WwDay("Monday", "Working", ["08:00-15:00"]), WwDay("Tuesday", "Default", []), WwDay("Wednesday", "Default", []), WwDay("Thursday", "Default", []),
+                                      WwDay("Friday", "Default", []), WwDay("Saturday", "Default", []), WwDay("Sunday", "Default", []) }
+            }
+        ];
+        var json = Build([Calendar(1, "TBT", Tbt(), workWeek)], start: "2025-05-02T08:00:00", tasks: [TaskRow(1, "Tarea 1", 1, 0, "2024-11-12T08:00:00", "2024-11-12T17:00:00")]);
+        c.Pattern = MppCalendarNormalizer.NormalizeBase(MppCalendarResolver.Resolve(MppProjectReader.Parse(json))).CanonicalPattern;
+
+        var result = await o.RunAsync(Request(json, state), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Single(c.CreatedWorkWeeks);
+        Assert.Contains("Inicio del proyecto = comienzo de la primera tarea (12/11/2024, «Tarea 1»); la Fecha de comienzo del MPP era 02/05/2025", w.ToString());
+    }
+
     [Fact] // 14, 15
     public async Task WorkWeek_y_excepcion_ya_existentes_en_Dataverse_no_se_duplican()
     {

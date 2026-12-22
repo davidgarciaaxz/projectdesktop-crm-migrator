@@ -296,7 +296,10 @@ public sealed class ProjectImportOrchestrator
             var projectForExceptions = project with { Exceptions = calendarExceptions };
             var weekly = MppCalendarNormalizer.NormalizeBase(mppCalendar);
             var normalized = _settings.ApplyWorkWeeks ? MppCalendarNormalizer.NormalizeWorkWeeks(mppCalendar, warnings) : [];
-            var projectStartDate = project.StartDate.HasValue ? DateOnly.FromDateTime(project.StartDate.Value) : (DateOnly?)null;
+            // Inicio del proyecto = comienzo de la primera tarea activa (PMO OESIA, 22/12/2026); respaldo: Fecha de comienzo del MPP.
+            // Las WorkWeeks se filtran con este mismo inicio para no descartar las que caen entre la primera tarea y la Fecha de comienzo.
+            var projectStart = ProjectStartRule.Evaluate(project);
+            var projectStartDate = projectStart.Date;
             var filterResult = WorkWeekFilterService.Filter(normalized, projectStartDate, warnings);
             var workWeeks = filterResult.Filtered;
             var exceptions = _settings.ApplyCalendarExceptions ? MppExceptionNormalizer.Normalize(projectForExceptions, mppCalendar, _settings, warnings) : [];
@@ -458,11 +461,12 @@ public sealed class ProjectImportOrchestrator
                 else
                 {
                     const int timeZoneCode = 105;  // Madrid
-                    var startDateUtc = project.StartDate is { } start 
-                        ? TimeZoneHelper.ConvertMppToUtc(start, timeZoneCode)
-                        : (DateTime?)null;
-                    
-                    var created = await _projects.CreateProjectAsync(project.Title!, startDateUtc, template, mppGuid, Path.GetFileName(request.JsonPath), cancellationToken).ConfigureAwait(false);
+                    // Inicio del proyecto = comienzo de la primera tarea activa (PMO OESIA, 22/12/2026); respaldo: Fecha de comienzo del MPP.
+                    // Se pasa el día en la hora local del MPP, sin convertir a UTC: CreateProjectAsync solo usa la fecha (y fija las 09:00),
+                    // así un comienzo antes de la 01:00/02:00 de Madrid no pasa al día anterior. projectStart se calcula antes de filtrar las WorkWeeks.
+                    var startDate = projectStart.Date?.ToDateTime(TimeOnly.MinValue);
+
+                    var created = await _projects.CreateProjectAsync(project.Title!, startDate, template, mppGuid, Path.GetFileName(request.JsonPath), cancellationToken).ConfigureAwait(false);
                     proj.ProjectId = created.ProjectId;
                     proj.ProjectName = created.ProjectName;
                     proj.DefaultBucketId = created.DefaultBucketId;
@@ -475,6 +479,7 @@ public sealed class ProjectImportOrchestrator
                     {
                         _out.WriteLine($"  Start date        : {TimeZoneHelper.FormatMppWithUtcFull(projectStartMpp, timeZoneCode)}");
                     }
+                    if (ProjectStartRule.LogLine(projectStart) is { } projectStartLine) _out.WriteLine($"  Project start     : {projectStartLine}");
                 }
             }
             ImportStateService.MarkStage(state, stage);

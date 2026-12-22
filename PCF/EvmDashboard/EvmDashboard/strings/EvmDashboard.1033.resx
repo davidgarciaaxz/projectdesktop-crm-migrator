@@ -195,7 +195,7 @@
   <data name="HelpTcpi" xml:space="preserve"><value>Efficiency needed on the remaining work to finish on budget: (BAC − EV) / (BAC − AC).</value></data>
   <data name="HelpHoursPct" xml:space="preserve"><value>Hours consumed / baseline hours. Below: difference in points vs % EV (positive = more effort than progress).</value></data>
   <data name="HelpReserve" xml:space="preserve"><value>Contract contingency reserve. n/d if not filled in.</value></data>
-  <data name="HelpTrend" xml:space="preserve"><value>Change in CPI and SPI vs the previous month's snapshot.</value></data>
+  <data name="HelpTrend" xml:space="preserve"><value>Difference in CPI and SPI vs the previous month's snapshot (current index minus last month's), with 2 decimals and sign.</value></data>
   <data name="HelpHoursSuffix" xml:space="preserve"><value> In Hours mode, the same indicator in hours instead of amounts.</value></data>
   <data name="HowCalculated" xml:space="preserve"><value>How it is calculated</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Indices are calculated on project totals, never as an average of tasks. If the divisor is 0, the index is left empty.</value></data>

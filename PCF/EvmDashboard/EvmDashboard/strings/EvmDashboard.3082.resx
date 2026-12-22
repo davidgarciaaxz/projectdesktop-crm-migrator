@@ -195,7 +195,7 @@
   <data name="HelpTcpi" xml:space="preserve"><value>Eficiencia necesaria en el trabajo pendiente para terminar en presupuesto: (BAC − EV) / (BAC − AC).</value></data>
   <data name="HelpHoursPct" xml:space="preserve"><value>Horas consumidas / horas de la línea base. Debajo, la diferencia en puntos frente al % EV (positivo = más esfuerzo que avance).</value></data>
   <data name="HelpReserve" xml:space="preserve"><value>Reserva de contingencia del contrato. n/d si no está informada.</value></data>
-  <data name="HelpTrend" xml:space="preserve"><value>Variación de CPI y SPI frente al snapshot del mes anterior.</value></data>
+  <data name="HelpTrend" xml:space="preserve"><value>Diferencia de CPI y SPI frente al snapshot del mes anterior (índice actual menos el del mes anterior), con 2 decimales y signo.</value></data>
   <data name="HelpHoursSuffix" xml:space="preserve"><value> En modo Horas, el mismo indicador en horas en lugar de importes.</value></data>
   <data name="HowCalculated" xml:space="preserve"><value>Cómo se calcula</value></data>
   <data name="LegendIndices" xml:space="preserve"><value>Los índices se calculan sobre los totales del proyecto, nunca como media de las tareas. Si el divisor es 0, el índice queda vacío.</value></data>

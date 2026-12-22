@@ -250,10 +250,11 @@ export function pointsGap(hoursPct: number | null, evPct: number | null): number
     return hoursPct - evPct;
 }
 
-/** Relative change, in percent, of an index against the previous snapshot. */
-export function trendPct(current: number | null, previous: number | null): number | null {
-    if (current === null || previous === null || previous === 0) return null;
-    return ((current - previous) / previous) * 100;
+/** Absolute change of an index against the previous snapshot (current - previous), rounded to 2 decimals as the PMO scorecard shows it. */
+export function trendDelta(current: number | null, previous: number | null): number | null {
+    if (current === null || previous === null) return null;
+    const delta = Math.round((current - previous) * 100) / 100;
+    return delta === 0 ? 0 : delta;
 }
 
 /** CV below this share of EV, in percent, is red; between it and 0 it is amber. */
@@ -645,9 +646,8 @@ export function selfCheck(): string[] {
     assert(eacHours(0, 1, 1) === null && eacHours(1, 0, 1) === null && eacHours(1, 1, null) === null, "eac hours empty", failures);
     assert(marginAtCompletion(300, 110) === 190, "margin", failures);
     assert(marginAtCompletion(null, 110) === null, "margin empty", failures);
-    const trend = trendPct(1.1, 1);
-    assert(trend !== null && Math.abs(trend - 10) < 0.001, "trend", failures);
-    assert(trendPct(1, 0) === null, "trend divide by zero", failures);
+    assert(trendDelta(0.88, 0.94) === -0.06 && trendDelta(1.02, 0.98) === 0.04 && trendDelta(0.9, 0.9) === 0, "trend delta", failures);
+    assert(trendDelta(0.9, 0.904) === 0 && trendDelta(1, 0) === 1 && trendDelta(null, 1) === null && trendDelta(1, null) === null, "trend delta edge", failures);
     assert(costVariance(100, 90) === 10 && scheduleVariance(100, 120) === -20 && costVariance(null, 1) === null, "cv and sv", failures);
     assert(variancePct(-5, 100) === -5 && variancePct(1, 0) === null, "variance percent", failures);
     assert(cvRag(0, 100) === "green" && cvRag(-5, 100) === "amber" && cvRag(-5.01, 100) === "red" && cvRag(null, 100) === "neutral", "cv rag", failures);

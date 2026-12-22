@@ -53,7 +53,7 @@ import {
     taskSv,
     topDeviations,
     topRisks,
-    trendPct,
+    trendDelta,
 } from "../metrics";
 import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, formatSigned } from "./format";
 import { HelpIcon, KpiGrid, KpiItem } from "./KpiGrid";
@@ -637,8 +637,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <KpiGrid items={primary} helpLabel={getString("HowCalculated")} />
                         <div className={styles.trend}>
                             <span>{getString("Trend")}<HelpIcon help={getString("HelpTrend")} label={getString("HowCalculated")} /></span>
-                            <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendPct(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={noPreviousText} />
-                            <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendPct(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={noPreviousText} />
+                            <Trend label={unit === "hours" ? getString("KpiCpiHours") : getString("KpiCpi")} value={trendDelta(unit === "hours" ? header.cpiHours : header.cpi, previous ? (unit === "hours" ? previous.header.cpiHours : previous.header.cpi) : null)} text={signed} none={noPreviousText} />
+                            <Trend label={unit === "hours" ? getString("KpiSpiHours") : getString("KpiSpi")} value={trendDelta(unit === "hours" ? header.spiHours : header.spi, previous ? (unit === "hours" ? previous.header.spiHours : previous.header.spi) : null)} text={signed} none={noPreviousText} />
                         </div>
                     </section>
                     <section className={styles.section}>
@@ -902,7 +902,7 @@ function Trend({ label, value, text, none }: { label: string; value: number | nu
     if (value === null) return <span>{label} {none}</span>;
     const arrow = value > 0 ? "▲" : value < 0 ? "▼" : "–";
     const color = value > 0 ? palette.good : value < 0 ? palette.bad : palette.textMuted;
-    return <span>{label} <strong style={{ color }}>{arrow} {text(value)} %</strong></span>;
+    return <span>{label} <strong style={{ color }}>{arrow} {text(value)}</strong></span>;
 }
 
 /** Variance with a visible sign: amount (+ for positive) in Cost mode, signed hours in Hours mode. */

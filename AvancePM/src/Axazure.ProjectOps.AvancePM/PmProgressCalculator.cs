@@ -12,13 +12,16 @@ namespace Axazure.ProjectOps.AvancePM
         public bool IsSummary;
         public decimal? Pct;
         public decimal Effort;   // hours
-        public decimal Duration; // days, fallback weight when Effort is 0
+        public decimal Duration; // days, fallback weight when the children's total Effort is 0
     }
 
     /// <summary>
     /// Bottom-up weighted PM progress. Pure logic, no CRM dependencies.
-    /// Leaf weight = Duration, 0 if Duration is 0 (milestones don't count). Effort is ignored.
-    /// Summary = sum(child pct * child weight) / sum(child weight); its weight = sum of children weights.
+    /// Rule (OESIA PMO decision, 2026-12-22): a summary (and the project) is the average of its children weighted by
+    /// work (Effort, hours); a summary child's work = sum of its descendant leaves' work. If the children's total work is 0,
+    /// weight by Duration (a summary child's duration = sum of its descendant leaves' duration); if that is 0 too, simple average.
+    /// Leaves keep their own pct. Results rounded to 2 decimals.
+    /// Los resúmenes sin hojas no cuentan (22/12/2026).
     /// </summary>
     public static class PmProgressCalculator
     {
@@ -39,32 +42,44 @@ namespace Axazure.ProjectOps.AvancePM
             var res = new Result();
             var visiting = new HashSet<Guid>();
 
-            // returns (weighted sum, weight)
-            Tuple<decimal, decimal> Eval(TaskNode t)
+            var noLeaves = Tuple.Create(0m, 0m, 0m, false);
+
+            // returns (unrounded pct, work, duration, has descendant leaves)
+            Tuple<decimal, decimal, decimal, bool> Eval(TaskNode t)
             {
                 if (!visiting.Add(t.Id)) throw new InvalidOperationException("Cycle in task hierarchy at " + t.Id);
-                decimal sum = 0, weight = 0;
+                Tuple<decimal, decimal, decimal, bool> node;
                 List<TaskNode> kids;
-                if (t.IsSummary && children.TryGetValue(t.Id, out kids))
+                if (t.IsSummary)
                 {
-                    foreach (var k in kids) { var r = Eval(k); sum += r.Item1; weight += r.Item2; }
-                    res.Summaries[t.Id] = weight == 0 ? 0m : Math.Round(sum / weight, 2);
+                    // Every child is evaluated (cycle check, its own pct); children without leaves are left out of the average.
+                    var counted = children.TryGetValue(t.Id, out kids) ? kids.Select(Eval).Where(k => k.Item4).ToList() : null;
+                    node = counted != null && counted.Count > 0 ? Aggregate(counted) : noLeaves; // no counted children: as a summary without children
+                    res.Summaries[t.Id] = Math.Round(node.Item1, 2);
                 }
-                else if (t.IsSummary) { res.Summaries[t.Id] = 0m; } // summary without children
-                else
-                {
-                    weight = t.Duration > 0 ? t.Duration : 0m;
-                    sum = (t.Pct ?? 0m) * weight;
-                }
+                else node = Tuple.Create(t.Pct ?? 0m, Math.Max(t.Effort, 0m), Math.Max(t.Duration, 0m), true);
                 visiting.Remove(t.Id);
-                return Tuple.Create(sum, weight);
+                return node;
             }
 
-            decimal ps = 0, pw = 0;
             var roots = tasks.Where(t => !t.ParentId.HasValue || !byId.ContainsKey(t.ParentId.Value)).ToList();
-            foreach (var r in roots) { var e = Eval(r); ps += e.Item1; pw += e.Item2; }
-            if (roots.Count > 0) res.Project = pw == 0 ? 0m : Math.Round(ps / pw, 2);
+            if (roots.Count > 0)
+            {
+                var counted = roots.Select(Eval).Where(r => r.Item4).ToList();
+                res.Project = counted.Count > 0 ? Math.Round(Aggregate(counted).Item1, 2) : 0m;
+            }
             return res;
+        }
+
+        // Work-weighted average; fallback to duration when total work is 0, then to simple average.
+        private static Tuple<decimal, decimal, decimal, bool> Aggregate(IList<Tuple<decimal, decimal, decimal, bool>> items)
+        {
+            decimal work = items.Sum(i => i.Item2), duration = items.Sum(i => i.Item3);
+            decimal pct;
+            if (work > 0) pct = items.Sum(i => i.Item1 * i.Item2) / work;
+            else if (duration > 0) pct = items.Sum(i => i.Item1 * i.Item3) / duration;
+            else pct = items.Average(i => i.Item1);
+            return Tuple.Create(pct, work, duration, true);
         }
     }
 }

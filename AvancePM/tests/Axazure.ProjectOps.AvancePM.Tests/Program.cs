@@ -3,17 +3,41 @@ using System.Collections.Generic;
 using Axazure.ProjectOps.AvancePM;
 
 // Self-check: `dotnet run`. Exits non-zero on failure.
-// Leaf weight in PmProgressCalculator is Duration (days); Effort is ignored.
-TaskNode N(Guid id, Guid? p, bool s, decimal? pct, decimal dur) => new TaskNode { Id = id, ParentId = p, IsSummary = s, Pct = pct, Duration = dur };
+// PmProgressCalculator weights children by work (Effort, hours) -> Duration (days) when total work is 0 -> simple average.
+TaskNode N(Guid id, Guid? p, bool s, decimal? pct, decimal dur, decimal eff = 0) => new TaskNode { Id = id, ParentId = p, IsSummary = s, Pct = pct, Duration = dur, Effort = eff };
 void Eq(decimal? x, decimal y, string name = null) { if (x != y) { Console.WriteLine($"FAIL {name ?? "(unnamed check)"}: expected {y}, got {(x.HasValue ? x.ToString() : "null")}"); Environment.Exit(1); } }
 
 var root = Guid.NewGuid(); var sub = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+// No work anywhere -> duration fallback at every level.
 // root -> [ sub -> [a 40% 40d, b 100% 80d], c 100% 120d ]
 // sub = (40*40 + 100*80)/120 = 80 (simple average would be 70); root = (80*120 + 100*120)/240 = 90
 var r = PmProgressCalculator.Calculate(new List<TaskNode> {
     N(root, null, true, null, 0), N(sub, root, true, null, 0),
     N(a, sub, false, 40, 40), N(b, sub, false, 100, 80), N(c, root, false, 100, 120) });
 Eq(r.Summaries[sub], 80m, "PmProgress weighted summary 'sub'"); Eq(r.Summaries[root], 90m, "PmProgress weighted summary 'root'"); Eq(r.Project, 90m, "PmProgress project pct");
+{
+    // Work weighting: A 10h 100%, B 30h 0%, equal durations -> 25 (duration would give 50)
+    var s = Guid.NewGuid();
+    var w = PmProgressCalculator.Calculate(new List<TaskNode> { N(s, null, true, null, 0), N(Guid.NewGuid(), s, false, 100, 5, 10), N(Guid.NewGuid(), s, false, 0, 5, 30) });
+    Eq(w.Summaries[s], 25m, "PmProgress work weighting"); Eq(w.Project, 25m, "PmProgress work weighting project");
+    // No work: duration fallback, 1d 100% and 3d 0% -> 25
+    var d = PmProgressCalculator.Calculate(new List<TaskNode> { N(s, null, true, null, 0), N(Guid.NewGuid(), s, false, 100, 1), N(Guid.NewGuid(), s, false, 0, 3) });
+    Eq(d.Summaries[s], 25m, "PmProgress duration fallback");
+    // No work, no duration: simple average -> 50
+    var m = PmProgressCalculator.Calculate(new List<TaskNode> { N(s, null, true, null, 0), N(Guid.NewGuid(), s, false, 100, 0), N(Guid.NewGuid(), s, false, 0, 0) });
+    Eq(m.Summaries[s], 50m, "PmProgress simple average fallback");
+    // Summary of summaries: root -> [ sx -> [x1 10h 100% 10d, x2 10h 0% 10d] (50%, work 20h), y 60h 100% 1d ]
+    // root = (50*20 + 100*60)/80 = 87.5 (by duration it would be 52.38, simple average 75)
+    var rt = Guid.NewGuid(); var sx = Guid.NewGuid();
+    var h = PmProgressCalculator.Calculate(new List<TaskNode> {
+        N(rt, null, true, null, 0), N(sx, rt, true, null, 0),
+        N(Guid.NewGuid(), sx, false, 100, 10, 10), N(Guid.NewGuid(), sx, false, 0, 10, 10), N(Guid.NewGuid(), rt, false, 100, 1, 60) });
+    Eq(h.Summaries[sx], 50m, "PmProgress nested child summary"); Eq(h.Summaries[rt], 87.5m, "PmProgress nested root by work"); Eq(h.Project, 87.5m, "PmProgress nested project");
+    // Empty child summary (no leaves) is left out: leaf 100% without work or duration + empty summary -> 100 (was 50)
+    var es = Guid.NewGuid();
+    var e = PmProgressCalculator.Calculate(new List<TaskNode> { N(s, null, true, null, 0), N(Guid.NewGuid(), s, false, 100, 0), N(es, s, true, null, 0) });
+    Eq(e.Summaries[s], 100m, "PmProgress empty child summary excluded"); Eq(e.Summaries[es], 0m, "PmProgress empty summary pct"); Eq(e.Project, 100m, "PmProgress empty child summary project");
+}
 
 // --- ActualDatesCalculator ---
 void Ok(bool c, string m) { if (!c) { Console.WriteLine("FAIL " + m); Environment.Exit(1); } }

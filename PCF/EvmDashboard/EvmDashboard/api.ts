@@ -16,6 +16,7 @@ import {
     dayKey,
     monthKey,
     num,
+    parseForecast,
     parseResultJson,
     reportingMonthIso,
     text,
@@ -32,6 +33,13 @@ const SNAPSHOT_SELECT = [
     "axz_acopening", "axz_acprojectops", "axz_aclabor", "axz_acmaterial", "axz_acexpense", "axz_acoutsidebaseline", "axz_spi", "axz_cpi", "axz_eac", "axz_etc", "axz_vac",
     "axz_tcpi", "axz_percentcomplete", "axz_bachours", "axz_pvhours", "axz_evhours", "axz_achours",
     "axz_spihours", "axz_cpihours", "axz_source", "_axz_projectbaselineid_value",
+].join(",");
+
+/** PMO OESIA 22/12/2026 columns (EvmSchemaSetup). Read only if they exist: otherwise the previous select is used. */
+const SNAPSHOT_SELECT_PLAN = [
+    SNAPSHOT_SELECT,
+    "axz_etcplan", "axz_eacplan", "axz_vacplan", "axz_vaccpi", "axz_esmonths", "axz_atmonths", "axz_svtmonths", "axz_pdmonths",
+    "axz_eactmonths", "axz_vactmonths", "axz_eactesmonths", "axz_vactesmonths", "axz_scd", "axz_eact", "axz_forecastjson",
 ].join(",");
 
 const PLAN_SELECT = [
@@ -130,6 +138,21 @@ function headerFromSnapshot(row: Record<string, unknown>): EvmHeader {
         acHours: num(row.axz_achours),
         spiHours: num(row.axz_spihours),
         cpiHours: num(row.axz_cpihours),
+        etcPlan: num(row.axz_etcplan),
+        eacPlan: num(row.axz_eacplan),
+        vacPlan: num(row.axz_vacplan),
+        vacCpi: num(row.axz_vaccpi),
+        esMonths: num(row.axz_esmonths),
+        atMonths: num(row.axz_atmonths),
+        svtMonths: num(row.axz_svtmonths),
+        pdMonths: num(row.axz_pdmonths),
+        eactMonths: num(row.axz_eactmonths),
+        vactMonths: num(row.axz_vactmonths),
+        eactEsMonths: num(row.axz_eactesmonths),
+        vactEsMonths: num(row.axz_vactesmonths),
+        scd: monthKey(row.axz_scd),
+        eact: monthKey(row.axz_eact),
+        forecast: parseForecast(row.axz_forecastjson),
         warnings: [],
     };
 }
@@ -294,6 +317,11 @@ async function readSnapshots(webAPI: ComponentFramework.WebApi, projectId: strin
 }
 
 async function snapshots(webAPI: ComponentFramework.WebApi, projectId: string): Promise<SnapshotHeader[]> {
+    try {
+        return await readSnapshots(webAPI, projectId, SNAPSHOT_SELECT_PLAN);
+    } catch {
+        // New columns not created yet in this environment.
+    }
     try {
         return await readSnapshots(webAPI, projectId, SNAPSHOT_SELECT);
     } catch {

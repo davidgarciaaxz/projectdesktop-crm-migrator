@@ -26,7 +26,13 @@ import {
     Rag,
     UnitMode,
     EvolutionRow,
+    MONTHS_RULE,
+    ThresholdRule,
     costSummary,
+    eacByPerformance,
+    mainEac,
+    vacPct,
+    vacRule,
     costVariance,
     currentMonth,
     cutoffDateIso,
@@ -177,7 +183,9 @@ const HELP_ROWS: [string, string][] = [
     ["KpiSpi", "HelpSpi"],
     ["KpiCv", "HelpCv"],
     ["KpiSv", "HelpSv"],
+    ["KpiSvt", "HelpSvt"],
     ["KpiEac", "HelpEac"],
+    ["KpiEact", "HelpEact"],
     ["KpiMargin", "HelpMargin"],
     ["KpiCollection", "HelpCollection"],
     ["KpiBac", "HelpBac"],
@@ -508,8 +516,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
         setReloadToken((value) => value + 1);
     };
 
-    const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, hours, signed, tone) : [];
-    const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone) : [];
+    const extra: KpiExtra = {
+        months: (value) => (value === null ? dash : fill(getString("MonthsValue"), formatSigned(locale, value, 1, dash))),
+        plainMonths: (value) => (value === null ? dash : formatNumber(locale, value, 1, dash)),
+        monthLabel,
+        vacRule: vacRule(ruleFor(rules, "vac")),
+    };
+    const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, hours, signed, tone, extra) : [];
+    const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone, extra) : [];
     const previous = header ? previousByMonth(
         (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
         header.reportingMonth,
@@ -519,7 +533,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
         evHours: row.header.evHours, acHours: row.header.acHours,
     }] : []));
-    const curve = sCurve(bundle?.plan ?? [], chartMonths, unit === "hours" ? header?.bacHours ?? null : header?.bac ?? null, unit);
+    const curve = sCurve(bundle?.plan ?? [], chartMonths, unit === "hours" ? header?.bacHours ?? null : header?.bac ?? null, unit,
+        header?.reportingMonth ? { month: header.reportingMonth, ac: header.ac, ev: header.ev, rows: header.forecast } : undefined);
+    const hasForecast = curve.acForecast.some((value) => value !== null);
     const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, unit === "hours" ? row.header.pvHours : row.header.pv] as const] : []));
     const hasPlan = (bundle?.plan.length ?? 0) > 0;
     const pvSeries = hasPlan ? curve.pv : curve.months.map((month) => snapshotPv.get(month) ?? null);
@@ -776,6 +792,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                         values: visibleAc,
                                     },
                                     { label: getString("SeriesBac"), color: palette.neutral, showDots: false, dashed: true, legendValue: cutoffValue(header?.bacHours, header?.bac), values: inZoom(curve.bac) },
+                                    ...(hasForecast ? [
+                                        { label: getString("SeriesEacForecast"), color: palette.navy, showDots: false, dashed: true, legendValue: header ? money(mainEac(header)) : undefined, values: inZoom(curve.acForecast) },
+                                        { label: getString("SeriesEvForecast"), color: palette.purple, showDots: false, dashed: true, legendValue: header ? money(header.bac) : undefined, values: inZoom(curve.evForecast) },
+                                    ] : []),
                                 ]}
                             />
                         )}
@@ -982,6 +1002,45 @@ function varianceCards(
     ];
 }
 
+interface KpiExtra {
+    /** Signed months, e.g. "-1.9 months". */
+    months: (value: number | null) => string;
+    plainMonths: (value: number | null) => string;
+    monthLabel: (value: string | null) => string;
+    vacRule: ThresholdRule;
+}
+
+/** SV_t card (Earned Schedule in months, PMO OESIA 22/12/2026). */
+function scheduleMonthsCard(header: EvmHeader, text: (key: string) => string, extra: KpiExtra): KpiItem {
+    const hint = header.esMonths === null || header.atMonths === null
+        ? undefined
+        : fill(text("SvtHint"), extra.plainMonths(header.esMonths), extra.plainMonths(header.atMonths));
+    return {
+        label: text("KpiSvt"),
+        value: header.svtMonths === null ? text("NotAvailable") : extra.months(header.svtMonths),
+        hint,
+        tone: rag(header.svtMonths, MONTHS_RULE),
+        negative: header.svtMonths !== null && header.svtMonths < 0,
+        help: helpText(text, "HelpSvt"),
+    };
+}
+
+/** Forecast end card: EAC_t (last month with planned cost) vs SCD (last month with PV), VAC_t and EAC_t by Earned Schedule. */
+function forecastEndCard(header: EvmHeader, text: (key: string) => string, extra: KpiExtra): KpiItem {
+    const parts: string[] = [];
+    if (header.scd) parts.push(fill(text("EactVsScd"), extra.monthLabel(header.scd)));
+    if (header.vactMonths !== null) parts.push(fill(text("VactValue"), extra.months(header.vactMonths)));
+    if (header.vactEsMonths !== null) parts.push(fill(text("VactEsValue"), extra.months(header.vactEsMonths)));
+    return {
+        label: text("KpiEact"),
+        value: header.eact ? extra.monthLabel(header.eact) : text("NotAvailable"),
+        hint: parts.length > 0 ? parts.join(" · ") : undefined,
+        tone: rag(header.vactMonths, MONTHS_RULE),
+        negative: header.vactMonths !== null && header.vactMonths < 0,
+        help: helpText(text, "HelpEact"),
+    };
+}
+
 function kpiPrimary(
     header: EvmHeader,
     unit: UnitMode,
@@ -993,10 +1052,12 @@ function kpiPrimary(
     hours: (value: number | null) => string,
     signed: (value: number | null) => string,
     tone: (key: "cpi" | "spi" | "ev" | "eac" | "hours" | "cpiHours" | "spiHours", value: number | null) => Rag,
+    extra: KpiExtra,
 ): KpiItem[] {
     const hoursPct = percentHours(header.acHours, header.bacHours);
-    const deviation = eacDeviation(header.eac, header.bac);
-    const margin = marginAtCompletion(contractPrice, header.eac);
+    const eac = mainEac(header);
+    const deviation = eacDeviation(eac, header.bac);
+    const margin = marginAtCompletion(contractPrice, eac);
     const marginCard: KpiItem = { label: text("KpiMargin"), value: margin === null ? text("NotAvailable") : money(margin), tone: "neutral", negative: margin !== null && margin < 0, help: helpText(text, "HelpMargin") };
     const collection: KpiItem = { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpCollection") };
     if (unit === "hours") {
@@ -1026,15 +1087,18 @@ function kpiPrimary(
         { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi), help: helpText(text, "HelpCpi") },
         { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi), help: helpText(text, "HelpSpi") },
         ...varianceCards(header, unit, text, money, hours, signed, tone),
+        scheduleMonthsCard(header, text, extra),
         {
             label: text("KpiEac"),
-            value: money(header.eac),
-            hint: deviation === null ? undefined : fill(text("VsBac"), `${signed(deviation)} %`),
+            value: money(eac),
+            hint: [
+                deviation === null ? "" : fill(text("VsBac"), `${signed(deviation)} %`),
+                header.eacPlan === null ? "" : fill(text("EacByPerformance"), money(eacByPerformance(header))),
+            ].filter((part) => part !== "").join(" · ") || undefined,
             tone: tone("eac", deviation),
             help: helpText(text, "HelpEac"),
         },
         marginCard,
-        collection,
     ];
 }
 
@@ -1049,6 +1113,7 @@ function kpiDetail(
     hours: (value: number | null) => string,
     signed: (value: number | null) => string,
     tone: (key: "hours" | "tcpi", value: number | null) => Rag,
+    extra: KpiExtra,
 ): KpiItem[] {
     const hoursPct = percentHours(header.acHours, header.bacHours);
     const reserve: KpiItem = { label: text("KpiReserve"), value: reserveAmount === null ? text("NotAvailable") : money(reserveAmount), tone: "neutral", help: helpText(text, "HelpReserve") };
@@ -1070,6 +1135,8 @@ function kpiDetail(
             reserve,
         ];
     }
+    const vac = header.vacPlan ?? header.vac;
+    const vacPercent = vacPct(vac, header.bac);
     const opening = header.acOpening === null && header.acProjectOps === null
         ? undefined
         : fill(text("OpeningPlusPo"), money(header.acOpening ?? 0), money(header.acProjectOps ?? 0));
@@ -1078,17 +1145,23 @@ function kpiDetail(
         { label: text("KpiPv"), value: money(header.pv), tone: "neutral", help: helpText(text, "HelpPv") },
         { label: text("KpiEvAmount"), value: money(header.ev), tone: "neutral", help: helpText(text, "HelpEv") },
         { label: text("KpiAc"), value: money(header.ac), hint: opening, tone: "neutral", help: helpText(text, "HelpAc") },
-        { label: text("KpiEtc"), value: money(header.etc), tone: "neutral", help: helpText(text, "HelpEtc") },
+        { label: text("KpiEtc"), value: money(header.etcPlan ?? header.etc), tone: "neutral", help: helpText(text, "HelpEtc") },
         {
             label: text("KpiVac"),
-            value: money(header.vac),
-            tone: "neutral",
-            negative: header.vac !== null && header.vac < 0,
+            value: money(vac),
+            hint: [
+                vacPercent === null ? "" : `${signed(vacPercent)} %`,
+                header.vacPlan === null || header.vacCpi === null ? "" : fill(text("VacByPerformance"), money(header.vacCpi)),
+            ].filter((part) => part !== "").join(" · ") || undefined,
+            tone: rag(vacPercent, extra.vacRule),
+            negative: vac !== null && vac < 0,
             help: helpText(text, "HelpVac"),
         },
+        forecastEndCard(header, text, extra),
         { label: text("KpiTcpi"), value: index(header.tcpi), tone: tone("tcpi", header.tcpi), help: helpText(text, "HelpTcpi") },
         hoursCard,
         reserve,
+        { label: text("KpiCollection"), value: text("NotAvailable"), tone: "neutral", help: helpText(text, "HelpCollection") },
     ];
 }
 

@@ -97,7 +97,7 @@
   <data name="CutoffShort" xml:space="preserve"><value>Cutoff</value></data>
   <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV and AC are drawn from the saved monthly snapshots; this project only has {0}. They will build up as each month-end snapshot is saved.</value></data>
   <data name="ScurveNoSnapshot" xml:space="preserve"><value>none</value></data>
-  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): monthly spread of the baseline. EV and AC: one point per saved monthly snapshot (migrated projects only have the opening balance, with no history). BAC: horizontal dashed line. The vertical line marks the cutoff date. The forecast part (actual cost + forecast, and future EV up to the BAC) is not shown yet. Follows the Cost / Hours switch.</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): monthly spread of the baseline. EV and AC: one point per saved monthly snapshot (migrated projects only have the opening balance, with no history). BAC: horizontal dashed line. The vertical line marks the cutoff date. After the cutoff, two dashed lines show the forecast: EAC forecast = AC + cumulative remaining cost of the current plan (ends at the EAC and at the forecast end month), and EV forecast = EV + the value still to earn (BAC − EV) spread like that cost (ends at the BAC). The forecast is only shown in Cost mode and for snapshots calculated from 22/12/2026. Follows the Cost / Hours switch.</value></data>
   <data name="ColType" xml:space="preserve"><value>Type</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Description</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impact</value></data>
@@ -185,7 +185,7 @@
   <data name="HelpCv" xml:space="preserve"><value>Cost variance: CV = EV − AC. Positive = savings, negative = overrun. Below: CV as % of EV. Colour: green if CV ≥ 0, amber if CV is between −5 % of EV and 0, red below −5 % of EV.</value></data>
   <data name="HelpSv" xml:space="preserve"><value>Schedule variance: SV = EV − PV. Positive = ahead of plan, negative = behind. Below: SV as % of PV. Colour: the same as the SPI card (SPI thresholds).</value></data>
   <data name="HelpEvolution" xml:space="preserve"><value>One row per saved monthly snapshot of the project (the same snapshots as the Snapshots table): the last 12 up to the month shown, oldest first. Values are those stored in each snapshot, not recalculated. CV = EV − AC and SV = EV − PV per month; CV, SV, CPI and SPI are coloured with the same rules as the cards. Follows the Cost / Hours switch.</value></data>
-  <data name="HelpEac" xml:space="preserve"><value>Estimate at completion, using the project's EAC method (default BAC / CPI). Below: deviation in % vs BAC.</value></data>
+  <data name="HelpEac" xml:space="preserve"><value>Estimate at completion. Default method (agreed with the PMO): EAC = AC + ETC, where ETC is the remaining cost of the current plan after the cutoff (planned labor of the assignments × cost price + material/expense estimate lines). Below: deviation in % vs BAC and the EAC by performance (BAC / CPI), which assumes the current cost efficiency continues. If the plan's remaining cost is not available, BAC / CPI is used. The project can choose another EAC method.</value></data>
   <data name="HelpEacHours" xml:space="preserve"><value>In hours mode: EAC h = BAC h / CPI h (same formula as cost; Project Desktop has no EAC in hours).</value></data>
   <data name="HelpMargin" xml:space="preserve"><value>Contract price − EAC. n/d if the project has no contract price.</value></data>
   <data name="HelpCollection" xml:space="preserve"><value>Amount pending collection. n/d until the SAP integration is available.</value></data>
@@ -193,8 +193,8 @@
   <data name="HelpPv" xml:space="preserve"><value>Planned value: baseline cost planned up to the cutoff date (full months plus the share of the cutoff month by working days).</value></data>
   <data name="HelpEv" xml:space="preserve"><value>Earned value: BAC × project manager's % complete.</value></data>
   <data name="HelpAc" xml:space="preserve"><value>Actual cost: migrated opening balance + Project Operations actual costs up to the cutoff date.</value></data>
-  <data name="HelpEtc" xml:space="preserve"><value>Estimate to complete: EAC − AC.</value></data>
-  <data name="HelpVac" xml:space="preserve"><value>Variance at completion: BAC − EAC. Negative = expected overrun.</value></data>
+  <data name="HelpEtc" xml:space="preserve"><value>Estimate to complete: remaining cost of the current plan after the cutoff (planned labor + material/expense estimate lines). In older snapshots: EAC − AC.</value></data>
+  <data name="HelpVac" xml:space="preserve"><value>Variance at completion: BAC − EAC (plan). Positive = saving, negative = expected overrun. Below: VAC in % of the BAC and the VAC by performance (BAC − BAC / CPI). Colour by VAC %: green ≥ 0 %, amber between −5 % and 0 %, red below −5 % (or the VAC % threshold record if it exists).</value></data>
   <data name="HelpTcpi" xml:space="preserve"><value>Efficiency needed on the remaining work to finish on budget: (BAC − EV) / (BAC − AC).</value></data>
   <data name="HelpHoursPct" xml:space="preserve"><value>Hours consumed / baseline hours. Below: difference in points vs % EV (positive = more effort than progress).</value></data>
   <data name="HelpReserve" xml:space="preserve"><value>Contract contingency reserve. n/d if not filled in.</value></data>
@@ -243,4 +243,17 @@
   <data name="ExpSheetSummary" xml:space="preserve"><value>Summary</value></data>
   <data name="ExpSheetTasks" xml:space="preserve"><value>Tasks</value></data>
   <data name="ExpSheetMonthly" xml:space="preserve"><value>Monthly baseline</value></data>
+  <data name="KpiSvt" xml:space="preserve"><value>Delay (months)</value></data>
+  <data name="HelpSvt" xml:space="preserve"><value>Schedule variance in months (Earned Schedule): SV_t = ES − AT. ES = up to which month of the baseline PV the current EV reaches, with decimals; AT = months elapsed from the first month with PV to the cutoff (cutoff month prorated). Negative = delay, positive = ahead. Example I-0015: ES 17.1, AT 19 → about −1.9 months. Colour: green ≥ 0, amber between −1 and 0, red below −1 month.</value></data>
+  <data name="SvtHint" xml:space="preserve"><value>ES {0} / AT {1} months</value></data>
+  <data name="MonthsValue" xml:space="preserve"><value>{0} months</value></data>
+  <data name="KpiEact" xml:space="preserve"><value>Forecast end</value></data>
+  <data name="HelpEact" xml:space="preserve"><value>EAC_t: last month with planned cost in the current plan. Below: the baseline end (SCD, last month with PV), VAC_t = planned duration − forecast duration (negative = finishing later), and VAC_t by Earned Schedule (planned duration − planned duration / SPI(t)), which assumes the current schedule efficiency continues. Colour by VAC_t: green ≥ 0, amber between −1 and 0, red below −1 month.</value></data>
+  <data name="EactVsScd" xml:space="preserve"><value>baseline end {0}</value></data>
+  <data name="VactValue" xml:space="preserve"><value>VAC_t {0}</value></data>
+  <data name="VactEsValue" xml:space="preserve"><value>by ES {0}</value></data>
+  <data name="EacByPerformance" xml:space="preserve"><value>by performance (BAC/CPI) {0}</value></data>
+  <data name="VacByPerformance" xml:space="preserve"><value>by performance {0}</value></data>
+  <data name="SeriesEacForecast" xml:space="preserve"><value>EAC forecast</value></data>
+  <data name="SeriesEvForecast" xml:space="preserve"><value>EV forecast</value></data>
 </root>

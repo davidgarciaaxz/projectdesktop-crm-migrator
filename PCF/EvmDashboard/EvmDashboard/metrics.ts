@@ -1,7 +1,7 @@
 import { riskScore } from "./risk";
 
 export type Rag ="green" | "amber" | "red" | "neutral";
-export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours";
+export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours" | "vac";
 export type NoticeCode = "noBaseline" | "exists" | "noTasks" | "saved" | "calculated" | "raw";
 export type UnitMode = "cost" | "hours";
 export type RowKind = "deviation" | "risk" | "showstopper";
@@ -47,7 +47,80 @@ export interface EvmHeader {
     acHours: number | null;
     spiHours: number | null;
     cpiHours: number | null;
+    /** PMO OESIA 22/12/2026: EAC = AC + ETC of the current plan (main) and BAC/CPI (by performance). */
+    etcPlan: number | null;
+    eacPlan: number | null;
+    vacPlan: number | null;
+    vacCpi: number | null;
+    /** Earned Schedule in months (ES fractional, AT from the first month with PV), SV_t = ES − AT. */
+    esMonths: number | null;
+    atMonths: number | null;
+    svtMonths: number | null;
+    /** PD = planned duration; EAC_t = expected duration (last month with planned cost); VAC_t = PD − EAC_t; "Es" = PD / SPI(t). */
+    pdMonths: number | null;
+    eactMonths: number | null;
+    vactMonths: number | null;
+    eactEsMonths: number | null;
+    vactEsMonths: number | null;
+    /** yyyy-MM: SCD = last month with PV; EAC_t = last month with planned cost. */
+    scd: string | null;
+    eact: string | null;
+    /** Monthly forecast after the cutoff (cost = ETC of the month, ev = EV expected in the month). */
+    forecast: ForecastMonth[];
     warnings: string[];
+}
+
+export interface ForecastMonth {
+    month: string;
+    cost: number;
+    ev: number;
+}
+
+/** Accepts the forecast array of ResultJson or the JSON text stored in axz_forecastjson. */
+export function parseForecast(value: unknown): ForecastMonth[] {
+    let raw = value;
+    if (typeof raw === "string") {
+        try { raw = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const row = item as Record<string, unknown>;
+        const month = monthKey(row.month);
+        const cost = num(row.cost);
+        const ev = num(row.ev);
+        return month && cost !== null ? [{ month, cost, ev: ev ?? 0 }] : [];
+    }).sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** Schedule in months (SV_t, VAC_t): green ≥ 0, amber between −1 and 0, red below −1 month (PMO OESIA 22/12/2026). */
+export const MONTHS_RULE: ThresholdRule = { amber: 0, red: -1, higherIsBetter: true };
+/** VAC % default: green ≥ 0, amber between −5 % and 0, red below −5 %. */
+export const VAC_PCT_RULE: ThresholdRule = { amber: 0, red: -5, higherIsBetter: true };
+
+/** VAC % = VAC / BAC × 100. */
+export function vacPct(vac: number | null, bac: number | null): number | null {
+    if (vac === null || bac === null || bac === 0) return null;
+    return (vac / bac) * 100;
+}
+
+/** VAC % rule from the threshold record; values stored as a fraction (|red| < 1, e.g. −0.05) are read as percentages. */
+export function vacRule(rule: ThresholdRule | undefined): ThresholdRule {
+    if (!rule) return VAC_PCT_RULE;
+    const fraction = Math.abs(rule.red) < 1 && Math.abs(rule.amber) < 1 && (rule.red !== 0 || rule.amber !== 0);
+    return fraction ? { ...rule, amber: rule.amber * 100, red: rule.red * 100 } : rule;
+}
+
+/** Main EAC: plan (AC + ETC) when the API returned it, otherwise the stored EAC. */
+export function mainEac(header: EvmHeader): number | null {
+    return header.eacPlan ?? header.eac;
+}
+
+/** EAC by performance = BAC / CPI = BAC − VAC (by performance). */
+export function eacByPerformance(header: EvmHeader): number | null {
+    if (header.bac !== null && header.vacCpi !== null) return header.bac - header.vacCpi;
+    if (header.bac !== null && header.cpi !== null && header.cpi !== 0) return header.bac / header.cpi;
+    return null;
 }
 
 export interface EvmTask {
@@ -237,7 +310,7 @@ export function costSummary(header: EvmHeader, plan: CostPlanPeriod[]): CostSumm
             costRow("labor", labor, header.acLabor, null, null),
             costRow("material", material, header.acMaterial, null, null),
             costRow("expense", expense, header.acExpense, null, null),
-            costRow("total", total, header.ac, header.eac, header.vac),
+            costRow("total", total, header.ac, mainEac(header), header.vacPlan ?? header.vac),
         ],
         acOpening: header.acOpening,
         acProjectOps: header.acProjectOps,
@@ -353,6 +426,7 @@ function fold(value: string): string {
 export function metricKey(label: string): MetricKey | null {
     const value = fold(label);
     if (value.includes("tcpi")) return "tcpi";
+    if (value.includes("vac")) return "vac";
     if (value.includes("cpi") && (value.includes("hora") || value.includes("hour"))) return "cpiHours";
     if (value.includes("spi") && (value.includes("hora") || value.includes("hour"))) return "spiHours";
     if (value.includes("cpi")) return "cpi";
@@ -367,7 +441,7 @@ export function higherIsBetter(metric: MetricKey, directionLabel: string): boole
     const value = fold(directionLabel);
     if (value.includes("lower is worse") || value.includes("menor es peor")) return true;
     if (value.includes("higher is worse") || value.includes("mayor es peor")) return false;
-    return metric !== "tcpi" && metric !== "eac" && metric !== "hours";
+    return metric !== "tcpi" && metric !== "eac" && metric !== "hours";   // VAC %: higher is better
 }
 
 export function indexThresholds(rows: ThresholdInput[]): Partial<Record<MetricKey, ThresholdRule>> {
@@ -481,6 +555,9 @@ export interface Curve {
     ev: (number | null)[];
     ac: (number | null)[];
     bac: (number | null)[];
+    /** Forecast after the cutoff (cost only): AC + cumulative ETC, and EV + cumulative expected EV. Empty before the cutoff month. */
+    acForecast: (number | null)[];
+    evForecast: (number | null)[];
 }
 
 function nextMonth(month: string): string {
@@ -507,9 +584,12 @@ export function sCurve(
     snapshots: CurveSnapshot[],
     bac: number | null,
     unit: UnitMode = "cost",
+    forecast?: { month: string; ac: number | null; ev: number | null; rows: ForecastMonth[] },
 ): Curve {
     const cum = cumulative(sumByMonth(plan.map((point) => ({ month: point.month, value: unit === "hours" ? point.hours ?? 0 : point.value }))));
-    const found = [...new Set([...cum.map((point) => point.month), ...snapshots.map((point) => point.month)])].sort();
+    const useForecast = unit === "cost" && !!forecast && forecast.rows.length > 0;
+    const forecastMonths = useForecast && forecast ? [forecast.month, ...forecast.rows.map((row) => row.month)] : [];
+    const found = [...new Set([...cum.map((point) => point.month), ...snapshots.map((point) => point.month), ...forecastMonths])].sort();
     let months = found;
     if (cum.length > 0 && found.length > 0) {
         months = [];
@@ -522,12 +602,29 @@ export function sCurve(
         return last;
     });
     const actual = new Map(snapshots.map((point) => [point.month, point]));
+    const acForecast: (number | null)[] = months.map(() => null);
+    const evForecast: (number | null)[] = months.map(() => null);
+    if (useForecast && forecast) {
+        // Starts at the cutoff month value so the dashed line continues the actual one; the rest of the cutoff month is added to it.
+        const byMonth = new Map(forecast.rows.map((row) => [row.month, row]));
+        let ac = forecast.ac ?? 0;
+        let ev = forecast.ev ?? 0;
+        months.forEach((month, position) => {
+            if (month < forecast.month) return;
+            const row = byMonth.get(month);
+            if (row) { ac += row.cost; ev += row.ev; }
+            acForecast[position] = ac;
+            evForecast[position] = ev;
+        });
+    }
     return {
         months,
         pv,
         ev: months.map((month) => (unit === "hours" ? actual.get(month)?.evHours : actual.get(month)?.ev) ?? null),
         ac: months.map((month) => (unit === "hours" ? actual.get(month)?.acHours : actual.get(month)?.ac) ?? null),
         bac: months.map(() => bac),
+        acForecast,
+        evForecast,
     };
 }
 
@@ -549,6 +646,8 @@ function emptyHeader(): EvmHeader {
         acLabor: null, acMaterial: null, acExpense: null, acOutsideBaseline: null,
         etc: null, eac: null, vac: null, tcpi: null, spi: null, cpi: null, percentComplete: null,
         bacHours: null, pvHours: null, evHours: null, acHours: null, spiHours: null, cpiHours: null,
+        etcPlan: null, eacPlan: null, vacPlan: null, vacCpi: null, esMonths: null, atMonths: null, svtMonths: null,
+        pdMonths: null, eactMonths: null, vactMonths: null, eactEsMonths: null, vactEsMonths: null, scd: null, eact: null, forecast: [],
         warnings: [],
     };
 }
@@ -595,6 +694,21 @@ export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTa
     header.acHours = num(body.acHours);
     header.spiHours = num(body.spiHours);
     header.cpiHours = num(body.cpiHours);
+    header.etcPlan = num(body.etcPlan);
+    header.eacPlan = num(body.eacPlan);
+    header.vacPlan = num(body.vacPlan);
+    header.vacCpi = num(body.vacCpi);
+    header.esMonths = num(body.esMonths);
+    header.atMonths = num(body.atMonths);
+    header.svtMonths = num(body.svtMonths);
+    header.pdMonths = num(body.pdMonths);
+    header.eactMonths = num(body.eactMonths);
+    header.vactMonths = num(body.vactMonths);
+    header.eactEsMonths = num(body.eactEsMonths);
+    header.vactEsMonths = num(body.vactEsMonths);
+    header.scd = monthKey(body.scd);
+    header.eact = monthKey(body.eact);
+    header.forecast = parseForecast(body.forecast);
     header.warnings = Array.isArray(body.warnings) ? body.warnings.filter((item): item is string => typeof item === "string") : [];
     const tasks = Array.isArray(body.tasks) ? body.tasks.flatMap((item) => {
         if (!item || typeof item !== "object") return [];
@@ -657,6 +771,18 @@ export function selfCheck(): string[] {
     const evolutionInput: SnapshotHeader[] = evolutionMonths.map((month) => ({
         id: month, source: "manual", sourceLabel: "", header: { ...emptyHeader(), reportingMonth: month, ev: 20, ac: 10, pv: 25 },
     }));
+    // PMO OESIA 22/12/2026: months rule, VAC %, main EAC, forecast part of the S-curve
+    assert(rag(-0.5, MONTHS_RULE) === "amber" && rag(-1.87, MONTHS_RULE) === "red" && rag(0, MONTHS_RULE) === "green", "months rag", failures);
+    assert(vacPct(-10, 200) === -5 && vacPct(1, 0) === null, "vac percent", failures);
+    assert(rag(-6, vacRule(undefined)) === "red" && rag(-6, vacRule({ amber: 0, red: -0.05, higherIsBetter: true })) === "red" && rag(-3, vacRule(undefined)) === "amber", "vac rule", failures);
+    assert(mainEac({ ...emptyHeader(), eac: 1, eacPlan: 2 }) === 2 && mainEac({ ...emptyHeader(), eac: 1 }) === 1, "main eac", failures);
+    assert(eacByPerformance({ ...emptyHeader(), bac: 100, vacCpi: -25 }) === 125 && eacByPerformance({ ...emptyHeader(), bac: 100, cpi: 0.8 }) === 125, "eac by performance", failures);
+    const fc = parseForecast('[{"month":"2027-02","cost":20,"ev":5},{"month":"2027-01","cost":10,"ev":15}]');
+    assert(fc.length === 2 && fc[0].month === "2027-01" && parseForecast("x").length === 0, "parse forecast", failures);
+    const fcCurve = sCurve([{ month: "2026-12", value: 100 }, { month: "2027-01", value: 50 }], [{ month: "2026-12", ev: 80, ac: 90 }], 150, "cost",
+        { month: "2026-12", ac: 90, ev: 80, rows: fc });
+    assert(fcCurve.months.join() === "2026-12,2027-01,2027-02" && fcCurve.acForecast.join() === "90,100,120" && fcCurve.evForecast.join() === "80,95,100", "forecast curve", failures);
+    assert(sCurve([{ month: "2026-12", value: 100 }], [], 100, "hours", { month: "2026-12", ac: 1, ev: 1, rows: fc }).acForecast.every((v) => v === null), "no forecast in hours", failures);
     const evolution = evolutionRows(evolutionInput, "2026-12", "cost");
     assert(evolution.length === 12 && evolution[0].month === "2026-01" && evolution[11].month === "2026-12", "evolution window and order", failures);
     assert(evolution[11].cv === 10 && evolution[11].sv === -5, "evolution cv and sv", failures);

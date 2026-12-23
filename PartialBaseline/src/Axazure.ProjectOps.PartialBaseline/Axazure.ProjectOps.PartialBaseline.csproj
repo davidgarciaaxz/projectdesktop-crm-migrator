@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Partial baselines (PMO OESIA 22/12/2026, FDD 2.2 / 3.23 / 5.21). Own assembly and solution (AXAZUREPartialBaseline);
+       reuses the capture logic of MultipleBaseLine (domain, reader, paging helpers) as linked files, not copies. -->
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <Version>1.0.0.1</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Axazure.ProjectOps.PartialBaseline</RootNamespace>
+    <AssemblyName>Axazure.ProjectOps.PartialBaseline</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\..\..\MultipleBaseLine\ProjectOpsMultipleBaseLines\src\ProjectOpsMultipleBaseLines\baseline.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.59" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\MultipleBaseLine\ProjectOpsMultipleBaseLines\src\ProjectOpsMultipleBaseLines.Domain\*.cs" Link="Shared\Domain\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\MultipleBaseLine\ProjectOpsMultipleBaseLines\src\ProjectOpsMultipleBaseLines\DataversePages.cs" Link="Shared\DataversePages.cs" />
+    <Compile Include="..\..\..\MultipleBaseLine\ProjectOpsMultipleBaseLines\src\ProjectOpsMultipleBaseLines\DataverseScheduleReader.cs" Link="Shared\DataverseScheduleReader.cs" />
+  </ItemGroup>
+</Project>

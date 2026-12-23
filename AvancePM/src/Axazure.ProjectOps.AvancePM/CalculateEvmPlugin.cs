@@ -76,6 +76,9 @@ namespace Axazure.ProjectOps.AvancePM
                 var baseline = BaselineTasks(svc, header.Id);
                 if (baseline.Sum(b => b.Bac) == 0m) { Out(ctx, "Skipped", "The current baseline (" + header.Name + ") has BAC 0; no snapshot was calculated.", null, null); return; }
                 var periods = Periods(svc, header.Id, warnings);
+                // Summary rows of a captured baseline repeat the cost of their children: only leaf rows count (BaselineTasks skips summaries).
+                var leafIds = new HashSet<Guid>(baseline.Select(b => b.Id));
+                periods = periods.Where(p => leafIds.Contains(p.TaskBaselineId)).ToList();
                 var openings = Openings(svc, target.Id);
                 var actuals = Actuals(svc, target.Id, cutoff, project.GetAttributeValue<DateTime?>("axz_evmignoreactualsuntil"), warnings);
                 trace.Trace("EVM data: baseline tasks {0}, periods {1}, tasks {2}, openings {3}, actuals {4}", baseline.Count, periods.Count, tasks.Count, openings.Count, actuals.Count);
@@ -187,7 +190,8 @@ namespace Axazure.ProjectOps.AvancePM
             // ColumnSet(true): tolerant to optional columns (axz_effort = hours, axz_wbs).
             var q = new QueryExpression("axz_projecttaskbaseline") { ColumnSet = new ColumnSet(true) };
             q.Criteria.AddCondition("axz_projectbaselineid", ConditionOperator.Equal, baselineId);
-            return All(svc, q).Select(e =>
+            // Summary rows (axz_issummary) repeat the cost of their children in captured and partial baselines: excluded from BAC/PV/EV.
+            return All(svc, q).Where(e => e.GetAttributeValue<bool?>("axz_issummary") != true).Select(e =>
             {
                 int uid;
                 return new EvmBaselineTask

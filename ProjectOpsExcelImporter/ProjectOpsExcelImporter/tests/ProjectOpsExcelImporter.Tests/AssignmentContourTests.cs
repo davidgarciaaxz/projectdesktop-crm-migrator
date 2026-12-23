@@ -163,4 +163,91 @@ public class AssignmentContourTests
             AssignmentContourPlanner.ReportThresholdHours);
         Assert.Equal(new[] { "2027-01", "2027-02", "2027-03", "2027-04" }, diffs.Select(d => d.Month).ToArray());
     }
+
+    private static PlannedAssignment WithActuals(PlannedAssignment a, decimal actualHours, params MppTimephasedSegment[] actual)
+    {
+        var timephased = new Dictionary<string, List<MppTimephasedSegment>>(a.Source.Timephased) { ["ActualRegularWork"] = actual.ToList() };
+        return a with { Source = a.Source with { Timephased = timephased, ActualWorkHours = actualHours } };
+    }
+
+    private static AssignmentPlannedWork Po(PlannedAssignment a, DateTime start, DateTime finish) => new(a.AssignmentId, start, finish, []);
+
+    [Fact]
+    public void Con_trabajo_real_solo_se_reparte_el_restante_desde_el_dia_siguiente_a_la_fecha_de_estado_y_los_meses_pasados_no_se_envian()
+    {
+        // Real: enero (20 h) y 1-15 de febrero (10 h); restante: 16-28 de febrero (10 h), marzo (40 h) y abril (30 h). Fecha de estado 15/02 17:00.
+        var a = WithActuals(Assignment(9, D(2027, 1, 4, 8), D(2027, 4, 30, 17), 110m,
+                Seg(D(2027, 2, 16, 8), D(2027, 2, 26, 17), 600m),
+                Seg(D(2027, 3, 1, 8), D(2027, 3, 31, 17), 2400m),
+                Seg(D(2027, 4, 1, 8), D(2027, 4, 30, 17), 1800m)),
+            30m, Seg(D(2027, 1, 4, 8), D(2027, 1, 29, 17), 1200m), Seg(D(2027, 2, 1, 8), D(2027, 2, 15, 17), 600m));
+
+        var plan = AssignmentContourPlanner.Build([a], context: new AssignmentContourContext(StatusDate: D(2027, 2, 15, 17)));
+
+        var item = Assert.Single(plan.Items);
+        Assert.Equal(new[] { 600m, 2400m, 1800m }, Minutes(item));
+        Assert.Equal(new[] { "2027-02-16T00:00:00+01:00", "2027-03-01T00:00:00+01:00", "2027-04-01T00:00:00+02:00" }, Starts(item));
+        Assert.Equal(4800m, item.TotalMinutes);                 // Work 110 h - real 30 h = 80 h
+        Assert.Null(item.Note);
+        Assert.Equal(D(2027, 2, 16), item.EditableFrom);
+        // La verificación solo compara lo que se puede cambiar: los tramos de PO anteriores al 16/02 quedan fuera.
+        var poSlices = new List<AssignmentWorkSlice> { new(D(2027, 1, 10), 8m), new(D(2027, 2, 10), 8m), new(D(2027, 2, 17), 8m) };
+        Assert.Equal(new[] { D(2027, 2, 17) }, AssignmentContourPlanner.CoveredSlices(item, poSlices).Select(s => s.LocalStart).ToArray());
+    }
+
+    [Fact]
+    public void Una_asignacion_de_una_tarea_completada_al_100_se_omite()
+    {
+        var a = Assignment(10, D(2027, 1, 4, 8), D(2027, 1, 29, 17), 10m, Seg(D(2027, 1, 4, 8), D(2027, 1, 29, 17), 600m));
+        a = a with { Task = a.Task with { Source = a.Task.Source with { PercentComplete = 100m } } };
+
+        var plan = AssignmentContourPlanner.Build([a]);
+
+        Assert.Empty(plan.Items);
+        Assert.Equal(AssignmentContourPlanner.CompletedReason, Assert.Single(plan.Skipped).Reason);
+        Assert.Single(AssignmentContourPlanner.Build([a], context: new AssignmentContourContext(SkipCompletedTasks: false)).Items);
+    }
+
+    [Fact]
+    public void Si_las_fechas_de_PO_difieren_los_tramos_quedan_dentro_del_rango_de_PO_con_las_horas_de_fuera_en_el_borde_y_el_total_del_MPP()
+    {
+        var a = Assignment(11, D(2027, 2, 1, 8), D(2027, 4, 30, 17), 100m,
+            Seg(D(2027, 2, 1, 8), D(2027, 2, 26, 17), 600m),
+            Seg(D(2027, 3, 1, 8), D(2027, 3, 31, 17), 3000m),
+            Seg(D(2027, 4, 1, 8), D(2027, 4, 30, 17), 2400m));
+        var po = new Dictionary<Guid, AssignmentPlannedWork> { [a.AssignmentId] = Po(a, D(2027, 3, 1, 8), D(2027, 5, 14, 17)) };
+
+        var item = Assert.Single(AssignmentContourPlanner.Build([a], context: new AssignmentContourContext(Po: po)).Items);
+
+        // Febrero (fuera de PO) se suma a marzo; mayo (dentro de PO, sin trabajo en el MPP, en el borde) no se envía para no mover el fin.
+        Assert.Equal(new[] { 3600m, 2400m }, Minutes(item));
+        Assert.Equal(new[] { "2027-03-01T08:00:00+01:00", "2027-04-01T00:00:00+02:00" }, Starts(item));
+        Assert.Equal(new[] { "2027-04-01T00:00:00+02:00", "2027-05-01T00:00:00+02:00" }, Ends(item));
+        Assert.Equal(6000m, item.Contours.Sum(c => c.Minutes));
+        Assert.Contains("fechas en PO 2027-03-01..2027-05-14", item.Note);
+        Assert.Equal(D(2027, 5, 14, 17), item.EditableTo);
+    }
+
+    [Fact]
+    public void Si_el_rango_del_MPP_no_se_solapa_con_el_de_PO_la_asignacion_se_omite()
+    {
+        var a = Assignment(12, D(2027, 2, 1, 8), D(2027, 2, 26, 17), 10m, Seg(D(2027, 2, 1, 8), D(2027, 2, 26, 17), 600m));
+        var po = new Dictionary<Guid, AssignmentPlannedWork> { [a.AssignmentId] = Po(a, D(2027, 6, 1, 8), D(2027, 7, 30, 17)) };
+
+        var plan = AssignmentContourPlanner.Build([a], context: new AssignmentContourContext(Po: po));
+
+        Assert.Empty(plan.Items);
+        Assert.Equal(AssignmentContourPlanner.NoOverlapReason, Assert.Single(plan.Skipped).Reason);
+    }
+
+    [Fact]
+    public void El_error_anidado_de_ExecuteOperationSet_da_el_errorKey_interno_y_los_indices()
+    {
+        const string body = @"Dataverse devolvió 400 Bad Request en POST msdyn_ExecuteOperationSetV1. Respuesta: {""error"":{""code"":""0x80040224"",""message"":""{\""code\"":\""-1945829329\"",\""message\"":\""{\\\""errorId\\\"":-1945829329,\\\""errorKey\\\"":\\\""E_BATCHFAILED\\\"",\\\""failedBatchRequestIndex\\\"":8,\\\""failedBatchRequestError\\\"":{\\\""errorKey\\\"":\\\""E_BATCHFAILED\\\"",\\\""failedBatchRequestIndex\\\"":5,\\\""failedBatchRequestError\\\"":{\\\""errorKey\\\"":\\\""E_FINISHEDITCONSCONFLICT\\\""}}}\""}}";
+
+        var (key, indexes) = AssignmentContourErrors.Parse(body);
+
+        Assert.Equal("E_FINISHEDITCONSCONFLICT", key);
+        Assert.Equal(new[] { 8, 5 }, indexes.ToArray());
+    }
 }

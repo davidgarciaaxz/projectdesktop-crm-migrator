@@ -151,7 +151,7 @@ Luego sin `--dry-run` para real.
 
 ## 23/12/2026 — Fase [AssignmentContour]: reparto mensual real de horas en las asignaciones (requisito A.13)
 
-**Estado: probado en DEV el 23/12/2026** con LINPRO KSA BATCH 2 (I-0010): 32 asignaciones con timephased, 8 actualizadas en 1 OperationSet, 0 rechazadas, 0 meses con diferencia; 2.200,4 h MPP = PO; `--labor-adjust` recalculado (ajuste 17,13 €; mano de obra 95.702,41 € = MPP).
+**Estado: implementado sin compilar; pendiente de probar en DEV.** (Escrito sin `dotnet` disponible: compilar, pasar los tests y probar en dry-run antes de la carga real.)
 
 - Petición de la PMO (22/12/2026): «el reparto mensual de horas no es lineal». Parámetro nuevo `--assignment-contour true` (por defecto false; implica `--tasks` y `--resources`; dry-run con `--dry-run true`, como el resto de fases de `import`). Comandos y orden en `COMANDO_IMPORT.md`.
 - ✅ **AssignmentContour.cs** (nuevo, carpeta Calendars):
@@ -163,3 +163,13 @@ Luego sin `--dry-run` para real.
 - ✅ `CalendarImportSettings.ImportAssignmentContour`, opción `--assignment-contour` en `Program.cs` (y en la ayuda), servicio en `CalendarImportServices`.
 - ✅ Tests xunit del planificador: `tests/ProjectOpsExcelImporter.Tests/AssignmentContourTests.cs` (8 casos).
 - ⏳ Pendiente: compilar, `dotnet test`, dry-run y carga real en DEV con un proyecto con reparto no lineal; comprobar en DEV que la acción acepta los tramos de 0 minutos y los tramos fuera de las fechas de la asignación en PO.
+
+### 23/12/2026 (tarde) — [AssignmentContour] e2: avance real y rechazos
+
+**Estado: implementado sin compilar; pendiente de probar en DEV.** La e1 funcionó en LINPRO KSA BATCH 2 (8 asignaciones, 0 meses distintos; merge 3f8b3317) y falló en I-4025, I-9016, I-0053 y SIVAE: `msdyn_ExecuteOperationSetV1` → 400 `E_BATCHFAILED` > `E_FINISHEDITCONSCONFLICT` y la etapa abortaba.
+
+- ✅ Un 400 al ejecutar (o un error del servicio) ya no aborta: se abandona el OperationSet si sigue abierto, se parte el lote en dos hasta aislar las asignaciones rechazadas (máximo 60 OperationSets de aislamiento; nunca más de uno abierto) y las rechazadas salen como aviso con el `errorKey` y la operación probable (`failedBatchRequestIndex`).
+- ✅ Prevención (por defecto activada; `--assignment-contour-prevention false` o `calendarImport.assignmentContourProtectActuals` / `assignmentContourSkipCompletedTasks` / `assignmentContourClipToPoDates`): lo realizado no se toca (solo el restante desde el día siguiente a máx(fecha de estado, último real)), tareas al 100 % omitidas y tramos dentro del inicio–fin actual de la asignación en PO (lo de fuera se suma al borde; bordes sin trabajo no se envían; sin solape se omite).
+- ✅ `MppProject.StatusDate` (lectura de `Project.StatusDate`, como `profile`).
+- ✅ Tests nuevos: trabajo real (solo restante), tarea completada, rango de PO distinto, sin solape y lectura del error anidado (13 casos en `AssignmentContourTests.cs`).
+- ⏳ Pendiente: compilar, `dotnet test`, dry-run y carga real en I-4025; confirmar cuál de las reglas evita `E_FINISHEDITCONSCONFLICT` y la base de `failedBatchRequestIndex`.

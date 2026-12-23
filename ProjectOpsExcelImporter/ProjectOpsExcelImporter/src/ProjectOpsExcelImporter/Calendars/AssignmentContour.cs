@@ -11,6 +11,8 @@ namespace ProjectOpsExcelImporter.Calendars;
 // asignación el reparto MENSUAL del MPP (segmentos Timephased "Regular") con la acción msdyn_PssUpdateResourceAssignmentContourV1 dentro de
 // OperationSets: un tramo por mes natural (hora local del proyecto, con offset), 0 minutos en los meses sin trabajo. Va después de [Resources] y antes
 // de [LaborAdjust]: al cambiar el reparto cambia el coste planificado y el ajuste se tiene que calcular después.
+// Prevención (e2, 23/12/2026, tras E_FINISHEDITCONSCONFLICT en proyectos con avance real): lo realizado no se toca, las tareas al 100 % se omiten y los
+// tramos quedan dentro del inicio–fin actual de la asignación en PO. Un lote rechazado no aborta la etapa: se parte en dos hasta aislar las rechazadas.
 
 /// <summary>Un tramo de contorno: [Start, End) en hora local del proyecto con su offset (End exclusivo) y los minutos que PO reparte entre sus días laborables.</summary>
 public sealed record AssignmentContourSegment(DateTimeOffset Start, DateTimeOffset End, decimal Minutes)
@@ -22,8 +24,10 @@ public sealed record AssignmentContourSegment(DateTimeOffset Start, DateTimeOffs
 /// <summary>
 /// Asignación con su contorno mensual. TotalMinutes = suma de los segmentos Regular del MPP con 2 decimales (= suma de Contours).
 /// ZeroFromPo = tramos de 0 minutos añadidos donde Project Operations tenía horas fuera del rango del MPP.
+/// EditableFrom = primer instante que se puede cambiar (día siguiente a la fecha de estado / último real; null = sin límite); EditableTo = fin actual en PO.
 /// </summary>
-public sealed record AssignmentContourItem(PlannedAssignment Assignment, IReadOnlyList<AssignmentContourSegment> Contours, decimal TotalMinutes, string? Note, int ZeroFromPo = 0);
+public sealed record AssignmentContourItem(PlannedAssignment Assignment, IReadOnlyList<AssignmentContourSegment> Contours, decimal TotalMinutes, string? Note,
+    int ZeroFromPo = 0, DateTime? EditableFrom = null, DateTime? EditableTo = null);
 
 /// <summary>Una operación msdyn_PssUpdateResourceAssignmentContourV1 (como mucho 100 tramos); Part/Parts cuando la asignación necesita varias.</summary>
 public sealed record AssignmentContourOperation(PlannedAssignment Assignment, int Part, int Parts, IReadOnlyList<AssignmentContourSegment> Contours);
@@ -59,12 +63,22 @@ public interface IAssignmentContourService
     Task ExecuteOperationSetAsync(Guid operationSetId, CancellationToken cancellationToken);
     /// <summary>msdyn_AbandonOperationSetV1: descarta un OperationSet que no se ha ejecutado (libera uno de los abiertos por usuario).</summary>
     Task AbandonOperationSetAsync(Guid operationSetId, CancellationToken cancellationToken);
+    /// <summary>msdyn_status del OperationSet (null si no se puede leer).</summary>
+    Task<int?> GetStatusAsync(Guid operationSetId, CancellationToken cancellationToken);
     /// <summary>
     /// Consulta msdyn_operationsets(id) hasta Completed. Con registro de error o estado Failed/Abandoned lanza InvalidOperationException con el error;
     /// si no termina en el plazo, TimeoutException.
     /// </summary>
     Task WaitForCompletedAsync(Guid operationSetId, int timeoutSeconds, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Reglas de prevención (por defecto activadas; CalendarImport.AssignmentContour*) y datos para aplicarlas: fecha de estado del MPP y asignaciones
+/// leídas de Project Operations (fechas de inicio y fin actuales). Sin contexto: solo se protege lo realizado según el timephased real de la asignación.
+/// </summary>
+public sealed record AssignmentContourContext(
+    DateTime? StatusDate = null, IReadOnlyDictionary<Guid, AssignmentPlannedWork>? Po = null,
+    bool ProtectActuals = true, bool SkipCompletedTasks = true, bool ClipToPoDates = true);
 
 /// <summary>Planificador puro (sin Dataverse) del reparto mensual de las asignaciones.</summary>
 public static class AssignmentContourPlanner
@@ -79,16 +93,23 @@ public static class AssignmentContourPlanner
     public const string NoTimephasedReason = "sin timephased Regular en el MPP: no se toca (queda el reparto lineal de Project Operations)";
     public const string SplitPartReason = "asignación de una parte de tarea partida por límite de duración (Split): no se toca (queda lineal)";
     public const string NotWorkReason = "el recurso no es de tipo Work";
+    public const string CompletedReason = "tarea 100 % completada en el MPP: no se toca";
+    public const string NoRemainingReason = "sin trabajo restante en el MPP (todo realizado): no se toca";
+    public const string NotEditableReason = "el trabajo restante no tiene rango editable (todo anterior a la fecha de estado / último real o fuera de las fechas de PO): no se toca";
+    public const string NoOverlapReason = "las fechas del MPP no se solapan con las de la asignación en PO (tarea movida): no se toca";
 
     private static readonly JsonSerializerOptions ContourJsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
-    /// Un elemento por asignación Work con segmentos Regular: un tramo por mes natural entre el inicio y el fin de la asignación (0 minutos en los meses
-    /// sin trabajo en el MPP). start = max(inicio de mes, inicio de la asignación) a medianoche local; end = min(inicio del mes siguiente, fin + 1 día), exclusivo.
+    /// Un elemento por asignación Work con segmentos Regular: un tramo por mes natural (0 minutos en los meses sin trabajo en el MPP).
+    /// Sin reglas de prevención: start = max(inicio de mes, inicio de la asignación) a medianoche local; end = min(inicio del mes siguiente, fin + 1 día), exclusivo.
+    /// Con ellas (context): lo realizado no se toca (solo el trabajo restante desde el día siguiente a máx(fecha de estado, último real)), las tareas al 100 %
+    /// se omiten y los tramos quedan dentro del inicio–fin actual de la asignación en PO (las horas de los meses de fuera se suman al primer/último mes de dentro).
     /// </summary>
     public static AssignmentContourPlan Build(IEnumerable<PlannedAssignment> assignments, ProjectWorkingTime? workingTime = null,
-        int timeZoneCode = MadridTimeZoneCode, int maxOperationsPerSet = PlatformLimits.MaxOperationsPerOperationSet)
+        int timeZoneCode = MadridTimeZoneCode, int maxOperationsPerSet = PlatformLimits.MaxOperationsPerOperationSet, AssignmentContourContext? context = null)
     {
+        var ctx = context ?? new AssignmentContourContext();
         var items = new List<AssignmentContourItem>();
         var skipped = new List<AssignmentContourSkipped>();
         foreach (var a in assignments)
@@ -109,7 +130,16 @@ public static class AssignmentContourPlanner
                 skipped.Add(new AssignmentContourSkipped(a, NoTimephasedReason));
                 continue;
             }
-            items.Add(BuildItem(a, segments, workingTime, timeZoneCode));
+            if (ctx.SkipCompletedTasks && a.Task.Source.PercentComplete is >= 100m)
+            {
+                skipped.Add(new AssignmentContourSkipped(a, CompletedReason));
+                continue;
+            }
+            AssignmentPlannedWork? po = null;
+            if (ctx.Po is not null && ctx.Po.TryGetValue(a.AssignmentId, out var found)) po = found;
+            var (item, reason) = BuildItem(a, segments, workingTime, timeZoneCode, ctx, po);
+            if (item is not null) items.Add(item);
+            else skipped.Add(new AssignmentContourSkipped(a, reason ?? NotEditableReason));
         }
         var operations = items.SelectMany(i => Operations(i)).ToList();
         return new AssignmentContourPlan(items, skipped, operations, Batch(items, maxOperationsPerSet));
@@ -119,30 +149,87 @@ public static class AssignmentContourPlanner
     public static List<MppTimephasedSegment> RegularSegments(MppResourceAssignment a)
         => a.Timephased.Where(kv => kv.Key.Contains("Regular", StringComparison.OrdinalIgnoreCase)).SelectMany(kv => kv.Value).Where(s => s.Minutes > 0m).ToList();
 
-    private static AssignmentContourItem BuildItem(PlannedAssignment a, List<MppTimephasedSegment> segments, ProjectWorkingTime? workingTime, int timeZoneCode)
+    /// <summary>Segmentos Regular reales (clave con "Actual", p. ej. ActualRegularWork) o restantes (el resto, p. ej. RemainingRegularWork).</summary>
+    public static List<MppTimephasedSegment> RegularSegments(MppResourceAssignment a, bool actual)
+        => a.Timephased.Where(kv => kv.Key.Contains("Regular", StringComparison.OrdinalIgnoreCase) && kv.Key.Contains("Actual", StringComparison.OrdinalIgnoreCase) == actual)
+            .SelectMany(kv => kv.Value).Where(s => s.Minutes > 0m).ToList();
+
+    private static (AssignmentContourItem? Item, string? Reason) BuildItem(PlannedAssignment a, List<MppTimephasedSegment> regular, ProjectWorkingTime? workingTime,
+        int timeZoneCode, AssignmentContourContext ctx, AssignmentPlannedWork? po)
     {
+        var inv = CultureInfo.InvariantCulture;
+        var notes = new List<string>();
+
+        // Lo realizado no se toca: corte = máx(último real de la asignación, fecha de estado); solo se reparte el trabajo restante desde el día siguiente.
+        DateTime? editableFrom = null;
+        var work = regular;
+        if (ctx.ProtectActuals)
+        {
+            var actual = RegularSegments(a.Source, actual: true);
+            DateTime? cutoff = actual.Count > 0 ? actual.Max(s => s.Finish) : null;
+            if (ctx.StatusDate is { } status && (cutoff is null || status > cutoff.Value)) cutoff = status;
+            if (cutoff is { } c)
+            {
+                editableFrom = c.TimeOfDay == TimeSpan.Zero ? c.Date : c.Date.AddDays(1);
+                work = RegularSegments(a.Source, actual: false);
+            }
+        }
+        if (work.Count == 0) return (null, NoRemainingReason);
+
+        // Rango del MPP: inicio y fin de la asignación (ampliado a los segmentos si alguno se sale); un fin a medianoche no ocupa ese día.
+        var first = work.Min(s => s.Start);
+        var last = work.Max(s => s.Finish);
+        var mppStart = (a.Source.Start is { } st && st < first ? st : first).Date;
+        var finish = a.Source.Finish is { } fi && fi > last ? fi : last;
+        var mppEnd = (finish.TimeOfDay == TimeSpan.Zero && finish.Date > mppStart ? finish.Date.AddDays(-1) : finish.Date).AddDays(1);
+
+        // Envolvente de los tramos: el rango actual de la asignación en PO (no se cambian su inicio ni su fin) o, sin PO, el del MPP; nunca antes de lo editable.
+        var envStart = mppStart;
+        var envEnd = mppEnd;
+        DateTime? editableTo = null;
+        if (ctx.ClipToPoDates && po is not null && po.LocalStart is { } poStart && po.LocalFinish is { } poFinish && poFinish > poStart)
+        {
+            if (mppEnd <= poStart || mppStart >= poFinish) return (null, NoOverlapReason);
+            if (poStart.Date != mppStart || poFinish.Date != mppEnd.AddDays(-1))
+                notes.Add($"fechas en PO {poStart.ToString("yyyy-MM-dd", inv)}..{poFinish.ToString("yyyy-MM-dd", inv)} distintas del MPP {mppStart.ToString("yyyy-MM-dd", inv)}..{mppEnd.AddDays(-1).ToString("yyyy-MM-dd", inv)}: tramos dentro del rango de PO");
+            envStart = poStart;
+            envEnd = poFinish;
+            editableTo = poFinish;
+        }
+        if (editableFrom is { } from && from > envStart) envStart = from;
+        if (envStart >= envEnd) return (null, NotEditableReason);
+
         var minutesByMonth = new Dictionary<DateTime, decimal>();
-        foreach (var s in segments)
+        foreach (var s in work)
             foreach (var (month, minutes) in SplitByMonth(s, workingTime))
                 minutesByMonth[month] = (minutesByMonth.TryGetValue(month, out var m) ? m : 0m) + minutes;
 
-        // Rango: inicio y fin de la asignación en el MPP (ampliado a los segmentos si alguno se sale); un fin a medianoche no ocupa ese día.
-        var first = segments.Min(s => s.Start);
-        var last = segments.Max(s => s.Finish);
-        var startDay = (a.Source.Start is { } st && st < first ? st : first).Date;
-        var finish = a.Source.Finish is { } fi && fi > last ? fi : last;
-        var finishDay = finish.TimeOfDay == TimeSpan.Zero && finish.Date > startDay ? finish.Date.AddDays(-1) : finish.Date;
-        var endExclusive = finishDay.AddDays(1);
-
+        var firstMonth = new DateTime(envStart.Year, envStart.Month, 1);
+        var lastInstant = envEnd.AddTicks(-1);
+        var lastMonth = new DateTime(lastInstant.Year, lastInstant.Month, 1);
         var months = new List<(DateTime From, DateTime To, decimal Minutes)>();
-        for (var monthStart = new DateTime(startDay.Year, startDay.Month, 1); monthStart < endExclusive; monthStart = monthStart.AddMonths(1))
+        for (var monthStart = firstMonth; monthStart <= lastMonth; monthStart = monthStart.AddMonths(1))
         {
             var next = monthStart.AddMonths(1);
-            months.Add((monthStart > startDay ? monthStart : startDay, next < endExclusive ? next : endExclusive, minutesByMonth.TryGetValue(monthStart, out var v) ? v : 0m));
+            months.Add((monthStart > envStart ? monthStart : envStart, next < envEnd ? next : envEnd, minutesByMonth.TryGetValue(monthStart, out var v) ? v : 0m));
+        }
+        // Horas del MPP en meses fuera de la envolvente (restante atrasado antes de lo editable, o fuera de las fechas de PO): al primer / último mes de dentro.
+        var before = minutesByMonth.Where(kv => kv.Key < firstMonth).Sum(kv => kv.Value);
+        var after = minutesByMonth.Where(kv => kv.Key > lastMonth).Sum(kv => kv.Value);
+        if (before > 0m)
+        {
+            months[0] = (months[0].From, months[0].To, months[0].Minutes + before);
+            notes.Add($"{(before / 60m).ToString("0.##", inv)} h anteriores al rango editable sumadas a {months[0].From.ToString("yyyy-MM", inv)}");
+        }
+        if (after > 0m)
+        {
+            months[^1] = (months[^1].From, months[^1].To, months[^1].Minutes + after);
+            notes.Add($"{(after / 60m).ToString("0.##", inv)} h posteriores al fin en PO sumadas a {months[^1].From.ToString("yyyy-MM", inv)}");
         }
 
-        // 2 decimales por mes; el último mes con trabajo absorbe el redondeo para que la suma sea exactamente el total del MPP.
+        // 2 decimales por mes; el último mes con trabajo absorbe el redondeo para que la suma sea exactamente el total (restante) del MPP.
         var total = Math.Round(months.Sum(x => x.Minutes), 2, MidpointRounding.AwayFromZero);
+        if (total <= 0m) return (null, NoRemainingReason);
         var lastWithWork = months.FindLastIndex(x => x.Minutes > 0m);
         var contours = new List<AssignmentContourSegment>();
         decimal assigned = 0m;
@@ -152,11 +239,22 @@ public static class AssignmentContourPlanner
             assigned += minutes;
             contours.Add(new AssignmentContourSegment(Local(months[i].From, timeZoneCode), Local(months[i].To, timeZoneCode), minutes));
         }
+        // Con las reglas de PO no se ponen a 0 los meses de los bordes: PO conservaría el inicio o el fin de la asignación (y sus horas en esos meses).
+        if (ctx.ClipToPoDates)
+        {
+            var trimmed = contours.Count;
+            while (contours.Count > 0 && contours[0].Minutes == 0m) contours.RemoveAt(0);
+            while (contours.Count > 0 && contours[^1].Minutes == 0m) contours.RemoveAt(contours.Count - 1);
+            if (contours.Count < trimmed) notes.Add($"{trimmed - contours.Count} mes(es) sin trabajo en los bordes no se envían (PO conserva sus horas ahí)");
+        }
 
-        string? note = null;
-        if (a.Source.WorkHours is { } work && Math.Abs(total / 60m - work) > EqualToleranceHours)
-            note = $"timephased Regular {(total / 60m).ToString("0.##", CultureInfo.InvariantCulture)} h distinto del Work del MPP {work.ToString("0.##", CultureInfo.InvariantCulture)} h (se carga el timephased)";
-        return new AssignmentContourItem(a, contours, total, note);
+        if (a.Source.WorkHours is { } workHours)
+        {
+            var expected = editableFrom is null ? workHours : workHours - (a.Source.ActualWorkHours ?? 0m);
+            if (Math.Abs(total / 60m - expected) > EqualToleranceHours)
+                notes.Add($"timephased {(editableFrom is null ? "Regular" : "restante")} {(total / 60m).ToString("0.##", inv)} h distinto de {(editableFrom is null ? "Work" : "Work - ActualWork")} del MPP {expected.ToString("0.##", inv)} h (se carga el timephased)");
+        }
+        return (new AssignmentContourItem(a, contours, total, notes.Count > 0 ? string.Join("; ", notes) : null, 0, editableFrom, editableTo), null);
     }
 
     /// <summary>
@@ -250,18 +348,38 @@ public static class AssignmentContourPlanner
             .Where(d => Math.Abs(d.Difference) > tolerance).ToList();
 
     /// <summary>
-    /// Añade tramos de 0 minutos donde Project Operations tiene horas fuera de los tramos del MPP (días antes del inicio o después del fin de la asignación
-    /// en el MPP), para que no queden horas lineales: uno por mes y lado, del primer al último día con horas.
+    /// Tramos de PO dentro del rango que cubren los tramos del contorno (desde el día del primer tramo hasta el fin del último): lo que la carga puede cambiar.
+    /// Lo anterior (realizado) y los bordes que no se envían quedan fuera de la comparación.
+    /// </summary>
+    public static List<AssignmentWorkSlice> CoveredSlices(AssignmentContourItem item, IEnumerable<AssignmentWorkSlice> slices)
+    {
+        if (item.Contours.Count == 0) return [];
+        var from = item.Contours.Min(c => c.Start.DateTime).Date;
+        var to = item.Contours.Max(c => c.End.DateTime);
+        return slices.Where(s => s.LocalStart >= from && s.LocalStart < to).ToList();
+    }
+
+    /// <summary>
+    /// Sin la regla de fechas de PO: añade tramos de 0 minutos donde Project Operations tiene horas fuera de los tramos del MPP (días antes del inicio o
+    /// después del fin de la asignación en el MPP), para que no queden horas lineales: uno por mes y lado, del primer al último día con horas.
+    /// Nunca antes de EditableFrom (lo realizado no se toca) ni después de EditableTo.
     /// </summary>
     public static AssignmentContourItem WithPoMonths(AssignmentContourItem item, IEnumerable<AssignmentWorkSlice> poSlices, int timeZoneCode = MadridTimeZoneCode)
     {
         if (item.Contours.Count == 0) return item;
         var firstStart = item.Contours.Min(c => c.Start.DateTime);
-        var uncovered = poSlices.Where(s => s.Hours > 0m).Select(s => s.LocalStart.Date).Distinct()
+        var editableFrom = item.EditableFrom ?? DateTime.MinValue;
+        var editableTo = item.EditableTo ?? DateTime.MaxValue;
+        var uncovered = poSlices.Where(s => s.Hours > 0m && s.LocalStart >= editableFrom && s.LocalStart < editableTo).Select(s => s.LocalStart.Date).Distinct()
             .Where(d => !item.Contours.Any(c => d >= c.Start.DateTime && d < c.End.DateTime)).ToList();
         if (uncovered.Count == 0) return item;
         var extra = uncovered.GroupBy(d => (Month: MonthKey(d), Before: d < firstStart))
-            .Select(g => new AssignmentContourSegment(Local(g.Min(), timeZoneCode), Local(g.Max().AddDays(1), timeZoneCode), 0m)).ToList();
+            .Select(g =>
+            {
+                var start = g.Min() > editableFrom ? g.Min() : editableFrom;
+                var end = g.Max().AddDays(1) < editableTo ? g.Max().AddDays(1) : editableTo;
+                return new AssignmentContourSegment(Local(start, timeZoneCode), Local(end, timeZoneCode), 0m);
+            }).ToList();
         return item with { Contours = item.Contours.Concat(extra).OrderBy(c => c.Start).ToList(), ZeroFromPo = item.ZeroFromPo + extra.Count };
     }
 
@@ -277,17 +395,67 @@ public static class AssignmentContourPlanner
     }
 }
 
+/// <summary>
+/// Error del servicio de planificación al ejecutar un lote de contornos (400 en msdyn_ExecuteOperationSetV1, p. ej. E_BATCHFAILED): no aborta la etapa;
+/// el importador parte el lote para aislar las asignaciones rechazadas. Summary = errorKey e índices para el log.
+/// </summary>
+public sealed class ContourBatchException : InvalidOperationException
+{
+    public string Summary { get; }
+
+    public ContourBatchException(string summary, string detail, Exception? inner = null) : base($"{summary} | {detail}", inner) => Summary = summary;
+}
+
+/// <summary>Lectura del error anidado del servicio de planificación (JSON escapado varias veces dentro del mensaje de Dataverse).</summary>
+public static class AssignmentContourErrors
+{
+    private static readonly Regex ErrorKeyPattern = new(@"errorKey\\*""\s*:\s*\\*""(E_[A-Z0-9_]+)", RegexOptions.Compiled);
+    private static readonly Regex FailedIndexPattern = new(@"failedBatchRequestIndex\\*""\s*:\s*(\d+)", RegexOptions.Compiled);
+    public const string BatchFailed = "E_BATCHFAILED";
+
+    /// <summary>errorKey más interno distinto de E_BATCHFAILED (o el último que haya) y los failedBatchRequestIndex de fuera a dentro.</summary>
+    public static (string? ErrorKey, IReadOnlyList<int> FailedIndexes) Parse(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return (null, []);
+        var keys = ErrorKeyPattern.Matches(text).Select(m => m.Groups[1].Value).ToList();
+        var key = keys.LastOrDefault(k => k != BatchFailed) ?? keys.LastOrDefault();
+        var indexes = FailedIndexPattern.Matches(text).Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+        return (key, indexes);
+    }
+
+    /// <summary>
+    /// "E_FINISHEDITCONSCONFLICT; failedBatchRequestIndex 8 > 5; operación 8 (base 0) = asignación 123 tarea 45 (probable)". El índice exterior se
+    /// interpreta como posición de la operación en el OperationSet; la API no documenta la base, por eso se indica como probable.
+    /// </summary>
+    public static string Describe(string? text, IReadOnlyList<AssignmentContourOperation> operations)
+    {
+        var (key, indexes) = Parse(text);
+        var parts = new List<string> { key ?? "error sin errorKey" };
+        if (indexes.Count > 0)
+        {
+            parts.Add($"failedBatchRequestIndex {string.Join(" > ", indexes)}");
+            if (indexes[0] < operations.Count)
+            {
+                var o = operations[indexes[0]];
+                parts.Add($"operación {indexes[0]} (base 0) = asignación {o.Assignment.Source.UniqueId} tarea {o.Assignment.Task.Source.UniqueId} (probable)");
+            }
+        }
+        return string.Join("; ", parts);
+    }
+}
+
 public sealed record AssignmentContourSummary(
     int Assignments, int Updated, int Equal, int NoTimephased, int OtherSkipped, int Missing, int Rejected, int Operations, int OperationSets,
     int MonthsWithDifference, decimal MppHours, decimal PoHours);
 
 /// <summary>
 /// Carga el contorno mensual. Idempotente: solo envía las asignaciones cuyo reparto en PO difiere del MPP en algún mes (&gt; 0,01 h). Un OperationSet
-/// abierto cada vez; si el servicio de planificación rechaza un lote, se parte en dos para aislar las asignaciones rechazadas (como mucho 20 OperationSets).
+/// abierto cada vez; si el servicio de planificación rechaza un lote (también un 400 en msdyn_ExecuteOperationSetV1), se abandona si sigue abierto y se parte
+/// en dos para aislar las asignaciones rechazadas (como mucho 60 OperationSets de aislamiento); las rechazadas conservan su reparto y salen como aviso.
 /// </summary>
 public sealed class ProjectAssignmentContourImporter
 {
-    private const int MaxIsolationOperationSets = 20;
+    private const int MaxIsolationOperationSets = 60;
     private const int MaxListed = 10;
     private readonly IAssignmentContourService _service;
     private readonly CalendarImportSettings _settings;
@@ -295,6 +463,7 @@ public sealed class ProjectAssignmentContourImporter
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private int _operationSets;
     private int _isolationOperationSets;
+    private int _notAbandoned;
 
     public ProjectAssignmentContourImporter(IAssignmentContourService service, CalendarImportSettings settings, TextWriter output,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
@@ -310,19 +479,24 @@ public sealed class ProjectAssignmentContourImporter
         var inv = CultureInfo.InvariantCulture;
         _operationSets = 0;
         _isolationOperationSets = 0;
+        _notAbandoned = 0;
         var taskPlan = TaskImportPlanner.Build(project, _settings.DurationRules, new TaskSelection(_settings.TaskMaxCount, _settings.TaskUniqueIds), projectId);
         var resourcePlan = ResourceImportPlanner.Build(project, taskPlan, projectId, _settings);
-        var plan = AssignmentContourPlanner.Build(resourcePlan.Assignments, workingTime);
         var before = await ReadAsync(projectId, ct).ConfigureAwait(false);
+        var clip = _settings.AssignmentContourClipToPoDates;
+        var context = new AssignmentContourContext(project.StatusDate, before, _settings.AssignmentContourProtectActuals, _settings.AssignmentContourSkipCompletedTasks, clip);
+        var plan = AssignmentContourPlanner.Build(resourcePlan.Assignments, workingTime, context: context);
+        Line("Reglas de prevención", $"lo realizado no se toca: {YesNo(context.ProtectActuals)} (fecha de estado {(project.StatusDate is { } sd ? sd.ToString("yyyy-MM-dd HH:mm", inv) : "-")}); "
+            + $"tareas al 100 % omitidas: {YesNo(context.SkipCompletedTasks)}; dentro de las fechas de PO: {YesNo(clip)}");
 
         var noTimephased = plan.Skipped.Where(s => s.Reason == AssignmentContourPlanner.NoTimephasedReason).ToList();
-        Line("Asignaciones Work", $"{resourcePlan.Assignments.Count} del plan de recursos; {plan.Items.Count} con timephased; {plan.Skipped.Count} omitidas");
+        Line("Asignaciones Work", $"{resourcePlan.Assignments.Count} del plan de recursos; {plan.Items.Count} con contorno; {plan.Skipped.Count} omitidas");
         foreach (var group in plan.Skipped.GroupBy(s => s.Reason)) Line("Omitidas", $"{group.Count()}: {group.Key}");
         foreach (var s in noTimephased.Take(MaxListed))
             _out.WriteLine($"         asignación {s.Assignment.Source.UniqueId,-7} tarea {s.Assignment.Task.Source.UniqueId,-6} {Trim(s.Assignment.Task.Source.Name, 40)}: Work {H(s.Assignment.Source.WorkHours ?? 0m)} h, sin timephased (queda lineal)");
         if (noTimephased.Count > MaxListed) _out.WriteLine($"         ... {noTimephased.Count - MaxListed} más");
         var notes = plan.Items.Where(i => i.Note is not null).ToList();
-        if (notes.Count > 0) Line("AVISO", $"{notes.Count} asignación(es) con timephased Regular distinto del Work del MPP (se carga el timephased)");
+        if (notes.Count > 0) Line("Notas", $"{notes.Count} asignación(es): fechas de PO distintas, horas fuera de rango sumadas a un borde, bordes no enviados o timephased distinto del Work");
         foreach (var i in notes.Take(MaxListed))
             _out.WriteLine($"         asignación {i.Assignment.Source.UniqueId,-7} tarea {i.Assignment.Task.Source.UniqueId,-6}: {i.Note}");
 
@@ -338,20 +512,22 @@ public sealed class ProjectAssignmentContourImporter
                 missing++;
                 continue;
             }
-            var diffs = AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(item.Contours),
-                AssignmentContourPlanner.PoHoursByMonth(current.Slices), AssignmentContourPlanner.EqualToleranceHours);
+            // Con la regla de fechas de PO los tramos ya cubren el rango de PO; sin ella se ponen a 0 los días con horas en PO fuera del rango del MPP.
+            var toSend = clip ? item : AssignmentContourPlanner.WithPoMonths(item, current.Slices);
+            var diffs = AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(toSend.Contours),
+                AssignmentContourPlanner.PoHoursByMonth(AssignmentContourPlanner.CoveredSlices(toSend, current.Slices)), AssignmentContourPlanner.EqualToleranceHours);
             if (diffs.Count == 0)
             {
                 results[id] = "Sin cambios (PO ya tiene el reparto del MPP)";
                 equal++;
                 continue;
             }
-            if (AssignmentContourPlanner.OutsidePoDates(item, current) is { } outsideText)
+            if (!clip && AssignmentContourPlanner.OutsidePoDates(item, current) is { } outsideText)
             {
                 outside++;
                 if (outside <= MaxListed) Line("AVISO", $"asignación {item.Assignment.Source.UniqueId} (tarea {item.Assignment.Task.Source.UniqueId}): {outsideText}");
             }
-            pending.Add(AssignmentContourPlanner.WithPoMonths(item, current.Slices));
+            pending.Add(toSend);
             results[id] = dryRun ? "Se enviaría" : "Actualizada";
         }
         if (outside > MaxListed) Line("AVISO", $"... {outside - MaxListed} asignación(es) más con fechas del MPP fuera de las de PO");
@@ -397,10 +573,11 @@ public sealed class ProjectAssignmentContourImporter
                 continue;
             }
             var mpp = item.TotalMinutes / 60m;
-            var poTotal = po.Slices.Sum(s => s.Hours);
+            var covered = AssignmentContourPlanner.CoveredSlices(item, po.Slices);
+            var poTotal = covered.Sum(s => s.Hours);
             mppHours += mpp;
             poHours += poTotal;
-            var diffs = AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(item.Contours), AssignmentContourPlanner.PoHoursByMonth(po.Slices),
+            var diffs = AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(item.Contours), AssignmentContourPlanner.PoHoursByMonth(covered),
                 AssignmentContourPlanner.ReportThresholdHours);
             if (!rejected.ContainsKey(id)) monthDiffs.AddRange(diffs.Select(d => (Item: item, Diff: d)));
             var zero = item.ZeroFromPo > 0 ? $"; {item.ZeroFromPo} tramo(s) a 0 donde PO tenía horas" : string.Empty;
@@ -412,7 +589,7 @@ public sealed class ProjectAssignmentContourImporter
 
         var poLabel = dryRun ? "PO actual (antes de cargar)" : "PO";
         _out.WriteLine();
-        _out.WriteLine("[AssignmentContour verificación] Horas por mes: msdyn_plannedwork de Project Operations frente al timephased del MPP");
+        _out.WriteLine("[AssignmentContour verificación] Horas por mes en el rango cargado: msdyn_plannedwork de Project Operations frente al timephased del MPP (lo realizado y los bordes no enviados quedan fuera)");
         Line("Meses con diferencia > 0,1 h", $"{monthDiffs.Count} ({monthDiffs.Select(d => d.Item.Assignment.AssignmentId).Distinct().Count()} asignaciones)");
         foreach (var (item, d) in monthDiffs.OrderByDescending(x => Math.Abs(x.Diff.Difference)).Take(MaxListed))
             _out.WriteLine($"         {(dryRun ? "-" : "AVISO")} asignación {item.Assignment.Source.UniqueId,-7} tarea {item.Assignment.Task.Source.UniqueId,-6} {d.Month}: MPP {H(d.MppHours)} h, {poLabel} {H(d.PoHours)} h, diferencia {H(d.Difference)} h");
@@ -434,7 +611,7 @@ public sealed class ProjectAssignmentContourImporter
         Line("Operaciones", summary.Operations.ToString(inv));
         Line("OperationSets ejecutados", dryRun ? "0 (dry-run)" : summary.OperationSets.ToString(inv));
         Line("Meses con diferencia > 0,1 h", summary.MonthsWithDifference.ToString(inv));
-        Line("Total horas MPP", H(summary.MppHours));
+        Line("Total horas MPP (cargadas)", H(summary.MppHours));
         Line($"Total horas {(dryRun ? "PO actual" : "PO")}", H(summary.PoHours));
         return summary;
     }
@@ -450,7 +627,7 @@ public sealed class ProjectAssignmentContourImporter
         {
             var rows = await ReadAsync(projectId, ct).ConfigureAwait(false);
             var open = sent.Count(i => !rows.TryGetValue(i.Assignment.AssignmentId, out var r)
-                || AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(i.Contours), AssignmentContourPlanner.PoHoursByMonth(r.Slices),
+                || AssignmentContourPlanner.Compare(AssignmentContourPlanner.MppHoursByMonth(i.Contours), AssignmentContourPlanner.PoHoursByMonth(AssignmentContourPlanner.CoveredSlices(i, r.Slices)),
                     AssignmentContourPlanner.ReportThresholdHours).Count > 0);
             if (open == 0 || DateTime.UtcNow >= deadline) return rows;
             await _delay(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
@@ -465,19 +642,24 @@ public sealed class ProjectAssignmentContourImporter
         }
         catch (InvalidOperationException ex) when (!PssBusyRetry.IsProjectBusy(ex.Message))
         {
+            var reason = Reason(ex, operations);
             var ids = operations.Select(o => o.Assignment.AssignmentId).Distinct().ToList();
             if (ids.Count == 1)
             {
-                rejected[ids[0]] = Short(ex.Message);
-                Line("AVISO", $"asignación {operations[0].Assignment.Source.UniqueId} (tarea {operations[0].Assignment.Task.Source.UniqueId}) rechazada por el servicio de planificación: {Short(ex.Message)}");
+                rejected[ids[0]] = reason;
+                Line("AVISO", $"asignación {operations[0].Assignment.Source.UniqueId} (tarea {operations[0].Assignment.Task.Source.UniqueId}) rechazada por el servicio de planificación: {reason}; conserva su reparto actual");
                 return;
             }
+            // La etapa no se aborta: al llegar al máximo, las asignaciones del lote quedan sin cargar (conservan su reparto) y se sigue con el resto.
             if (_isolationOperationSets + 2 > MaxIsolationOperationSets)
-                throw new CalendarImportException(ImportExitCodes.Resources, AssignmentContourPlanner.Stage,
-                    $"El servicio de planificación rechaza los contornos y se ha llegado al máximo de {MaxIsolationOperationSets} OperationSets para aislar las asignaciones rechazadas: {ex.Message}", ex);
+            {
+                foreach (var id in ids) rejected[id] = $"no aislada (máximo de {MaxIsolationOperationSets} OperationSets de aislamiento): {reason}";
+                Line("AVISO", $"{label} rechazado ({reason}); máximo de {MaxIsolationOperationSets} OperationSets de aislamiento alcanzado: {ids.Count} asignaciones sin cargar");
+                return;
+            }
             _isolationOperationSets += 2;
             var half = ids.Take(ids.Count / 2).ToHashSet();
-            Line("AVISO", $"{label} rechazado ({Short(ex.Message)}); se parte en dos lotes ({half.Count} y {ids.Count - half.Count} asignaciones) para aislar las rechazadas");
+            Line("AVISO", $"{label} rechazado ({reason}); se parte en dos lotes ({half.Count} y {ids.Count - half.Count} asignaciones) para aislar las rechazadas");
             await SendAsync(projectId, operations.Where(o => half.Contains(o.Assignment.AssignmentId)).ToList(), label + ".1", rejected, ct).ConfigureAwait(false);
             await SendAsync(projectId, operations.Where(o => !half.Contains(o.Assignment.AssignmentId)).ToList(), label + ".2", rejected, ct).ConfigureAwait(false);
         }
@@ -498,23 +680,50 @@ public sealed class ProjectAssignmentContourImporter
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Sin ejecutar: se abandona para no dejar OperationSets abiertos (máximo 10 por usuario).
-            await TryAbandonAsync(operationSetId, ct).ConfigureAwait(false);
+            await TryAbandonIfOpenAsync(operationSetId, ct).ConfigureAwait(false);
             if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.BadRequest })
-                throw new InvalidOperationException($"Operación de contorno rechazada al añadirla al OperationSet {operationSetId:D}: {ex.Message}", ex);
+                throw new ContourBatchException($"operación rechazada al añadirla: {AssignmentContourErrors.Describe(ex.Message, operations)}", ex.Message, ex);
             throw;
         }
-        await _service.ExecuteOperationSetAsync(operationSetId, ct).ConfigureAwait(false);
+        try
+        {
+            await _service.ExecuteOperationSetAsync(operationSetId, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            // 400 al ejecutar (p. ej. E_BATCHFAILED > E_FINISHEDITCONSCONFLICT): no aborta la etapa; SendAsync parte el lote para aislar las rechazadas.
+            await TryAbandonIfOpenAsync(operationSetId, ct).ConfigureAwait(false);
+            throw new ContourBatchException(AssignmentContourErrors.Describe(ex.Message, operations), ex.Message, ex);
+        }
         await _service.WaitForCompletedAsync(operationSetId, _settings.OperationSetTimeoutSeconds, ct).ConfigureAwait(false);
     }
 
-    private async Task TryAbandonAsync(Guid operationSetId, CancellationToken ct)
+    /// <summary>
+    /// Abandona el OperationSet si sigue abierto (Open o estado desconocido); si ya está Failed/Completed/Abandoned no hace nada. Si no se puede abandonar
+    /// se cuenta: con 9 sin abandonar se para la etapa para no superar los 10 OperationSets abiertos por usuario.
+    /// </summary>
+    private async Task TryAbandonIfOpenAsync(Guid operationSetId, CancellationToken ct)
     {
+        int? status = null;
+        try { status = await _service.GetStatusAsync(operationSetId, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { DataverseClient.Trace?.WriteLine($"      OperationSet {operationSetId:D}: estado no disponible ({Short(ex.Message)})"); }
+        if (status is not null and not PssOperationSets.Open) return;
         try { await _service.AbandonOperationSetAsync(operationSetId, ct).ConfigureAwait(false); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Line("AVISO", $"no se pudo abandonar el OperationSet {operationSetId:D} ({Short(ex.Message)}); abandónalo con operationset-abandon");
+            _notAbandoned++;
+            Line("AVISO", $"no se pudo abandonar el OperationSet {operationSetId:D} ({Short(ex.Message)}); abandónalo con operationset-abandon ({_notAbandoned} sin abandonar)");
+            if (_notAbandoned >= PlatformLimits.MaxOpenOperationSetsPerUser - 1)
+                throw new CalendarImportException(ImportExitCodes.Resources, AssignmentContourPlanner.Stage,
+                    $"{_notAbandoned} OperationSets de contornos siguen abiertos y no se pueden abandonar; se para para no superar el límite de {PlatformLimits.MaxOpenOperationSetsPerUser} abiertos por usuario. Abandónalos con operationset-abandon y reanuda.");
         }
     }
+
+    private static string Reason(InvalidOperationException ex, IReadOnlyList<AssignmentContourOperation> operations)
+        => ex is ContourBatchException batch ? batch.Summary
+            : AssignmentContourErrors.Parse(ex.Message).ErrorKey is not null ? AssignmentContourErrors.Describe(ex.Message, operations) : Short(ex.Message);
+
+    private static string YesNo(bool value) => value ? "sí" : "no";
 
     private static string H(decimal hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
     private static string Short(string message)
@@ -581,6 +790,9 @@ public sealed class DataverseAssignmentContourService : IAssignmentContourServic
 
     public Task AbandonOperationSetAsync(Guid operationSetId, CancellationToken ct)
         => _client.PostActionAsync("msdyn_AbandonOperationSetV1", new JsonObject { ["OperationSetId"] = operationSetId.ToString("D") }, ct);
+
+    public async Task<int?> GetStatusAsync(Guid operationSetId, CancellationToken ct)
+        => PssOperationSets.Observe(operationSetId, await _client.GetAsync($"msdyn_operationsets({operationSetId:D})?$select=msdyn_status", ct).ConfigureAwait(false));
 
     public async Task WaitForCompletedAsync(Guid operationSetId, int timeoutSeconds, CancellationToken ct)
     {

@@ -143,6 +143,12 @@ public sealed class CalendarImportSettings
     /// msdyn_PssUpdateResourceAssignmentContourV1 (A.13). Va tras [Resources] y antes de [LaborAdjust]. Implica ImportTasks e ImportResources. Por defecto false.
     /// </summary>
     public bool ImportAssignmentContour { get; set; }
+    /// <summary>--assignment-contour: lo realizado no se toca; solo se reparte el trabajo restante desde el día siguiente a máx(fecha de estado del MPP, último real de la asignación). Por defecto true.</summary>
+    public bool AssignmentContourProtectActuals { get; set; } = true;
+    /// <summary>--assignment-contour: se omiten las asignaciones de tareas al 100 % en el MPP. Por defecto true.</summary>
+    public bool AssignmentContourSkipCompletedTasks { get; set; } = true;
+    /// <summary>--assignment-contour: los tramos quedan dentro del inicio–fin actual de la asignación en PO (las horas de fuera se suman al primer/último mes de dentro; sin solape se omite). Por defecto true.</summary>
+    public bool AssignmentContourClipToPoDates { get; set; } = true;
     /// <summary>--material-max-lines: solo para pruebas; limita las líneas de estimación que se crean en la ejecución.</summary>
     public int? MaterialMaxLines { get; set; }
     /// <summary>GUID del recurso reservable genérico que ya existe en Project Operations ("Recurso genérico"). Todos los miembros genéricos apuntan a él. Obligatorio con ImportResources.</summary>

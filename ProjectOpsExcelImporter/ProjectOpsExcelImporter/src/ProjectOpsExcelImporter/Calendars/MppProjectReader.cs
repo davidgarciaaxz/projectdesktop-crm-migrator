@@ -34,6 +34,8 @@ public sealed record MppProject
     public DateTime? StartDate { get; init; }
     public DateTime? FinishDate { get; init; }
     public DateTime? MaxTaskFinish { get; init; }
+    /// <summary>Fecha de estado del MPP (Project.StatusDate; si falta, ProjectProperties.StatusDate), hora local. Solo la usa --assignment-contour.</summary>
+    public DateTime? StatusDate { get; init; }
     public int? DefaultCalendarUniqueId { get; init; }
     public List<MppCalendar> Calendars { get; init; } = [];
     public List<MppException> Exceptions { get; init; } = [];
@@ -288,6 +290,7 @@ public static class MppProjectReader
     public const string PropStart = "ProjectProperties.StartDate";
     public const string PropFinish = "ProjectProperties.FinishDate";
     public const string PropDefaultCalendar = "ProjectProperties.DefaultCalendarUniqueID";
+    public const string PropStatusDate = "ProjectProperties.StatusDate";
 
     public static MppProject ReadFile(string path, IReadOnlyList<string>? sabanaAliasKeywords = null, IReadOnlyList<string>? sabanaVarianceKeywords = null)
         => Parse(File.ReadAllText(path), sabanaAliasKeywords, sabanaVarianceKeywords);
@@ -318,6 +321,7 @@ public static class MppProjectReader
                 StartDate = ToDateTime(props.GetValueOrDefault(PropStart)),
                 FinishDate = ToDateTime(props.GetValueOrDefault(PropFinish)),
                 MaxTaskFinish = ReadMaxTaskFinish(root),
+                StatusDate = ReadStatusDate(root, props),
                 DefaultCalendarUniqueId = ToInt(props.GetValueOrDefault(PropDefaultCalendar)),
                 Calendars = Array(root, "Calendars").Select(ReadCalendar).ToList(),
                 Exceptions = Array(root, "CalendarExceptions").Select(ReadException).ToList(),
@@ -343,6 +347,13 @@ public static class MppProjectReader
                 if (p.TryGetProperty("MpxjProperty", out var key) && key.GetString() is { } k && p.TryGetProperty("Value", out var v))
                     result[k] = v.Clone();
         return result;
+    }
+
+    /// <summary>Project.StatusDate (como lo lee el comando profile); si falta, la propiedad ProjectProperties.StatusDate.</summary>
+    private static DateTime? ReadStatusDate(JsonElement root, Dictionary<string, JsonElement> props)
+    {
+        if (root.TryGetProperty("Project", out var project) && project.TryGetProperty("StatusDate", out var statusDate) && ToDateTime(statusDate) is { } status) return status;
+        return ToDateTime(props.GetValueOrDefault(PropStatusDate));
     }
 
     private static DateTime? ReadMaxTaskFinish(JsonElement root)

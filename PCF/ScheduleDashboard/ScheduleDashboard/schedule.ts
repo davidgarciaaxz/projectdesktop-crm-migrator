@@ -1,4 +1,5 @@
-import { dayNumber } from "./util";
+import { ThresholdRule, ThresholdRules, rag, ruleFor } from "./thresholds";
+import { Rag, dayNumber } from "./util";
 
 export const NO_WBS = "—";
 export const LONG_OVERDUE_DAYS = 30;
@@ -486,6 +487,161 @@ export function aggregateTrend(snapshots: TrendSnapshot[]): TrendMonth[] {
     }));
 }
 
+/**
+ * Earned value and Earned Schedule figures of the latest active EVM snapshot of a project (PMO OESIA, additional requirement A.20).
+ * Null = not stored in that snapshot (older snapshots or environments without the columns).
+ */
+export interface EarnedValueSnapshot {
+    /** Day key (YYYY-MM-DD) of the first day of the snapshot month. */
+    periodStart: string;
+    /** Day key of the cutoff date. */
+    cutoff: string | null;
+    bac: number | null;
+    pv: number | null;
+    ev: number | null;
+    ac: number | null;
+    cpi: number | null;
+    spi: number | null;
+    /** Main EAC: AC + ETC of the plan when the snapshot stores it, otherwise the stored EAC (same rule as the EVM panel). */
+    eac: number | null;
+    /** BAC − main EAC (plan VAC when stored, otherwise the stored VAC). */
+    vac: number | null;
+    esMonths: number | null;
+    atMonths: number | null;
+    /** ES − AT in months; negative = delay. */
+    svtMonths: number | null;
+    /** Planned duration of the baseline in months (first to last month with PV). */
+    pdMonths: number | null;
+    eactMonths: number | null;
+    /** PD − EAC_t in months; negative = finishing later than the baseline. */
+    vactMonths: number | null;
+    /** yyyy-MM: SCD = last month with PV in the baseline. */
+    scd: string | null;
+    /** yyyy-MM: EAC_t = last month with planned cost in the current plan. */
+    eact: string | null;
+}
+
+export interface EarnedValueRow extends EarnedValueSnapshot {
+    /** EV − AC (computed like the EVM panel). */
+    cv: number | null;
+    /** VAC / BAC × 100. */
+    vacPct: number | null;
+}
+
+export interface EarnedValueTones {
+    cpi: Rag;
+    spi: Rag;
+    cv: Rag;
+    vacPct: Rag;
+    svt: Rag;
+    vact: Rag;
+}
+
+export type EarnedValueToneInput = Pick<EarnedValueRow, "cpi" | "spi" | "cv" | "ev" | "vacPct" | "svtMonths" | "vactMonths">;
+
+export interface EarnedValueGroup {
+    /** Projects of the group with a snapshot. */
+    withSnapshot: number;
+    bac: number | null;
+    ev: number | null;
+    ac: number | null;
+    eac: number | null;
+    vac: number | null;
+    cv: number | null;
+    /** ΣEV of the projects counted in cv (base of the CV colour). */
+    cvEv: number | null;
+    /** ΣEV / ΣAC over the projects with AC > 0. */
+    cpi: number | null;
+    /** ΣEV / ΣPV over the projects with PV > 0. */
+    spi: number | null;
+    /** ΣVAC / ΣBAC × 100 over the projects with both values. */
+    vacPct: number | null;
+}
+
+/** Defaults of the EVM panel when axz_evmthreshold has no row for the metric (PMO OESIA 22/12/2026). */
+export const EV_CPI_RULE: ThresholdRule = { amber: 0.95, red: 0.85, higherIsBetter: true };
+export const EV_SPI_RULE: ThresholdRule = { amber: 0.95, red: 0.9, higherIsBetter: true };
+export const EV_VAC_PCT_RULE: ThresholdRule = { amber: 0, red: -5, higherIsBetter: true };
+/** SV_t and VAC_t: green ≥ 0, amber between −1 and 0, red below −1 month. */
+export const EV_MONTHS_RULE: ThresholdRule = { amber: 0, red: -1, higherIsBetter: true };
+export const CV_RED_LIMIT_PCT = 5;
+
+/** VAC % = VAC / BAC × 100. Null without BAC. */
+export function vacPercent(vac: number | null, bac: number | null): number | null {
+    if (vac === null || bac === null || bac === 0) return null;
+    return (vac / bac) * 100;
+}
+
+/** VAC % rule from the threshold record (stored as a fraction such as −0.05 when |limits| < 1); the default without record. */
+export function vacPercentRule(rule: ThresholdRule | undefined): ThresholdRule {
+    if (!rule) return EV_VAC_PCT_RULE;
+    const fraction = Math.abs(rule.red) < 1 && Math.abs(rule.amber) < 1 && (rule.red !== 0 || rule.amber !== 0);
+    return fraction ? { ...rule, amber: rule.amber * 100, red: rule.red * 100 } : rule;
+}
+
+/** Green if CV ≥ 0; amber if −5 % of EV ≤ CV < 0; red below −5 % of EV (same rule as the EVM panel). */
+export function cvTone(cv: number | null, ev: number | null): Rag {
+    if (cv === null) return "neutral";
+    if (cv >= 0) return "green";
+    const limit = -Math.abs(ev ?? 0) * (CV_RED_LIMIT_PCT / 100);
+    return cv >= limit ? "amber" : "red";
+}
+
+export function earnedValueRow(snapshot: EarnedValueSnapshot): EarnedValueRow {
+    const cv = snapshot.ev === null || snapshot.ac === null ? null : snapshot.ev - snapshot.ac;
+    return { ...snapshot, cv, vacPct: vacPercent(snapshot.vac, snapshot.bac) };
+}
+
+/** Colours of the earned value columns: CPI/SPI/VAC % from axz_evmthreshold when present, otherwise the EVM panel defaults. */
+export function earnedValueTones(row: EarnedValueToneInput, rules: ThresholdRules): EarnedValueTones {
+    return {
+        cpi: rag(row.cpi, ruleFor(rules, "cpi") ?? EV_CPI_RULE),
+        spi: rag(row.spi, ruleFor(rules, "spi") ?? EV_SPI_RULE),
+        cv: cvTone(row.cv, row.ev),
+        vacPct: rag(row.vacPct, vacPercentRule(ruleFor(rules, "vac"))),
+        svt: rag(row.svtMonths, EV_MONTHS_RULE),
+        vact: rag(row.vactMonths, EV_MONTHS_RULE),
+    };
+}
+
+function sumOf(rows: EarnedValueRow[], pick: (row: EarnedValueRow) => number | null): number | null {
+    let total: number | null = null;
+    for (const row of rows) {
+        const value = pick(row);
+        if (value !== null) total = (total ?? 0) + value;
+    }
+    return total;
+}
+
+/**
+ * Pure: group row of the earned value view. Amounts are added up; CPI = ΣEV/ΣAC (AC > 0) and SPI = ΣEV/ΣPV (PV > 0), the same
+ * weighting as the schedule view. Months are never added up or averaged, so the group has no month figures.
+ */
+export function earnedValueGroup(items: (EarnedValueRow | null)[]): EarnedValueGroup {
+    const rows = items.filter((row): row is EarnedValueRow => row !== null);
+    const costed = rows.filter((row) => (row.ac ?? 0) > 0 && row.ev !== null);
+    const planned = rows.filter((row) => (row.pv ?? 0) > 0 && row.ev !== null);
+    const withCv = rows.filter((row) => row.cv !== null);
+    const withVac = rows.filter((row) => row.vac !== null && row.bac !== null);
+    const ratioOf = (list: EarnedValueRow[], divisor: (row: EarnedValueRow) => number | null): number | null => {
+        const base = sumOf(list, divisor) ?? 0;
+        return base === 0 ? null : (sumOf(list, (row) => row.ev) ?? 0) / base;
+    };
+    return {
+        withSnapshot: rows.length,
+        bac: sumOf(rows, (row) => row.bac),
+        ev: sumOf(rows, (row) => row.ev),
+        ac: sumOf(rows, (row) => row.ac),
+        eac: sumOf(rows, (row) => row.eac),
+        vac: sumOf(rows, (row) => row.vac),
+        cv: sumOf(withCv, (row) => row.cv),
+        cvEv: sumOf(withCv, (row) => row.ev),
+        cpi: ratioOf(costed, (row) => row.ac),
+        spi: ratioOf(planned, (row) => row.pv),
+        vacPct: vacPercent(sumOf(withVac, (row) => row.vac), sumOf(withVac, (row) => row.bac)),
+    };
+}
+
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(`schedule selfCheck failed: ${message}`);
 }
@@ -678,4 +834,58 @@ export function selfCheck(): void {
     check(noCost.hours.cpi === 1 && noCost.hours.cv === 0 && noCost.hours.costed === 1, "hours CPI must only use projects with actual hours");
     check(aggregateTrend([snap({ ev: 10, ac: 0 })])[0].cost.cv === null, "no project with actual cost must give a null CV");
     check(aggregateTrend([]).length === 0, "no snapshots must give no months");
+
+    const near = (value: number | null, expected: number, tolerance = 0.005): boolean => value !== null && Math.abs(value - expected) < tolerance;
+    const evSnap = (over: Partial<EarnedValueSnapshot>): EarnedValueSnapshot => ({
+        periodStart: "2026-11-01", cutoff: "2026-11-30", bac: null, pv: null, ev: null, ac: null, cpi: null, spi: null, eac: null, vac: null,
+        esMonths: null, atMonths: null, svtMonths: null, pdMonths: null, eactMonths: null, vactMonths: null, scd: null, eact: null, ...over,
+    });
+    // I-0015, snapshot of November 2026 (PMO dashboard, sheet "Proyectos"). PV is not in the sheet: derived from SPI 0.88 for the group test.
+    const i0015Pv = 2007068.85 / 0.88;
+    const i0015 = earnedValueRow(evSnap({
+        bac: 2420921.47, pv: i0015Pv, ev: 2007068.85, ac: 2055115.92, cpi: 0.98, spi: 0.88, eac: 2461053.14, vac: -40131.67,
+        esMonths: 17.13, atMonths: 19, svtMonths: -1.87, vactMonths: -8,
+    }));
+    check(near(i0015.cv, -48047.07) && near(i0015.vacPct, -1.66), "I-0015: CV = EV − AC and VAC % = VAC / BAC");
+    const tableRules: ThresholdRules = {
+        cpi: { amber: 0.95, red: 0.85, higherIsBetter: true }, spi: { amber: 0.95, red: 0.9, higherIsBetter: true },
+    };
+    for (const rules of [{}, tableRules]) {
+        const tones = earnedValueTones(i0015, rules);
+        check(tones.cpi === "green" && tones.spi === "red", "I-0015: CPI 0.98 green, SPI 0.88 red");
+        check(tones.cv === "amber" && tones.vacPct === "amber", "I-0015: CV −2.4 % of EV amber, VAC −1.66 % amber");
+        check(tones.svt === "red" && tones.vact === "red", "I-0015: SV_t −1.87 and VAC_t −8 months red");
+    }
+    const tone = (over: Partial<EarnedValueToneInput>): EarnedValueTones => earnedValueTones({
+        cpi: null, spi: null, cv: null, ev: null, vacPct: null, svtMonths: null, vactMonths: null, ...over,
+    }, {});
+    check(tone({ cpi: 0.85 }).cpi === "amber" && tone({ cpi: 0.849 }).cpi === "red" && tone({ cpi: 0.95 }).cpi === "green", "CPI limits 0.85 / 0.95");
+    check(tone({ spi: 0.9 }).spi === "amber" && tone({ spi: 0.899 }).spi === "red" && tone({ spi: 0.95 }).spi === "green", "SPI limits 0.90 / 0.95");
+    check(tone({ cv: -5, ev: 100 }).cv === "amber" && tone({ cv: -5.1, ev: 100 }).cv === "red" && tone({ cv: 0, ev: 100 }).cv === "green", "CV limit −5 % of EV");
+    check(tone({ vacPct: -5 }).vacPct === "amber" && tone({ vacPct: -5.01 }).vacPct === "red" && tone({ vacPct: 0 }).vacPct === "green", "VAC % limits");
+    check(tone({ svtMonths: -1 }).svt === "amber" && tone({ svtMonths: -0.5 }).svt === "amber" && tone({ svtMonths: 0 }).svt === "green", "SV_t −1..0 amber");
+    check(tone({ vactMonths: -1.01 }).vact === "red" && tone({ vactMonths: 2 }).vact === "green", "VAC_t below −1 month red");
+    const empty = tone({});
+    check(Object.values(empty).every((value) => value === "neutral"), "missing values must have no colour");
+    const fractionRule = earnedValueTones({ ...i0015, vacPct: -3 }, { vac: { amber: 0, red: -0.02, higherIsBetter: true } });
+    check(fractionRule.vacPct === "red", "a VAC threshold stored as a fraction must be read as a percentage");
+    check(vacPercent(-10, 200) === -5 && vacPercent(1, 0) === null && vacPercent(null, 10) === null, "VAC % needs BAC");
+    const blank = earnedValueRow(evSnap({}));
+    check(blank.cv === null && blank.vacPct === null, "an old snapshot without values must give empty CV and VAC %");
+
+    const other = earnedValueRow(evSnap({ bac: 1000, pv: 500, ev: 400, ac: 0, eac: 1100, vac: -100, svtMonths: -3, scd: "2027-01" }));
+    const group = earnedValueGroup([i0015, other, null]);
+    check(group.withSnapshot === 2, "projects without snapshot must not count");
+    check(near(group.bac, 2421921.47) && near(group.ev, 2007468.85) && near(group.ac, 2055115.92), "group BAC, EV and AC must be sums");
+    check(near(group.eac, 2462153.14) && near(group.vac, -40231.67) && near(group.cv, -48047.07 + 400), "group EAC, VAC and CV must be sums");
+    check(near(group.cpi, 2007068.85 / 2055115.92, 1e-9), "group CPI must only use projects with AC > 0");
+    check(near(group.spi, 2007468.85 / (i0015Pv + 500), 1e-9), "group SPI must be ΣEV / ΣPV");
+    check(near(group.vacPct, (-40231.67 / 2421921.47) * 100, 1e-9), "group VAC % must be ΣVAC / ΣBAC");
+    check(!("svtMonths" in group) && !("scd" in group), "the group must not aggregate months");
+    const noGroup = earnedValueGroup([null, null]);
+    check(
+        noGroup.withSnapshot === 0 && noGroup.bac === null && noGroup.cpi === null && noGroup.spi === null && noGroup.vacPct === null,
+        "no snapshot must give an empty group",
+    );
+    check(earnedValueGroup([earnedValueRow(evSnap({ ev: 10, ac: 0, pv: 0 }))]).cpi === null, "a zero ΣAC must give no CPI");
 }

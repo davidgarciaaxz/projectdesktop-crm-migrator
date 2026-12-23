@@ -254,4 +254,39 @@
   <data name="HelpNote5" xml:space="preserve"><value>Pestaña Evolución: muestra mes a mes la evolución de la cartera (o de un proyecto) a partir de los snapshots EVM mensuales. El CPI y el SPI se calculan sobre las sumas de los proyectos (EV total dividido entre AC o PV totales), nunca como media de los índices de cada proyecto. Cada mes incluye solo los proyectos que tienen snapshot ese mes, por lo que los totales pueden variar si un proyecto no tiene snapshot en algún mes. El CPI y el CV de la cartera solo incluyen los proyectos con coste real, porque sin coste no se puede medir la eficiencia.</value></data>
   <data name="TrendWithCost" xml:space="preserve"><value>Con coste real</value></data>
   <data name="TrendCostedHint" xml:space="preserve"><value>{0} de {1} proyectos con coste real</value></data>
+  <data name="ColumnsLabel" xml:space="preserve"><value>Columnas</value></data>
+  <data name="ColumnsSchedule" xml:space="preserve"><value>Plazos</value></data>
+  <data name="ColumnsEarnedValue" xml:space="preserve"><value>Valor ganado</value></data>
+  <data name="EvColCutoff" xml:space="preserve"><value>Corte</value></data>
+  <data name="EvColBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="EvColEv" xml:space="preserve"><value>EV</value></data>
+  <data name="EvColAc" xml:space="preserve"><value>AC</value></data>
+  <data name="EvColCv" xml:space="preserve"><value>CV</value></data>
+  <data name="EvColCpi" xml:space="preserve"><value>CPI</value></data>
+  <data name="EvColSpi" xml:space="preserve"><value>SPI</value></data>
+  <data name="EvColEac" xml:space="preserve"><value>EAC</value></data>
+  <data name="EvColVac" xml:space="preserve"><value>VAC</value></data>
+  <data name="EvColVacPct" xml:space="preserve"><value>VAC %</value></data>
+  <data name="EvColEs" xml:space="preserve"><value>ES</value></data>
+  <data name="EvColAt" xml:space="preserve"><value>AT</value></data>
+  <data name="EvColSvt" xml:space="preserve"><value>SV_t</value></data>
+  <data name="EvColScd" xml:space="preserve"><value>SCD</value></data>
+  <data name="EvColEact" xml:space="preserve"><value>EAC_t</value></data>
+  <data name="EvColVact" xml:space="preserve"><value>VAC_t</value></data>
+  <data name="EvMonthsValue" xml:space="preserve"><value>{0} meses</value></data>
+  <data name="EvMonthsHint" xml:space="preserve"><value>Duración en meses: el snapshot no guarda el mes (snapshot antiguo).</value></data>
+  <data name="EvCutoffHint" xml:space="preserve"><value>Fecha de corte: {0}</value></data>
+  <data name="EvGroupHint" xml:space="preserve"><value>Grupo: importes sumados; CPI = ΣEV / ΣAC (AC &gt; 0), SPI = ΣEV / ΣPV (PV &gt; 0), VAC % = ΣVAC / ΣBAC. Los meses no se suman ni se promedian.</value></data>
+  <data name="EvGroupNoSnapshot" xml:space="preserve"><value>· {0} sin snapshot EVM</value></data>
+  <data name="HelpSecEv" xml:space="preserve"><value>Cartera – Columnas de valor ganado</value></data>
+  <data name="HelpEv1" xml:space="preserve"><value>Columnas (Plazos / Valor ganado)|Cambia las columnas de la tabla de cartera|Plazos mantiene las columnas habituales. Valor ganado muestra las cifras de valor ganado y Earned Schedule del último snapshot EVM activo de cada proyecto (el mismo snapshot que CPI/SPI). La elección se recuerda en este navegador. Filtros, barras SPI/CPI y agrupación funcionan igual en las dos vistas.</value></data>
+  <data name="HelpEv2" xml:space="preserve"><value>Corte|Mes del snapshot|Mes del último snapshot EVM activo del proyecto; el tooltip muestra su fecha de corte. Todas las columnas de la fila salen de ese snapshot. '—' si el proyecto no tiene snapshot o el snapshot no guarda el valor (snapshots anteriores a la columna).</value></data>
+  <data name="HelpEv3" xml:space="preserve"><value>BAC / EV / AC|Presupuesto, valor ganado y coste real|Guardados en el snapshot: BAC = presupuesto a la conclusión de la línea base; EV = valor ganado; AC = coste real hasta el corte. Importes sin decimales.</value></data>
+  <data name="HelpEv4" xml:space="preserve"><value>CV|Desviación de coste|EV − AC. Rojo por debajo del −5 % del EV, ámbar por debajo de 0, verde en otro caso (misma regla que el panel EVM).</value></data>
+  <data name="HelpEv5" xml:space="preserve"><value>CPI / SPI|Rendimiento de coste y de plazo|CPI = EV / AC; SPI = EV / PV, guardados en el snapshot. Colores según los umbrales EVM; sin filas de umbral: CPI rojo por debajo de 0,85, ámbar 0,85–0,95; SPI rojo por debajo de 0,90, ámbar 0,90–0,95.</value></data>
+  <data name="HelpEv6" xml:space="preserve"><value>EAC / VAC / VAC %|Previsión a la conclusión|EAC = AC + ETC del plan vigente (EAC principal, como en el panel EVM; los snapshots antiguos mantienen su EAC guardado). VAC = BAC − EAC; VAC % = VAC / BAC. VAC % rojo por debajo del −5 %, ámbar por debajo de 0 (o el umbral de VAC si existe).</value></data>
+  <data name="HelpEv7" xml:space="preserve"><value>ES / AT / SV_t|Earned Schedule en meses|ES = meses de la línea base cuyo valor planificado iguala al EV (con decimales); AT = meses desde el primer mes con PV hasta el corte; SV_t = ES − AT (negativo = retraso). Un decimal. SV_t rojo por debajo de −1 mes, ámbar entre −1 y 0.</value></data>
+  <data name="HelpEv8" xml:space="preserve"><value>SCD / EAC_t / VAC_t|Fin planificado y fin previsto|SCD = último mes con PV en la línea base; EAC_t = último mes con coste planificado en el plan vigente; ambos como mes (MMM-AA). Si el snapshot no guarda esos meses, se muestra la duración en meses (PD y EAC_t). VAC_t = PD − EAC_t en meses: rojo por debajo de −1 mes, ámbar entre −1 y 0.</value></data>
+  <data name="HelpEv9" xml:space="preserve"><value>Filas de grupo|Resumen del grupo|BAC, EV, AC, CV, EAC y VAC se suman; CPI = ΣEV / ΣAC (proyectos con AC &gt; 0), SPI = ΣEV / ΣPV (proyectos con PV &gt; 0), VAC % = ΣVAC / ΣBAC. Los meses (ES, AT, SV_t, SCD, EAC_t, VAC_t) nunca se suman ni se promedian, por eso quedan vacíos en la fila de grupo.</value></data>
+  <data name="HelpEv10" xml:space="preserve"><value>Exportar|Excel de la vista activa|Con Valor ganado el fichero lleva estas columnas con números reales (importes, índices, % y meses) y el corte, SCD y EAC_t como fechas de mes; con Plazos, las columnas habituales.</value></data>
 </root>

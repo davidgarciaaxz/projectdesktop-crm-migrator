@@ -254,4 +254,39 @@
   <data name="HelpNote5" xml:space="preserve"><value>Trend tab: shows the month-by-month evolution of the portfolio (or of one project) from the monthly EVM snapshots. CPI and SPI are calculated on the sums of the projects (total EV divided by total AC or PV), never as an average of project indexes. Each month includes only the projects that have a snapshot that month, so the totals can change when a project has no snapshot in a month. CPI and CV of the portfolio only include the projects with actual cost, because efficiency cannot be measured without cost.</value></data>
   <data name="TrendWithCost" xml:space="preserve"><value>With actual cost</value></data>
   <data name="TrendCostedHint" xml:space="preserve"><value>{0} of {1} projects with actual cost</value></data>
+  <data name="ColumnsLabel" xml:space="preserve"><value>Columns</value></data>
+  <data name="ColumnsSchedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="ColumnsEarnedValue" xml:space="preserve"><value>Earned value</value></data>
+  <data name="EvColCutoff" xml:space="preserve"><value>Cutoff</value></data>
+  <data name="EvColBac" xml:space="preserve"><value>BAC</value></data>
+  <data name="EvColEv" xml:space="preserve"><value>EV</value></data>
+  <data name="EvColAc" xml:space="preserve"><value>AC</value></data>
+  <data name="EvColCv" xml:space="preserve"><value>CV</value></data>
+  <data name="EvColCpi" xml:space="preserve"><value>CPI</value></data>
+  <data name="EvColSpi" xml:space="preserve"><value>SPI</value></data>
+  <data name="EvColEac" xml:space="preserve"><value>EAC</value></data>
+  <data name="EvColVac" xml:space="preserve"><value>VAC</value></data>
+  <data name="EvColVacPct" xml:space="preserve"><value>VAC %</value></data>
+  <data name="EvColEs" xml:space="preserve"><value>ES</value></data>
+  <data name="EvColAt" xml:space="preserve"><value>AT</value></data>
+  <data name="EvColSvt" xml:space="preserve"><value>SV_t</value></data>
+  <data name="EvColScd" xml:space="preserve"><value>SCD</value></data>
+  <data name="EvColEact" xml:space="preserve"><value>EAC_t</value></data>
+  <data name="EvColVact" xml:space="preserve"><value>VAC_t</value></data>
+  <data name="EvMonthsValue" xml:space="preserve"><value>{0} months</value></data>
+  <data name="EvMonthsHint" xml:space="preserve"><value>Duration in months: the snapshot does not store the month (older snapshot).</value></data>
+  <data name="EvCutoffHint" xml:space="preserve"><value>Cutoff date: {0}</value></data>
+  <data name="EvGroupHint" xml:space="preserve"><value>Group: amounts added up; CPI = ΣEV / ΣAC (AC &gt; 0), SPI = ΣEV / ΣPV (PV &gt; 0), VAC % = ΣVAC / ΣBAC. Months are not added up or averaged.</value></data>
+  <data name="EvGroupNoSnapshot" xml:space="preserve"><value>· {0} without EVM snapshot</value></data>
+  <data name="HelpSecEv" xml:space="preserve"><value>Portfolio – Earned value columns</value></data>
+  <data name="HelpEv1" xml:space="preserve"><value>Columns (Schedule / Earned value)|Switches the columns of the portfolio table|Schedule keeps the usual columns. Earned value shows the earned value and Earned Schedule figures of the last active EVM snapshot of each project (the same snapshot as CPI/SPI). The choice is remembered in this browser. Filters, SPI/CPI bars and grouping work the same in both views.</value></data>
+  <data name="HelpEv2" xml:space="preserve"><value>Cutoff|Month of the snapshot|Month of the last active EVM snapshot of the project; the tooltip shows its cutoff date. Every column of the row comes from that snapshot. '—' when the project has no snapshot or the snapshot does not store the value (snapshots taken before the column existed).</value></data>
+  <data name="HelpEv3" xml:space="preserve"><value>BAC / EV / AC|Budget, earned value and actual cost|Stored in the snapshot: BAC = budget at completion of the baseline; EV = earned value; AC = actual cost up to the cutoff. Amounts without decimals.</value></data>
+  <data name="HelpEv4" xml:space="preserve"><value>CV|Cost variance|EV − AC. Red below −5 % of EV, amber below 0, green otherwise (same rule as the EVM panel).</value></data>
+  <data name="HelpEv5" xml:space="preserve"><value>CPI / SPI|Cost and schedule performance|CPI = EV / AC; SPI = EV / PV, stored in the snapshot. Colours from the EVM thresholds; without threshold rows: CPI red below 0.85, amber 0.85–0.95; SPI red below 0.90, amber 0.90–0.95.</value></data>
+  <data name="HelpEv6" xml:space="preserve"><value>EAC / VAC / VAC %|Forecast at completion|EAC = AC + ETC of the current plan (main EAC, as in the EVM panel; older snapshots keep their stored EAC). VAC = BAC − EAC; VAC % = VAC / BAC. VAC % red below −5 %, amber below 0 (or the VAC threshold when there is one).</value></data>
+  <data name="HelpEv7" xml:space="preserve"><value>ES / AT / SV_t|Earned Schedule in months|ES = months of the baseline whose planned value equals the EV (with decimals); AT = months from the first month with PV to the cutoff; SV_t = ES − AT (negative = delay). One decimal. SV_t red below −1 month, amber between −1 and 0.</value></data>
+  <data name="HelpEv8" xml:space="preserve"><value>SCD / EAC_t / VAC_t|Planned and forecast end|SCD = last month with PV in the baseline; EAC_t = last month with planned cost in the current plan; both as month (MMM-YY). If the snapshot does not store those months, the duration in months is shown instead (PD and EAC_t). VAC_t = PD − EAC_t in months: red below −1 month, amber between −1 and 0.</value></data>
+  <data name="HelpEv9" xml:space="preserve"><value>Group rows|Summary of the group|BAC, EV, AC, CV, EAC and VAC are added up; CPI = ΣEV / ΣAC (projects with AC &gt; 0), SPI = ΣEV / ΣPV (projects with PV &gt; 0), VAC % = ΣVAC / ΣBAC. Months (ES, AT, SV_t, SCD, EAC_t, VAC_t) are never added up or averaged, so they are empty in the group row.</value></data>
+  <data name="HelpEv10" xml:space="preserve"><value>Export|Excel of the active view|With Earned value the file has these columns with real numbers (amounts, indexes, % and months) and the cutoff, SCD and EAC_t as month dates; with Schedule, the usual columns.</value></data>
 </root>

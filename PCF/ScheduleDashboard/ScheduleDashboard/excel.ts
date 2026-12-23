@@ -85,19 +85,21 @@ export interface LeadColumn {
 /** Same as downloadXlsx, but the promise rejects when the file cannot be built so the caller can report it. */
 export async function buildAndDownload(
     fileName: string, name: string, sourceHeader: string[], sourceRows: ExcelCell[][], sourceFormats: Record<number, string>,
-    lead?: LeadColumn,
+    lead?: LeadColumn, sourceDateFormats: Record<number, string> = {},
 ): Promise<void> {
     const header = lead ? [lead.header, ...sourceHeader] : sourceHeader;
     const rows = lead ? sourceRows.map((row, index) => [lead.values[index] ?? null, ...row]) : sourceRows;
     const formats: Record<number, string> = {};
     for (const key of Object.keys(sourceFormats)) formats[Number(key) + (lead ? 1 : 0)] = sourceFormats[Number(key)];
+    const dateFormats: Record<number, string> = {};
+    for (const key of Object.keys(sourceDateFormats)) dateFormats[Number(key) + (lead ? 1 : 0)] = sourceDateFormats[Number(key)];
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(sheetName(name));
     sheet.columns = header.map((label, index) => ({ header: label, key: `c${index}`, width: columnWidth(label, rows, index) }));
     for (const row of rows) {
         const added = sheet.addRow(row);
         row.forEach((cell, index) => {
-            if (cell instanceof Date) added.getCell(index + 1).numFmt = DATE_FORMAT;
+            if (cell instanceof Date) added.getCell(index + 1).numFmt = dateFormats[index] ?? DATE_FORMAT;
             else if (typeof cell === "number") added.getCell(index + 1).numFmt = formats[index] ?? NUMBER_FORMAT;
         });
     }
@@ -106,11 +108,15 @@ export async function buildAndDownload(
     downloadBlob(await workbook.xlsx.writeBuffer() as ArrayBuffer, fileName, XLSX_MIME);
 }
 
-/** Builds and downloads a one-sheet .xlsx: bold header, real dates (dd/mm/yyyy), real numbers and approximate column widths. */
+/**
+ * Builds and downloads a one-sheet .xlsx: bold header, real dates (dd/mm/yyyy unless the column has a date format), real numbers and
+ * approximate column widths.
+ */
 export function downloadXlsx(
     fileName: string, name: string, header: string[], rows: ExcelCell[][], numberFormats: Record<number, string> = {}, lead?: LeadColumn,
+    dateFormats: Record<number, string> = {},
 ): void {
-    buildAndDownload(fileName, name, header, rows, numberFormats, lead).catch((error: unknown) => {
+    buildAndDownload(fileName, name, header, rows, numberFormats, lead, dateFormats).catch((error: unknown) => {
         console.warn(`ScheduleDashboard: Excel export failed: ${error instanceof Error ? error.message : String(error)}`);
     });
 }

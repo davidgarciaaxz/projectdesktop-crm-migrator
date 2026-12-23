@@ -1,7 +1,7 @@
 import { allRecords } from "./api";
 import { Rag, num, text } from "./util";
 
-export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours";
+export type MetricKey = "cpi" | "spi" | "ev" | "eac" | "hours" | "tcpi" | "cpiHours" | "spiHours" | "vac";
 
 export interface ThresholdRule {
     amber: number;
@@ -42,6 +42,7 @@ function fold(value: string): string {
 export function metricKey(label: string): MetricKey | null {
     const value = fold(label);
     if (value.includes("tcpi")) return "tcpi";
+    if (value.includes("vac")) return "vac";
     if (value.includes("cpi") && (value.includes("hora") || value.includes("hour"))) return "cpiHours";
     if (value.includes("spi") && (value.includes("hora") || value.includes("hour"))) return "spiHours";
     if (value.includes("cpi")) return "cpi";

@@ -5,19 +5,23 @@ import {
     DimensionFilters, DimensionValue, GroupSummary, PORTFOLIO_DIMENSIONS, UNASSIGNED_KEY, applyDimensionFilters, dimensionOptions, groupProjects,
     groupSummary, lastSnapshotByProject,
 } from "../dimensions";
-import { TrendSnapshot } from "../schedule";
+import { EarnedValueGroup, EarnedValueRow, TrendSnapshot, earnedValueGroup, earnedValueRow, earnedValueTones } from "../schedule";
 import { dayDate, downloadXlsx, exportFileName, roundedNumber } from "../excel";
 import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
-import { formatDay, formatNumber } from "./format";
+import { formatDay, formatMonthShort, formatNumber, formatSigned } from "./format";
 import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { palette, toneColor } from "./palette";
 import { ProjectItem } from "./ProjectList";
 
 type Metric = "spi" | "cpi";
-type SortColumn = "name" | "finish" | "cutoff" | "cpi" | "deltaCpi" | "spi" | "deltaSpi" | "tasks" | "milestones";
+type ColumnSet = "schedule" | "ev";
+type ScheduleColumn = "name" | "finish" | "cutoff" | "cpi" | "deltaCpi" | "spi" | "deltaSpi" | "tasks" | "milestones";
+type EvColumn =
+    | "evCutoff" | "bac" | "ev" | "ac" | "cv" | "evCpi" | "evSpi" | "eac" | "vac" | "vacPct" | "es" | "at" | "svt" | "scd" | "eact" | "vact";
+type SortColumn = ScheduleColumn | EvColumn;
 type SortValue = number | string | null;
 
 interface RangeFilter {
@@ -35,6 +39,8 @@ interface PortfolioRow {
     tasks: number | null;
     milestones: number | null;
     delta: EvmDelta | null;
+    /** Earned value figures of the latest active EVM snapshot. Null when the project has none or they could not be read. */
+    earned: EarnedValueRow | null;
 }
 
 interface PortfolioViewProps {
@@ -57,16 +63,53 @@ const METRICS: Metric[] = ["spi", "cpi"];
 const TONES: Rag[] = ["green", "amber", "red", "neutral"];
 const TONE_KEYS: Record<Rag, string> = { green: "RangeGreen", amber: "RangeAmber", red: "RangeRed", neutral: "RangeNone" };
 const FILE_KIND = "Schedule";
+const EV_FILE_KIND = "EarnedValue";
 const NO_GROUP = "";
-const NUMERIC_COLUMNS: SortColumn[] = ["cpi", "deltaCpi", "spi", "deltaSpi", "tasks", "milestones"];
+const SCHEDULE_COLUMNS: ScheduleColumn[] = ["name", "finish", "cutoff", "cpi", "deltaCpi", "spi", "deltaSpi", "tasks", "milestones"];
+/** Earned value view (PMO OESIA requirement A.20): column and resx key of its header. */
+const EV_COLUMNS: { column: SortColumn; key: string }[] = [
+    { column: "name", key: "ColProject" },
+    { column: "evCutoff", key: "EvColCutoff" },
+    { column: "bac", key: "EvColBac" },
+    { column: "ev", key: "EvColEv" },
+    { column: "ac", key: "EvColAc" },
+    { column: "cv", key: "EvColCv" },
+    { column: "evCpi", key: "EvColCpi" },
+    { column: "evSpi", key: "EvColSpi" },
+    { column: "eac", key: "EvColEac" },
+    { column: "vac", key: "EvColVac" },
+    { column: "vacPct", key: "EvColVacPct" },
+    { column: "es", key: "EvColEs" },
+    { column: "at", key: "EvColAt" },
+    { column: "svt", key: "EvColSvt" },
+    { column: "scd", key: "EvColScd" },
+    { column: "eact", key: "EvColEact" },
+    { column: "vact", key: "EvColVact" },
+];
+const NUMERIC_COLUMNS: SortColumn[] = [
+    "cpi", "deltaCpi", "spi", "deltaSpi", "tasks", "milestones",
+    "bac", "ev", "ac", "cv", "evCpi", "evSpi", "eac", "vac", "vacPct", "es", "at", "svt", "scd", "eact", "vact",
+];
 const DELTA_THRESHOLD = 0.005;
 const DELTA_UP = { symbol: "▲", color: "#107C10" };
 const DELTA_DOWN = { symbol: "▼", color: "#C50F1F" };
 const DELTA_FLAT = { symbol: "=", color: "#605E5C" };
 const DELTA_EXPORT_FORMAT = "+0.00;-0.00;0.00";
 const DELTA_EXPORT_COLUMNS = [4, 6];
+const AMOUNT_EXPORT_FORMAT = "#,##0.00";
+const INDEX_EXPORT_FORMAT = "0.00";
+const MONTHS_EXPORT_FORMAT = "0.0";
+const MONTH_EXPORT_FORMAT = "mmm-yy";
+/** Excel number format per column index of the earned value export (the month columns also hold months when there is no date). */
+const EV_EXPORT_FORMATS: Record<number, string> = {
+    2: AMOUNT_EXPORT_FORMAT, 3: AMOUNT_EXPORT_FORMAT, 4: AMOUNT_EXPORT_FORMAT, 5: AMOUNT_EXPORT_FORMAT, 6: INDEX_EXPORT_FORMAT, 7: INDEX_EXPORT_FORMAT,
+    8: AMOUNT_EXPORT_FORMAT, 9: AMOUNT_EXPORT_FORMAT, 10: INDEX_EXPORT_FORMAT, 11: MONTHS_EXPORT_FORMAT, 12: MONTHS_EXPORT_FORMAT,
+    13: MONTHS_EXPORT_FORMAT, 14: MONTHS_EXPORT_FORMAT, 15: MONTHS_EXPORT_FORMAT, 16: MONTHS_EXPORT_FORMAT,
+};
+const EV_EXPORT_DATE_FORMATS: Record<number, string> = { 1: MONTH_EXPORT_FORMAT, 14: MONTH_EXPORT_FORMAT, 15: MONTH_EXPORT_FORMAT };
 const GROUP_BY_KEY = "axz.scheduleDashboard.portfolioGroupBy";
 const FILTERS_KEY = "axz.scheduleDashboard.portfolioFilters";
+const COLUMNS_KEY = "axz.scheduleDashboard.portfolioColumns";
 const NO_GROUP_STORED = "none";
 
 function readGroupBy(): string {
@@ -75,6 +118,14 @@ function readGroupBy(): string {
         return PORTFOLIO_DIMENSIONS.some((item) => item.key === stored) ? stored! : NO_GROUP;
     } catch {
         return NO_GROUP;
+    }
+}
+
+function readColumnSet(): ColumnSet {
+    try {
+        return window.localStorage.getItem(COLUMNS_KEY) === "ev" ? "ev" : "schedule";
+    } catch {
+        return "schedule";
     }
 }
 
@@ -125,7 +176,7 @@ const useStyles = makeStyles({
     legend: { display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px", color: palette.textMuted, fontSize: "11px" },
     swatch: { display: "inline-block", width: "10px", height: "10px", marginRight: "4px", borderRadius: "2px" },
     toolbar: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px", minHeight: "28px" },
-    toolActions: { display: "flex", alignItems: "center", gap: "8px" },
+    toolActions: { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "8px" },
     filter: { fontSize: "12px", fontWeight: 600 },
     wrap: { width: "100%", overflowX: "auto" },
     table: { width: "100%", borderCollapse: "collapse", fontSize: "12px" },
@@ -176,6 +227,37 @@ function toneOf(project: ProjectItem, metric: Metric, rules: ThresholdRules): Ra
     return rag(value, ruleFor(rules, metric));
 }
 
+function earnedOf(delta: EvmDelta | null): EarnedValueRow | null {
+    return delta?.latest ? earnedValueRow(delta.latest) : null;
+}
+
+/** Month index of a yyyy-MM key; the months themselves when there is no month (SCD/EAC_t of snapshots without the dates). */
+function monthOrder(month: string | null, months: number | null): number | null {
+    return month === null ? months : Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+}
+
+function earnedSortValue(earned: EarnedValueRow | null, column: EvColumn): SortValue {
+    if (!earned) return null;
+    switch (column) {
+        case "evCutoff": return earned.periodStart;
+        case "bac": return earned.bac;
+        case "ev": return earned.ev;
+        case "ac": return earned.ac;
+        case "cv": return earned.cv;
+        case "evCpi": return earned.cpi;
+        case "evSpi": return earned.spi;
+        case "eac": return earned.eac;
+        case "vac": return earned.vac;
+        case "vacPct": return earned.vacPct;
+        case "es": return earned.esMonths;
+        case "at": return earned.atMonths;
+        case "svt": return earned.svtMonths;
+        case "scd": return monthOrder(earned.scd, earned.pdMonths);
+        case "eact": return monthOrder(earned.eact, earned.eactMonths);
+        default: return earned.vactMonths;
+    }
+}
+
 function sortValue(row: PortfolioRow, column: SortColumn): SortValue {
     switch (column) {
         case "name": return row.project.name;
@@ -186,7 +268,8 @@ function sortValue(row: PortfolioRow, column: SortColumn): SortValue {
         case "spi": return row.project.lastSpi;
         case "deltaSpi": return row.delta?.spi ?? null;
         case "tasks": return row.tasks;
-        default: return row.milestones;
+        case "milestones": return row.milestones;
+        default: return earnedSortValue(row.earned, column);
     }
 }
 
@@ -220,12 +303,17 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
     const [groupKey, setGroupKey] = React.useState<string>(readGroupBy);
     const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
+    const [columnSet, setColumnSet] = React.useState<ColumnSet>(readColumnSet);
     const spanish = locale.toLowerCase().startsWith("es");
     const unassignedLabel = spanish ? "(Sin asignar)" : "(Unassigned)";
     const dash = getString("Dash");
     const whole = (value: number | null): string => formatNumber(locale, value, 0, dash);
     const index = (value: number | null): string => formatNumber(locale, value, 2, dash);
     const day = (value: string | null): string => formatDay(locale, value, dash);
+    const months = (value: number | null): string => formatNumber(locale, value, 1, dash);
+    const signedMonths = (value: number | null): string => formatSigned(locale, value, 1, dash);
+    const percent = (value: number | null): string => (value === null ? dash : `${formatSigned(locale, value, 2, dash)} %`);
+    const month = (value: string | null): string => formatMonthShort(locale, value, dash);
 
     const [storedFilters, setStoredFilters] = React.useState<DimensionFilters>(readFilters);
     // Option counts use the whole list; everything else in the Schedule view works on the list filtered by dimensions.
@@ -259,6 +347,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         tasks: counts ? counts.get(project.id)?.tasks ?? 0 : null,
         milestones: counts ? counts.get(project.id)?.milestones ?? 0 : null,
         delta: deltas?.get(project.id) ?? null,
+        earned: earnedOf(deltas?.get(project.id) ?? null),
     })), [scoped, counts, deltas]);
 
     const ranges = METRICS.map((metric) => {
@@ -293,6 +382,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             milestones: row.milestones,
         })), lastSnapshots)]));
     }, [groups, lastSnapshots]);
+    const earnedSummaries = React.useMemo(() => {
+        if (!groups || columnSet !== "ev") return null;
+        return new Map<string, EarnedValueGroup>(groups.map((group) => [group.key, earnedValueGroup(group.projects.map((row) => row.earned))]));
+    }, [groups, columnSet]);
+    const changeColumns = (value: ColumnSet): void => {
+        setColumnSet(value);
+        writeStorage(COLUMNS_KEY, value);
+        const allowed: SortColumn[] = value === "ev" ? EV_COLUMNS.map((item) => item.column) : SCHEDULE_COLUMNS;
+        setSort((current) => (allowed.includes(current.column) ? current : { column: "name", descending: false }));
+    };
     const changeGroup = (value: string): void => {
         setGroupKey(value);
         writeStorage(GROUP_BY_KEY, value === NO_GROUP ? NO_GROUP_STORED : value);
@@ -335,10 +434,33 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         { column: "tasks", label: getString("KpiOverdueTasks") },
         { column: "milestones", label: getString("KpiOverdueMilestones") },
     ];
+    const evColumns = EV_COLUMNS.map((item) => ({ column: item.column, label: getString(item.key) }));
+    const activeColumns = columnSet === "ev" ? evColumns : columns;
+    const groupLabel = (key: string, name: string): string => (key === UNASSIGNED_KEY ? unassignedLabel : name || dash);
 
     const exportTable = (): void => {
-        const header = columns.map((item) => item.label);
         const exported = groups ? groups.flatMap((group) => group.projects) : visible;
+        const lead = dimension && groups ? {
+            header: spanish ? dimension.labelEs : dimension.labelEn,
+            values: groups.flatMap((group) => group.projects.map(() => groupLabel(group.key, group.name))),
+        } : undefined;
+        if (columnSet === "ev") {
+            const monthDate = (value: string | null): Date | null => (value === null ? null : dayDate(`${value.slice(0, 7)}-01`));
+            const evLines = exported.map(({ project, earned }) => (earned ? [
+                project.name, monthDate(earned.periodStart), roundedNumber(earned.bac), roundedNumber(earned.ev), roundedNumber(earned.ac),
+                roundedNumber(earned.cv), roundedNumber(earned.cpi), roundedNumber(earned.spi), roundedNumber(earned.eac), roundedNumber(earned.vac),
+                roundedNumber(earned.vacPct), roundedNumber(earned.esMonths), roundedNumber(earned.atMonths), roundedNumber(earned.svtMonths),
+                earned.scd !== null ? monthDate(earned.scd) : roundedNumber(earned.pdMonths),
+                earned.eact !== null ? monthDate(earned.eact) : roundedNumber(earned.eactMonths),
+                roundedNumber(earned.vactMonths),
+            ] : [project.name, ...evColumns.slice(1).map(() => null)]));
+            downloadXlsx(
+                exportFileName(getString("FilePortfolio"), EV_FILE_KIND), getString("FilePortfolio"), evColumns.map((item) => item.label),
+                evLines, EV_EXPORT_FORMATS, lead, EV_EXPORT_DATE_FORMATS,
+            );
+            return;
+        }
+        const header = columns.map((item) => item.label);
         const lines = exported.map(({ project, tasks, milestones, delta }) => [
             project.name, dayDate(project.finish), dayDate(project.lastCutoff),
             roundedNumber(project.lastCpi), roundedNumber(delta?.cpi ?? null), roundedNumber(project.lastSpi), roundedNumber(delta?.spi ?? null),
@@ -346,10 +468,6 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         ]);
         const formats: Record<number, string> = {};
         for (const index of DELTA_EXPORT_COLUMNS) formats[index] = DELTA_EXPORT_FORMAT;
-        const lead = dimension && groups ? {
-            header: spanish ? dimension.labelEs : dimension.labelEn,
-            values: groups.flatMap((group) => group.projects.map(() => (group.key === UNASSIGNED_KEY ? unassignedLabel : group.name || dash))),
-        } : undefined;
         downloadXlsx(exportFileName(getString("FilePortfolio"), FILE_KIND), getString("FilePortfolio"), header, lines, formats, lead);
     };
 
@@ -364,7 +482,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <span style={tone && tone !== "neutral" ? { color: toneColor(tone), fontWeight: 600 } : undefined}>{value}</span>
     );
 
-    const projectRow = ({ project, tasks, milestones, delta }: PortfolioRow): JSX.Element => (
+    const rowShell = (project: PortfolioRow["project"], cells: JSX.Element): JSX.Element => (
         <tr
             key={project.id}
             className={styles.row}
@@ -382,6 +500,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <td className={hoveredRow === project.id ? `${styles.td} ${styles.link} ${styles.underline}` : `${styles.td} ${styles.link}`} data-link="true">
                 {project.name || dash}
             </td>
+            {cells}
+        </tr>
+    );
+
+    const projectRow = ({ project, tasks, milestones, delta }: PortfolioRow): JSX.Element => rowShell(project, (
+        <>
             <td className={styles.td}>{day(project.finish)}</td>
             <td className={styles.td}>{day(project.lastCutoff)}</td>
             <td className={`${styles.td} ${styles.num}`}>{cell(index(project.lastCpi), toneOf(project, "cpi", rules))}</td>
@@ -390,11 +514,79 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <td className={`${styles.td} ${styles.num}`}>{deltaCell(delta?.spi ?? null, delta?.previousMonth ?? null)}</td>
             <td className={`${styles.td} ${styles.num}`}>{whole(tasks)}</td>
             <td className={`${styles.td} ${styles.num}`}>{whole(milestones)}</td>
-        </tr>
-    );
+        </>
+    ));
+
+    /** SCD / EAC_t as month; the duration in months when the snapshot has no month date. */
+    const endMonthCell = (monthKey: string | null, monthCount: number | null): JSX.Element => {
+        if (monthKey !== null || monthCount === null) return <span>{month(monthKey)}</span>;
+        return <span title={getString("EvMonthsHint")}>{fill(getString("EvMonthsValue"), months(monthCount))}</span>;
+    };
+
+    const earnedRow = ({ project, earned }: PortfolioRow): JSX.Element => {
+        const numeric = `${styles.td} ${styles.num}`;
+        if (!earned) {
+            return rowShell(project, <>{evColumns.slice(1).map((item) => <td key={item.column} className={numeric}>{dash}</td>)}</>);
+        }
+        const tones = earnedValueTones(earned, rules);
+        const cutoffTitle = earned.cutoff ? fill(getString("EvCutoffHint"), day(earned.cutoff)) : undefined;
+        return rowShell(project, (
+            <>
+                <td className={styles.td} title={cutoffTitle}>{month(earned.periodStart)}</td>
+                <td className={numeric}>{whole(earned.bac)}</td>
+                <td className={numeric}>{whole(earned.ev)}</td>
+                <td className={numeric}>{whole(earned.ac)}</td>
+                <td className={numeric}>{cell(whole(earned.cv), tones.cv)}</td>
+                <td className={numeric}>{cell(index(earned.cpi), tones.cpi)}</td>
+                <td className={numeric}>{cell(index(earned.spi), tones.spi)}</td>
+                <td className={numeric}>{whole(earned.eac)}</td>
+                <td className={numeric}>{whole(earned.vac)}</td>
+                <td className={numeric}>{cell(percent(earned.vacPct), tones.vacPct)}</td>
+                <td className={numeric}>{months(earned.esMonths)}</td>
+                <td className={numeric}>{months(earned.atMonths)}</td>
+                <td className={numeric}>{cell(signedMonths(earned.svtMonths), tones.svt)}</td>
+                <td className={numeric}>{endMonthCell(earned.scd, earned.pdMonths)}</td>
+                <td className={numeric}>{endMonthCell(earned.eact, earned.eactMonths)}</td>
+                <td className={numeric}>{cell(signedMonths(earned.vactMonths), tones.vact)}</td>
+            </>
+        ));
+    };
+
+    /** Group row of the earned value view: amounts added up, CPI/SPI weighted, months left empty (never averaged). */
+    const earnedGroupCells = (key: string, name: string, size: number, open: boolean, summary: EarnedValueGroup | null): JSX.Element => {
+        const head = `${open ? "▼" : "▶"} ${groupLabel(key, name)} (${size})`;
+        if (!summary) return <td className={styles.groupCell} colSpan={evColumns.length}>{head}</td>;
+        const numeric = `${styles.groupCell} ${styles.num}`;
+        const title = getString("EvGroupHint");
+        const tones = earnedValueTones({ ...summary, svtMonths: null, vactMonths: null, ev: summary.cvEv }, rules);
+        const missing = size - summary.withSnapshot;
+        return (
+            <>
+                <td className={styles.groupCell}>
+                    {head}
+                    {missing > 0 ? (
+                        <span style={{ marginLeft: "6px", color: palette.textMuted, fontSize: "11px", fontWeight: 400 }}>
+                            {fill(getString("EvGroupNoSnapshot"), String(missing))}
+                        </span>
+                    ) : null}
+                </td>
+                <td className={styles.groupCell} />
+                <td className={numeric} title={title}>{whole(summary.bac)}</td>
+                <td className={numeric} title={title}>{whole(summary.ev)}</td>
+                <td className={numeric} title={title}>{whole(summary.ac)}</td>
+                <td className={numeric} title={title}>{cell(whole(summary.cv), tones.cv)}</td>
+                <td className={numeric} title={title}>{cell(index(summary.cpi), tones.cpi)}</td>
+                <td className={numeric} title={title}>{cell(index(summary.spi), tones.spi)}</td>
+                <td className={numeric} title={title}>{whole(summary.eac)}</td>
+                <td className={numeric} title={title}>{whole(summary.vac)}</td>
+                <td className={numeric} title={title}>{cell(percent(summary.vacPct), tones.vacPct)}</td>
+                {["es", "at", "svt", "scd", "eact", "vact"].map((column) => <td key={column} className={styles.groupCell} />)}
+            </>
+        );
+    };
 
     const groupCells = (key: string, name: string, size: number, open: boolean, summary: GroupSummary | null): JSX.Element => {
-        const head = `${open ? "▼" : "▶"} ${key === UNASSIGNED_KEY ? unassignedLabel : name || dash} (${size})`;
+        const head = `${open ? "▼" : "▶"} ${groupLabel(key, name)} (${size})`;
         const numeric = `${styles.groupCell} ${styles.num}`;
         if (!summary) return <td className={styles.groupCell} colSpan={columns.length}>{head}</td>;
         const weighted = spanish
@@ -427,6 +619,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </>
         );
     };
+
+    const bodyRow = columnSet === "ev" ? earnedRow : projectRow;
 
     return (
         <div>
@@ -513,6 +707,25 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                             </Button>
                         ) : <span />}
                         <div className={styles.toolActions}>
+                            <div className={styles.groupBy} role="group" aria-label={getString("ColumnsLabel")}>
+                                {getString("ColumnsLabel")}
+                                <Button
+                                    size="small"
+                                    appearance={columnSet === "schedule" ? "primary" : "secondary"}
+                                    aria-pressed={columnSet === "schedule"}
+                                    onClick={() => changeColumns("schedule")}
+                                >
+                                    {getString("ColumnsSchedule")}
+                                </Button>
+                                <Button
+                                    size="small"
+                                    appearance={columnSet === "ev" ? "primary" : "secondary"}
+                                    aria-pressed={columnSet === "ev"}
+                                    onClick={() => changeColumns("ev")}
+                                >
+                                    {getString("ColumnsEarnedValue")}
+                                </Button>
+                            </div>
                             <label className={styles.groupBy}>
                                 {spanish ? "Agrupar por" : "Group by"}
                                 <Select size="small" value={groupKey} onChange={(_event, data) => changeGroup(data.value)}>
@@ -539,7 +752,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                             <table className={styles.table}>
                                 <thead>
                                     <tr>
-                                        {columns.map((item) => {
+                                        {activeColumns.map((item) => {
                                             const numeric = NUMERIC_COLUMNS.includes(item.column);
                                             const active = sort.column === item.column;
                                             return (
@@ -557,7 +770,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {groups === null ? visible.map(projectRow) : groups.map((group) => {
+                                    {groups === null ? visible.map(bodyRow) : groups.map((group) => {
                                         const open = !collapsed.has(group.key);
                                         return (
                                             <React.Fragment key={group.key}>
@@ -573,9 +786,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                                                         }
                                                     }}
                                                 >
-                                                    {groupCells(group.key, group.name, group.projects.length, open, summaries?.get(group.key) ?? null)}
+                                                    {columnSet === "ev"
+                                                        ? earnedGroupCells(group.key, group.name, group.projects.length, open, earnedSummaries?.get(group.key) ?? null)
+                                                        : groupCells(group.key, group.name, group.projects.length, open, summaries?.get(group.key) ?? null)}
                                                 </tr>
-                                                {open ? group.projects.map(projectRow) : null}
+                                                {open ? group.projects.map(bodyRow) : null}
                                             </React.Fragment>
                                         );
                                     })}

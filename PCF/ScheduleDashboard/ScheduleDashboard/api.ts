@@ -1,4 +1,4 @@
-import { BaselineTask, ProjectTask, TaskDependency, TrendSnapshot } from "./schedule";
+import { BaselineTask, EarnedValueSnapshot, ProjectTask, TaskDependency, TrendSnapshot } from "./schedule";
 import { dayKey, guid, num, text } from "./util";
 
 const BASELINE_COMPLETED = 2;
@@ -228,6 +228,10 @@ export interface EvmSnapshot {
     periodStart: string;
     cpi: number | null;
     spi: number | null;
+    /** Day key of the cutoff date: breaks ties between snapshots of the same month. */
+    cutoff?: string | null;
+    /** Earned value figures of the snapshot. Undefined when only CPI/SPI could be read. */
+    figures?: EarnedValueSnapshot;
 }
 
 export interface EvmDelta {
@@ -235,6 +239,8 @@ export interface EvmDelta {
     spi: number | null;
     /** Day key of the previous snapshot, for the tooltip. Null when the project has fewer than two snapshots. */
     previousMonth: string | null;
+    /** Earned value figures of the latest snapshot (the one of cpi/spi). Null when they could not be read. */
+    latest: EarnedValueSnapshot | null;
 }
 
 function difference(latest: number | null, previous: number | null): number | null {
@@ -251,34 +257,86 @@ export function computeEvmDeltas(snapshots: EvmSnapshot[]): Map<string, EvmDelta
     }
     const deltas = new Map<string, EvmDelta>();
     for (const [projectId, list] of byProject) {
-        list.sort((a, b) => b.periodStart.localeCompare(a.periodStart));
+        list.sort((a, b) => b.periodStart.localeCompare(a.periodStart) || (b.cutoff ?? "").localeCompare(a.cutoff ?? ""));
         const [latest, previous] = list;
+        const figures = latest.figures ?? null;
         deltas.set(projectId, previous
-            ? { cpi: difference(latest.cpi, previous.cpi), spi: difference(latest.spi, previous.spi), previousMonth: previous.periodStart }
-            : { cpi: null, spi: null, previousMonth: null });
+            ? { cpi: difference(latest.cpi, previous.cpi), spi: difference(latest.spi, previous.spi), previousMonth: previous.periodStart, latest: figures }
+            : { cpi: null, spi: null, previousMonth: null, latest: figures });
     }
     return deltas;
 }
 
-/** CPI/SPI change versus the previous monthly EVM snapshot, per project id. Null when the query fails (the columns then show a dash). */
+const DELTA_SELECT = "_axz_projectid_value,axz_periodstart,axz_cpi,axz_spi";
+const EARNED_VALUE_SELECT = [DELTA_SELECT, "axz_cutoffdate", "axz_bac", "axz_pv", "axz_ev", "axz_ac", "axz_eac", "axz_vac"].join(",");
+/** PMO OESIA 22/12/2026 columns (EvmSchemaSetup): main EAC of the plan and Earned Schedule in months. */
+const EARNED_SCHEDULE_SELECT = [
+    EARNED_VALUE_SELECT, "axz_eacplan", "axz_vacplan", "axz_esmonths", "axz_atmonths", "axz_svtmonths", "axz_pdmonths", "axz_eactmonths",
+    "axz_vactmonths",
+].join(",");
+/** Widest select first: each failure (environment without the columns) retries with the previous, narrower one. */
+const EVM_SNAPSHOT_SELECTS = [`${EARNED_SCHEDULE_SELECT},axz_scd,axz_eact`, EARNED_SCHEDULE_SELECT, EARNED_VALUE_SELECT, DELTA_SELECT];
+
+/** yyyy-MM of a Dataverse date (date-only columns axz_scd / axz_eact). */
+function monthOf(value: unknown): string | null {
+    const day = dayKey(value);
+    return day === null ? null : day.slice(0, 7);
+}
+
+function figuresOf(row: Record<string, unknown>, periodStart: string, select: string): EarnedValueSnapshot | undefined {
+    if (select === DELTA_SELECT) return undefined;
+    return {
+        periodStart,
+        cutoff: dayKey(row.axz_cutoffdate),
+        bac: num(row.axz_bac),
+        pv: num(row.axz_pv),
+        ev: num(row.axz_ev),
+        ac: num(row.axz_ac),
+        cpi: num(row.axz_cpi),
+        spi: num(row.axz_spi),
+        eac: num(row.axz_eacplan) ?? num(row.axz_eac),
+        vac: num(row.axz_vacplan) ?? num(row.axz_vac),
+        esMonths: num(row.axz_esmonths),
+        atMonths: num(row.axz_atmonths),
+        svtMonths: num(row.axz_svtmonths),
+        pdMonths: num(row.axz_pdmonths),
+        eactMonths: num(row.axz_eactmonths),
+        vactMonths: num(row.axz_vactmonths),
+        scd: monthOf(row.axz_scd),
+        eact: monthOf(row.axz_eact),
+    };
+}
+
+/**
+ * CPI/SPI change versus the previous monthly EVM snapshot and earned value figures of the latest one, per project id.
+ * Falls back to fewer columns when the environment lacks the new ones. Null when every query fails (the columns then show a dash).
+ */
 export async function loadEvmDeltas(webAPI: ComponentFramework.WebApi): Promise<Map<string, EvmDelta> | null> {
-    try {
-        const rows = await allRecords(
-            webAPI,
-            "axz_evmsnapshot",
-            "?$select=_axz_projectid_value,axz_periodstart,axz_cpi,axz_spi&$filter=statecode eq 0&$orderby=axz_periodstart desc",
-        );
-        const snapshots: EvmSnapshot[] = [];
-        for (const row of rows) {
-            const projectId = guid(row._axz_projectid_value);
-            const periodStart = dayKey(row.axz_periodstart);
-            if (projectId !== "" && periodStart !== null) snapshots.push({ projectId, periodStart, cpi: num(row.axz_cpi), spi: num(row.axz_spi) });
+    let lastError: unknown = null;
+    for (const select of EVM_SNAPSHOT_SELECTS) {
+        try {
+            const rows = await allRecords(webAPI, "axz_evmsnapshot", `?$select=${select}&$filter=statecode eq 0&$orderby=axz_periodstart desc`);
+            const snapshots: EvmSnapshot[] = [];
+            for (const row of rows) {
+                const projectId = guid(row._axz_projectid_value);
+                const periodStart = dayKey(row.axz_periodstart);
+                if (projectId === "" || periodStart === null) continue;
+                snapshots.push({
+                    projectId,
+                    periodStart,
+                    cpi: num(row.axz_cpi),
+                    spi: num(row.axz_spi),
+                    cutoff: dayKey(row.axz_cutoffdate),
+                    figures: figuresOf(row, periodStart, select),
+                });
+            }
+            return computeEvmDeltas(snapshots);
+        } catch (error) {
+            lastError = error;
         }
-        return computeEvmDeltas(snapshots);
-    } catch (error) {
-        console.warn(`ScheduleDashboard: EVM snapshots query failed: ${error instanceof Error ? error.message : String(error)}`);
-        return null;
     }
+    console.warn(`ScheduleDashboard: EVM snapshots query failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    return null;
 }
 
 const TREND_SELECT = [

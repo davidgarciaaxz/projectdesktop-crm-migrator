@@ -21,6 +21,7 @@ import {
     workingDays as workingDaysWith,
     workingDelta,
 } from "./baseline";
+import { checkState, filterPlanRows, planRows, scopeJson, toggleSelection } from "./setBaseline";
 import { isAvailableBlock } from "./api";
 import { dayKey, workingDays } from "./util";
 
@@ -333,7 +334,33 @@ function valuesCheck(): void {
     check(noPercent.rows.every((row) => row.earnedValue === null) && noPercent.rows.find((row) => row.taskId === "p1")!.costDelta === 50, "no PM %: EV empty");
 }
 
+/** "Set baseline" dialog: state of the plan tasks against the current baseline and selection of a summary (partial baselines). */
+function setBaselineCheck(): void {
+    const task = (id: string, parentId: string | null, seq: number, effort: number, start = "2026-01-05"): PlanTask => ({
+        id, name: id, parentId, displaySequence: seq, isMilestone: false, start, finish: "2026-01-09", effort, duration: 5, isSummary: false,
+    });
+    const plan: PlanTask[] = [
+        { ...task("S", null, 1, 0), isSummary: true }, task("a", "S", 2, 10), task("b", "S", 3, 20), task("n", "S", 4, 8), task("c", null, 5, 5, "2026-02-02"),
+    ];
+    const old = (taskId: string, effort: number, start = "2026-01-05"): BaselineTaskRecord => ({
+        id: `r${taskId}`, taskId, wbs: "", name: taskId, start, finish: "2026-01-09", duration: 5, effort, totalCost: null, laborCost: null,
+        materialCost: null, expenseCost: null, fixedCost: null, isSummary: false, isMilestone: false,
+    });
+    const rows = planRows(plan, [old("S", 30), old("a", 10), old("b", 25), old("c", 5)]);
+    const by = new Map(rows.map((row) => [row.id, row] as const));
+    check(rows.map((row) => row.wbs).join() === "1,1.1,1.2,1.3,2", "plan WBS");
+    check(by.get("a")!.state === "same" && by.get("b")!.state === "changed" && by.get("n")!.state === "new" && by.get("c")!.state === "changed", "plan states");
+    check(by.get("S")!.state === "changed" && by.get("S")!.leaves.length === 3, "summary state and leaves");
+    check(filterPlanRows(rows, true, "").map((row) => row.id).join() === "S,b,n,c", "only new and changed");
+    let selected = toggleSelection(new Set<string>(), by.get("S")!);
+    check(selected.size === 3 && checkState(selected, by.get("S")!) === true, "summary selects its leaves");
+    selected = toggleSelection(selected, by.get("a")!);
+    check(checkState(selected, by.get("S")!) === "mixed", "summary mixed");
+    check((JSON.parse(scopeJson(["n"], true, false)) as { rollupSelected?: boolean }).rollupSelected === false, "scope json");
+}
+
 selfCheck();
 compareCheck();
 valuesCheck();
+setBaselineCheck();
 console.log("BaselineViewer checks passed.");

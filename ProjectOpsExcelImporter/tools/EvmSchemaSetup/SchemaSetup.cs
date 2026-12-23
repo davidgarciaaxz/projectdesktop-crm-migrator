@@ -95,6 +95,7 @@ internal sealed partial class SchemaSetup
         DescribeDashboardColumns();
         CreateSnapshotColumns();
         AddEacPlanOption();
+        CreatePartialBaselineColumns();
         WidenMoneyRanges();
         Publish();
 
@@ -298,6 +299,8 @@ internal sealed partial class SchemaSetup
             string snapshot = _snapshotOk ? $"<entity>{SnapshotEntity}</entity>" : string.Empty;
             string snapshotLine = _snapshotLineOk ? $"<entity>{SnapshotLineEntity}</entity>" : string.Empty;
             string dashboard = $"<entity>{TaskEntity}</entity><entity>{RiskEntity}</entity>";
+            if (EntityExists(BaselineEntity) && EntityExists(TaskBaselineEntity))
+                dashboard += $"<entity>{BaselineEntity}</entity><entity>{TaskBaselineEntity}</entity>";
             _service.Execute(new PublishXmlRequest
             {
                 ParameterXml = $"<importexportxml><entities><entity>{Entity}</entity><entity>{ClosingEntity}</entity><entity>{ProjectEntity}</entity>{dashboard}{snapshot}{snapshotLine}"
@@ -492,6 +495,136 @@ internal sealed partial class SchemaSetup
         AttributeMetadata column = Date(name, AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly);
         column.Description = L($"{name}.desc");
         return column;
+    }
+
+    // ---------- Partial baselines (PMO OESIA 22/12/2026, FDD 2.2 / 3.23 / 5.21) ----------
+
+    private const string BaselineEntity = "axz_projectbaseline";
+    private const string TaskBaselineEntity = "axz_projecttaskbaseline";
+
+    /// <summary>Columns of the partial baseline on the baseline tables. They go to the solution that already holds axz_projectbaseline
+    /// (found through solutioncomponent); if none is found, to --solution with a warning.</summary>
+    private void CreatePartialBaselineColumns()
+    {
+        if (!EntityExists(BaselineEntity) || !EntityExists(TaskBaselineEntity))
+        {
+            _warnings++;
+            Console.WriteLine($"AVISO: no existen {BaselineEntity} / {TaskBaselineEntity}: columnas de línea base parcial omitidas");
+            return;
+        }
+        string solution = BaselineSolution();
+        int first = _optionPrefix * 10000;
+        var header = new List<AttributeMetadata>
+        {
+            BaselinePicklist("axz_baselinetype", first, 2, first),
+            BaselinePicklist("axz_freezescope", first, 3, null),
+            Baseline(new StringAttributeMetadata { SchemaName = "axz_changereference", MaxLength = 200, FormatName = StringFormatName.Text }),
+            Baseline(new MemoAttributeMetadata { SchemaName = "axz_scopejson", MaxLength = 100000, Format = StringFormat.TextArea })
+        };
+        foreach (AttributeMetadata column in header)
+            CreateColumnIn(BaselineEntity, column, solution);
+        CreateLookupIn(BaselineEntity, "axz_parentbaselineid", BaselineEntity, "axz_projectbaselineid",
+            "axz_projectbaseline_axz_projectbaseline_parentbaselineid", solution);
+        CreateLookupIn(TaskBaselineEntity, "axz_frozeninbaselineid", BaselineEntity, "axz_projectbaselineid",
+            "axz_projectbaseline_axz_projecttaskbaseline_frozeninbaselineid", solution);
+        CreateColumnIn(TaskBaselineEntity, Baseline(new BooleanAttributeMetadata
+        {
+            SchemaName = "axz_iscarriedover",
+            DefaultValue = false,
+            OptionSet = new BooleanOptionSetMetadata(new OptionMetadata(L("pb.yes"), 1), new OptionMetadata(L("pb.no"), 0))
+        }), solution);
+    }
+
+    private string BaselineSolution()
+    {
+        try
+        {
+            var metadata = ((RetrieveEntityResponse)_service.Execute(new RetrieveEntityRequest
+            {
+                LogicalName = BaselineEntity,
+                EntityFilters = EntityFilters.Entity
+            })).EntityMetadata;
+            QueryExpression query = new("solutioncomponent") { ColumnSet = new ColumnSet("solutionid") };
+            query.Criteria.AddCondition("objectid", ConditionOperator.Equal, metadata.MetadataId);
+            query.Criteria.AddCondition("componenttype", ConditionOperator.Equal, 1);
+            LinkEntity link = query.AddLink("solution", "solutionid", "solutionid");
+            link.EntityAlias = "s";
+            link.Columns = new ColumnSet("uniquename", "ismanaged");
+            link.LinkCriteria.AddCondition("ismanaged", ConditionOperator.Equal, false);
+            foreach (Entity row in _service.RetrieveMultiple(query).Entities)
+            {
+                string? name = row.GetAttributeValue<AliasedValue>("s.uniquename")?.Value as string;
+                if (!string.IsNullOrEmpty(name) && name != "Default" && name != "Active" && name != "Basic")
+                {
+                    Console.WriteLine($"Solución de las líneas base: {name}");
+                    return name!;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"AVISO: no se pudo buscar la solución de {BaselineEntity}: {Flatten(ex)}");
+        }
+        _warnings++;
+        Console.WriteLine($"AVISO: {BaselineEntity} no está en ninguna solución no administrada: columnas de línea base parcial en {_solution}");
+        return _solution;
+    }
+
+    /// <summary>Display name "pb.&lt;name&gt;", description "pb.&lt;name&gt;.desc", not required.</summary>
+    private static AttributeMetadata Baseline(AttributeMetadata column)
+    {
+        column.DisplayName = L($"pb.{column.SchemaName}");
+        column.Description = L($"pb.{column.SchemaName}.desc");
+        column.RequiredLevel = Required(AttributeRequiredLevel.None);
+        return column;
+    }
+
+    /// <summary>Local picklist with options "pb.&lt;name&gt;.1..n" and values first, first+1...</summary>
+    private static AttributeMetadata BaselinePicklist(string name, int first, int count, int? defaultValue)
+    {
+        var options = new OptionSetMetadata { IsGlobal = false, OptionSetType = OptionSetType.Picklist };
+        for (int i = 0; i < count; i++)
+            options.Options.Add(new OptionMetadata(L($"pb.{name}.{i + 1}"), first + i));
+        var column = new PicklistAttributeMetadata { SchemaName = name, OptionSet = options };
+        if (defaultValue.HasValue) column.DefaultFormValue = defaultValue.Value;
+        return Baseline(column);
+    }
+
+    private void CreateColumnIn(string entity, AttributeMetadata column, string solution)
+    {
+        string name = column.SchemaName;
+        Step($"columna {entity}.{name}", () => AttributeExists(entity, name), () =>
+        {
+            _service.Execute(new CreateAttributeRequest { EntityName = entity, Attribute = column, SolutionUniqueName = solution });
+        }, createdSuffix: $" ({solution})");
+    }
+
+    private void CreateLookupIn(string entity, string name, string target, string targetKey, string relationship, string solution)
+    {
+        Step($"columna {entity}.{name} (lookup -> {target})", () => AttributeExists(entity, name), () =>
+        {
+            _service.Execute(new CreateOneToManyRequest
+            {
+                OneToManyRelationship = new OneToManyRelationshipMetadata
+                {
+                    SchemaName = relationship,
+                    ReferencedEntity = target,
+                    ReferencedAttribute = targetKey,
+                    ReferencingEntity = entity,
+                    CascadeConfiguration = new CascadeConfiguration
+                    {
+                        Delete = CascadeType.RemoveLink,
+                        Assign = CascadeType.NoCascade,
+                        Share = CascadeType.NoCascade,
+                        Unshare = CascadeType.NoCascade,
+                        Reparent = CascadeType.NoCascade,
+                        Merge = CascadeType.NoCascade
+                    }
+                },
+                Lookup = (LookupAttributeMetadata)Baseline(new LookupAttributeMetadata { SchemaName = name }),
+                SolutionUniqueName = solution
+            });
+        }, createdSuffix: $" ({solution})");
     }
 
     /// <summary>Adds option 5 "AC + ETC (plan)" to axz_eacmethod (project and snapshot). Global option set: added once.</summary>

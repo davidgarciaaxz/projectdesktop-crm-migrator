@@ -21,9 +21,10 @@ namespace Axazure.ProjectOps.MultipleBaseLines
 
         public BaselineHeader? GetHeader(Guid baselineId)
         {
+            // ColumnSet(true): works before and after axz_baselinetype exists (partial baselines, PMO OESIA 22/12/2026).
             var query = new QueryExpression("axz_projectbaseline")
             {
-                ColumnSet = new ColumnSet("axz_projectid", "ownerid", "axz_status", "axz_name"),
+                ColumnSet = new ColumnSet(true),
                 TopCount = 1
             };
             query.Criteria.AddCondition("axz_projectbaselineid", ConditionOperator.Equal, baselineId);
@@ -39,7 +40,8 @@ namespace Axazure.ProjectOps.MultipleBaseLines
                 OwnerId = owner == null ? Guid.Empty : owner.Id,
                 OwnerType = owner == null ? "systemuser" : owner.LogicalName,
                 Status = Values.Option(entity, "axz_status") ?? BaselineStatus.Creating,
-                Name = Values.Text(entity, "axz_name")
+                Name = Values.Text(entity, "axz_name"),
+                IsPartial = Values.Option(entity, "axz_baselinetype") is int type && type % 10000 == 1
             };
         }
 

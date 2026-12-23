@@ -49,13 +49,18 @@ async function allRecords(
     return rows;
 }
 
+/** Columns of the partial baselines (PMO OESIA 22/12/2026). Read only if they exist: otherwise the previous select is used. */
+const BASELINE_PARTIAL_SELECT = [BASELINE_SELECT, "axz_baselinetype", "axz_changereference", "axz_description", "_axz_parentbaselineid_value"].join(",");
+
 /** Active baselines of the project, highest number first. */
 export async function loadBaselines(webAPI: ComponentFramework.WebApi, projectId: string): Promise<BaselineInfo[]> {
-    const rows = await allRecords(
-        webAPI,
-        "axz_projectbaseline",
-        `?$select=${BASELINE_SELECT}&$filter=_axz_projectid_value eq ${checkedId(projectId)} and statecode eq 0&$orderby=axz_baselinenumber desc`,
-    );
+    const filter = `&$filter=_axz_projectid_value eq ${checkedId(projectId)} and statecode eq 0&$orderby=axz_baselinenumber desc`;
+    let rows: ComponentFramework.WebApi.Entity[];
+    try {
+        rows = await allRecords(webAPI, "axz_projectbaseline", `?$select=${BASELINE_PARTIAL_SELECT}${filter}`);
+    } catch {
+        rows = await allRecords(webAPI, "axz_projectbaseline", `?$select=${BASELINE_SELECT}${filter}`);
+    }
     return sortBaselines(rows.map((row) => ({
         id: guid(row.axz_projectbaselineid),
         name: text(row.axz_name),
@@ -64,6 +69,11 @@ export async function loadBaselines(webAPI: ComponentFramework.WebApi, projectId
         source: num(row.axz_source),
         baselineDate: dayKey(row.axz_baselinedate),
         createdOn: dayKey(row.createdon),
+        // Options are publisher prefix x 10000 + position: 1 = Partial.
+        partial: (num(row.axz_baselinetype) ?? 0) % 10000 === 1,
+        changeReference: text(row.axz_changereference),
+        description: text(row.axz_description),
+        parentId: guid(row._axz_parentbaselineid_value),
     })).filter((item) => item.id !== ""));
 }
 
@@ -319,4 +329,51 @@ export async function loadCriticalInput(webAPI: ComponentFramework.WebApi, proje
         }
     }
     return { tasks, links, days: weekdayList(from, to), calendarFallback: true };
+}
+
+/**
+ * First value of the options of axz_projectbaseline.axz_baselinetype. The options are created as publisher prefix x 10000 + position
+ * (0 Complete, 1 Partial; axz_freezescope 0 Dates and cost, 1 Dates only, 2 Cost only), so the prefix is read from the metadata.
+ */
+export async function loadBaselineOptionBase(): Promise<number> {
+    const url = `${clientUrl()}/api/data/v9.2/EntityDefinitions(LogicalName='axz_projectbaseline')/Attributes(LogicalName='axz_baselinetype')`
+        + "/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)";
+    const response = await fetch(url, { method: "GET", headers: { Accept: "application/json", "OData-Version": "4.0" }, credentials: "same-origin" });
+    if (!response.ok) throw new Error(`The baseline type column could not be read (${response.status}).`);
+    const body = (await response.json()) as { OptionSet?: { Options?: { Value?: number }[] } };
+    const values = (body.OptionSet?.Options ?? []).map((option) => option.Value).filter((value): value is number => typeof value === "number");
+    if (values.length === 0) throw new Error("The baseline type column has no options.");
+    return Math.min(...values);
+}
+
+export interface NewBaseline {
+    projectId: string;
+    name: string;
+    description: string;
+    changeReference: string;
+    /** Null = complete baseline (the capture of MultipleBaseLine). */
+    partial: { optionBase: number; scope: number; scopeJson: string } | null;
+}
+
+/** Creates the header; the plugins generate the rows asynchronously. Returns the id of the new baseline. */
+export async function createBaseline(webAPI: ComponentFramework.WebApi, input: NewBaseline): Promise<string> {
+    const data: Record<string, unknown> = {
+        axz_name: input.name,
+        "axz_projectid@odata.bind": `/msdyn_projects(${checkedId(input.projectId)})`,
+    };
+    if (input.description !== "") data.axz_description = input.description;
+    if (input.changeReference !== "") data.axz_changereference = input.changeReference;
+    if (input.partial) {
+        data.axz_baselinetype = input.partial.optionBase + 1;
+        data.axz_freezescope = input.partial.optionBase + input.partial.scope;
+        data.axz_scopejson = input.partial.scopeJson;
+    }
+    const created = await webAPI.createRecord("axz_projectbaseline", data);
+    return guid(created.id);
+}
+
+/** Status of a baseline being generated: 1 Creating, 2 Completed, 3 Failed; and the error message. */
+export async function baselineStatus(webAPI: ComponentFramework.WebApi, id: string): Promise<{ status: number | null; message: string }> {
+    const row = await webAPI.retrieveRecord("axz_projectbaseline", checkedId(id), "?$select=axz_status,axz_errormessage");
+    return { status: num(row.axz_status), message: text(row.axz_errormessage) };
 }

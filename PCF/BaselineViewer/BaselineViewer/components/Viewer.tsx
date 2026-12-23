@@ -32,6 +32,7 @@ import { dayKey, fill, formatDay, formatNumber } from "../util";
 import { Comparison } from "./Comparison";
 import { CriticalPath, criticalByKey, onlyCriticalRows } from "./CriticalPath";
 import { Gantt } from "./Gantt";
+import { SetBaselineDialog } from "./SetBaselineDialog";
 import { HelpDialog, HelpLegendItem, HelpTab } from "./HelpDialog";
 import { palette, statusColors } from "./palette";
 import { Column, GridRow, SortState, SortableGrid } from "./SortableGrid";
@@ -43,6 +44,8 @@ export interface ViewerProps {
     getString: (key: string) => string;
     locale: string;
     theme: Theme;
+    /** The user can create baselines (Create privilege on axz_projectbaseline); the "Set baseline" button is disabled otherwise. */
+    canCreate: boolean;
 }
 
 type TabName = "tasks" | "gantt" | "compare" | "critical";
@@ -161,7 +164,7 @@ function sortKey(row: BaselineRow, column: number): SortValue {
     }
 }
 
-export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, getString, locale, theme }) => {
+export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, getString, locale, theme, canCreate }) => {
     const styles = useStyles();
     const dash = getString("Dash");
     const blocked = entityName !== "" && entityName !== "msdyn_project";
@@ -196,6 +199,9 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
     /** PM percent of the current tasks for the EV of the comparison: read the first time the tab opens. `failed` leaves EV empty. */
     const [pmPercents, setPmPercents] = React.useState<{ map: Map<string, number | null>; failed: boolean } | null>(null);
     const [showValues, setShowValues] = React.useState(false);
+    /** "Set baseline" dialog (complete or partial baseline, PMO OESIA 22/12/2026) and the reload after a new baseline. */
+    const [setOpen, setSetOpen] = React.useState(false);
+    const [reloadToken, setReloadToken] = React.useState(0);
 
     React.useEffect(() => {
         if (!projectId || blocked) { setLoading(false); return undefined; }
@@ -236,7 +242,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         };
         void load();
         return () => { cancel = true; };
-    }, [projectId, blocked]);
+    }, [projectId, blocked, reloadToken]);
 
     React.useEffect(() => {
         if (!selectedId) return undefined;
@@ -444,7 +450,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
             getString("BaselineOption"),
             item.name || dash,
             item.number === null ? dash : String(item.number),
-            labelOf(item.source, KNOWN_SOURCE, "Source_"),
+            item.partial ? getString("SourcePartial") : labelOf(item.source, KNOWN_SOURCE, "Source_"),
             labelOf(item.status, KNOWN_STATUS, "Status_"),
         );
         return item.id === currentId ? `${text} ${getString("Current")}` : text;
@@ -620,7 +626,7 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
         shapes.map(([shape, color], index) => ({ shape, color, label: getString(`${prefix}L${index + 1}`) }))
     );
     const helpTabs: HelpTab[] = [
-        helpTab("tasks", getString("TabTasks"), "H2Tasks", 4, 3, []),
+        helpTab("tasks", getString("TabTasks"), "H2Tasks", 5, 4, []),
         helpTab("gantt", getString("TabGantt"), "H2Gantt", 3, 0, legendItems("H2Gantt", [
             ["task", palette.teal], ["summary", palette.navy], ["milestone", palette.navy], ["today", palette.red],
         ])),
@@ -683,6 +689,10 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                         ) : null}
                     </div>
                     <div className={styles.actions}>
+                        <Button appearance="primary" disabled={loading || blocked || !projectId || !!error || !canCreate}
+                            title={canCreate ? undefined : getString("SbNoPrivilege")} onClick={() => setSetOpen(true)}>
+                            {getString("SbButton")}
+                        </Button>
                         <Button
                             appearance="secondary"
                             disabled={(tab === "critical" ? cpExport.length === 0 : !view || (tab === "compare" ? !comparison || cmpExport.length === 0 : shown.length === 0)) || exportBusy} 
@@ -694,6 +704,15 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     </div>
                 </div>
 
+                {selected && tab !== "critical" && (selected.partial || selected.changeReference || selected.description) ? (
+                    <p className={styles.meta}>
+                        {[
+                            selected.partial ? fill(getString("InfoPartial"), baselineLabel(baselines.find((item) => item.id === selected.parentId) ?? null) || dash) : "",
+                            selected.changeReference ? fill(getString("InfoReference"), selected.changeReference) : "",
+                            selected.description ?? "",
+                        ].filter((part) => part !== "").join(" · ")}
+                    </p>
+                ) : null}
                 {loading ? <Spinner label={getString("Loading")} /> : null}
                 {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
                 {!loading && !blocked && statusMessage ? <MessageBar intent="info"><MessageBarBody>{getString(statusMessage)}</MessageBarBody></MessageBar> : null}
@@ -867,6 +886,19 @@ export const Viewer: React.FC<ViewerProps> = ({ projectId, entityName, webAPI, g
                     </>
                 ) : null}
 
+                <SetBaselineDialog
+                    open={setOpen}
+                    projectId={projectId}
+                    webAPI={webAPI}
+                    plan={plan}
+                    currentId={currentId}
+                    currentName={baselineLabel(baselines.find((item) => item.id === currentId) ?? null)}
+                    nextNumber={baselines.reduce((max, item) => Math.max(max, item.number ?? 0), 0) + 1}
+                    getString={getString}
+                    locale={locale}
+                    onClose={() => setSetOpen(false)}
+                    onCreated={() => setReloadToken((value) => value + 1)}
+                />
                 <HelpDialog open={helpOpen} title={getString("HowRead")} closeLabel={getString("Close")} labels={helpLabels} tabs={helpTabs} activeTab={tab} onClose={closeHelp} />
             </div>
         </FluentProvider>

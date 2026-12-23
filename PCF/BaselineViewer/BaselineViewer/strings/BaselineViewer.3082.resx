@@ -190,4 +190,73 @@
   <data name="H2CpD1" xml:space="preserve"><value>Usa las fechas programadas por Project Operations y las dependencias (FC, CC, FF, CF), calculando hacia atrás desde el fin del proyecto con su calendario (festivos incluidos).</value></data>
   <data name="H2CpD2" xml:space="preserve"><value>Un resumen es crítico si lo es alguna de sus tareas. Se ignoran los vínculos con resúmenes o tareas sin fechas; los ciclos se avisan y quedan fuera.</value></data>
   <data name="H2CpD3" xml:space="preserve"><value>Puede diferir de Project de escritorio: Project Operations no tiene restricciones, fechas límite ni desfases, y las tareas divididas del MPP aparecen como tramos separados.</value></data>
+  <data name="SbButton" xml:space="preserve"><value>Establecer línea base</value></data>
+  <data name="SbTitle" xml:space="preserve"><value>Establecer línea base</value></data>
+  <data name="SbIntro" xml:space="preserve"><value>Crea la línea base n.º {1} a partir del plan actual. Línea base vigente: {0}. El EVM usa la nueva desde el siguiente cálculo; las fotos guardadas no cambian.</value></data>
+  <data name="SbDefaultName" xml:space="preserve"><value>Línea base {0}</value></data>
+  <data name="SbName" xml:space="preserve"><value>Nombre</value></data>
+  <data name="SbReference" xml:space="preserve"><value>Referencia del cambio</value></data>
+  <data name="SbReferenceHint" xml:space="preserve"><value>Código corto: OPC, acta o fila de la hoja ALCANCE del FRP</value></data>
+  <data name="SbFor" xml:space="preserve"><value>Para</value></data>
+  <data name="SbWhole" xml:space="preserve"><value>Proyecto completo</value></data>
+  <data name="SbSelected" xml:space="preserve"><value>Tareas seleccionadas</value></data>
+  <data name="SbScope" xml:space="preserve"><value>Qué se vuelve a congelar</value></data>
+  <data name="SbScope0" xml:space="preserve"><value>Fechas y coste</value></data>
+  <data name="SbScope1" xml:space="preserve"><value>Solo fechas</value></data>
+  <data name="SbScope2" xml:space="preserve"><value>Solo coste</value></data>
+  <data name="SbRollup" xml:space="preserve"><value>Resumir líneas base</value></data>
+  <data name="SbRollupAll" xml:space="preserve"><value>Para todas las tareas de resumen</value></data>
+  <data name="SbRollupSelected" xml:space="preserve"><value>De subtareas a tareas de resumen seleccionadas</value></data>
+  <data name="SbWholeHint" xml:space="preserve"><value>Una línea base completa es una foto de todo el plan actual (fechas, coste, horas y reparto mensual de todas las tareas).</value></data>
+  <data name="SbOnlyChanged" xml:space="preserve"><value>Solo tareas nuevas y cambiadas</value></data>
+  <data name="SbMarkNew" xml:space="preserve"><value>Marcar todas las nuevas</value></data>
+  <data name="SbClear" xml:space="preserve"><value>Quitar selección</value></data>
+  <data name="SbColState" xml:space="preserve"><value>Frente a la vigente</value></data>
+  <data name="SbState_new" xml:space="preserve"><value>Nueva</value></data>
+  <data name="SbState_changed" xml:space="preserve"><value>Cambiada</value></data>
+  <data name="SbState_same" xml:space="preserve"><value>Igual</value></data>
+  <data name="SbNoRows" xml:space="preserve"><value>No hay tareas que mostrar.</value></data>
+  <data name="SbImpact" xml:space="preserve"><value>{0} tarea(s) seleccionada(s) ({1} nuevas), {2} h en el plan.</value></data>
+  <data name="SbSelectedHint" xml:space="preserve"><value>Como «Establecer línea base / Tareas seleccionadas» de Project Desktop: las tareas marcadas toman sus valores del plan actual (también los meses pasados); el resto se copia de la línea base vigente; los resúmenes se recalculan. Marcar un resumen marca sus tareas. «Cambiada» compara fechas y horas.</value></data>
+  <data name="SbSaving" xml:space="preserve"><value>Creando la línea base...</value></data>
+  <data name="SbWaiting" xml:space="preserve"><value>Generando la línea base (tarda unos segundos)...</value></data>
+  <data name="SbDone" xml:space="preserve"><value>Línea base creada. Desde ahora es la vigente.</value></data>
+  <data name="SbStillCreating" xml:space="preserve"><value>La línea base sigue generándose: actualiza la lista en un momento.</value></data>
+  <data name="SbFailed" xml:space="preserve"><value>No se pudo crear la línea base.</value></data>
+  <data name="SbCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="SbAccept" xml:space="preserve"><value>Aceptar</value></data>
+  <data name="H2TasksB5" xml:space="preserve"><value>Establecer línea base: crea una línea base nueva de todo el proyecto o solo de las tareas seleccionadas (línea base parcial: tareas nuevas de una ampliación o tareas cambiadas), con la referencia del cambio.</value></data>
+  <data name="H2TasksD4" xml:space="preserve"><value>Línea base parcial: las tareas marcadas se vuelven a congelar desde el plan actual según el modo (fechas y coste, solo fechas o solo coste); las demás tareas, incluidas las borradas del plan, conservan los valores de la línea base anterior.</value></data>
+  <data name="SbHelp" xml:space="preserve"><value>Cómo funciona</value></data>
+  <data name="SbHelpHide" xml:space="preserve"><value>Ocultar ayuda</value></data>
+  <data name="SbH_What" xml:space="preserve"><value>Qué hace</value></data>
+  <data name="SbH_What1" xml:space="preserve"><value>Crea una línea base nueva (siguiente número) a partir del plan actual. La nueva pasa a ser la vigente: el EVM se mide contra ella desde el siguiente cálculo.</value></data>
+  <data name="SbH_What2" xml:space="preserve"><value>Las líneas base anteriores y las fotos del EVM ya guardadas no cambian («el CPI de octubre se queda como estaba en octubre»).</value></data>
+  <data name="SbH_What3" xml:space="preserve"><value>Nombre: aparece en la lista de líneas base. Descripción: texto libre que explica por qué se crea. Referencia del cambio: código corto (OPC, acta o fila de la hoja ALCANCE del FRP) para la trazabilidad; vale para líneas base completas y parciales. Los tres se muestran encima de la lista de tareas de la línea base.</value></data>
+  <data name="SbH_For" xml:space="preserve"><value>Para</value></data>
+  <data name="SbH_For1" xml:space="preserve"><value>Proyecto completo: foto de todo el plan actual (fechas, coste, horas y reparto mensual de todas las tareas). Úsala para una línea base contractual nueva. Reinicia las desviaciones: CPI y SPI se miden desde cero.</value></data>
+  <data name="SbH_For2" xml:space="preserve"><value>Tareas seleccionadas (línea base parcial): solo las tareas marcadas toman los valores del plan actual; todas las demás se copian sin cambios de la línea base vigente, así que mantienen sus desviaciones. Úsala para una ampliación de alcance o un cambio aprobado.</value></data>
+  <data name="SbH_Scope" xml:space="preserve"><value>Qué se vuelve a congelar (solo tareas seleccionadas)</value></data>
+  <data name="SbH_Scope1" xml:space="preserve"><value>Fechas y coste: inicio, fin, coste, horas y reparto mensual del plan, también los meses pasados (como Project Desktop). Cambia BAC, PV y EV de esas tareas.</value></data>
+  <data name="SbH_Scope2" xml:space="preserve"><value>Solo fechas: fechas nuevas del plan; coste y horas de la línea base vigente, repartidos en las fechas nuevas. El BAC no cambia; cambian el PV y el SPI («entrégamelo un año más tarde, mismo coste»).</value></data>
+  <data name="SbH_Scope3" xml:space="preserve"><value>Solo coste: coste y horas del plan; fechas de la línea base vigente. Cambian BAC, EV y PV; no cambia el fin planificado.</value></data>
+  <data name="SbH_Rollup" xml:space="preserve"><value>Resumir líneas base (mismas opciones que Project Desktop)</value></data>
+  <data name="SbH_Rollup1" xml:space="preserve"><value>Para todas las tareas de resumen: se recalculan todos los resúmenes por encima de una tarea marcada (fechas, coste y horas) a partir de sus hijas. Recomendado.</value></data>
+  <data name="SbH_Rollup2" xml:space="preserve"><value>De subtareas a tareas de resumen seleccionadas: solo se recalculan los resúmenes que hayas marcado. Con las dos desmarcadas, los resúmenes conservan los valores de la línea base vigente. El EVM nunca suma resúmenes, así que esto solo afecta a los totales mostrados por resumen.</value></data>
+  <data name="SbH_List" xml:space="preserve"><value>Lista de tareas</value></data>
+  <data name="SbH_List1" xml:space="preserve"><value>Las filas son las tareas del PLAN ACTUAL (como el Gantt de Project Desktop), no de una línea base.</value></data>
+  <data name="SbH_List2" xml:space="preserve"><value>Frente a la vigente: Nueva = la tarea no está en la línea base vigente; Cambiada = difieren inicio, fin u horas; Igual = sin diferencias. Aquí no se compara el coste.</value></data>
+  <data name="SbH_List3" xml:space="preserve"><value>Las tareas nuevas vienen marcadas por defecto (caso habitual: ampliación de alcance). Marcar un resumen marca todas sus tareas; los resúmenes no se congelan, se recalculan.</value></data>
+  <data name="SbH_List4" xml:space="preserve"><value>«Solo tareas nuevas y cambiadas» oculta el resto; desmárcalo para elegir cualquier tarea (por ejemplo, volver a congelar una tarea que no ha cambiado).</value></data>
+  <data name="SbH_After" xml:space="preserve"><value>Reglas</value></data>
+  <data name="SbH_After1" xml:space="preserve"><value>Las tareas borradas del plan se quedan en la línea base nueva con sus valores anteriores (como Project Desktop). Las tareas nuevas que no se marquen no entran.</value></data>
+  <data name="SbH_After2" xml:space="preserve"><value>No necesita aprobación: la línea base se crea completada y es la vigente al momento. Después no se puede editar; para corregirla, crea otra.</value></data>
+  <data name="SbH_After3" xml:space="preserve"><value>Se genera en segundo plano (unos segundos; más en proyectos grandes). Espera a la confirmación antes de cerrar.</value></data>
+  <data name="SbH_After4" xml:space="preserve"><value>Comprueba el resultado en Comparación: compara la línea base nueva con la anterior para ver exactamente qué ha cambiado.</value></data>
+  <data name="SbDescription" xml:space="preserve"><value>Descripción</value></data>
+  <data name="SbDescriptionHint" xml:space="preserve"><value>Por qué se crea esta línea base (se guarda en la Descripción de la línea base).</value></data>
+  <data name="SbNoPrivilege" xml:space="preserve"><value>No tienes permiso para crear líneas base.</value></data>
+  <data name="SourcePartial" xml:space="preserve"><value>Parcial</value></data>
+  <data name="InfoPartial" xml:space="preserve"><value>Línea base parcial copiada de {0}</value></data>
+  <data name="InfoReference" xml:space="preserve"><value>Referencia del cambio: {0}</value></data>
 </root>

@@ -97,7 +97,7 @@
   <data name="CutoffShort" xml:space="preserve"><value>Corte</value></data>
   <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV y AC se dibujan con los snapshots mensuales guardados; este proyecto solo tiene {0}. Al guardar el cierre de cada mes se irán formando sus curvas.</value></data>
   <data name="ScurveNoSnapshot" xml:space="preserve"><value>ninguno</value></data>
-  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): reparto mensual de la línea base. EV y AC: un punto por cada snapshot mensual guardado (los proyectos migrados solo tienen el saldo inicial, sin histórico). BAC: línea discontinua horizontal. La línea vertical marca la fecha de corte. Tras el corte, dos líneas discontinuas muestran la previsión: EAC previsto = AC + coste pendiente acumulado del plan vigente (termina en el EAC y en el mes de fin previsto) y EV previsto = EV + el valor pendiente de ganar (BAC − EV) repartido como ese coste (termina en el BAC). La previsión solo se ve en modo Coste y en snapshots calculados desde el 22/12/2026. Respeta el selector Coste / Horas.</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): reparto mensual de la línea base. EV y AC: un punto por cada snapshot mensual guardado (los proyectos migrados solo tienen el saldo inicial, sin histórico). BAC: línea discontinua horizontal. La línea vertical marca la fecha de corte. Tras el corte, dos líneas discontinuas muestran la previsión: EAC previsto = AC + coste pendiente acumulado del plan vigente (termina en el EAC y en el mes de fin previsto) y EV previsto = EV + el valor pendiente de ganar (BAC − EV) repartido como ese coste (termina en el BAC). La previsión solo se ve en modo Coste y en snapshots calculados desde el 22/12/2026. Respeta el selector Coste / Horas. Una nota bajo el gráfico indica los meses cuya foto usa otra línea base (línea base completa o parcial nueva).</value></data>
   <data name="ColType" xml:space="preserve"><value>Tipo</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Descripción</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impacto</value></data>
@@ -257,4 +257,5 @@
   <data name="SeriesEacForecast" xml:space="preserve"><value>EAC previsto</value></data>
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV previsto</value></data>
   <data name="MarginPctHint" xml:space="preserve"><value>{0} s/ precio contractual</value></data>
+  <data name="BaselineChanges" xml:space="preserve"><value>Cambio de línea base desde: {0}. BAC, PV y EV pueden saltar ese mes; las fotos anteriores conservan su línea base.</value></data>
 </root>

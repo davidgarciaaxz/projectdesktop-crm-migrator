@@ -27,6 +27,11 @@ export interface BaselineInfo {
     source: number | null;
     baselineDate: string | null;
     createdOn: string | null;
+    /** Partial baseline (axz_baselinetype position 1), change reference, description and source baseline. Empty when the columns do not exist. */
+    partial?: boolean;
+    changeReference?: string;
+    description?: string;
+    parentId?: string;
 }
 
 /** Dates are day keys (YYYY-MM-DD) in the user's local calendar. */

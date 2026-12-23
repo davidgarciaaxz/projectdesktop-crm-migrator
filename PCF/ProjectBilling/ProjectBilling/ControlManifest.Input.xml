@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axazure" constructor="ProjectBilling" version="0.1.1" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+  <control namespace="Axazure" constructor="ProjectBilling" version="0.1.2" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
     <external-service-usage enabled="false" />
     <!-- Anchor column. Its value is not read. Bind a lookup or any other column of the project. -->
     <type-group name="host">
@@ -21,8 +21,8 @@
       <code path="index.ts" order="1" />
       <platform-library name="React" version="16.14.0" />
       <platform-library name="Fluent" version="9.46.2" />
-      <resx path="strings/ProjectBilling.1033.resx" version="1.0.0" />
-      <resx path="strings/ProjectBilling.3082.resx" version="1.0.0" />
+      <resx path="strings/ProjectBilling.1033.resx" version="1.0.1" />
+      <resx path="strings/ProjectBilling.3082.resx" version="1.0.1" />
     </resources>
     <feature-usage>
       <uses-feature name="Utility" required="true" />

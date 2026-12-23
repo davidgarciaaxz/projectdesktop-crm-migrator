@@ -36,8 +36,8 @@
   <data name="UnplannedNegative" xml:space="preserve"><value>The milestones exceed the contract value by {0}.</value></data>
   <data name="ProgressTitle" xml:space="preserve"><value>Invoiced vs progress</value></data>
   <data name="BarInvoiced" xml:space="preserve"><value>% invoiced</value></data>
-  <data name="BarPm" xml:space="preserve"><value>% progress (PM)</value></data>
-  <data name="BarPmTasks" xml:space="preserve"><value>% progress (PM, milestone tasks)</value></data>
+  <data name="BarPm" xml:space="preserve"><value>% project progress</value></data>
+  <data name="BarPmTasks" xml:space="preserve"><value>% progress (milestone tasks)</value></data>
   <data name="BarEv" xml:space="preserve"><value>% EV/BAC ({0})</value></data>
   <data name="BarEvNone" xml:space="preserve"><value>% EV/BAC (no EVM snapshot)</value></data>
   <data name="GapAhead" xml:space="preserve"><value>Invoicing ahead of progress: {0} points (more than {1}).</value></data>
@@ -118,12 +118,12 @@
   <data name="HProgressTab" xml:space="preserve"><value>Invoiced vs progress</value></data>
   <data name="HProgressLead" xml:space="preserve"><value>Compares how much of the contract has been invoiced with how much of the work has been done.</value></data>
   <data name="HProgressB1" xml:space="preserve"><value>% invoiced: invoiced / contract value.</value></data>
-  <data name="HProgressB2" xml:space="preserve"><value>% progress (PM): progress of the project. If it is empty, the average progress of the milestone tasks weighted by the milestone amount.</value></data>
+  <data name="HProgressB2" xml:space="preserve"><value>% project progress: progress of the whole project (Progress % of the project). If it is empty, the average progress of the milestone tasks weighted by the milestone amount.</value></data>
   <data name="HProgressB3" xml:space="preserve"><value>% EV/BAC: earned value over budget at completion in the latest EVM snapshot (its month is shown).</value></data>
-  <data name="HProgressB4" xml:space="preserve"><value>Difference: % invoiced minus % progress (PM), in points. More than +{1}: invoicing ahead of progress; less than −{1}: invoicing behind progress; otherwise in line.</value></data>
+  <data name="HProgressB4" xml:space="preserve"><value>Difference: % invoiced minus % project progress, in points. More than +{1}: invoicing ahead of progress; less than −{1}: invoicing behind progress; otherwise in line.</value></data>
   <data name="HProgressD1" xml:space="preserve"><value>The scale of the standard progress (0-1 or 0-100) is read from the metadata of the column, so it is always shown as 0-100 %.</value></data>
   <data name="HProgressL1" xml:space="preserve"><value>% invoiced</value></data>
-  <data name="HProgressL2" xml:space="preserve"><value>% progress (PM)</value></data>
+  <data name="HProgressL2" xml:space="preserve"><value>% project progress</value></data>
   <data name="HProgressL3" xml:space="preserve"><value>% EV/BAC</value></data>
   <data name="HWarningsTab" xml:space="preserve"><value>Warnings</value></data>
   <data name="HWarningsLead" xml:space="preserve"><value>Each milestone can show warnings that say who has to act.</value></data>

@@ -36,8 +36,8 @@
   <data name="UnplannedNegative" xml:space="preserve"><value>Los hitos superan el valor contratado en {0}.</value></data>
   <data name="ProgressTitle" xml:space="preserve"><value>Facturado frente a avance</value></data>
   <data name="BarInvoiced" xml:space="preserve"><value>% facturado</value></data>
-  <data name="BarPm" xml:space="preserve"><value>% avance (JP)</value></data>
-  <data name="BarPmTasks" xml:space="preserve"><value>% avance (JP, tareas de los hitos)</value></data>
+  <data name="BarPm" xml:space="preserve"><value>% progreso del proyecto</value></data>
+  <data name="BarPmTasks" xml:space="preserve"><value>% avance (tareas de los hitos)</value></data>
   <data name="BarEv" xml:space="preserve"><value>% EV/BAC ({0})</value></data>
   <data name="BarEvNone" xml:space="preserve"><value>% EV/BAC (sin foto EVM)</value></data>
   <data name="GapAhead" xml:space="preserve"><value>Facturación por delante del avance: {0} puntos (más de {1}).</value></data>
@@ -118,12 +118,12 @@
   <data name="HProgressTab" xml:space="preserve"><value>Facturado vs avance</value></data>
   <data name="HProgressLead" xml:space="preserve"><value>Compara cuánto del contrato se ha facturado con cuánto del trabajo se ha hecho.</value></data>
   <data name="HProgressB1" xml:space="preserve"><value>% facturado: facturado / valor contratado.</value></data>
-  <data name="HProgressB2" xml:space="preserve"><value>% avance (JP): avance del proyecto. Si está vacío, la media del avance de las tareas de los hitos ponderada por el importe de cada hito.</value></data>
+  <data name="HProgressB2" xml:space="preserve"><value>% progreso del proyecto: avance del proyecto entero (% de progreso del proyecto). Si está vacío, la media del avance de las tareas de los hitos ponderada por el importe de cada hito.</value></data>
   <data name="HProgressB3" xml:space="preserve"><value>% EV/BAC: valor ganado sobre presupuesto total en la última foto EVM (se muestra su mes).</value></data>
-  <data name="HProgressB4" xml:space="preserve"><value>Diferencia: % facturado menos % avance (JP), en puntos. Más de +{1}: facturación por delante del avance; menos de −{1}: facturación por detrás del avance; si no, en línea.</value></data>
+  <data name="HProgressB4" xml:space="preserve"><value>Diferencia: % facturado menos % progreso del proyecto, en puntos. Más de +{1}: facturación por delante del avance; menos de −{1}: facturación por detrás del avance; si no, en línea.</value></data>
   <data name="HProgressD1" xml:space="preserve"><value>La escala del avance estándar (0-1 o 0-100) se lee del metadato de la columna, así que siempre se muestra como 0-100 %.</value></data>
   <data name="HProgressL1" xml:space="preserve"><value>% facturado</value></data>
-  <data name="HProgressL2" xml:space="preserve"><value>% avance (JP)</value></data>
+  <data name="HProgressL2" xml:space="preserve"><value>% progreso del proyecto</value></data>
   <data name="HProgressL3" xml:space="preserve"><value>% EV/BAC</value></data>
   <data name="HWarningsTab" xml:space="preserve"><value>Avisos</value></data>
   <data name="HWarningsLead" xml:space="preserve"><value>Cada hito puede mostrar avisos que indican quién tiene que actuar.</value></data>

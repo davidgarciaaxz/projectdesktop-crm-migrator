@@ -29,21 +29,21 @@ param(
   $touched = @{}; $ok = 0; $err = 0
   foreach ($r in $rows) {
     $what = "$($r.Kind) $($r.Entity)$(if ($r.Attribute) { '.' + $r.Attribute })$(if ($r.Value -ne '') { ' = ' + $r.Value })"
-    $chg = @(); if ($r.NewLabel -ne $r.OldLabel) { $chg += "etiqueta «$($r.OldLabel)» → «$($r.NewLabel)»" }; if ($r.NewDesc -ne $r.OldDesc) { $chg += 'descripción' }
+    $chg = @(); if ($r.NewLabel -cne $r.OldLabel) { $chg += "etiqueta «$($r.OldLabel)» → «$($r.NewLabel)»" }; if ($r.NewDesc -cne $r.OldDesc) { $chg += 'descripción' }
     if ($WhatIf) { Write-Host "  $what : $($chg -join ', ')"; continue }
     try {
       switch ($r.Kind) {
         'Table' {
           $e = Invoke-RestMethod "$api/EntityDefinitions(LogicalName='$($r.Entity)')" -Headers $h
-          if ($r.NewLabel -ne $r.OldLabel) { $e.DisplayName = & $label $r.NewLabel }
-          if ($r.NewDesc -ne $r.OldDesc) { $e.Description = & $label $r.NewDesc }
+          if ($r.NewLabel -cne $r.OldLabel) { $e.DisplayName = & $label $r.NewLabel }
+          if ($r.NewDesc -cne $r.OldDesc) { $e.Description = & $label $r.NewDesc }
           & $send 'Put' "$api/EntityDefinitions(LogicalName='$($r.Entity)')" $e
         }
         'Column' {
           $u = "$api/EntityDefinitions(LogicalName='$($r.Entity)')/Attributes(LogicalName='$($r.Attribute)')"
           $a = Invoke-RestMethod $u -Headers $h
-          if ($r.NewLabel -ne $r.OldLabel) { $a.DisplayName = & $label $r.NewLabel }
-          if ($r.NewDesc -ne $r.OldDesc) { $a.Description = & $label $r.NewDesc }
+          if ($r.NewLabel -cne $r.OldLabel) { $a.DisplayName = & $label $r.NewLabel }
+          if ($r.NewDesc -cne $r.OldDesc) { $a.Description = & $label $r.NewDesc }
           & $send 'Put' $u $a
         }
         'Option' {

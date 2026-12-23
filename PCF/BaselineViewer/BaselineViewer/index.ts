@@ -23,6 +23,17 @@ function localeOf(languageId: number): string {
     return typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US";
 }
 
+/** Create privilege on axz_projectbaseline at any depth (hasEntityPrivilege checks one depth). Unknown = allowed: Dataverse still checks on save. */
+function canCreateBaselines(context: ComponentFramework.Context<IInputs>): boolean {
+    const utils = context.utils as { hasEntityPrivilege?: (entity: string, type: number, depth: number) => boolean };
+    const check = utils.hasEntityPrivilege;
+    if (typeof check !== "function") return true;
+    const create = 1;
+    return [0, 1, 2, 3].some((depth) => {
+        try { return check.call(utils, "axz_projectbaseline", create, depth); } catch { return false; }
+    });
+}
+
 export class BaselineViewer implements ComponentFramework.ReactControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private readonly getString = (key: string): string => this.context.resources.getString(key);
@@ -43,6 +54,7 @@ export class BaselineViewer implements ComponentFramework.ReactControl<IInputs, 
             getString: this.getString,
             locale: localeOf(language),
             theme: (context.fluentDesignLanguage?.tokenTheme as Theme | undefined) ?? webLightTheme,
+            canCreate: canCreateBaselines(context),
         });
     }
 

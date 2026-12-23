@@ -39,8 +39,8 @@ param(
   $asm = Get1 "pluginassemblies?`$select=pluginassemblyid&`$filter=name eq '$asmName'"
   if ($asm) {
     $hp = $h.Clone(); $hp['If-Match'] = '*'
-    Invoke-RestMethod -Method Patch -Uri "${api}/pluginassemblies($($asm.pluginassemblyid))" -Headers $hp -ContentType 'application/json' -Body (@{ content = $content } | ConvertTo-Json) | Out-Null
-    Write-Host "ACTUALIZADO: ensamblado $asmName" -ForegroundColor Green
+    Invoke-RestMethod -Method Patch -Uri "${api}/pluginassemblies($($asm.pluginassemblyid))" -Headers $hp -ContentType 'application/json' -Body (@{ content = $content; version = $an.Version.ToString() } | ConvertTo-Json) | Out-Null
+    Write-Host "ACTUALIZADO: ensamblado $asmName $($an.Version) (sube <Version> del csproj en cada despliegue: el servicio asíncrono guarda la DLL en caché por versión)" -ForegroundColor Green
     $asmId = $asm.pluginassemblyid
   } else {
     $body = @{ name = $asmName; content = $content; isolationmode = 2; sourcetype = 0; version = $an.Version.ToString(); culture = 'neutral'; publickeytoken = $pkt } | ConvertTo-Json

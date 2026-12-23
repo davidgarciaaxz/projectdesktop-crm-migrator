@@ -27,6 +27,7 @@ import {
     UnitMode,
     EvolutionRow,
     MONTHS_RULE,
+    baselineChanges,
     ThresholdRule,
     costSummary,
     eacByPerformance,
@@ -537,6 +538,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const curve = sCurve(bundle?.plan ?? [], chartMonths, unit === "hours" ? header?.bacHours ?? null : header?.bac ?? null, unit,
         header?.reportingMonth ? { month: header.reportingMonth, ac: header.ac, ev: header.ev, rows: header.forecast } : undefined);
     const hasForecast = curve.acForecast.some((value) => value !== null);
+    /** Months whose snapshot was calculated with another baseline (new complete or partial baseline): BAC, PV and EV can jump there. */
+    const baselineChangeList = React.useMemo(() => baselineChanges(bundle?.snapshots ?? []), [bundle]);
     const snapshotPv = new Map((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [[row.header.reportingMonth, unit === "hours" ? row.header.pvHours : row.header.pv] as const] : []));
     const hasPlan = (bundle?.plan.length ?? 0) > 0;
     const pvSeries = hasPlan ? curve.pv : curve.months.map((month) => snapshotPv.get(month) ?? null);
@@ -800,6 +803,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 ]}
                             />
                         )}
+                        {tab === "scurve" && baselineChangeList.length > 0 ? (
+                            <p className={styles.hint}>
+                                {fill(getString("BaselineChanges"), baselineChangeList.map((item) => `${formatMonth(item.month, locale)} (${item.baseline})`).join(", "))}
+                            </p>
+                        ) : null}
                         {tab === "scurve" && visibleMonths.length > 0 && snapshotPointMonths.length < SCURVE_MIN_SNAPSHOTS ? (
                             <p className={styles.hint}>
                                 {fill(getString("ScurveFewSnapshots"), snapshotPointMonths.length === 1 ? formatMonth(snapshotPointMonths[0], locale) : getString("ScurveNoSnapshot"))}

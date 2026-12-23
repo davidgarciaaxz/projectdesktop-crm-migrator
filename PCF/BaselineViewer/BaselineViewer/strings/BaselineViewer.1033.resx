@@ -190,4 +190,73 @@
   <data name="H2CpD1" xml:space="preserve"><value>It uses the dates scheduled by Project Operations and the dependencies (FS, SS, FF, SF), working backwards from the project finish with the project calendar (holidays included).</value></data>
   <data name="H2CpD2" xml:space="preserve"><value>A summary is critical if any of its tasks is. Links with summaries or tasks without dates are ignored; dependency loops are reported and left out.</value></data>
   <data name="H2CpD3" xml:space="preserve"><value>It may differ from Project desktop: Project Operations has no constraints, deadlines or lags, and split MPP tasks appear as separate parts.</value></data>
+  <data name="SbButton" xml:space="preserve"><value>Set baseline</value></data>
+  <data name="SbTitle" xml:space="preserve"><value>Set baseline</value></data>
+  <data name="SbIntro" xml:space="preserve"><value>Creates baseline no. {1} from the current plan. Current baseline: {0}. The EVM uses the new one from the next calculation; saved snapshots do not change.</value></data>
+  <data name="SbDefaultName" xml:space="preserve"><value>Baseline {0}</value></data>
+  <data name="SbName" xml:space="preserve"><value>Name</value></data>
+  <data name="SbReference" xml:space="preserve"><value>Change reference</value></data>
+  <data name="SbReferenceHint" xml:space="preserve"><value>Short code: OPC, minutes or row of the FRP ALCANCE sheet</value></data>
+  <data name="SbFor" xml:space="preserve"><value>For</value></data>
+  <data name="SbWhole" xml:space="preserve"><value>Entire project</value></data>
+  <data name="SbSelected" xml:space="preserve"><value>Selected tasks</value></data>
+  <data name="SbScope" xml:space="preserve"><value>What is frozen again</value></data>
+  <data name="SbScope0" xml:space="preserve"><value>Dates and cost</value></data>
+  <data name="SbScope1" xml:space="preserve"><value>Dates only</value></data>
+  <data name="SbScope2" xml:space="preserve"><value>Cost only</value></data>
+  <data name="SbRollup" xml:space="preserve"><value>Roll up baselines</value></data>
+  <data name="SbRollupAll" xml:space="preserve"><value>To all summary tasks</value></data>
+  <data name="SbRollupSelected" xml:space="preserve"><value>From subtasks into selected summary tasks</value></data>
+  <data name="SbWholeHint" xml:space="preserve"><value>A complete baseline is a snapshot of the whole current plan (dates, cost, hours and monthly spread of every task).</value></data>
+  <data name="SbOnlyChanged" xml:space="preserve"><value>Only new and changed tasks</value></data>
+  <data name="SbMarkNew" xml:space="preserve"><value>Mark all new</value></data>
+  <data name="SbClear" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="SbColState" xml:space="preserve"><value>Vs current baseline</value></data>
+  <data name="SbState_new" xml:space="preserve"><value>New</value></data>
+  <data name="SbState_changed" xml:space="preserve"><value>Changed</value></data>
+  <data name="SbState_same" xml:space="preserve"><value>Same</value></data>
+  <data name="SbNoRows" xml:space="preserve"><value>No tasks to show.</value></data>
+  <data name="SbImpact" xml:space="preserve"><value>{0} task(s) selected ({1} new), {2} h in the plan.</value></data>
+  <data name="SbSelectedHint" xml:space="preserve"><value>Like "Set baseline / Selected tasks" in Project Desktop: the selected tasks take their values from the current plan (also past months); the rest are copied from the current baseline; summaries are recalculated. Ticking a summary selects its tasks. "Changed" compares dates and hours.</value></data>
+  <data name="SbSaving" xml:space="preserve"><value>Creating the baseline...</value></data>
+  <data name="SbWaiting" xml:space="preserve"><value>Generating the baseline (it takes a few seconds)...</value></data>
+  <data name="SbDone" xml:space="preserve"><value>Baseline created. It is the current one from now on.</value></data>
+  <data name="SbStillCreating" xml:space="preserve"><value>The baseline is still being generated: refresh the list in a moment.</value></data>
+  <data name="SbFailed" xml:space="preserve"><value>The baseline could not be created.</value></data>
+  <data name="SbCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="SbAccept" xml:space="preserve"><value>OK</value></data>
+  <data name="H2TasksB5" xml:space="preserve"><value>Set baseline: creates a new baseline for the entire project or only for the selected tasks (partial baseline: new tasks of a scope extension or changed tasks), with the change reference.</value></data>
+  <data name="H2TasksD4" xml:space="preserve"><value>Partial baseline: the selected tasks are frozen again from the current plan according to the mode (dates and cost, dates only or cost only); the other tasks, including those deleted from the plan, keep the values of the previous baseline.</value></data>
+  <data name="SbHelp" xml:space="preserve"><value>How it works</value></data>
+  <data name="SbHelpHide" xml:space="preserve"><value>Hide help</value></data>
+  <data name="SbH_What" xml:space="preserve"><value>What it does</value></data>
+  <data name="SbH_What1" xml:space="preserve"><value>Creates a new baseline (next number) from the current plan. The new one becomes the current baseline: the EVM measures against it from the next calculation.</value></data>
+  <data name="SbH_What2" xml:space="preserve"><value>Previous baselines and saved EVM snapshots do not change ("October's CPI stays as it was in October").</value></data>
+  <data name="SbH_What3" xml:space="preserve"><value>Name: shown in the baseline list. Description: free text explaining why the baseline is created. Change reference: short code (OPC, minutes or row of the ALCANCE sheet of the FRP) for traceability; it can be used for complete and partial baselines. All three are shown above the task list of the baseline.</value></data>
+  <data name="SbH_For" xml:space="preserve"><value>For</value></data>
+  <data name="SbH_For1" xml:space="preserve"><value>Entire project: snapshot of the whole current plan (dates, cost, hours and monthly spread of every task). Use it for a new contract baseline. It resets the deviations: CPI and SPI are measured from scratch.</value></data>
+  <data name="SbH_For2" xml:space="preserve"><value>Selected tasks (partial baseline): only the ticked tasks take the values of the current plan; all the others are copied unchanged from the current baseline, so their deviations are kept. Use it for a scope extension or an approved change.</value></data>
+  <data name="SbH_Scope" xml:space="preserve"><value>What is frozen again (selected tasks only)</value></data>
+  <data name="SbH_Scope1" xml:space="preserve"><value>Dates and cost: start, finish, cost, hours and monthly spread from the plan, also past months (like Project Desktop). Changes BAC, PV and EV of those tasks.</value></data>
+  <data name="SbH_Scope2" xml:space="preserve"><value>Dates only: new dates from the plan; cost and hours of the current baseline, spread over the new dates. BAC does not change; PV and SPI do ("deliver it a year later, same cost").</value></data>
+  <data name="SbH_Scope3" xml:space="preserve"><value>Cost only: cost and hours from the plan; dates of the current baseline. BAC, EV and PV change; the planned end does not.</value></data>
+  <data name="SbH_Rollup" xml:space="preserve"><value>Roll up baselines (same options as Project Desktop)</value></data>
+  <data name="SbH_Rollup1" xml:space="preserve"><value>To all summary tasks: every summary above a selected task is recalculated from its children (dates, cost and hours). Recommended.</value></data>
+  <data name="SbH_Rollup2" xml:space="preserve"><value>From subtasks into selected summary tasks: only the summaries you ticked are recalculated. With both unticked, the summaries keep the values of the current baseline. The EVM never adds summaries, so this only affects the totals shown per summary.</value></data>
+  <data name="SbH_List" xml:space="preserve"><value>Task list</value></data>
+  <data name="SbH_List1" xml:space="preserve"><value>The rows are the tasks of the CURRENT PLAN (like the Gantt of Project Desktop), not of a baseline.</value></data>
+  <data name="SbH_List2" xml:space="preserve"><value>Vs current baseline: New = the task is not in the current baseline; Changed = start, finish or hours differ; Same = no difference. Cost is not compared here.</value></data>
+  <data name="SbH_List3" xml:space="preserve"><value>New tasks are ticked by default (usual case: scope extension). Ticking a summary ticks all its tasks; summaries are never frozen themselves, they are recalculated.</value></data>
+  <data name="SbH_List4" xml:space="preserve"><value>"Only new and changed tasks" hides the rest; untick it to select any task (for example to freeze again a task that did not change).</value></data>
+  <data name="SbH_After" xml:space="preserve"><value>Rules</value></data>
+  <data name="SbH_After1" xml:space="preserve"><value>Tasks deleted from the plan stay in the new baseline with their previous values (like Project Desktop). New tasks that are not ticked are not included.</value></data>
+  <data name="SbH_After2" xml:space="preserve"><value>No approval is needed: the baseline is created as Completed and is current at once. A baseline cannot be edited afterwards; to correct it, create another one.</value></data>
+  <data name="SbH_After3" xml:space="preserve"><value>It is generated in the background (a few seconds; longer in large projects). Wait for the confirmation before closing.</value></data>
+  <data name="SbH_After4" xml:space="preserve"><value>Check the result in Comparison: compare the new baseline with the previous one to see exactly what changed.</value></data>
+  <data name="SbDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="SbDescriptionHint" xml:space="preserve"><value>Why this baseline is created (saved in the Description of the baseline).</value></data>
+  <data name="SbNoPrivilege" xml:space="preserve"><value>You are not allowed to create baselines.</value></data>
+  <data name="SourcePartial" xml:space="preserve"><value>Partial</value></data>
+  <data name="InfoPartial" xml:space="preserve"><value>Partial baseline copied from {0}</value></data>
+  <data name="InfoReference" xml:space="preserve"><value>Change reference: {0}</value></data>
 </root>

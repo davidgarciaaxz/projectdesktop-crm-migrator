@@ -97,7 +97,7 @@
   <data name="CutoffShort" xml:space="preserve"><value>Cutoff</value></data>
   <data name="ScurveFewSnapshots" xml:space="preserve"><value>EV and AC are drawn from the saved monthly snapshots; this project only has {0}. They will build up as each month-end snapshot is saved.</value></data>
   <data name="ScurveNoSnapshot" xml:space="preserve"><value>none</value></data>
-  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): monthly spread of the baseline. EV and AC: one point per saved monthly snapshot (migrated projects only have the opening balance, with no history). BAC: horizontal dashed line. The vertical line marks the cutoff date. After the cutoff, two dashed lines show the forecast: EAC forecast = AC + cumulative remaining cost of the current plan (ends at the EAC and at the forecast end month), and EV forecast = EV + the value still to earn (BAC − EV) spread like that cost (ends at the BAC). The forecast is only shown in Cost mode and for snapshots calculated from 22/12/2026. Follows the Cost / Hours switch.</value></data>
+  <data name="HelpScurve" xml:space="preserve"><value>PV (plan): monthly spread of the baseline. EV and AC: one point per saved monthly snapshot (migrated projects only have the opening balance, with no history). BAC: horizontal dashed line. The vertical line marks the cutoff date. After the cutoff, two dashed lines show the forecast: EAC forecast = AC + cumulative remaining cost of the current plan (ends at the EAC and at the forecast end month), and EV forecast = EV + the value still to earn (BAC − EV) spread like that cost (ends at the BAC). The forecast is only shown in Cost mode and for snapshots calculated from 22/12/2026. Follows the Cost / Hours switch. A note under the chart lists the months whose snapshot uses a different baseline (new complete or partial baseline).</value></data>
   <data name="ColType" xml:space="preserve"><value>Type</value></data>
   <data name="ColDescription" xml:space="preserve"><value>Description</value></data>
   <data name="ColImpact" xml:space="preserve"><value>Impact</value></data>
@@ -257,4 +257,5 @@
   <data name="SeriesEacForecast" xml:space="preserve"><value>EAC forecast</value></data>
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV forecast</value></data>
   <data name="MarginPctHint" xml:space="preserve"><value>{0} of contract price</value></data>
+  <data name="BaselineChanges" xml:space="preserve"><value>Baseline change from: {0}. BAC, PV and EV can jump in that month; earlier snapshots keep their baseline.</value></data>
 </root>

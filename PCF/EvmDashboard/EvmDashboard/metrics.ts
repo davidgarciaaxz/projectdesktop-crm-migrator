@@ -740,6 +740,19 @@ export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTa
     return { header, tasks };
 }
 
+/** Months whose snapshot uses a different baseline than the previous snapshot (baseline change, e.g. a partial baseline). Oldest first. */
+export function baselineChanges(snapshots: SnapshotHeader[]): { month: string; baseline: string }[] {
+    const ordered = snapshots.filter((row) => row.header.reportingMonth && row.header.baselineName)
+        .slice().sort((a, b) => (a.header.reportingMonth ?? "").localeCompare(b.header.reportingMonth ?? ""));
+    const changes: { month: string; baseline: string }[] = [];
+    for (let index = 1; index < ordered.length; index++) {
+        if (ordered[index].header.baselineName !== ordered[index - 1].header.baselineName) {
+            changes.push({ month: ordered[index].header.reportingMonth ?? "", baseline: ordered[index].header.baselineName });
+        }
+    }
+    return changes;
+}
+
 export function canMaintainSnapshots(hasPrivilege: ((entity: string, type: number, depth: number) => boolean) | undefined): boolean {
     if (typeof hasPrivilege !== "function") return true;
     // Depth 0 is Basic. hasEntityPrivilege matches one depth, so each level is checked. Write = 3.
@@ -790,6 +803,9 @@ export function selfCheck(): string[] {
         { month: "2026-12", ac: 90, ev: 80, rows: fc });
     assert(fcCurve.months.join() === "2026-12,2027-01,2027-02" && fcCurve.acForecast.join() === "90,100,120" && fcCurve.evForecast.join() === "80,95,100", "forecast curve", failures);
     assert(sCurve([{ month: "2026-12", value: 100 }], [], 100, "hours", { month: "2026-12", ac: 1, ev: 1, rows: fc }).acForecast.every((v) => v === null), "no forecast in hours", failures);
+    const withBaseline = (month: string, baseline: string): SnapshotHeader => ({ id: month, source: "manual", sourceLabel: "", header: { ...emptyHeader(), reportingMonth: month, baselineName: baseline } });
+    const changes = baselineChanges([withBaseline("2026-12", "LB 2"), withBaseline("2026-10", "LB 1"), withBaseline("2026-11", "LB 1")]);
+    assert(changes.length === 1 && changes[0].month === "2026-12" && changes[0].baseline === "LB 2", "baseline changes", failures);
     const evolution = evolutionRows(evolutionInput, "2026-12", "cost");
     assert(evolution.length === 12 && evolution[0].month === "2026-01" && evolution[11].month === "2026-12", "evolution window and order", failures);
     assert(evolution[11].cv === 10 && evolution[11].sv === -5, "evolution cv and sv", failures);

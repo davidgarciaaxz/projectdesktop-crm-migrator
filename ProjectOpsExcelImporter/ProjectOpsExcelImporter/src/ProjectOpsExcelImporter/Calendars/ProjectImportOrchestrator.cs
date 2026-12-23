@@ -43,6 +43,7 @@ public static class ImportStages
     public const string Materials = "Materials";
     public const string LaborCosts = "LaborCosts";
     public const string LaborAdjust = "LaborAdjust";
+    public const string AssignmentContour = "AssignmentContour";
     public const string EvmBaseline = "EvmBaseline";
     public const string EvmOpening = "EvmOpening";
 }
@@ -92,6 +93,7 @@ public sealed class ProjectImportOrchestrator
     private readonly ILaborCostService? _labor;
     private readonly ILaborAdjustService? _laborAdjust;
     private readonly IEvmBaselineService? _evmBaseline;
+    private readonly IAssignmentContourService? _assignmentContour;
     private readonly ImportStateService _stateService;
     private readonly TextWriter _out;
     private readonly Func<TimeSpan, CancellationToken, Task>? _delay;
@@ -104,9 +106,11 @@ public sealed class ProjectImportOrchestrator
         IMaterialEstimateService? materials = null,
         ILaborCostService? labor = null,
         ILaborAdjustService? laborAdjust = null,
-        IEvmBaselineService? evmBaseline = null)
+        IEvmBaselineService? evmBaseline = null,
+        IAssignmentContourService? assignmentContour = null)
     {
         _evmBaseline = evmBaseline;
+        _assignmentContour = assignmentContour;
         _labor = labor;
         _laborAdjust = laborAdjust;
         _pmProgress = pmProgress;
@@ -720,6 +724,26 @@ public sealed class ProjectImportOrchestrator
                 Save();
             }
 
+            // [AssignmentContour] Solo con --assignment-contour true: reparto mensual de horas del MPP en las asignaciones (A.13).
+            // Después de [Resources] (las asignaciones tienen que existir) y antes de la validación de costes y de [LaborAdjust]: el reparto cambia el coste planificado.
+            if (_settings.ImportAssignmentContour)
+            {
+                stage = ImportStages.AssignmentContour;
+                var contourService = _assignmentContour ?? throw new CalendarImportException(ImportExitCodes.Resources, stage, "--assignment-contour true pero no hay servicio de contornos de asignación configurado.");
+                _out.WriteLine();
+                _out.WriteLine($"[AssignmentContour] Reparto mensual de horas del MPP (timephased Regular) -> msdyn_plannedwork de las asignaciones ({AssignmentContourPlanner.ContourAction}; un tramo por mes, 0 en los meses sin trabajo)");
+                await PssOperationSets.WaitForPendingAsync(state, _settings.OperationSetTimeoutSeconds, _out, stage, ImportExitCodes.Resources, cancellationToken).ConfigureAwait(false);
+                var contour = await new ProjectAssignmentContourImporter(contourService, _settings, _out, _delay)
+                    .RunAsync(proj.ProjectId.Value, project, new ProjectWorkingTime(choice), request.DryRun, cancellationToken).ConfigureAwait(false);
+                if (!request.DryRun && contour.Rejected > 0)
+                    warnings.Add($"[AssignmentContour] {contour.Rejected} asignación(es) rechazada(s) por el servicio de planificación: conservan el reparto anterior.");
+                if (!request.DryRun && contour.MonthsWithDifference > 0)
+                    warnings.Add($"[AssignmentContour] {contour.MonthsWithDifference} mes(es) con diferencia > 0,1 h entre PO y el MPP (aviso: días no laborables del recurso o fechas distintas en PO).");
+                Lap("Assignment contour");
+                ImportStateService.MarkStage(state, stage);
+                Save();
+            }
+
             // [LaborCosts validation] Tras importar: coste de trabajo del MPP por tarea frente a msdyn_plannedcost de Project Operations.
             if (_settings.ImportLaborCosts && !_settings.ImportLaborAdjust && _settings.ImportResources && _labor is not null && !request.DryRun)
             {
@@ -811,7 +835,8 @@ public sealed class ProjectImportOrchestrator
                 ("Tasks", _settings.ImportTasks), ("Resources", _settings.ImportResources),
                 ("WorkWeeks", _settings.ApplyWorkWeeks), ("Dependencies", _settings.ImportDependencies), ("Work", _settings.ImportWork),
                 ("Labor costs", _settings.ImportLaborCosts), ("PM progress", _settings.ImportPmProgress), ("EVM baseline", evmFile is not null),
-                ("EVM opening", evmActuals is not null), ("Materials", _settings.ImportMaterials), ("Labor adjust", _settings.ImportLaborAdjust),
+                ("EVM opening", evmActuals is not null), ("Materials", _settings.ImportMaterials), ("Assignment contour", _settings.ImportAssignmentContour),
+                ("Labor adjust", _settings.ImportLaborAdjust),
             };
             var phasesRun = string.Join(", ", optionalPhases.Where(p => p.Run).Select(p => p.Name));
             var phasesSkipped = string.Join(", ", optionalPhases.Where(p => !p.Run).Select(p => p.Name));
@@ -915,6 +940,7 @@ public sealed class ProjectImportOrchestrator
         ImportStages.Materials => ImportExitCodes.Resources,
         ImportStages.LaborCosts => ImportExitCodes.Resources,
         ImportStages.LaborAdjust => ImportExitCodes.Resources,
+        ImportStages.AssignmentContour => ImportExitCodes.Resources,
         ImportStages.Dependencies => ImportExitCodes.Dependencies,
         ImportStages.Resources => ImportExitCodes.Resources,
         _ => ImportExitCodes.Functional

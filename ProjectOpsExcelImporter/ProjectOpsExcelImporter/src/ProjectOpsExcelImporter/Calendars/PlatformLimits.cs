@@ -29,6 +29,10 @@ public static class PlatformLimits
     public const int MaxLinksPerTask = 20;
     public const int MaxSuccessorLinksPerProject = 2000;
     public const int MaxResourcesPerTask = 50;
+    /// <summary>Project schedule APIs (Learn, "Use Project schedule APIs"): operaciones por OperationSet, tramos por actualización de contorno y OperationSets abiertos por usuario.</summary>
+    public const int MaxOperationsPerOperationSet = 200;
+    public const int MaxContoursPerUpdate = 100;
+    public const int MaxOpenOperationSetsPerUser = 10;
     public static readonly DateTime MinDate = new(2000, 1, 1);
     public static readonly DateTime MaxDate = new(2149, 12, 31, 23, 59, 59);
 

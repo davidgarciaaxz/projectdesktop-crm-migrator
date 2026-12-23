@@ -588,7 +588,8 @@ export function cvTone(cv: number | null, ev: number | null): Rag {
 }
 
 export function earnedValueRow(snapshot: EarnedValueSnapshot): EarnedValueRow {
-    const cv = snapshot.ev === null || snapshot.ac === null ? null : snapshot.ev - snapshot.ac;
+    // Without actual cost (AC empty or 0) the CV would just repeat the EV: shown empty, as the CPI.
+    const cv = snapshot.ev === null || snapshot.ac === null || snapshot.ac <= 0 ? null : snapshot.ev - snapshot.ac;
     return { ...snapshot, cv, vacPct: vacPercent(snapshot.vac, snapshot.bac) };
 }
 
@@ -872,12 +873,13 @@ export function selfCheck(): void {
     check(vacPercent(-10, 200) === -5 && vacPercent(1, 0) === null && vacPercent(null, 10) === null, "VAC % needs BAC");
     const blank = earnedValueRow(evSnap({}));
     check(blank.cv === null && blank.vacPct === null, "an old snapshot without values must give empty CV and VAC %");
+    check(earnedValueRow(evSnap({ ev: 673044.54, ac: 0 })).cv === null, "AC 0 (no actual cost yet) must give an empty CV, as the CPI");
 
     const other = earnedValueRow(evSnap({ bac: 1000, pv: 500, ev: 400, ac: 0, eac: 1100, vac: -100, svtMonths: -3, scd: "2027-01" }));
     const group = earnedValueGroup([i0015, other, null]);
     check(group.withSnapshot === 2, "projects without snapshot must not count");
     check(near(group.bac, 2421921.47) && near(group.ev, 2007468.85) && near(group.ac, 2055115.92), "group BAC, EV and AC must be sums");
-    check(near(group.eac, 2462153.14) && near(group.vac, -40231.67) && near(group.cv, -48047.07 + 400), "group EAC, VAC and CV must be sums");
+    check(near(group.eac, 2462153.14) && near(group.vac, -40231.67) && near(group.cv, -48047.07), "group EAC, VAC and CV must be sums (CV only with AC > 0)");
     check(near(group.cpi, 2007068.85 / 2055115.92, 1e-9), "group CPI must only use projects with AC > 0");
     check(near(group.spi, 2007468.85 / (i0015Pv + 500), 1e-9), "group SPI must be ΣEV / ΣPV");
     check(near(group.vacPct, (-40231.67 / 2421921.47) * 100, 1e-9), "group VAC % must be ΣVAC / ΣBAC");

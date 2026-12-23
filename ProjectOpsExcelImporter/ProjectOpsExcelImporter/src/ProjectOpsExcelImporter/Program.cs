@@ -366,7 +366,7 @@ public static class Program
             {
                 // Crear plantilla de horario desde JSON de proyecto MPP basado en fingerprint.
                 // Sin --execute true es dry-run; con --trace true muestra logs HTTP.
-                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "progresspm-source", "evmbaseline", "evmopening", "materials", "material-max-lines", "labor-costs", "labor-adjust", "assignment-contour", "max-tasks", "task-ids" };
+                var importOnlyOptions = new[] { "tasks", "state", "workweeks", "dependencies", "resources", "work", "progress", "progresspm", "progresspm-source", "evmbaseline", "evmopening", "materials", "material-max-lines", "labor-costs", "labor-adjust", "assignment-contour", "assignment-contour-prevention", "max-tasks", "task-ids" };
                 var conflictingOption = importOnlyOptions.FirstOrDefault(opt => options.ContainsKey(opt));
                 if (conflictingOption != null)
                 {
@@ -698,6 +698,15 @@ public static class Program
                 calendar.ImportResources = true;
             }
         }
+        if (options.TryGetValue("assignment-contour-prevention", out var contourPrevention))
+        {
+            var prevention = contourPrevention.Equals("true", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : contourPrevention.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new ArgumentException("--assignment-contour-prevention debe ser true o false.");
+            calendar.AssignmentContourProtectActuals = prevention;      // las tres reglas a la vez; por separado, en CalendarImport.AssignmentContour*
+            calendar.AssignmentContourSkipCompletedTasks = prevention;
+            calendar.AssignmentContourClipToPoDates = prevention;
+        }
         if (options.TryGetValue("labor-adjust-granularity", out var laborAdjustGranularity))
             calendar.LaborAdjustGranularity = LaborAdjustGranularity.Normalize(laborAdjustGranularity);
         if (options.TryGetValue("material-max-lines", out var materialMax))
@@ -810,6 +819,7 @@ public static class Program
     task-duration-test --config <fichero> --project-id <guid> --task-id <guid> [--other-task-id <guid>] [--duration <dias>] [--minutes <n>] [--execute true]   (EXPERIMENTAL: fija la duración de una tarea con PssUpdateV2 y lee ella y otra tarea antes y después; sin --execute solo lee)
     perf-test --config <fichero> --project-id <guid> [--cleanup true] [--execute true]   (EXPERIMENTAL: mide 60 líneas de gasto PERF-TEST en un proyecto de prueba: secuencial, $batch y $batch paralelos; --cleanup las borra; sin --execute solo lee)
     import ... [--assignment-contour true|false]   (por defecto false: implica --tasks y --resources; tras [Resources] y antes de [LaborAdjust] carga el reparto MENSUAL de horas del MPP (timephased Regular) en msdyn_plannedwork de cada asignación con msdyn_PssUpdateResourceAssignmentContourV1: un tramo por mes natural (0 en los meses sin trabajo), OperationSets de <= 200 operaciones y <= 100 tramos por operación; las asignaciones sin timephased quedan lineales; idempotente (solo envía las que difieren); verifica mes a mes contra msdyn_plannedwork; con --dry-run no escribe; requiere usuario con licencia de Project)
+    import ... [--assignment-contour-prevention true|false]   (por defecto true: con --assignment-contour no toca lo realizado (solo el trabajo restante desde el día siguiente a la fecha de estado / último real), omite las tareas al 100 % y deja los tramos dentro del inicio–fin actual de la asignación en PO; por separado en CalendarImport.AssignmentContourProtectActuals, AssignmentContourSkipCompletedTasks y AssignmentContourClipToPoDates; un lote rechazado (400 E_BATCHFAILED) no aborta la etapa: se parte en dos hasta aislar las asignaciones rechazadas, que conservan su reparto)
     labor-adjust-remove --config <fichero> --state <fichero> [--execute true]   (borra todas las líneas "Ajuste reparto MO MPP" del proyecto del estado y su línea de venta emparejada si no se borra sola; sin --execute solo informa de número e importe; no toca materiales ni otras líneas)
     import ... [--materials true|false]   (por defecto false: crea las líneas de estimación de coste de las asignaciones de recursos Material, una por asignación y mes (msdyn_estimateline); importe = coste del MPP repartido por las unidades de la escala de tiempo, la última línea absorbe el redondeo; idempotente (id determinista por asignación y mes); implica --tasks true; los recursos de tipo Coste quedan pendientes; con --dry-run no crea nada; --material-max-lines N limita las líneas creadas (pruebas))
     import ... [--progresspm true|false]   (por defecto false, independiente de --progress: escribe el PercentComplete del MPP (0-100) en axz_pmpercentcomplete y las fechas reales en axz_actualstart (ActualStart del MPP) y axz_actualfinish (ActualFinish del MPP, solo con 100 %) de msdyn_projecttask con la API de planificación, sin vaciar fechas existentes; no toca msdyn_progress ni crea reales; implica --tasks true; si el campo no existe en el entorno, avisa y omite la etapa)

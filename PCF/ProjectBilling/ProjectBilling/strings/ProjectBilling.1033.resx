@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Project Billing</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Billing of the project: contract value, billing milestones, invoiced vs progress and pending by month</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Anchor column</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Its value is not read. Bind a lookup or any other column of the project.</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>The billing data could not be loaded.</value></data>
+  <data name="WrongEntity" xml:space="preserve"><value>This control only works on the project form.</value></data>
+  <data name="NoProject" xml:space="preserve"><value>Save the project to see its billing</value></data>
+  <data name="NoBilling" xml:space="preserve"><value>This project has no Project Operations contract with billing milestones. Projects migrated without a contract keep their milestones as tasks of the plan.</value></data>
+  <data name="Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Excel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exporting…</value></data>
+  <data name="ExportError" xml:space="preserve"><value>The Excel file could not be created.</value></data>
+  <data name="HowRead" xml:space="preserve"><value>How to read it</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="CardContract" xml:space="preserve"><value>Contract value</value></data>
+  <data name="CardContractLines" xml:space="preserve"><value>from the contract lines</value></data>
+  <data name="CardContractProject" xml:space="preserve"><value>from the project contract price</value></data>
+  <data name="CardContractNone" xml:space="preserve"><value>no contract value</value></data>
+  <data name="CardInvoiced" xml:space="preserve"><value>Invoiced</value></data>
+  <data name="CardInvoicedHint" xml:space="preserve"><value>{0} of the contract · {1} milestones</value></data>
+  <data name="CardReady" xml:space="preserve"><value>Ready to invoice</value></data>
+  <data name="CardFuture" xml:space="preserve"><value>Future pending</value></data>
+  <data name="CardPending" xml:space="preserve"><value>Pending on contract</value></data>
+  <data name="CardPendingHint" xml:space="preserve"><value>contract value − invoiced</value></data>
+  <data name="CardMilestones" xml:space="preserve"><value>Milestones total</value></data>
+  <data name="CardCount" xml:space="preserve"><value>{0} milestones</value></data>
+  <data name="UnplannedPositive" xml:space="preserve"><value>The milestones do not cover the whole contract: {0} not planned in milestones.</value></data>
+  <data name="UnplannedNegative" xml:space="preserve"><value>The milestones exceed the contract value by {0}.</value></data>
+  <data name="ProgressTitle" xml:space="preserve"><value>Invoiced vs progress</value></data>
+  <data name="BarInvoiced" xml:space="preserve"><value>% invoiced</value></data>
+  <data name="BarPm" xml:space="preserve"><value>% progress (PM)</value></data>
+  <data name="BarPmTasks" xml:space="preserve"><value>% progress (PM, milestone tasks)</value></data>
+  <data name="BarEv" xml:space="preserve"><value>% EV/BAC ({0})</value></data>
+  <data name="BarEvNone" xml:space="preserve"><value>% EV/BAC (no EVM snapshot)</value></data>
+  <data name="GapAhead" xml:space="preserve"><value>Invoicing ahead of progress: {0} points (more than {1}).</value></data>
+  <data name="GapBehind" xml:space="preserve"><value>Invoicing behind progress: {0} points (more than {1}).</value></data>
+  <data name="GapInline" xml:space="preserve"><value>Invoicing in line with progress: {0} points of difference (within ±{1}).</value></data>
+  <data name="GapUnknown" xml:space="preserve"><value>The difference cannot be calculated: there is no contract value or no progress.</value></data>
+  <data name="SectionMilestones" xml:space="preserve"><value>Billing milestones</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>This project has no billing milestones.</value></data>
+  <data name="OpenMilestone" xml:space="preserve"><value>Open the milestone</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="ColContract" xml:space="preserve"><value>Contract</value></data>
+  <data name="ColSapPosition" xml:space="preserve"><value>SAP item</value></data>
+  <data name="ColDate" xml:space="preserve"><value>Date</value></data>
+  <data name="ColAmount" xml:space="preserve"><value>Amount</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="ColPoStatus" xml:space="preserve"><value>Invoice status (PO)</value></data>
+  <data name="ColSapInvoice" xml:space="preserve"><value>SAP invoice no.</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Task</value></data>
+  <data name="ColTaskProgress" xml:space="preserve"><value>Task progress %</value></data>
+  <data name="ColWarnings" xml:space="preserve"><value>Warnings</value></data>
+  <data name="Total" xml:space="preserve"><value>Total</value></data>
+  <data name="StateInvoiced" xml:space="preserve"><value>Invoiced</value></data>
+  <data name="StateReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="StateFuture" xml:space="preserve"><value>Not ready</value></data>
+  <data name="WarnEarlyInvoice" xml:space="preserve"><value>Invoiced early</value></data>
+  <data name="WarnPmToMarkReady" xml:space="preserve"><value>PM must mark it ready</value></data>
+  <data name="WarnAdminToInvoice" xml:space="preserve"><value>Pending on Administration</value></data>
+  <data name="WarnOverdue" xml:space="preserve"><value>Overdue, not invoiced</value></data>
+  <data name="WarnNoTask" xml:space="preserve"><value>No task linked</value></data>
+  <data name="SectionCalendar" xml:space="preserve"><value>Pending by month</value></data>
+  <data name="CalHint" xml:space="preserve"><value>Ready + not ready milestones, by month of the milestone date.</value></data>
+  <data name="CalOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="CalNoDate" xml:space="preserve"><value>No date</value></data>
+  <data name="CalEmpty" xml:space="preserve"><value>Nothing pending to invoice.</value></data>
+  <data name="ColMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="ColPending" xml:space="preserve"><value>Pending</value></data>
+  <data name="ColCount" xml:space="preserve"><value>Milestones</value></data>
+  <data name="SectionContracts" xml:space="preserve"><value>Contracts</value></data>
+  <data name="NoContracts" xml:space="preserve"><value>No contract linked to this project.</value></data>
+  <data name="ColSapOrder" xml:space="preserve"><value>SAP order</value></data>
+  <data name="ColCustomerOrder" xml:space="preserve"><value>Customer order</value></data>
+  <data name="ColPep" xml:space="preserve"><value>WBS (PEP)</value></data>
+  <data name="ColPoState" xml:space="preserve"><value>Status (PO)</value></data>
+  <data name="ColLinesValue" xml:space="preserve"><value>Lines of this project</value></data>
+  <data name="XlsFileKind" xml:space="preserve"><value>Billing</value></data>
+  <data name="XlsSheetMilestones" xml:space="preserve"><value>Milestones</value></data>
+  <data name="XlsSheetSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="XlsSheetCalendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="XlsIndicator" xml:space="preserve"><value>Indicator</value></data>
+  <data name="XlsValue" xml:space="preserve"><value>Value</value></data>
+  <data name="XlsNote" xml:space="preserve"><value>Note</value></data>
+  <data name="XlsUnplanned" xml:space="preserve"><value>Not planned in milestones (contract − milestones)</value></data>
+  <data name="XlsGap" xml:space="preserve"><value>Difference invoiced − progress (points)</value></data>
+  <data name="XlsCurrency" xml:space="preserve"><value>Currency</value></data>
+  <data name="HLegend" xml:space="preserve"><value>Legend</value></data>
+  <data name="HKeyPoints" xml:space="preserve"><value>Good to know</value></data>
+  <data name="HDetails" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="HOverviewTab" xml:space="preserve"><value>What it shows</value></data>
+  <data name="HOverviewLead" xml:space="preserve"><value>The billing of the project: its Project Operations contracts, their billing milestones and how much has been invoiced compared with the progress of the work.</value></data>
+  <data name="HOverviewB1" xml:space="preserve"><value>Data: the standard contracts of Project Operations (project contract and contract lines of this project) and their billing milestones.</value></data>
+  <data name="HOverviewB2" xml:space="preserve"><value>Invoiced: a milestone counts as invoiced when it has an SAP invoice number (or, if one day invoicing is done in Project Operations, when its invoice status is Customer invoice created or posted).</value></data>
+  <data name="HOverviewB3" xml:space="preserve"><value>Who does what: the project manager marks the milestone Ready for invoicing when the work is done; Administration issues the invoice in SAP and fills in the SAP invoice number.</value></data>
+  <data name="HOverviewB4" xml:space="preserve"><value>Milestones: click the name of a milestone to open it. Click a column header to sort (again for descending, a third time for the date order).</value></data>
+  <data name="HOverviewB5" xml:space="preserve"><value>Excel: three sheets, Milestones (all columns and warnings), Summary (indicators and invoiced vs progress) and Calendar.</value></data>
+  <data name="HOverviewD1" xml:space="preserve"><value>Milestone dates are dates without time: they are shown as entered, in any time zone.</value></data>
+  <data name="HOverviewD2" xml:space="preserve"><value>The progress of a milestone's task is the PM percent complete; when the PM has not filled it in, the standard progress of the task is used. A task is finished at 100 %.</value></data>
+  <data name="HOverviewL1" xml:space="preserve"><value>Invoiced</value></data>
+  <data name="HOverviewL2" xml:space="preserve"><value>Ready (to invoice)</value></data>
+  <data name="HOverviewL3" xml:space="preserve"><value>Not ready</value></data>
+  <data name="HKpisTab" xml:space="preserve"><value>Indicators</value></data>
+  <data name="HKpisLead" xml:space="preserve"><value>The cards add up the milestones of the project and compare them with the contract value.</value></data>
+  <data name="HKpisB1" xml:space="preserve"><value>Contract value: sum of the contract lines of this project. If the project has no contract lines, the contract price of the project. The card says which one is used.</value></data>
+  <data name="HKpisB2" xml:space="preserve"><value>Invoiced: sum of the invoiced milestones, and its percentage of the contract value.</value></data>
+  <data name="HKpisB3" xml:space="preserve"><value>Ready to invoice: milestones marked Ready for invoicing that have no invoice yet.</value></data>
+  <data name="HKpisB4" xml:space="preserve"><value>Future pending: milestones still Not ready and not invoiced.</value></data>
+  <data name="HKpisB5" xml:space="preserve"><value>Pending on contract: contract value minus invoiced.</value></data>
+  <data name="HKpisB6" xml:space="preserve"><value>Milestones total: sum of all the milestones. When it differs from the contract value, a warning shows the amount not planned in milestones.</value></data>
+  <data name="HProgressTab" xml:space="preserve"><value>Invoiced vs progress</value></data>
+  <data name="HProgressLead" xml:space="preserve"><value>Compares how much of the contract has been invoiced with how much of the work has been done.</value></data>
+  <data name="HProgressB1" xml:space="preserve"><value>% invoiced: invoiced / contract value.</value></data>
+  <data name="HProgressB2" xml:space="preserve"><value>% progress (PM): progress of the project. If it is empty, the average progress of the milestone tasks weighted by the milestone amount.</value></data>
+  <data name="HProgressB3" xml:space="preserve"><value>% EV/BAC: earned value over budget at completion in the latest EVM snapshot (its month is shown).</value></data>
+  <data name="HProgressB4" xml:space="preserve"><value>Difference: % invoiced minus % progress (PM), in points. More than +{1}: invoicing ahead of progress; less than −{1}: invoicing behind progress; otherwise in line.</value></data>
+  <data name="HProgressD1" xml:space="preserve"><value>The scale of the standard progress (0-1 or 0-100) is read from the metadata of the column, so it is always shown as 0-100 %.</value></data>
+  <data name="HProgressL1" xml:space="preserve"><value>% invoiced</value></data>
+  <data name="HProgressL2" xml:space="preserve"><value>% progress (PM)</value></data>
+  <data name="HProgressL3" xml:space="preserve"><value>% EV/BAC</value></data>
+  <data name="HWarningsTab" xml:space="preserve"><value>Warnings</value></data>
+  <data name="HWarningsLead" xml:space="preserve"><value>Each milestone can show warnings that say who has to act.</value></data>
+  <data name="HWarningsB1" xml:space="preserve"><value>Invoiced early (amber): the milestone is invoiced but its task is below 100 %. The PM and Administration should check it.</value></data>
+  <data name="HWarningsB2" xml:space="preserve"><value>PM must mark it ready (amber): the task is finished but the milestone is still Not ready. The PM must set it to Ready for invoicing.</value></data>
+  <data name="HWarningsB3" xml:space="preserve"><value>Pending on Administration: the milestone is Ready, its task is finished (or it has no task) and it has no invoice. Administration must invoice it and fill in the SAP invoice number. Red when the milestone date is more than {0} days in the past, amber otherwise.</value></data>
+  <data name="HWarningsB4" xml:space="preserve"><value>Overdue, not invoiced (red): the milestone date has passed, it is not invoiced and it has no other warning. The PM must review the milestone or its date.</value></data>
+  <data name="HWarningsB5" xml:space="preserve"><value>No task linked (grey, information): the milestone is not linked to a task, so its progress cannot be checked.</value></data>
+  <data name="HWarningsL1" xml:space="preserve"><value>Act now</value></data>
+  <data name="HWarningsL2" xml:space="preserve"><value>To review</value></data>
+  <data name="HWarningsL3" xml:space="preserve"><value>Information</value></data>
+  <data name="HCalendarTab" xml:space="preserve"><value>Calendar</value></data>
+  <data name="HCalendarLead" xml:space="preserve"><value>Amount still to invoice (Ready + Not ready milestones) by month of the milestone date.</value></data>
+  <data name="HCalendarB1" xml:space="preserve"><value>Overdue: the milestones of past months not invoiced yet go together in one line, in red.</value></data>
+  <data name="HCalendarB2" xml:space="preserve"><value>No date: milestones without a date.</value></data>
+  <data name="HCalendarB3" xml:space="preserve"><value>Invoiced milestones are not included.</value></data>
+  <data name="HLimitsTab" xml:space="preserve"><value>Limitations</value></data>
+  <data name="HLimitsLead" xml:space="preserve"><value>What the tab does not cover yet.</value></data>
+  <data name="HLimitsB1" xml:space="preserve"><value>Migrated projects: projects migrated without a Project Operations contract keep their billing milestones as tasks of the plan; the tab is empty for them.</value></data>
+  <data name="HLimitsB2" xml:space="preserve"><value>SAP: until the SAP integration, Administration fills in the invoice number by hand. The future integration will fill in the invoice and the payment.</value></data>
+  <data name="HLimitsB3" xml:space="preserve"><value>Contracts: the value of each contract counts only its lines for this project.</value></data>
+  <data name="HLimitsB4" xml:space="preserve"><value>Invoice statuses of Project Operations: they only count if one day invoicing is done in Project Operations.</value></data>
+</root>

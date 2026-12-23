@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Control_Display" xml:space="preserve"><value>Facturación del proyecto</value></data>
+  <data name="Control_Desc" xml:space="preserve"><value>Facturación del proyecto: valor contratado, hitos de facturación, facturado frente a avance y pendiente por mes</value></data>
+  <data name="Host_Display" xml:space="preserve"><value>Columna ancla</value></data>
+  <data name="Host_Desc" xml:space="preserve"><value>Su valor no se lee. Enlaza una búsqueda o cualquier otra columna del proyecto.</value></data>
+  <data name="Dash" xml:space="preserve"><value>—</value></data>
+  <data name="Loading" xml:space="preserve"><value>Cargando…</value></data>
+  <data name="LoadError" xml:space="preserve"><value>No se han podido cargar los datos de facturación.</value></data>
+  <data name="WrongEntity" xml:space="preserve"><value>Este control solo funciona en el formulario del proyecto.</value></data>
+  <data name="NoProject" xml:space="preserve"><value>Guarda el proyecto para ver su facturación</value></data>
+  <data name="NoBilling" xml:space="preserve"><value>Este proyecto no tiene contrato de Project Operations con hitos de facturación. Los proyectos migrados sin contrato siguen teniendo sus hitos como tareas del plan.</value></data>
+  <data name="Project" xml:space="preserve"><value>Proyecto</value></data>
+  <data name="Excel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Exporting" xml:space="preserve"><value>Exportando…</value></data>
+  <data name="ExportError" xml:space="preserve"><value>No se ha podido crear el fichero Excel.</value></data>
+  <data name="HowRead" xml:space="preserve"><value>Cómo leerlo</value></data>
+  <data name="Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="CardContract" xml:space="preserve"><value>Valor contratado</value></data>
+  <data name="CardContractLines" xml:space="preserve"><value>de las líneas de contrato</value></data>
+  <data name="CardContractProject" xml:space="preserve"><value>del precio de contrato del proyecto</value></data>
+  <data name="CardContractNone" xml:space="preserve"><value>sin valor contratado</value></data>
+  <data name="CardInvoiced" xml:space="preserve"><value>Facturado</value></data>
+  <data name="CardInvoicedHint" xml:space="preserve"><value>{0} del contrato · {1} hitos</value></data>
+  <data name="CardReady" xml:space="preserve"><value>Listo para facturar</value></data>
+  <data name="CardFuture" xml:space="preserve"><value>Pendiente futuro</value></data>
+  <data name="CardPending" xml:space="preserve"><value>Pendiente del contrato</value></data>
+  <data name="CardPendingHint" xml:space="preserve"><value>valor contratado − facturado</value></data>
+  <data name="CardMilestones" xml:space="preserve"><value>Total de hitos</value></data>
+  <data name="CardCount" xml:space="preserve"><value>{0} hitos</value></data>
+  <data name="UnplannedPositive" xml:space="preserve"><value>Los hitos no cubren todo el contrato: {0} sin planificar en hitos.</value></data>
+  <data name="UnplannedNegative" xml:space="preserve"><value>Los hitos superan el valor contratado en {0}.</value></data>
+  <data name="ProgressTitle" xml:space="preserve"><value>Facturado frente a avance</value></data>
+  <data name="BarInvoiced" xml:space="preserve"><value>% facturado</value></data>
+  <data name="BarPm" xml:space="preserve"><value>% avance (JP)</value></data>
+  <data name="BarPmTasks" xml:space="preserve"><value>% avance (JP, tareas de los hitos)</value></data>
+  <data name="BarEv" xml:space="preserve"><value>% EV/BAC ({0})</value></data>
+  <data name="BarEvNone" xml:space="preserve"><value>% EV/BAC (sin foto EVM)</value></data>
+  <data name="GapAhead" xml:space="preserve"><value>Facturación por delante del avance: {0} puntos (más de {1}).</value></data>
+  <data name="GapBehind" xml:space="preserve"><value>Facturación por detrás del avance: {0} puntos (más de {1}).</value></data>
+  <data name="GapInline" xml:space="preserve"><value>Facturación en línea con el avance: {0} puntos de diferencia (dentro de ±{1}).</value></data>
+  <data name="GapUnknown" xml:space="preserve"><value>No se puede calcular la diferencia: no hay valor contratado o no hay avance.</value></data>
+  <data name="SectionMilestones" xml:space="preserve"><value>Hitos de facturación</value></data>
+  <data name="NoMilestones" xml:space="preserve"><value>Este proyecto no tiene hitos de facturación.</value></data>
+  <data name="OpenMilestone" xml:space="preserve"><value>Abrir el hito</value></data>
+  <data name="ColMilestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="ColContract" xml:space="preserve"><value>Contrato</value></data>
+  <data name="ColSapPosition" xml:space="preserve"><value>Pos. SAP</value></data>
+  <data name="ColDate" xml:space="preserve"><value>Fecha</value></data>
+  <data name="ColAmount" xml:space="preserve"><value>Importe</value></data>
+  <data name="ColStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="ColPoStatus" xml:space="preserve"><value>Estado de factura (PO)</value></data>
+  <data name="ColSapInvoice" xml:space="preserve"><value>Nº factura SAP</value></data>
+  <data name="ColTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="ColTaskProgress" xml:space="preserve"><value>Avance tarea %</value></data>
+  <data name="ColWarnings" xml:space="preserve"><value>Avisos</value></data>
+  <data name="Total" xml:space="preserve"><value>Total</value></data>
+  <data name="StateInvoiced" xml:space="preserve"><value>Facturado</value></data>
+  <data name="StateReady" xml:space="preserve"><value>Listo</value></data>
+  <data name="StateFuture" xml:space="preserve"><value>No listo</value></data>
+  <data name="WarnEarlyInvoice" xml:space="preserve"><value>Facturación adelantada</value></data>
+  <data name="WarnPmToMarkReady" xml:space="preserve"><value>El JP debe marcarlo listo</value></data>
+  <data name="WarnAdminToInvoice" xml:space="preserve"><value>Pendiente de Administración</value></data>
+  <data name="WarnOverdue" xml:space="preserve"><value>Hito vencido sin facturar</value></data>
+  <data name="WarnNoTask" xml:space="preserve"><value>Sin tarea asociada</value></data>
+  <data name="SectionCalendar" xml:space="preserve"><value>Pendiente por mes</value></data>
+  <data name="CalHint" xml:space="preserve"><value>Hitos listos + no listos, por mes de la fecha del hito.</value></data>
+  <data name="CalOverdue" xml:space="preserve"><value>Vencido</value></data>
+  <data name="CalNoDate" xml:space="preserve"><value>Sin fecha</value></data>
+  <data name="CalEmpty" xml:space="preserve"><value>No hay nada pendiente de facturar.</value></data>
+  <data name="ColMonth" xml:space="preserve"><value>Mes</value></data>
+  <data name="ColPending" xml:space="preserve"><value>Pendiente</value></data>
+  <data name="ColCount" xml:space="preserve"><value>Hitos</value></data>
+  <data name="SectionContracts" xml:space="preserve"><value>Contratos</value></data>
+  <data name="NoContracts" xml:space="preserve"><value>No hay contratos vinculados a este proyecto.</value></data>
+  <data name="ColSapOrder" xml:space="preserve"><value>Pedido SAP</value></data>
+  <data name="ColCustomerOrder" xml:space="preserve"><value>Pedido del cliente</value></data>
+  <data name="ColPep" xml:space="preserve"><value>PEP</value></data>
+  <data name="ColPoState" xml:space="preserve"><value>Estado (PO)</value></data>
+  <data name="ColLinesValue" xml:space="preserve"><value>Líneas de este proyecto</value></data>
+  <data name="XlsFileKind" xml:space="preserve"><value>Facturación</value></data>
+  <data name="XlsSheetMilestones" xml:space="preserve"><value>Hitos</value></data>
+  <data name="XlsSheetSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="XlsSheetCalendar" xml:space="preserve"><value>Calendario</value></data>
+  <data name="XlsIndicator" xml:space="preserve"><value>Indicador</value></data>
+  <data name="XlsValue" xml:space="preserve"><value>Valor</value></data>
+  <data name="XlsNote" xml:space="preserve"><value>Nota</value></data>
+  <data name="XlsUnplanned" xml:space="preserve"><value>Sin planificar en hitos (contrato − hitos)</value></data>
+  <data name="XlsGap" xml:space="preserve"><value>Diferencia facturado − avance (puntos)</value></data>
+  <data name="XlsCurrency" xml:space="preserve"><value>Moneda</value></data>
+  <data name="HLegend" xml:space="preserve"><value>Leyenda</value></data>
+  <data name="HKeyPoints" xml:space="preserve"><value>A tener en cuenta</value></data>
+  <data name="HDetails" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="HOverviewTab" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="HOverviewLead" xml:space="preserve"><value>La facturación del proyecto: sus contratos de Project Operations, sus hitos de facturación y cuánto se ha facturado frente al avance del trabajo.</value></data>
+  <data name="HOverviewB1" xml:space="preserve"><value>Datos: los contratos estándar de Project Operations (contrato de proyecto y sus líneas de este proyecto) y sus hitos de facturación.</value></data>
+  <data name="HOverviewB2" xml:space="preserve"><value>Facturado: un hito cuenta como facturado cuando tiene nº de factura SAP (o, si algún día se factura en Project Operations, cuando su estado de factura es Factura de cliente creada o registrada).</value></data>
+  <data name="HOverviewB3" xml:space="preserve"><value>Quién hace qué: el JP marca el hito como Listo para facturar cuando el trabajo está hecho; Administración emite la factura en SAP e informa el nº de factura SAP.</value></data>
+  <data name="HOverviewB4" xml:space="preserve"><value>Hitos: haz clic en el nombre de un hito para abrirlo. Haz clic en una cabecera para ordenar (otra vez para descendente, una tercera para volver al orden por fecha).</value></data>
+  <data name="HOverviewB5" xml:space="preserve"><value>Excel: tres hojas, Hitos (todas las columnas y avisos), Resumen (indicadores y facturado frente a avance) y Calendario.</value></data>
+  <data name="HOverviewD1" xml:space="preserve"><value>Las fechas de los hitos son fechas sin hora: se muestran tal como se introdujeron, en cualquier zona horaria.</value></data>
+  <data name="HOverviewD2" xml:space="preserve"><value>El avance de la tarea de un hito es el % de avance del JP; si el JP no lo ha informado, se usa el avance estándar de la tarea. Una tarea está terminada al 100 %.</value></data>
+  <data name="HOverviewL1" xml:space="preserve"><value>Facturado</value></data>
+  <data name="HOverviewL2" xml:space="preserve"><value>Listo (para facturar)</value></data>
+  <data name="HOverviewL3" xml:space="preserve"><value>No listo</value></data>
+  <data name="HKpisTab" xml:space="preserve"><value>Indicadores</value></data>
+  <data name="HKpisLead" xml:space="preserve"><value>Las tarjetas suman los hitos del proyecto y los comparan con el valor contratado.</value></data>
+  <data name="HKpisB1" xml:space="preserve"><value>Valor contratado: suma de las líneas de contrato de este proyecto. Si el proyecto no tiene líneas de contrato, el precio de contrato del proyecto. La tarjeta indica cuál se usa.</value></data>
+  <data name="HKpisB2" xml:space="preserve"><value>Facturado: suma de los hitos facturados y su porcentaje sobre el valor contratado.</value></data>
+  <data name="HKpisB3" xml:space="preserve"><value>Listo para facturar: hitos marcados como Listos para facturar que aún no tienen factura.</value></data>
+  <data name="HKpisB4" xml:space="preserve"><value>Pendiente futuro: hitos aún No listos y sin facturar.</value></data>
+  <data name="HKpisB5" xml:space="preserve"><value>Pendiente del contrato: valor contratado menos facturado.</value></data>
+  <data name="HKpisB6" xml:space="preserve"><value>Total de hitos: suma de todos los hitos. Si no coincide con el valor contratado, un aviso muestra el importe sin planificar en hitos.</value></data>
+  <data name="HProgressTab" xml:space="preserve"><value>Facturado vs avance</value></data>
+  <data name="HProgressLead" xml:space="preserve"><value>Compara cuánto del contrato se ha facturado con cuánto del trabajo se ha hecho.</value></data>
+  <data name="HProgressB1" xml:space="preserve"><value>% facturado: facturado / valor contratado.</value></data>
+  <data name="HProgressB2" xml:space="preserve"><value>% avance (JP): avance del proyecto. Si está vacío, la media del avance de las tareas de los hitos ponderada por el importe de cada hito.</value></data>
+  <data name="HProgressB3" xml:space="preserve"><value>% EV/BAC: valor ganado sobre presupuesto total en la última foto EVM (se muestra su mes).</value></data>
+  <data name="HProgressB4" xml:space="preserve"><value>Diferencia: % facturado menos % avance (JP), en puntos. Más de +{1}: facturación por delante del avance; menos de −{1}: facturación por detrás del avance; si no, en línea.</value></data>
+  <data name="HProgressD1" xml:space="preserve"><value>La escala del avance estándar (0-1 o 0-100) se lee del metadato de la columna, así que siempre se muestra como 0-100 %.</value></data>
+  <data name="HProgressL1" xml:space="preserve"><value>% facturado</value></data>
+  <data name="HProgressL2" xml:space="preserve"><value>% avance (JP)</value></data>
+  <data name="HProgressL3" xml:space="preserve"><value>% EV/BAC</value></data>
+  <data name="HWarningsTab" xml:space="preserve"><value>Avisos</value></data>
+  <data name="HWarningsLead" xml:space="preserve"><value>Cada hito puede mostrar avisos que indican quién tiene que actuar.</value></data>
+  <data name="HWarningsB1" xml:space="preserve"><value>Facturación adelantada (ámbar): el hito está facturado pero su tarea no llega al 100 %. El JP y Administración deben revisarlo.</value></data>
+  <data name="HWarningsB2" xml:space="preserve"><value>El JP debe marcarlo listo (ámbar): la tarea está terminada pero el hito sigue No listo. El JP debe pasarlo a Listo para facturar.</value></data>
+  <data name="HWarningsB3" xml:space="preserve"><value>Pendiente de Administración: el hito está Listo, su tarea está terminada (o no tiene tarea) y no tiene factura. Administración debe facturarlo e informar el nº de factura SAP. Rojo si la fecha del hito tiene más de {0} días, ámbar si no.</value></data>
+  <data name="HWarningsB4" xml:space="preserve"><value>Hito vencido sin facturar (rojo): la fecha del hito ya ha pasado, no está facturado y no tiene otro aviso. El JP debe revisar el hito o su fecha.</value></data>
+  <data name="HWarningsB5" xml:space="preserve"><value>Sin tarea asociada (gris, informativo): el hito no está vinculado a una tarea, así que no se puede comprobar su avance.</value></data>
+  <data name="HWarningsL1" xml:space="preserve"><value>Actuar ya</value></data>
+  <data name="HWarningsL2" xml:space="preserve"><value>A revisar</value></data>
+  <data name="HWarningsL3" xml:space="preserve"><value>Información</value></data>
+  <data name="HCalendarTab" xml:space="preserve"><value>Calendario</value></data>
+  <data name="HCalendarLead" xml:space="preserve"><value>Importe pendiente de facturar (hitos Listos + No listos) por mes de la fecha del hito.</value></data>
+  <data name="HCalendarB1" xml:space="preserve"><value>Vencido: los hitos de meses pasados aún sin facturar se agrupan en una línea, en rojo.</value></data>
+  <data name="HCalendarB2" xml:space="preserve"><value>Sin fecha: hitos sin fecha.</value></data>
+  <data name="HCalendarB3" xml:space="preserve"><value>Los hitos facturados no se incluyen.</value></data>
+  <data name="HLimitsTab" xml:space="preserve"><value>Limitaciones</value></data>
+  <data name="HLimitsLead" xml:space="preserve"><value>Lo que la pestaña aún no cubre.</value></data>
+  <data name="HLimitsB1" xml:space="preserve"><value>Proyectos migrados: los proyectos migrados sin contrato de Project Operations siguen teniendo sus hitos como tareas del plan; para ellos la pestaña sale vacía.</value></data>
+  <data name="HLimitsB2" xml:space="preserve"><value>SAP: hasta la integración con SAP, Administración informa el nº de factura a mano. La futura integración rellenará la factura y el cobro.</value></data>
+  <data name="HLimitsB3" xml:space="preserve"><value>Contratos: el valor de cada contrato cuenta solo sus líneas de este proyecto.</value></data>
+  <data name="HLimitsB4" xml:space="preserve"><value>Estados de factura de Project Operations: solo cuentan si algún día se factura en Project Operations.</value></data>
+</root>

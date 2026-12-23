@@ -14,7 +14,8 @@ public sealed record CalendarImportServices(
     IMaterialEstimateService? Materials = null,
     ILaborCostService? Labor = null,
     ILaborAdjustService? LaborAdjust = null,
-    IEvmBaselineService? EvmBaseline = null);
+    IEvmBaselineService? EvmBaseline = null,
+    IAssignmentContourService? AssignmentContour = null);
 
 public sealed record CalendarImportCommandResult(int ExitCode, bool ContinueWithTaskImport);
 
@@ -50,7 +51,7 @@ public static class CalendarImportCommand
             var services = servicesFactory();
             var orchestrator = new ProjectImportOrchestrator(settings, services.Templates, services.Projects, services.Calendars,
                 new ImportStateService(), output, delay, services.Tasks, services.Dependencies, services.Resources, services.PmProgress, services.Materials, services.Labor, services.LaborAdjust,
-                services.EvmBaseline);
+                services.EvmBaseline, assignmentContour: services.AssignmentContour);
             await orchestrator.RunAsync(new CalendarImportRequest(jsonPath, schemaPath, statePath, hash, project, dryRun), cancellationToken).ConfigureAwait(false);
             // El flujo antiguo (JsonProjectReader -> ProjectRow) no entiende el JSON del MPP que acaba de procesar el flujo de calendario:
             // continuar con StopAfterCalendar=false terminaba siempre con "JSON no válido ... ProjectRow". La importación termina aquí.

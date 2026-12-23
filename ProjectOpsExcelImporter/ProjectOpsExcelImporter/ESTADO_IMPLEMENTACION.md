@@ -148,3 +148,18 @@ dotnet run --configuration Release -- import --json "C:\OESIA\Salida\Test Import
 ```
 
 Luego sin `--dry-run` para real.
+
+## 23/12/2026 — Fase [AssignmentContour]: reparto mensual real de horas en las asignaciones (requisito A.13)
+
+**Estado: probado en DEV el 23/12/2026** con LINPRO KSA BATCH 2 (I-0010): 32 asignaciones con timephased, 8 actualizadas en 1 OperationSet, 0 rechazadas, 0 meses con diferencia; 2.200,4 h MPP = PO; `--labor-adjust` recalculado (ajuste 17,13 €; mano de obra 95.702,41 € = MPP).
+
+- Petición de la PMO (22/12/2026): «el reparto mensual de horas no es lineal». Parámetro nuevo `--assignment-contour true` (por defecto false; implica `--tasks` y `--resources`; dry-run con `--dry-run true`, como el resto de fases de `import`). Comandos y orden en `COMANDO_IMPORT.md`.
+- ✅ **AssignmentContour.cs** (nuevo, carpeta Calendars):
+  - `AssignmentContourPlanner` (puro, sin Dataverse): por asignación Work del plan de `ResourceImportPlanner` con segmentos timephased *Regular*, un tramo por mes natural en hora de Madrid (`TimeZoneHelper`): `start` = máx(inicio de mes, inicio de la asignación) a medianoche con offset, `end` = mín(inicio del mes siguiente, fin + 1 día) exclusivo, `minutes` con 2 decimales (el último mes con trabajo absorbe el redondeo); 0 minutos en los meses sin trabajo y en los días en que PO tenga horas fuera del rango del MPP; > 100 meses → varias operaciones; lotes de ≤ 200 operaciones. Sin timephased o partes de `Split`: no se tocan (quedan lineales) y se informan.
+  - `IAssignmentContourService` / `DataverseAssignmentContourService`: `msdyn_CreateOperationSetV1`, `msdyn_PssUpdateResourceAssignmentContourV1` (ResourceAssignmentId, UpdatedContours, OperationSetId), `msdyn_ExecuteOperationSetV1`, `msdyn_AbandonOperationSetV1`, espera de `msdyn_operationsets(id).msdyn_status` con registro de error y timeout (`OperationSetTimeoutSeconds`), lectura de `msdyn_plannedwork` (mismo parseo que `LaborAdjust`).
+  - `ProjectAssignmentContourImporter`: idempotente (solo envía lo que difiere), un OperationSet abierto cada vez, reintento si el proyecto está ocupado (`PssBusyRetry`), aislamiento por mitades de las asignaciones rechazadas, verificación mes a mes y resumen en consola.
+- ✅ Orquestador: etapa `AssignmentContour` tras `[Resources]` y antes de la validación de costes y de `[LaborAdjust]`; avisos en el resultado si hay rechazadas o meses con diferencia > 0,1 h.
+- ✅ `PlatformLimits`: `MaxOperationsPerOperationSet` 200, `MaxContoursPerUpdate` 100, `MaxOpenOperationSetsPerUser` 10.
+- ✅ `CalendarImportSettings.ImportAssignmentContour`, opción `--assignment-contour` en `Program.cs` (y en la ayuda), servicio en `CalendarImportServices`.
+- ✅ Tests xunit del planificador: `tests/ProjectOpsExcelImporter.Tests/AssignmentContourTests.cs` (8 casos).
+- ⏳ Pendiente: compilar, `dotnet test`, dry-run y carga real en DEV con un proyecto con reparto no lineal; comprobar en DEV que la acción acepta los tramos de 0 minutos y los tramos fuera de las fechas de la asignación en PO.

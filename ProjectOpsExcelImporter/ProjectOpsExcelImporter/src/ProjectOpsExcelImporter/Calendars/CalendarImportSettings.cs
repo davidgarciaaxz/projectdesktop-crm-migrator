@@ -138,6 +138,11 @@ public sealed class CalendarImportSettings
     public bool ImportLaborAdjust { get; set; }
     /// <summary>--labor-adjust-granularity: Month (por tarea y mes), Year (por tarea y año natural; por defecto) o Task (una por tarea).</summary>
     public string LaborAdjustGranularity { get; set; } = Calendars.LaborAdjustGranularity.Year;
+    /// <summary>
+    /// --assignment-contour: carga el reparto MENSUAL de horas del MPP (timephased Regular) en msdyn_plannedwork de las asignaciones con
+    /// msdyn_PssUpdateResourceAssignmentContourV1 (A.13). Va tras [Resources] y antes de [LaborAdjust]. Implica ImportTasks e ImportResources. Por defecto false.
+    /// </summary>
+    public bool ImportAssignmentContour { get; set; }
     /// <summary>--material-max-lines: solo para pruebas; limita las líneas de estimación que se crean en la ejecución.</summary>
     public int? MaterialMaxLines { get; set; }
     /// <summary>GUID del recurso reservable genérico que ya existe en Project Operations ("Recurso genérico"). Todos los miembros genéricos apuntan a él. Obligatorio con ImportResources.</summary>

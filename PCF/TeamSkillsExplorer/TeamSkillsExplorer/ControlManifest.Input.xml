@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axazure" constructor="TeamSkillsExplorer" version="0.1.4" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+  <control namespace="Axazure" constructor="TeamSkillsExplorer" version="0.1.5" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
     <external-service-usage enabled="false" />
     <!-- Professional category codes read from the end of the resource name (comma separated). -->
     <property name="categoryCodes" display-name-key="CategoryCodes_Display" description-key="CategoryCodes_Desc" of-type="SingleLine.Text" usage="input" required="false" default-value="IS,IJ,OP" />
@@ -14,8 +14,8 @@
       <code path="index.ts" order="1" />
       <platform-library name="React" version="16.14.0" />
       <platform-library name="Fluent" version="9.46.2" />
-      <resx path="strings/TeamSkillsExplorer.1033.resx" version="1.0.2" />
-      <resx path="strings/TeamSkillsExplorer.3082.resx" version="1.0.2" />
+      <resx path="strings/TeamSkillsExplorer.1033.resx" version="1.0.3" />
+      <resx path="strings/TeamSkillsExplorer.3082.resx" version="1.0.3" />
     </resources>
     <feature-usage>
       <uses-feature name="Utility" required="true" />

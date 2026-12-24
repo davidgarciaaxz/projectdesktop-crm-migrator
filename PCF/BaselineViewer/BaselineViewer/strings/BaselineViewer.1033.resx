@@ -168,13 +168,13 @@
   <data name="H2CmpL5" xml:space="preserve"><value>New</value></data>
   <data name="H2CmpL6" xml:space="preserve"><value>Removed</value></data>
   <data name="H2CmpB1" xml:space="preserve"><value>Deviation: working days of the project calendar; positive means later.</value></data>
-  <data name="H2CmpB2" xml:space="preserve"><value>Bars: thin grey = baseline, coloured = target.</value></data>
+  <data name="H2CmpB2" xml:space="preserve"><value>Bars:¶Thin grey = baseline¶Coloured = target</value></data>
   <data name="H2CmpB3" xml:space="preserve"><value>Cards: count tasks and milestones, not summaries.</value></data>
   <data name="H2CmpB4" xml:space="preserve"><value>Filters: All, Only changed, Delayed. Excel always includes the Δ cost, Δ hours and EV columns.</value></data>
   <data name="H2CmpB5" xml:space="preserve"><value>Cost / hours / EV: this switch (off by default) shows five more columns on the left of the chart.</value></data>
-  <data name="H2CmpB6" xml:space="preserve"><value>Δ cost and Δ hours: target value − baseline value; Δ % = Δ / baseline value (empty when the baseline value is 0).</value></data>
-  <data name="H2CmpB7" xml:space="preserve"><value>EV (earned value): PM % complete / 100 × baseline cost of the task.</value></data>
-  <data name="H2CmpB8" xml:space="preserve"><value>Colours: red = more cost or hours than the baseline, green = less, no colour = no change. EV has no colour.</value></data>
+  <data name="H2CmpB6" xml:space="preserve"><value>Δ cost and Δ hours:¶Δ = target value − baseline value¶Δ % = Δ / baseline value (empty when the baseline value is 0)</value></data>
+  <data name="H2CmpB7" xml:space="preserve"><value>Earned value:¶EV = PM % complete / 100 × baseline cost of the task</value></data>
+  <data name="H2CmpB8" xml:space="preserve"><value>» Red = more cost or hours than the baseline, green = less, no colour = no change.¶EV has no colour.</value></data>
   <data name="H2CmpD1" xml:space="preserve"><value>Each task is matched with its counterpart through the current task. If the project calendar cannot be read, Monday to Friday is used.</value></data>
   <data name="H2CmpD2" xml:space="preserve"><value>The project finish card compares the latest finish of each side.</value></data>
   <data name="H2CmpD3" xml:space="preserve"><value>Summaries add up the Δ cost, Δ hours and EV of their tasks; their Δ % are recalculated with those totals, not averaged. New or removed tasks have no Δ and do not add up. Dates and Δ finish of summaries do not change.</value></data>

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, FluentProvider, Tab, TabList, webLightTheme } from "@fluentui/react-components";
 import { palette } from "./palette";
+import { HELP_LINE_BREAK, HelpText } from "./HelpText";
 
 /** Shape of a legend swatch: the same shapes and colours as the Gantt. */
 export type LegendShape = "task" | "summary" | "milestone" | "today" | "removed";
@@ -117,6 +118,7 @@ const Swatch: React.FC<{ shape: LegendShape; color: string }> = ({ shape, color 
 
 /** Text up to the first ": " in bold. */
 const renderPoint = (text: string): React.ReactNode => {
+    if (text.includes(HELP_LINE_BREAK)) return <HelpText text={text} />;
     const cut = text.indexOf(": ");
     if (cut < 0) return text;
     return <><strong>{text.slice(0, cut)}</strong>{text.slice(cut)}</>;

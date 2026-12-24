@@ -11,7 +11,6 @@ import { ThresholdRules, rag, ruleFor } from "../thresholds";
 import { Rag, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatDay, formatMonthShort, formatNumber, formatSigned } from "./format";
-import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { palette, toneColor } from "./palette";
 import { ProjectItem } from "./ProjectList";
@@ -408,10 +407,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     const sumOf = (pick: (row: PortfolioRow) => number | null): string => (counts ? whole(rows.reduce((sum, row) => sum + (pick(row) ?? 0), 0)) : dash);
     const unsnapshotted = scoped.filter((project) => project.lastCutoff === null).length;
     const cards: KpiItem[] = [
-        { label: getString("PortfolioProjects"), value: whole(scoped.length), tone: "neutral" },
-        { label: getString("KpiOverdueTasks"), value: sumOf((row) => row.tasks), tone: "neutral" },
-        { label: getString("KpiOverdueMilestones"), value: sumOf((row) => row.milestones), tone: "neutral" },
-        { label: getString("PortfolioNoSnapshot"), value: whole(unsnapshotted), tone: unsnapshotted > 0 ? "amber" : "green" },
+        { label: getString("PortfolioProjects"), value: whole(scoped.length), tone: "neutral", help: getString("CardHelpPfProjects") },
+        { label: getString("KpiOverdueTasks"), value: sumOf((row) => row.tasks), tone: "neutral", help: getString("CardHelpPfTasks") },
+        { label: getString("KpiOverdueMilestones"), value: sumOf((row) => row.milestones), tone: "neutral", help: getString("CardHelpPfMilestones") },
+        { label: getString("PortfolioNoSnapshot"), value: whole(unsnapshotted), tone: unsnapshotted > 0 ? "amber" : "green", help: getString("CardHelpPfNoSnapshot") },
     ];
 
     const toneName = (tone: Rag): string => getString(TONE_KEYS[tone]);
@@ -742,7 +741,6 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                                     ))}
                                 </Select>
                             </label>
-                            <HelpDialog getString={getString} />
                             <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
                                 {getString("Export")}
                             </Button>

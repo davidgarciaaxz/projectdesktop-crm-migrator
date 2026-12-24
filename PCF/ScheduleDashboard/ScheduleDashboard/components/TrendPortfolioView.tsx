@@ -5,7 +5,6 @@ import { TrendMonth, TrendSnapshot, TrendTotals, aggregateTrend } from "../sched
 import { Rag, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatNumber } from "./format";
-import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { LineChart } from "./LineChart";
 import { palette } from "./palette";
@@ -99,18 +98,19 @@ export const TrendPortfolioView: React.FC<TrendPortfolioViewProps> = ({ projects
     const latestTotals = latest ? pick(latest) : null;
 
     const cards: KpiItem[] = [
-        { label: getString("TrendLastMonth"), value: latest ? monthText(latest.month) : dash, tone: "neutral" },
-        { label: getString("TrendProjectsCard"), value: latest ? whole(latest.projects) : dash, tone: "neutral" },
+        { label: getString("TrendLastMonth"), value: latest ? monthText(latest.month) : dash, tone: "neutral", help: getString("CardHelpTrendMonth") },
+        { label: getString("TrendProjectsCard"), value: latest ? whole(latest.projects) : dash, tone: "neutral", help: getString("CardHelpTrendProjects") },
         {
             label: "CPI",
             value: index(latestTotals?.cpi ?? null),
             hint: latest && latestTotals ? fill(getString("TrendCostedHint"), whole(latestTotals.costed), whole(latest.projects)) : undefined,
             tone: indexTone(latestTotals?.cpi ?? null),
+            help: getString("CardHelpTrendCpi"),
         },
-        { label: "SPI", value: index(latestTotals?.spi ?? null), tone: indexTone(latestTotals?.spi ?? null) },
-        { label: "AC", value: whole(latestTotals?.ac ?? null), tone: "neutral" },
+        { label: "SPI", value: index(latestTotals?.spi ?? null), tone: indexTone(latestTotals?.spi ?? null), help: getString("CardHelpTrendSpi") },
+        { label: "AC", value: whole(latestTotals?.ac ?? null), tone: "neutral", help: getString(cost ? "CardHelpTrendAc" : "CardHelpTrendAcHours") },
     ];
-    if (cost) cards.push({ label: "EAC", value: whole(latest?.cost.eac ?? null), tone: "neutral" });
+    if (cost) cards.push({ label: "EAC", value: whole(latest?.cost.eac ?? null), tone: "neutral", help: getString("CardHelpTrendEac") });
 
     const categories = months.map((month) => monthText(month.month));
     const cpiValues = months.map((month) => pick(month).cpi);
@@ -237,7 +237,6 @@ export const TrendPortfolioView: React.FC<TrendPortfolioViewProps> = ({ projects
                         <h3 className={styles.label}>{getString("TrendTable")}</h3>
                         <div className={styles.box}>
                             <div className={styles.toolbar}>
-                                <HelpDialog getString={getString} />
                                 <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} onClick={exportTable}>
                                     {getString("Export")}
                                 </Button>

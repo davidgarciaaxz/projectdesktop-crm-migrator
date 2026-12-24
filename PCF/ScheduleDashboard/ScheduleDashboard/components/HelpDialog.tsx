@@ -69,7 +69,7 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ getString }) => {
     const headers = [getString("HelpColElement"), getString("HelpColShows"), getString("HelpColHow")];
     return (
         <>
-            <Button appearance="subtle" size="small" icon={<InfoIcon />} data-noprint="true" onClick={() => setOpen(true)}>
+            <Button appearance="secondary" size="small" icon={<InfoIcon />} data-noprint="true" onClick={() => setOpen(true)}>
                 {getString("HelpButton")}
             </Button>
             <Dialog modalType="modal" open={open} onOpenChange={(_event, data) => setOpen(data.open)}>

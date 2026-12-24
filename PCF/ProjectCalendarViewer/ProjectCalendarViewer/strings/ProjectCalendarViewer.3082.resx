@@ -83,4 +83,52 @@
   <data name="diffFewerHours" xml:space="preserve"><value>Menos horas</value></data>
   <data name="diffMoreHours" xml:space="preserve"><value>Más horas</value></data>
   <data name="diffWorksOnNonWorkingDay" xml:space="preserve"><value>Trabaja en día no laborable del proyecto</value></data>
+  <data name="helpButton" xml:space="preserve">
+    <value>Cómo se calcula</value>
+  </data>
+  <data name="helpTitle" xml:space="preserve">
+    <value>Calendario del proyecto: cómo se calcula</value>
+  </data>
+  <data name="helpClose" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="helpColElement" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="helpColShows" xml:space="preserve">
+    <value>Qué muestra</value>
+  </data>
+  <data name="helpColHow" xml:space="preserve">
+    <value>Cómo se calcula</value>
+  </data>
+  <data name="helpCal1" xml:space="preserve">
+    <value>Calendario del proyecto|El calendario laboral del proyecto|Se lee del calendario asignado al proyecto y se expande día a día con sus reglas, calendarios anidados y excepciones.¶Se cambia en la pestaña del calendario nativo («Editar en calendario nativo»).</value>
+  </data>
+  <data name="helpCal2" xml:space="preserve">
+    <value>Horas laborables|Horas de trabajo del año que se muestra|Horas del día = suma de los tramos de trabajo del día, sin contar dos veces los solapes (2 decimales)¶Horas del año = Σ horas de los días laborables¶La columna de la derecha de la rejilla es el total de cada mes.</value>
+  </data>
+  <data name="helpCal3" xml:space="preserve">
+    <value>Días laborables|Días con horas de trabajo|Día laborable = día con más de 0 horas de trabajo¶Incluye sábados o domingos si el calendario les da horas.</value>
+  </data>
+  <data name="helpCal4" xml:space="preserve">
+    <value>Días no laborables|Festivos y excepciones que caen entre semana|Día no laborable = lunes a viernes sin horas de trabajo y con un festivo o excepción del calendario¶Los fines de semana no se cuentan.</value>
+  </data>
+  <data name="helpCal5" xml:space="preserve">
+    <value>Recursos con diferencias|Miembros del equipo cuyo calendario no coincide con el del proyecto|Sale '—' hasta pulsar «Comparar equipo».¶Valor = recursos con algún día distinto de los recursos comparados (N de M)</value>
+  </data>
+  <data name="helpCal6" xml:space="preserve">
+    <value>Rejilla anual|Un cuadro por día, con la letra del día de la semana|Azul: día laborable (más oscuro = más horas).¶Naranja: jornada distinta.¶Rojo: festivo o día no laborable.¶Gris: fin de semana.¶Pasa el ratón por un día para ver la fecha, las horas y el nombre del festivo.</value>
+  </data>
+  <data name="helpCal7" xml:space="preserve">
+    <value>Jornada distinta|Periodo con otro horario (p. ej. jornada intensiva de verano)|Un número de horas diferente del habitual que solo aparece dentro de un periodo continuo de más de 30 días.¶Sale en naranja en la rejilla y en el panel de festivos.</value>
+  </data>
+  <data name="helpCal8" xml:space="preserve">
+    <value>Festivos y excepciones|Excepciones no laborables del año|Excepciones del calendario ordenadas por fecha.¶Cada una indica cuántos días laborables afecta, o «fin de semana» si solo cae en fin de semana.</value>
+  </data>
+  <data name="helpCal9" xml:space="preserve">
+    <value>Comparar equipo|Diferencias entre el calendario de cada recurso y el del proyecto|Miembros del equipo con recurso reservable, sin genéricos ni recursos sin calendario (máximo 50).¶Diferencia = horas del recurso − horas del proyecto, día a día (se ignoran diferencias de hasta 0,01 h)¶Tipos: no trabaja, menos horas, más horas, trabaja en día no laborable del proyecto.¶Horas de diferencia = Σ |diferencia|¶Pulsa un recurso para resaltar sus días en la rejilla. Al cambiar de año, la comparación se borra.¶⚠ Si el horario de un recurso empieza a mitad de año, los días anteriores salen como «No trabaja»: hay que revisar la fecha de inicio de su horario.</value>
+  </data>
+  <data name="helpCal10" xml:space="preserve">
+    <value>Exportar a Excel|Libro con el calendario del año|Hoja con el calendario día a día, totales por mes y leyenda.¶Si hay una comparación cargada, añade la hoja «Team».</value>
+  </data>
 </root>

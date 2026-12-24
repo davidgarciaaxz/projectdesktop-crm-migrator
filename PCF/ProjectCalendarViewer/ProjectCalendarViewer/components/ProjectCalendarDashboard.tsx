@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button, FluentProvider, Spinner, Theme } from "@fluentui/react-components";
+import { Button, FluentProvider, Spinner, Theme, Tooltip } from "@fluentui/react-components";
 import { GetString, ProjectCalendarYear, TeamComparison } from "../models";
 import { ProjectCalendarService } from "../services/ProjectCalendarService";
 import { detectDifferentShift, heatmapColors } from "../services/heatmapPalette";
@@ -9,6 +9,8 @@ import { useCalendarStyles } from "./calendarStyles";
 import { TeamCalendarService } from "../services/TeamCalendarService";
 import { TeamComparisonPanel } from "./TeamComparisonPanel";
 import { YearHeatmap } from "./YearHeatmap";
+import { HelpDialog, helpTooltip } from "./HelpDialog";
+import { HelpText } from "./HelpText";
 
 export interface ProjectCalendarDashboardProps {
     projectId: string;
@@ -142,25 +144,33 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
         const data = state.data;
         if (data.days.length === 0) return <div className={styles.message}>{getString("emptyCalendar")}</div>;
         const monthNames = getString("monthsShort").split(",");
-        const kpis: { label: string; value: string; sub?: string; alert?: boolean; small?: boolean }[] = [
-            { label: getString("kpiCalendar"), value: data.calendarName || getString("unnamedCalendar"), sub: getString("workHourTemplate"), small: true },
-            { label: fillTemplate(getString("kpiHours"), String(data.year)), value: formatHours(data.totalHours, locale, unit) },
-            { label: getString("kpiWorkingDays"), value: formatNumber(data.workingDays, locale) },
-            { label: getString("kpiHolidays"), value: formatNumber(data.nonWorkingDays, locale) },
+        const kpis: { label: string; value: string; sub?: string; alert?: boolean; small?: boolean; help?: string }[] = [
+            { label: getString("kpiCalendar"), value: data.calendarName || getString("unnamedCalendar"), sub: getString("workHourTemplate"), small: true, help: helpTooltip(getString, "helpCal1") },
+            { label: fillTemplate(getString("kpiHours"), String(data.year)), value: formatHours(data.totalHours, locale, unit), help: helpTooltip(getString, "helpCal2") },
+            { label: getString("kpiWorkingDays"), value: formatNumber(data.workingDays, locale), help: helpTooltip(getString, "helpCal3") },
+            { label: getString("kpiHolidays"), value: formatNumber(data.nonWorkingDays, locale), help: helpTooltip(getString, "helpCal4") },
             comparison
                 ? {
                     label: getString("kpiTeamDifferences"),
                     value: fillTemplate(getString("kpiTeamDifferencesValue"), String(comparison.members.filter((item) => item.differenceDays > 0).length))
                         .replace("{1}", String(comparison.members.length)),
+                    help: helpTooltip(getString, "helpCal5"),
                 }
-                : { label: getString("kpiResources"), value: "—" },
+                : { label: getString("kpiResources"), value: "—", help: helpTooltip(getString, "helpCal5") },
         ];
         return (
             <>
                 <div className={styles.kpis}>
                     {kpis.map((kpi) => (
                         <div key={kpi.label} className={`${styles.card} ${styles.kpiCard}`}>
-                            <div className={styles.kpiLabel}>{kpi.label}</div>
+                            <div className={styles.kpiLabelRow}>
+                                <span className={styles.kpiLabel}>{kpi.label}</span>
+                                {kpi.help ? (
+                                    <Tooltip content={<HelpText text={kpi.help} />} relationship="description">
+                                        <Button className={styles.helpIcon} appearance="transparent" size="small" aria-label={kpi.label}>ⓘ</Button>
+                                    </Tooltip>
+                                ) : null}
+                            </div>
                             <div
                                 className={[styles.kpiValue, kpi.alert ? styles.kpiAlert : "", kpi.small ? styles.kpiValueSmall : ""].join(" ").trim()}
                                 title={kpi.small ? kpi.value : undefined}
@@ -230,6 +240,7 @@ export const ProjectCalendarDashboard: React.FC<ProjectCalendarDashboardProps> =
                     </div>
                     <div className={`${styles.headerSide} ${styles.headerRight}`}>
                         <div className={styles.headerButtons}>
+                            <HelpDialog getString={getString} />
                             {comparing ? (
                                 <Spinner
                                     size="tiny"

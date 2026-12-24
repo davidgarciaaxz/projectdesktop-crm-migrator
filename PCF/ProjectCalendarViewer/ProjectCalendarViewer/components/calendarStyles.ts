@@ -23,6 +23,8 @@ export const useCalendarStyles = makeStyles({
     },
     kpiCard: { flex: "1 1 180px" },
     kpiLabel: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
+    kpiLabelRow: { display: "flex", alignItems: "center", gap: "2px" },
+    helpIcon: { minWidth: "20px", height: "20px", padding: 0, color: tokens.colorNeutralForeground3, fontSize: "13px", lineHeight: "1" },
     kpiValue: { color: TITLE, fontSize: tokens.fontSizeBase600, lineHeight: tokens.lineHeightBase600, fontWeight: tokens.fontWeightSemibold, overflowWrap: "anywhere" },
     kpiValueSmall: {
         fontSize: "16px", lineHeight: "22px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",

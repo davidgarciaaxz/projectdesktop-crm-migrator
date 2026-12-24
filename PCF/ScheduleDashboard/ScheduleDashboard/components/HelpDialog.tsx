@@ -43,8 +43,30 @@ const useStyles = makeStyles({
         textAlign: "left",
     },
     td: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top", lineHeight: "1.4" },
-    name: { fontWeight: 600, width: "20%" },
-    shows: { width: "28%" },
+    name: { fontWeight: 600, width: "17%" },
+    shows: { width: "23%" },
+    how: { display: "flex", flexDirection: "column", rowGap: "4px" },
+    line: { margin: 0 },
+    formula: { display: "grid", gridTemplateColumns: "max-content max-content 1fr", columnGap: "6px", alignItems: "baseline" },
+    term: {
+        fontWeight: 700,
+        color: palette.tealText,
+        backgroundColor: palette.soft,
+        borderRadius: "4px",
+        padding: "0 5px",
+        whiteSpace: "nowrap",
+    },
+    eq: { color: palette.textMuted, fontWeight: 600 },
+    colour: { display: "flex", columnGap: "6px", alignItems: "baseline", color: palette.textMuted },
+    dots: { display: "inline-flex", columnGap: "2px", flexShrink: 0, transform: "translateY(1px)" },
+    dot: { width: "7px", height: "7px", borderRadius: "50%", display: "inline-block" },
+    warn: {
+        margin: 0,
+        padding: "4px 8px",
+        borderLeft: `3px solid ${palette.amber}`,
+        backgroundColor: "#FFF8E6",
+        borderRadius: "2px",
+    },
     note: { margin: "0 0 8px", fontSize: "12px", lineHeight: "1.5" },
 });
 
@@ -53,6 +75,50 @@ function splitRow(text: string): string[] {
     while (parts.length < COLUMN_COUNT) parts.push("");
     return parts.slice(0, COLUMN_COUNT);
 }
+
+/** Lines inside the "how" column: "¶" starts a new line. */
+const LINE_BREAK = "¶";
+/** "» " = colour rule (traffic light); "⚠" = warning box; "TERM = expression" = formula row. */
+const COLOUR_PREFIX = "»";
+const WARN_PREFIX = "⚠";
+const FORMULA = /^(Σ?[A-Z][A-Za-z_]*(?: %)?)\s=\s(.+)$/;
+
+const HowCell: React.FC<{ text: string; styles: ReturnType<typeof useStyles> }> = ({ text, styles }) => {
+    if (!text.includes(LINE_BREAK)) return <>{text}</>;
+    const lines = text.split(LINE_BREAK).map((line) => line.trim()).filter((line) => line.length > 0);
+    return (
+        <div className={styles.how}>
+            {lines.map((line, index) => {
+                if (line.startsWith(COLOUR_PREFIX)) {
+                    return (
+                        <p key={index} className={`${styles.line} ${styles.colour}`}>
+                            <span className={styles.dots} aria-hidden="true">
+                                <span className={styles.dot} style={{ backgroundColor: palette.red }} />
+                                <span className={styles.dot} style={{ backgroundColor: palette.amber }} />
+                                <span className={styles.dot} style={{ backgroundColor: palette.green }} />
+                            </span>
+                            <span>{line.slice(COLOUR_PREFIX.length).trim()}</span>
+                        </p>
+                    );
+                }
+                if (line.startsWith(WARN_PREFIX)) {
+                    return <p key={index} className={styles.warn}>{line}</p>;
+                }
+                const match = FORMULA.exec(line);
+                if (match) {
+                    return (
+                        <div key={index} className={styles.formula}>
+                            <span className={styles.term}>{match[1]}</span>
+                            <span className={styles.eq}>=</span>
+                            <span>{match[2]}</span>
+                        </div>
+                    );
+                }
+                return <p key={index} className={styles.line}>{line}</p>;
+            })}
+        </div>
+    );
+};
 
 const InfoIcon: React.FC = () => (
     <svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.2} aria-hidden="true" focusable="false">
@@ -92,7 +158,7 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ getString }) => {
                                                     <tr key={key}>
                                                         <td className={`${styles.td} ${styles.name}`}>{element}</td>
                                                         <td className={`${styles.td} ${styles.shows}`}>{shows}</td>
-                                                        <td className={styles.td}>{how}</td>
+                                                        <td className={styles.td}><HowCell text={how} styles={styles} /></td>
                                                     </tr>
                                                 );
                                             })}

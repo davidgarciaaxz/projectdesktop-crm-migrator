@@ -530,6 +530,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         }
         const tones = earnedValueTones(earned, rules);
         const cutoffTitle = earned.cutoff ? fill(getString("EvCutoffHint"), day(earned.cutoff)) : undefined;
+        const noAcTitle = earned.noActualCost ? getString("EvNoActualCostHint") : undefined;
+        const noAcMark = <span style={{ color: palette.textMuted }}>{dash} ⚠</span>;
         return rowShell(project, (
             <>
                 <td className={styles.td} title={cutoffTitle}>{month(earned.periodStart)}</td>
@@ -539,9 +541,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <td className={numeric}>{cell(whole(earned.cv), tones.cv)}</td>
                 <td className={numeric}>{cell(index(earned.cpi), tones.cpi)}</td>
                 <td className={numeric}>{cell(index(earned.spi), tones.spi)}</td>
-                <td className={numeric}>{whole(earned.eac)}</td>
-                <td className={numeric}>{whole(earned.vac)}</td>
-                <td className={numeric}>{cell(percent(earned.vacPct), tones.vacPct)}</td>
+                <td className={numeric} title={noAcTitle}>{earned.noActualCost ? noAcMark : whole(earned.eac)}</td>
+                <td className={numeric} title={noAcTitle}>{earned.noActualCost ? noAcMark : whole(earned.vac)}</td>
+                <td className={numeric} title={noAcTitle}>{earned.noActualCost ? noAcMark : cell(percent(earned.vacPct), tones.vacPct)}</td>
                 <td className={numeric}>{months(earned.esMonths)}</td>
                 <td className={numeric}>{months(earned.atMonths)}</td>
                 <td className={numeric}>{cell(signedMonths(earned.svtMonths), tones.svt)}</td>
@@ -567,6 +569,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     {missing > 0 ? (
                         <span style={{ marginLeft: "6px", color: palette.textMuted, fontSize: "11px", fontWeight: 400 }}>
                             {fill(getString("EvGroupNoSnapshot"), String(missing))}
+                        </span>
+                    ) : null}
+                    {summary.withoutActualCost > 0 ? (
+                        <span style={{ marginLeft: "6px", color: palette.textMuted, fontSize: "11px", fontWeight: 400 }} title={getString("EvNoActualCostHint")}>
+                            {fill(getString("EvGroupNoActualCost"), String(summary.withoutActualCost))}
                         </span>
                     ) : null}
                 </td>

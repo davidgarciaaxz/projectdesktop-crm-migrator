@@ -8,6 +8,7 @@ import {
     PeriodCell, ResourceRow, ViewMode, WEEK_OPTIONS, buildGridWindow, buildKpis, buildResourceRow,
 } from "../matrix/matrix";
 import { AssignmentLoadService, ProjectAssignment, ResourceLoad, TeamLoad } from "../services/AssignmentLoadService";
+import { exportExcel } from "../export/exportExcel";
 import { DetailDialog, DetailSelection } from "./DetailDialog";
 import { HelpDialog, KpiHelpIcon, helpTooltip } from "./HelpDialog";
 import { LoadMatrix, Unit } from "./LoadMatrix";
@@ -67,6 +68,8 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
     const [teamState, setTeamState] = React.useState<TeamState>({ key: "", status: "loading" });
     const [loadState, setLoadState] = React.useState<LoadState>({ key: "", status: "loading", done: 0, total: 0, loads: [], assignmentsFailed: false });
     const [selection, setSelection] = React.useState<DetailSelection>();
+    const [exporting, setExporting] = React.useState(false);
+    const [exportError, setExportError] = React.useState<string>();
 
     const grid = React.useMemo(() => buildGridWindow(mode, weeks, offset), [mode, weeks, offset]);
     const teamKey = `${projectId}|${reload}`;
@@ -128,6 +131,21 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
         setReload((value) => value + 1);
     };
     const select = (row: ResourceRow, cell: PeriodCell): void => setSelection({ row, cell });
+    const toExcel = (): void => {
+        if (!loaded) return;
+        setExporting(true);
+        setExportError(undefined);
+        const input = { rows: visibleRows, grid, assignments: loaded.assignments, onlyWarnings, getString, locale };
+        void (async () => {
+            try {
+                await exportExcel(input);
+            } catch (error: unknown) {
+                setExportError(messageOf(error));
+            } finally {
+                setExporting(false);
+            }
+        })();
+    };
 
     const wrap = (content: React.ReactNode): React.ReactElement => (
         <FluentProvider theme={theme} style={{ width: "100%" }}>
@@ -173,6 +191,8 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
             </div>
             <ToggleButton size="small" checked={onlyWarnings} onClick={() => setOnlyWarnings((value) => !value)}>{getString("onlyWarnings")}</ToggleButton>
             <span className={styles.spacer} />
+            <Button size="small" onClick={toExcel} disabled={!loaded || loaded.error !== undefined || visibleRows.length === 0 || exporting}
+                title={getString("exportTip")}>{exporting ? getString("exporting") : getString("exportButton")}</Button>
             <Button size="small" onClick={refresh}>{getString("refresh")}</Button>
             <HelpDialog getString={getString} />
         </div>
@@ -214,6 +234,7 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
     return wrap(<>
         {toolbar}
         {warnings.map((text) => message("warning", text, text))}
+        {exportError !== undefined && message("error", template(getString("exportError"), exportError))}
         {!team.hasAssignments && message("info", getString("noAssignments"))}
         {team.hasAssignments && !thisProjectInWindow && message("info", getString("noAssignmentsWindow"))}
         <div className={styles.kpis}>

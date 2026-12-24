@@ -146,4 +146,29 @@
   <data name="help_detailOther" xml:space="preserve"><value>Otros proyectos|Horas por proyecto|Carga por proyecto en el periodo; las reservas sin proyecto aparecen como «(Sin proyecto)».¶No se muestra en los miembros genéricos: sus otros proyectos no se comprueban.</value></data>
   <data name="help_permissions" xml:space="preserve"><value>Permisos|Si la carga está completa|Las reservas y asignaciones de otros proyectos se leen con tus propios permisos.¶⚠ Si no puedes leer alguna, se muestra un aviso y la carga en otros proyectos puede estar incompleta.</value></data>
   <data name="help_calendar" xml:space="preserve"><value>Sin calendario|Miembros con nombre con capacidad desconocida|Si el recurso reservable de un miembro con nombre no tiene calendario o no se puede leer, su capacidad es 0 h y cualquier carga sale en rojo.¶Los genéricos siempre tienen capacidad: sin un calendario legible usan la semana estándar de 40 h.</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exportando...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Descarga la matriz tal como se ve (ventana, semanas o meses, filtro) con el detalle por periodo y las horas por tarea</value></data>
+  <data name="exportError" xml:space="preserve"><value>No se ha podido generar el Excel: {0}</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Asignaciones y carga {0} a {1}</value></data>
+  <data name="exportSheetMatrix" xml:space="preserve"><value>Carga</value></data>
+  <data name="exportSheetDetail" xml:space="preserve"><value>Detalle por periodo</value></data>
+  <data name="exportSheetTasks" xml:space="preserve"><value>Horas por tarea</value></data>
+  <data name="exportMatrixTitle" xml:space="preserve"><value>Asignaciones y carga: % de capacidad</value></data>
+  <data name="exportDetailTitle" xml:space="preserve"><value>Asignaciones y carga: una fila por miembro del equipo y periodo</value></data>
+  <data name="exportTasksTitle" xml:space="preserve"><value>Asignaciones y carga: horas de este proyecto por tarea</value></data>
+  <data name="exportWindow" xml:space="preserve"><value>Ventana: {0}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generado el {0}</value></data>
+  <data name="exportType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="exportNamed" xml:space="preserve"><value>Con nombre</value></data>
+  <data name="exportGeneric" xml:space="preserve"><value>Genérico</value></data>
+  <data name="exportCapacityWeek" xml:space="preserve"><value>Capacidad h/sem</value></data>
+  <data name="exportThisHours" xml:space="preserve"><value>Este proyecto (h)</value></data>
+  <data name="exportOtherHours" xml:space="preserve"><value>Otros proyectos (h)</value></data>
+  <data name="exportWeek" xml:space="preserve"><value>Semana</value></data>
+  <data name="exportFrom" xml:space="preserve"><value>Desde</value></data>
+  <data name="exportTo" xml:space="preserve"><value>Hasta</value></data>
+  <data name="exportLevel" xml:space="preserve"><value>Estado</value></data>
+  <data name="exportMatrixNote" xml:space="preserve"><value>Cada celda es la carga total del miembro (este proyecto y, en los miembros con nombre, otros proyectos) en % de su capacidad, con los colores del panel. La carga en un periodo sin capacidad se muestra en horas. Los genéricos no comprueban otros proyectos (—).</value></data>
+  <data name="help_export" xml:space="preserve"><value>Exportar a Excel|La matriz tal como se ve, en tres hojas|Misma ventana, columnas (semana o mes) y filas (todas o solo con avisos) que en pantalla.¶«Carga»: % de capacidad por periodo, con los colores del panel.¶«Detalle por periodo»: una fila por miembro y periodo con capacidad, este proyecto, otros proyectos, carga, %, estado, asignado, confirmado, propuesto y sin reserva (para tablas dinámicas).¶«Horas por tarea»: horas de este proyecto por miembro, periodo y tarea.</value></data>
 </root>

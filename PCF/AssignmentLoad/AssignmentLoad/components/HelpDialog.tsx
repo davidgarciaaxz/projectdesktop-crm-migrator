@@ -7,7 +7,7 @@ import { HELP_LINE_BREAK, HelpText } from "./HelpText";
 
 /** Help rows: each resx value is "name|what it shows|how it is calculated", grouped in sections. */
 const SECTIONS: { title: string; rows: string[] }[] = [
-    { title: "help_secGeneral", rows: ["help_matrix", "help_generic", "help_window", "help_view", "help_filter"] },
+    { title: "help_secGeneral", rows: ["help_matrix", "help_generic", "help_window", "help_view", "help_filter", "help_export"] },
     { title: "help_secCells", rows: ["help_capacity", "help_load", "help_cellColour", "help_cellBar", "help_rowTotal"] },
     { title: "help_secFlags", rows: ["help_flagUnbooked", "help_flagOther"] },
     { title: "help_secKpis", rows: ["help_kpiAssigned", "help_kpiBooked", "help_kpiUnbooked", "help_kpiOver", "help_kpiOther"] },

@@ -218,7 +218,8 @@ namespace Axazure.ProjectOps.AvancePM
                 if (tb == null || !start.HasValue) continue;
                 // Same rule as EvmCalcCheck: UserLocal columns hold UTC instants, date-only ones the calendar day.
                 DateTime day = userLocal ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start.Value, DateTimeKind.Utc), zone).Date : start.Value.Date;
-                list.Add(new EvmPeriod { TaskBaselineId = tb.Id, Month = new DateTime(day.Year, day.Month, 1), Cost = Dec(e, "axz_totalcost") ?? 0m, Hours = Dec(e, "axz_effort") ?? 0m });
+                list.Add(new EvmPeriod { TaskBaselineId = tb.Id, Month = new DateTime(day.Year, day.Month, 1), Cost = Dec(e, "axz_totalcost") ?? 0m, Hours = Dec(e, "axz_effort") ?? 0m,
+                    Labor = Dec(e, "axz_laborcost") ?? 0m, Material = Dec(e, "axz_materialcost") ?? 0m });
             }
             return list;
         }
@@ -434,6 +435,7 @@ namespace Axazure.ProjectOps.AvancePM
             Set(snap, "axz_bac", M(r.Bac)); Set(snap, "axz_pv", M(r.Pv)); Set(snap, "axz_ev", M(r.Ev)); Set(snap, "axz_ac", M(r.Ac));
             Set(snap, "axz_acopening", M(r.AcOpening)); Set(snap, "axz_acprojectops", M(r.AcPo));
             Set(snap, "axz_aclabor", M(r.AcLabor)); Set(snap, "axz_acmaterial", M(r.AcMaterial)); Set(snap, "axz_acexpense", M(AcExpenseOf(r)));   // rounded parts add up exactly to axz_ac
+            Set(snap, "axz_evlabor", M(r.EvLabor)); Set(snap, "axz_evmaterial", M(r.EvMaterial));   // A.19: CPI by type = EV / AC of the type
             Set(snap, "axz_acoutsidebaseline", M(AcOutsideBaselineOf(r)));
             Set(snap, "axz_sv", M(r.Sv)); Set(snap, "axz_cv", M(r.Cv));
             Set(snap, "axz_eac", M(r.Eac)); Set(snap, "axz_eacbudget", M(r.EacBudget)); Set(snap, "axz_eaccpi", M(r.EacCpi));
@@ -621,6 +623,7 @@ namespace Axazure.ProjectOps.AvancePM
             Num(sb, "evMethod", r.EvMethod); Num(sb, "eacMethod", r.EacMethod);
             Num(sb, "bac", r.Bac); Num(sb, "pv", r.Pv); Num(sb, "ev", r.Ev); Num(sb, "ac", r.Ac); Num(sb, "acOpening", r.AcOpening); Num(sb, "acProjectOps", r.AcPo);
             Num(sb, "acLabor", Math.Round(r.AcLabor, 2)); Num(sb, "acMaterial", Math.Round(r.AcMaterial, 2)); Num(sb, "acExpense", AcExpenseOf(r));
+            Num(sb, "evLabor", Math.Round(r.EvLabor, 2)); Num(sb, "evMaterial", Math.Round(r.EvMaterial, 2)); Num(sb, "cpiLabor", r.CpiLabor); Num(sb, "cpiMaterial", r.CpiMaterial);
             Num(sb, "acOutsideBaseline", Math.Round(AcOutsideBaselineOf(r), 2));
             Num(sb, "sv", r.Sv); Num(sb, "cv", r.Cv); Num(sb, "spi", r.Spi); Num(sb, "cpi", r.Cpi);
             Num(sb, "eac", r.Eac); Num(sb, "etc", r.Etc); Num(sb, "vac", r.Vac); Num(sb, "tcpi", r.Tcpi);

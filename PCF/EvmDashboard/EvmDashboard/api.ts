@@ -42,6 +42,9 @@ const SNAPSHOT_SELECT_PLAN = [
     "axz_eactmonths", "axz_vactmonths", "axz_eactesmonths", "axz_vactesmonths", "axz_scd", "axz_eact", "axz_forecastjson",
 ].join(",");
 
+/** A.19 (24/12/2026): EV by cost type for CPI of labor and material. Read only if the columns exist. */
+const SNAPSHOT_SELECT_TYPE = [SNAPSHOT_SELECT_PLAN, "axz_evlabor", "axz_evmaterial"].join(",");
+
 const PLAN_SELECT = [
     "axz_periodstart", "axz_totalcost", "axz_effort", "axz_laborcost", "axz_materialcost", "axz_expensecost", "axz_fixedcost",
 ].join(",");
@@ -125,6 +128,8 @@ function headerFromSnapshot(row: Record<string, unknown>): EvmHeader {
         acMaterial: num(row.axz_acmaterial),
         acExpense: num(row.axz_acexpense),
         acOutsideBaseline: num(row.axz_acoutsidebaseline),
+        evLabor: num(row.axz_evlabor),
+        evMaterial: num(row.axz_evmaterial),
         etc: num(row.axz_etc),
         eac: num(row.axz_eac),
         vac: num(row.axz_vac),
@@ -317,6 +322,11 @@ async function readSnapshots(webAPI: ComponentFramework.WebApi, projectId: strin
 }
 
 async function snapshots(webAPI: ComponentFramework.WebApi, projectId: string): Promise<SnapshotHeader[]> {
+    try {
+        return await readSnapshots(webAPI, projectId, SNAPSHOT_SELECT_TYPE);
+    } catch {
+        // EV-by-type columns not created yet in this environment.
+    }
     try {
         return await readSnapshots(webAPI, projectId, SNAPSHOT_SELECT_PLAN);
     } catch {

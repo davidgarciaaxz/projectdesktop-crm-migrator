@@ -452,6 +452,9 @@ internal sealed partial class SchemaSetup
             SnapshotMoney("axz_eacplan"),
             SnapshotMoney("axz_vacplan"),
             SnapshotMoney("axz_vaccpi"),
+            // A.19 (24/12/2026): EV by cost type, so the panel shows CPI of labor and of material (EV / AC of the type).
+            SnapshotMoney("axz_evlabor"),
+            SnapshotMoney("axz_evmaterial"),
             SnapshotMonths("axz_esmonths"),
             SnapshotMonths("axz_atmonths"),
             SnapshotMonths("axz_svtmonths"),

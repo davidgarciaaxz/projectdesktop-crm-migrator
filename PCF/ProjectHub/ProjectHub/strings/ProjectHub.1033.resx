@@ -1,0 +1,170 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Project home</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Project home panel: one tile per area (tasks, progress, EVM, schedule, budget, forecast, billing, team, assignments, risks, log) with its key figure and traffic light; a click opens the tab of the form.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Host column</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
+  <data name="tabMapName" xml:space="preserve"><value>Tab of each tile</value></data>
+  <data name="tabMapDescription" xml:space="preserve"><value>Optional. key=tab name separated by ; (e.g. tasks=PexWebTab; evm=tab_evm). Empty: the tab names of the OESIA project form, then the usual labels. See «How it is calculated» &gt; Form tabs.</value></data>
+  <data name="summaryTabName" xml:space="preserve"><value>Summary tab</value></data>
+  <data name="summaryTabDescription" xml:space="preserve"><value>Optional. Name of the tab opened when a project is being created. Empty: Summary.</value></data>
+  <data name="hiddenTilesName" xml:space="preserve"><value>Hidden tiles</value></data>
+  <data name="hiddenTilesDescription" xml:space="preserve"><value>Optional. Tile keys to hide, separated by commas (e.g. execution, calendar).</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Save the project to see its home panel.</value></data>
+  <data name="heading" xml:space="preserve"><value>What do you want to do?</value></data>
+  <data name="dataDate" xml:space="preserve"><value>Data as of {0}</value></data>
+  <data name="dataDateCutoff" xml:space="preserve"><value>Data as of {0} · last EVM closing {1}</value></data>
+  <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="open" xml:space="preserve"><value>Open ›</value></data>
+  <data name="helpOf" xml:space="preserve"><value>Help: {0}</value></data>
+  <data name="tileError" xml:space="preserve"><value>Could not be read: {0}</value></data>
+  <data name="tabNotFound" xml:space="preserve"><value>Tab not found</value></data>
+  <data name="tabHidden" xml:space="preserve"><value>Tab hidden in this form</value></data>
+  <data name="navUnavailable" xml:space="preserve"><value>Tab navigation is not available here (the form API was not found). The tiles show their data but do not open their tab.</value></data>
+  <data name="navError" xml:space="preserve"><value>The tab {0} could not be opened.</value></data>
+  <data name="configUnknown" xml:space="preserve"><value>Unknown keys in tabMap or hiddenTiles: {0}. Valid keys: {1}.</value></data>
+  <data name="pillOpen" xml:space="preserve"><value>Open {0}</value></data>
+  <data name="group_planning" xml:space="preserve"><value>Planning</value></data>
+  <data name="group_tracking" xml:space="preserve"><value>Tracking</value></data>
+  <data name="group_finance" xml:space="preserve"><value>Finance</value></data>
+  <data name="group_resources" xml:space="preserve"><value>Resources</value></data>
+  <data name="group_quality" xml:space="preserve"><value>Risks and quality</value></data>
+  <data name="tile_tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="tile_execution" xml:space="preserve"><value>Execution plan</value></data>
+  <data name="tile_baseline" xml:space="preserve"><value>Baselines</value></data>
+  <data name="tile_progress" xml:space="preserve"><value>Progress of the month</value></data>
+  <data name="tile_evm" xml:space="preserve"><value>EVM</value></data>
+  <data name="tile_schedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="tile_budget" xml:space="preserve"><value>Budget</value></data>
+  <data name="tile_forecast" xml:space="preserve"><value>Financial forecast</value></data>
+  <data name="tile_billing" xml:space="preserve"><value>Billing</value></data>
+  <data name="tile_team" xml:space="preserve"><value>Team</value></data>
+  <data name="tile_assignments" xml:space="preserve"><value>Assignments</value></data>
+  <data name="tile_calendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="tile_risks" xml:space="preserve"><value>Risks</value></data>
+  <data name="tile_log" xml:space="preserve"><value>Log</value></data>
+  <data name="pillLogErrors" xml:space="preserve"><value>1 open error in the log|{0} open errors in the log</value></data>
+  <data name="pillCpi" xml:space="preserve"><value>CPI {0}: cost above earned value</value></data>
+  <data name="pillOverBudget" xml:space="preserve"><value>Forecast above the approved budget</value></data>
+  <data name="pillNotUpdated" xml:space="preserve"><value>1 task in progress without progress this month|{0} tasks in progress without progress this month</value></data>
+  <data name="pillOverdue" xml:space="preserve"><value>1 overdue task not finished|{0} overdue tasks not finished</value></data>
+  <data name="pillWithinBudget" xml:space="preserve"><value>Forecast within the budget</value></data>
+  <data name="tasksValue" xml:space="preserve"><value>1 task|{0} tasks</value></data>
+  <data name="tasksOverdue" xml:space="preserve"><value>1 overdue not finished|{0} overdue not finished</value></data>
+  <data name="tasksNoOverdue" xml:space="preserve"><value>none overdue</value></data>
+  <data name="executionDetail" xml:space="preserve"><value>Kanban board of the execution tasks</value></data>
+  <data name="baselineNone" xml:space="preserve"><value>No baseline</value></data>
+  <data name="baselineNoneDetail" xml:space="preserve"><value>none completed or approved</value></data>
+  <data name="baselineValue" xml:space="preserve"><value>BL no. {0}</value></data>
+  <data name="baselineDetail" xml:space="preserve"><value>{0} · since {1}</value></data>
+  <data name="progressNone" xml:space="preserve"><value>physical progress · no tasks in progress</value></data>
+  <data name="progressPending" xml:space="preserve"><value>physical progress · {0} of {1} in progress not updated</value></data>
+  <data name="progressOk" xml:space="preserve"><value>physical progress · 1 in progress, updated|physical progress · {0} in progress, all updated</value></data>
+  <data name="evmNone" xml:space="preserve"><value>No EVM closing</value></data>
+  <data name="evmNoneDetail" xml:space="preserve"><value>no active snapshot</value></data>
+  <data name="evmValue" xml:space="preserve"><value>CPI {0} · SPI {1}</value></data>
+  <data name="evmDetail" xml:space="preserve"><value>labour {0} · material {1}</value></data>
+  <data name="evmDetailEac" xml:space="preserve"><value>EAC {0}</value></data>
+  <data name="scheduleMilestones" xml:space="preserve"><value>1 overdue milestone|{0} overdue milestones</value></data>
+  <data name="scheduleMonths" xml:space="preserve"><value>{0} months</value></data>
+  <data name="scheduleDetail" xml:space="preserve"><value>SV(t) · {0}</value></data>
+  <data name="scheduleSvt" xml:space="preserve"><value>SV(t) of the last EVM closing</value></data>
+  <data name="scheduleNoSvt" xml:space="preserve"><value>the last EVM closing has no SV(t)</value></data>
+  <data name="scheduleNoSnapshot" xml:space="preserve"><value>no EVM closing: no SV(t)</value></data>
+  <data name="budgetNone" xml:space="preserve"><value>No budget</value></data>
+  <data name="budgetApprovedOnly" xml:space="preserve"><value>approved {0}</value></data>
+  <data name="budgetNoApproved" xml:space="preserve"><value>not approved · forecast {0}</value></data>
+  <data name="budgetDetail" xml:space="preserve"><value>approved · forecast {0}</value></data>
+  <data name="forecastNone" xml:space="preserve"><value>no EVM closing</value></data>
+  <data name="forecastDetail" xml:space="preserve"><value>pending cost · EAC {0}</value></data>
+  <data name="billingNone" xml:space="preserve"><value>No milestones</value></data>
+  <data name="billingNoneDetail" xml:space="preserve"><value>no billing milestones</value></data>
+  <data name="billingValue" xml:space="preserve"><value>1 milestone|{0} milestones</value></data>
+  <data name="billingDetail" xml:space="preserve"><value>to invoice · {0}</value></data>
+  <data name="billingOverdue" xml:space="preserve"><value>1 with past date|{0} with past date</value></data>
+  <data name="teamValue" xml:space="preserve"><value>1 member|{0} members</value></data>
+  <data name="teamDetail" xml:space="preserve"><value>{0} generic · {1} named</value></data>
+  <data name="assignmentsValue" xml:space="preserve"><value>{0} h</value></data>
+  <data name="assignmentsDetail" xml:space="preserve"><value>next 4 weeks · 1 member · see load|next 4 weeks · {0} members · see load</value></data>
+  <data name="calendarDetail" xml:space="preserve"><value>Working calendar of the team</value></data>
+  <data name="risksNone" xml:space="preserve"><value>No open risks</value></data>
+  <data name="risksValue" xml:space="preserve"><value>1 high|{0} high</value></data>
+  <data name="risksDetail" xml:space="preserve"><value>{0} open · {1} showstopper</value></data>
+  <data name="logErrors" xml:space="preserve"><value>1 error|{0} errors</value></data>
+  <data name="logWarnings" xml:space="preserve"><value>1 warning|{0} warnings</value></data>
+  <data name="logPending" xml:space="preserve"><value>1 pending OESIA|{0} pending OESIA</value></data>
+  <data name="help_button" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_title" xml:space="preserve"><value>Project home: how it is calculated</value></data>
+  <data name="help_close" xml:space="preserve"><value>Close</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Element</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>What it shows</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secConfig" xml:space="preserve"><value>Navigation and configuration</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Home panel|Summary of the project in one tab|Each tile shows the key figure of an area with its traffic light. Clicking it opens the form tab where that data is worked on.</value></data>
+  <data name="help_dataDate" xml:space="preserve"><value>Data date|Today and the last EVM closing|Data as of = today (the data is read when the form opens or when «Refresh» is pressed).¶Last EVM closing = cutoff date (axz_cutoffdate) of the latest active EVM snapshot of the project.</value></data>
+  <data name="help_pills" xml:space="preserve"><value>Warnings|The most urgent things, at the top|Built from the data of the tiles (at most 5, red first):¶» Red: open errors in the log; CPI in red; forecast above the approved budget.¶» Amber: tasks in progress without progress this month; overdue tasks not finished.¶» Green: forecast within the budget.¶Clicking a warning opens the tab of its tile.</value></data>
+  <data name="help_dots" xml:space="preserve"><value>Traffic light of the tiles|Status of each area|» Red, amber and green follow the rule of each tile (see its row).¶Grey: no data to judge, or an information-only tile.¶No dot: navigation-only tile.</value></data>
+  <data name="help_thresholds" xml:space="preserve"><value>Thresholds|Limits of CPI, SPI and SV(t)|CPI and SPI: those of the EVM thresholds table (axz_evmthreshold) when it has a row for them; otherwise red &lt; 0.90, amber &lt; 1.00, green ≥ 1.00.¶SV(t): green ≥ 0, amber between −1 and 0 months, red &lt; −1 month (as the EVM panel).¶⚠ Provisional thresholds: pending a PMO decision.</value></data>
+  <data name="help_loading" xml:space="preserve"><value>Independent loading|A failing tile does not block the rest|Each tile reads its data separately. If its query fails it shows «—» and the error when you hover over it.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Read only|What the panel does not do|It does not create or change records. To change data, open the tab of the tile.</value></data>
+  <data name="help_tileTasks" xml:space="preserve"><value>Tasks|Leaf tasks and overdue ones|Tasks = leaf tasks of the project (msdyn_projecttask that are not summaries and have no child tasks).¶Overdue = leaf tasks whose scheduled finish (msdyn_scheduledend) is before today and whose progress (axz_pmpercentcomplete) is below 100 %.¶» Amber if any is overdue; green if none; grey without tasks.¶Opens: tab Tasks (PexWebTab).</value></data>
+  <data name="help_tileExecution" xml:space="preserve"><value>Execution plan|Access to the Kanban board of the execution tasks|No figure: the board's table is not read in this version.¶Opens: tab Execution Plan (tab_executionplan).</value></data>
+  <data name="help_tileBaseline" xml:space="preserve"><value>Baselines|Baseline in force|Baseline in force = axz_projectbaseline of the project in status Completed or Approved with the highest number (same rule as the EVM calculation).¶Date = axz_baselinedate (or the creation date).¶» Green if there is a baseline in force; amber if not (EVM cannot be calculated).¶Opens: tab BaseLine (tab_baselineviewer).</value></data>
+  <data name="help_tileProgress" xml:space="preserve"><value>Progress of the month|Physical progress of the project and tasks not updated|Progress = axz_pmpercentcomplete of the project (recalculated by axz_RecalculatePMProgress).¶In progress = leaf tasks with start ≤ end of the month, finish ≥ start of the month and progress below 100 %, or with progress between 1 and 99 % (filter «In progress» of Progress, with today's progress).¶Not updated = tasks in progress without an axz_progressupdate row of the current month (axz_periodend = last day of the month).¶» Amber if any is not updated; green if all are; grey without tasks in progress.¶Opens: tab Progress (tab_progress).</value></data>
+  <data name="help_tileEvm" xml:space="preserve"><value>EVM|CPI and SPI of the last closing|CPI and SPI: axz_cpi and axz_spi of the latest active EVM snapshot (axz_evmsnapshot with the most recent axz_periodstart).¶CPI labour = axz_evlabor / axz_aclabor¶CPI material = axz_evmaterial / axz_acmaterial¶If the snapshot has no EV by type, the EAC is shown instead.¶» Traffic light by CPI (see Thresholds).¶Opens: tab EVM (tab_evm).</value></data>
+  <data name="help_tileSchedule" xml:space="preserve"><value>Schedule|Delay in months and overdue milestones|SV(t) = axz_svtmonths of the latest EVM snapshot (months; negative = delay).¶Overdue milestones = milestones (msdyn_ismilestone) whose finish is before today and whose progress is below 100 %.¶» With SV(t): green ≥ 0, amber between −1 and 0, red &lt; −1 month.¶» Without SV(t): amber if there are overdue milestones, green if not.¶Opens: tab EVM (tab_evm): the form has no schedule tab.</value></data>
+  <data name="help_tileBudget" xml:space="preserve"><value>Budget|Approved budget and forecast|Approved = axz_approvedbudget of the project.¶Forecast = Σ msdyn_forecastamount of the active cost lines (msdyn_module = cost) of the budget in force (msdyn_budget of the project).¶» Red if forecast &gt; approved; green if not; grey without budget or without approved amount.¶Opens: tab Budget Viewer (tab_budgetviewer), not the standard budget tab.</value></data>
+  <data name="help_tileForecast" xml:space="preserve"><value>Financial forecast|Cost pending until the end|Pending cost = ETC of the latest EVM snapshot (axz_etcplan when it exists, else axz_etc); without ETC: EAC − AC.¶EAC = axz_eacplan when it exists, else axz_eac.¶It is the figure of the last closing, not the yearly detail of the tab.¶Opens: tab Financial Forecast (tab_forecast).</value></data>
+  <data name="help_tileBilling" xml:space="preserve"><value>Billing|Milestones pending invoicing|Pending = active billing milestones of the project (msdyn_contractlinescheduleofvalue) whose invoice status is neither «Invoice created» nor «Invoice posted».¶Amount = Σ msdyn_amount of the pending ones; past date = msdyn_milestonedate before today.¶» Amber if a pending milestone has a past date; green if not; grey without pending milestones.¶Opens: tab Billing (tab_billing).</value></data>
+  <data name="help_tileTeam" xml:space="preserve"><value>Team|Members of the team|Members = msdyn_projectteam of the project.¶Generic = without resource or with a generic resource (bookableresource.resourcetype = 1), as in Assignments and load.¶Opens: tab Team (Team).</value></data>
+  <data name="help_tileAssignments" xml:space="preserve"><value>Assignments|Hours assigned in the next 4 weeks|Hours = Σ planned hours (msdyn_plannedwork) of the active assignments of this project from today to 27 days later; each stretch is spread evenly over its working days.¶Members = team members with hours in that period.¶Over-allocation is not calculated here (it needs the load of other projects): open the tab to see it.¶Opens: tab Assigments (tab_assigments).</value></data>
+  <data name="help_tileCalendar" xml:space="preserve"><value>Calendar|Access to the calendar of the team|No figure: it only opens the tab.¶Opens: tab Calendar Viewer (tab_calendarviewer).</value></data>
+  <data name="help_tileRisks" xml:space="preserve"><value>Risks|Open, high and showstopper risks|Open = active msdyn_projectrisk of the project.¶Score = probability band (1-5, every 20 %) × impact (axz_impact, 1-5), as the risk matrix.¶High = score ≥ 10 (high or critical severity). Showstopper = axz_isshowstopper.¶» Red if there are high or showstopper risks; amber if only other open risks; green without open risks.¶Opens: tab Risks (RisksTab).</value></data>
+  <data name="help_tileLog" xml:space="preserve"><value>Log|Open errors and warnings of the project log|Errors and warnings: active axz_projectlog entries of the project of type Error and Warning.¶Pending OESIA = active entries in status «Pending OESIA».¶» Red if there are errors; amber if only warnings; green if none.¶Opens: tab Log (tab_projectlog).</value></data>
+  <data name="help_navigation" xml:space="preserve"><value>Navigation|How the tab is opened|The panel uses the form API (Xrm.Page.ui.tabs) of the page that hosts it.¶On each click it reads the tabs again, finds the tab of the tile, shows it if it is hidden and activates it.¶It never opens its own tab (tab_home).</value></data>
+  <data name="help_hiddenTabs" xml:space="preserve"><value>Hidden tabs|Tabs that Project Operations shows by script|Some standard tabs are hidden in the form and Project Operations shows them when the form loads (for example RisksTab).¶If the tab is hidden the panel makes it visible before opening it.¶⚠ If it cannot, the tile turns grey with the tooltip «Tab hidden in this form».</value></data>
+  <data name="help_tabMap" xml:space="preserve"><value>tabMap|Tab of each tile (control property)|Text «key=tab name» separated by «;» or new lines, for example: tasks=PexWebTab; evm=tab_evm¶Keys: tasks, execution, baseline, progress, evm, schedule, budget, forecast, billing, team, assignments, calendar, risks, log.¶If the name does not exist it is tried as a label. The «Form tabs» section of this help lists names and labels and proposes the text.</value></data>
+  <data name="help_tabDefaults" xml:space="preserve"><value>Default tabs|Tab used when tabMap says nothing|1. The tab name of the OESIA project form: PexWebTab, tab_executionplan, tab_baselineviewer, tab_progress, tab_evm (EVM and Schedule), tab_budgetviewer, tab_forecast, tab_billing, Team, tab_assigments, tab_calendarviewer, RisksTab, tab_projectlog.¶2. The usual labels in English and Spanish (Tasks / Tareas, Budget Viewer / Presupuesto, Risks / Riesgos...).¶If none is found the tile turns grey with the tooltip «Tab not found».</value></data>
+  <data name="help_summaryTab" xml:space="preserve"><value>summaryTab|Summary tab (control property)|Name (or label) of the tab opened when a project is being created.¶Default: the tab named Summary; else the one labelled Summary, Resumen or General; else the second tab.</value></data>
+  <data name="help_hiddenTiles" xml:space="preserve"><value>hiddenTiles|Hidden tiles (control property)|Tile keys separated by commas, for example: execution, calendar¶Hidden tiles are not read and give no warnings. A group without tiles disappears.</value></data>
+  <data name="help_createMode" xml:space="preserve"><value>New project|What happens while a project is being created|Until the project is saved the panel only shows «Save the project to see its home panel» and opens the Summary tab once, so that its data can be filled in.¶After saving it does not jump again.</value></data>
+  <data name="help_noNavigation" xml:space="preserve"><value>Without navigation|Panel outside a form|If the form API is not available (for example in the test harness), the tiles show their data but do not open tabs, and a notice says so.</value></data>
+  <data name="tabs_title" xml:space="preserve"><value>Form tabs</value></data>
+  <data name="tabs_intro" xml:space="preserve"><value>Internal name and label of every tab of this form, read from the form API. tabMap uses the name.</value></data>
+  <data name="tabs_colName" xml:space="preserve"><value>Name</value></data>
+  <data name="tabs_colLabel" xml:space="preserve"><value>Label</value></data>
+  <data name="tabs_colVisible" xml:space="preserve"><value>Visible</value></data>
+  <data name="tabs_colTiles" xml:space="preserve"><value>Tiles that open it</value></data>
+  <data name="tabs_yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="tabs_no" xml:space="preserve"><value>No (hidden)</value></data>
+  <data name="tabs_home" xml:space="preserve"><value>Tab of this panel</value></data>
+  <data name="tabs_suggested" xml:space="preserve"><value>tabMap with the tabs found (copy it into the control property to fix them):</value></data>
+  <data name="tabs_missing" xml:space="preserve"><value>Tiles without tab:</value></data>
+  <data name="tabs_unavailable" xml:space="preserve"><value>The form API is not available here: the tabs cannot be listed.</value></data>
+</root>

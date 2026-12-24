@@ -160,4 +160,32 @@
   <data name="cal_monthFooter" xml:space="preserve"><value>{0} h &#183; {1} días</value></data>
   <data name="cal_partialTimeOff" xml:space="preserve"><value>Ausencia parcial</value></data>
   <data name="cal_letters" xml:space="preserve"><value>F,V,A,E</value></data>
+  <data name="help_button" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_title" xml:space="preserve"><value>Calendario y carga del recurso: cómo se calcula</value></data>
+  <data name="help_close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Elemento</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_secCalendar" xml:space="preserve"><value>Pestaña Calendario</value></data>
+  <data name="help_secWorkload" xml:space="preserve"><value>Pestaña Carga</value></data>
+  <data name="help_workingHours" xml:space="preserve"><value>Horas laborales|Horas de trabajo del recurso en el periodo visible|Horas laborales = Σ tramos de trabajo del calendario en el periodo, sin contar dos veces los solapes¶Incluye calendarios anidados y excepciones de trabajo.</value></data>
+  <data name="help_workingDays" xml:space="preserve"><value>Días laborables|Días con algún tramo de trabajo|Día laborable = día del periodo con al menos un tramo de trabajo</value></data>
+  <data name="help_vacationDays" xml:space="preserve"><value>Días de vacaciones|Días con vacaciones en el calendario|Días del periodo con algún tramo de vacaciones, también parciales.</value></data>
+  <data name="help_cal_holidays" xml:space="preserve"><value>Festivos|Días de cierre sin trabajo|Festivo = día con cierre de empresa y 0 horas de trabajo</value></data>
+  <data name="help_absenceHours" xml:space="preserve"><value>Horas de ausencia|Horas marcadas como ausencia|Horas de ausencia = Σ tramos de ausencia del periodo</value></data>
+  <data name="help_exceptions" xml:space="preserve"><value>Excepciones del calendario|Excepciones que afectan al periodo|Número de excepciones distintas que tocan el periodo visible.</value></data>
+  <data name="help_breakHours" xml:space="preserve"><value>Horas de descanso|Pausas dentro de la jornada|Horas de descanso = Σ tramos de descanso del periodo¶Solo aparece si hay alguna.</value></data>
+  <data name="help_nonWorkingHours" xml:space="preserve"><value>Horas no laborables|Tramos marcados como no laborables|Horas no laborables = Σ tramos no laborables del periodo¶Solo aparece si hay alguno.</value></data>
+  <data name="help_availability" xml:space="preserve"><value>Disponibilidad del calendario|Qué parte del tiempo planificable es trabajo|Disponibilidad = horas laborales / (laborales + vacaciones + ausencias)¶⚠ No tiene en cuenta reservas ni asignaciones: no es capacidad libre ni utilización.</value></data>
+  <data name="help_views" xml:space="preserve"><value>Vistas|Semana, 3 meses, Mes y Cronología|3 meses y Mes: un cuadro por día con sus horas; pulsa un día para abrirlo en la vista Semana.¶Colores: rojo festivo · azul vacaciones · morado ausencia · naranja excepción.¶Jornada tipo = horas más habituales de cada día de la semana en el periodo¶Próximos eventos: siguientes festivos, vacaciones, ausencias y excepciones (máximo 15).</value></data>
+  <data name="help_overlay" xml:space="preserve"><value>Superponer carga|Días con más carga que capacidad|Marca en los cuadros de 3 meses y Mes los días que la pestaña Carga pone en ámbar o rojo.</value></data>
+  <data name="help_wl_capacity" xml:space="preserve"><value>Capacidad|Horas de trabajo del recurso en el periodo|Capacidad = Σ horas laborales del calendario del recurso, día a día</value></data>
+  <data name="help_wl_confirmed" xml:space="preserve"><value>Confirmado|Horas de reservas confirmadas|Reservas del recurso en cualquier proyecto con estado confirmado.</value></data>
+  <data name="help_wl_proposed" xml:space="preserve"><value>Propuesto|Horas de reservas propuestas|Reservas con estado propuesto. También cuentan como reservado.</value></data>
+  <data name="help_wl_assigned" xml:space="preserve"><value>Asignado|Horas asignadas en tareas de proyecto|Asignaciones del recurso repartidas por día según su plan de trabajo.</value></data>
+  <data name="help_wl_unbooked" xml:space="preserve"><value>Sin reservar|Trabajo asignado que no tiene reserva|Sin reservar = asignado − (confirmado + propuesto), por proyecto y día, si es positivo</value></data>
+  <data name="help_wl_occupancy" xml:space="preserve"><value>Ocupación|Carga frente a capacidad|Carga = máx(confirmado + propuesto, asignado), por proyecto y día¶Ocupación = Σ carga / Σ capacidad</value></data>
+  <data name="help_wl_overDays" xml:space="preserve"><value>Días sobreasignados|Días en ámbar o rojo|» Verde ≤ 100 % · ámbar ≤ 120 % · rojo &gt; 120 % o carga en un día sin capacidad.¶Cuenta los días en ámbar y en rojo.</value></data>
+  <data name="help_wl_notices" xml:space="preserve"><value>Avisos|Conflictos del periodo|Asignación imposible (más de 24 h en un día), sobreasignación, carga alta, asignado sin reservar, trabajo en día no laborable y reserva propuesta.¶«Calendario de trabajo anómalo» (más de 12 h de media por día laborable) es solo informativo.</value></data>
+  <data name="help_wl_range" xml:space="preserve"><value>Rango|Meses que se analizan|3 o 6 meses naturales; con «Desde hoy», de hoy al final del mes actual + 2 o + 5.¶⚠ Si no tienes permiso para ver las reservas de otros proyectos, la carga puede salir incompleta.</value></data>
 </root>

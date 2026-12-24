@@ -19,6 +19,7 @@ import { ACCENT, useCalendarStyles } from "./calendarStyles";
 import { buildDayInfos } from "./plannerModel";
 import { useWorkloadOverlay } from "./useWorkloadOverlay";
 import { WorkloadTab } from "../workload/WorkloadTab";
+import { HelpDialog, KpiHelpIcon, kpiHelp } from "./HelpDialog";
 import { invalidateWorkload } from "../workload/loadData";
 
 export interface DashboardProps {
@@ -196,11 +197,14 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
     };
 
     return <div className={styles.root} style={width > 0 ? { maxWidth: width, boxSizing: "border-box" } : undefined}>
-        <TabList selectedValue={mainTab} aria-label={getString("wl_mainTabs")}
-            onTabSelect={(_, tab) => { setMainTab(tab.value === "workload" ? "workload" : "calendar"); if (tab.value === "workload") setWorkloadVisited(true); }}>
-            <Tab value="calendar">{getString("wl_tabCalendar")}</Tab>
-            <Tab value="workload">{getString("wl_tabWorkload")}</Tab>
-        </TabList>
+        <div className={styles.header}>
+            <TabList selectedValue={mainTab} aria-label={getString("wl_mainTabs")}
+                onTabSelect={(_, tab) => { setMainTab(tab.value === "workload" ? "workload" : "calendar"); if (tab.value === "workload") setWorkloadVisited(true); }}>
+                <Tab value="calendar">{getString("wl_tabCalendar")}</Tab>
+                <Tab value="workload">{getString("wl_tabWorkload")}</Tab>
+            </TabList>
+            <HelpDialog getString={getString} />
+        </div>
         {workloadVisited && <div hidden={mainTab !== "workload"}>
             <WorkloadTab resourceId={resourceId} webApi={webApi} data={data} expansionService={expansionService} getString={getString}
                 locale={locale} disabled={disabled} openProject={openProject} />
@@ -240,14 +244,17 @@ function DashboardContent({ resourceId, service, expansionService, getString, lo
                     const Icon = eventIcons[kpi.type];
                     return <Card key={kpi.key} className={styles.kpi}
                         style={{ borderLeftWidth: "4px", borderLeftStyle: "solid", borderLeftColor: kpi.accent }}>
-                        <span className={styles.row}><Icon /><span className={styles.muted}>{getString(kpi.key)}</span></span>
+                        <span className={styles.row}><Icon /><span className={styles.muted}>{getString(kpi.key)}</span><KpiHelpIcon text={kpiHelp(getString, kpi.key)} label={getString(kpi.key)} /></span>
                         <span className={styles.value}>{countLabel(kpi.value)}{kpi.hours && knownEvents ? " h" : ""}</span>
                         {partial && <span className={styles.muted}>{getString("partial")}</span>}
                     </Card>;
                 })}</div>
                 <section className={styles.section}>
                     <div className={styles.header}>
-                        <h2 className={styles.sectionHeading}>{getString("availability")}</h2>
+                        <div className={styles.row}>
+                            <h2 className={styles.sectionHeading}>{getString("availability")}</h2>
+                            <KpiHelpIcon text={kpiHelp(getString, "availability")} label={getString("availability")} />
+                        </div>
                         <Badge appearance="tint">{metrics.availability === undefined ? getString("notAvailable") : `${formatNumber(metrics.availability, locale)}%`}</Badge>
                     </div>
                     <span className={styles.muted}>{getString("availabilityFormula")}</span>

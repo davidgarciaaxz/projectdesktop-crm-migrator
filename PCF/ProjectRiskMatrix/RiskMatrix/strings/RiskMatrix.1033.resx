@@ -73,16 +73,16 @@
   <data name="Help_Impact_Shows" xml:space="preserve"><value>How much the project is affected if the risk occurs.</value></data>
   <data name="Help_Impact_How" xml:space="preserve"><value>Taken from the Impact choice of the risk, as a level from 1 to 5:</value></data>
   <data name="Help_Score_Shows" xml:space="preserve"><value>The overall exposure of the risk.</value></data>
-  <data name="Help_Score_How" xml:space="preserve"><value>Probability band × impact level (from 1 to 25).</value></data>
+  <data name="Help_Score_How" xml:space="preserve"><value>Score = probability band × impact level¶Ranges from 1 to 25.</value></data>
   <data name="Help_Severity_Shows" xml:space="preserve"><value>The colour category of the risk.</value></data>
   <data name="Help_Severity_How" xml:space="preserve"><value>Depends on the score:</value></data>
   <data name="Help_Matrix_Shows" xml:space="preserve"><value>Where each risk sits by probability and impact.</value></data>
-  <data name="Help_Matrix_How" xml:space="preserve"><value>Rows are the probability band and columns the impact level. A cell is shown in a strong colour if it contains risks and in a faded colour if it is empty. Circles (R1, R2…) are risks; click one to see its detail.</value></data>
+  <data name="Help_Matrix_How" xml:space="preserve"><value>Rows = probability band · columns = impact level.¶A cell is shown in strong colour if it holds risks and faded if it is empty.¶The circles (R1, R2…) are risks: click one to see its details.</value></data>
   <data name="Help_Register_Shows" xml:space="preserve"><value>The list of risks with the detail of the selected one.</value></data>
-  <data name="Help_Register_How" xml:space="preserve"><value>Risks are sorted by score, highest first; unclassified risks go last. The detail shows probability, band, impact, score, description and plans.</value></data>
+  <data name="Help_Register_How" xml:space="preserve"><value>Sorted by score, highest first; unclassified risks go last.¶The details show probability, band, impact, score, description and plans.</value></data>
   <data name="Help_Kpi_Name" xml:space="preserve"><value>Indicators (KPI)</value></data>
   <data name="Help_Kpi_Shows" xml:space="preserve"><value>Number of risks per severity, plus the classified and unclassified totals.</value></data>
-  <data name="Help_Kpi_How" xml:space="preserve"><value>Critical, High, Medium and Low count the classified risks with that severity. Unclassified risks (missing or invalid probability or impact) are counted apart and are not shown in the matrix.</value></data>
+  <data name="Help_Kpi_How" xml:space="preserve"><value>Critical, High, Medium and Low count the classified risks with that severity.¶⚠ Unclassified risks (missing or invalid probability or impact) are counted separately and do not appear in the matrix.</value></data>
   <data name="Report_Button" xml:space="preserve"><value>Report (PDF)</value></data>
   <data name="Report_Title" xml:space="preserve"><value>Project risk report</value></data>
   <data name="Report_Generated" xml:space="preserve"><value>Generated</value></data>
@@ -96,5 +96,6 @@
   <data name="Report_Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="Report_Showstoppers" xml:space="preserve"><value>Showstoppers</value></data>
   <data name="Help_Showstopper_Shows" xml:space="preserve"><value>Risk marked as blocking for the project.</value></data>
-  <data name="Help_Showstopper_How" xml:space="preserve"><value>Taken from the Showstopper field of the risk. It does not affect the score or the severity; the report lists it and counts them in its header.</value></data>
+  <data name="Help_Showstopper_How" xml:space="preserve"><value>Taken from the risk's Showstopper field.¶It does not affect the score or the severity.¶The report lists them and counts them in its header.</value></data>
+  <data name="Kpi_Help" xml:space="preserve"><value>Classified risks rated {0}.¶{0} = score from {1}¶Score = probability band × impact level</value></data>
 </root>

@@ -8,6 +8,7 @@ import { GetString, ResourceCalendarData } from "../models";
 import { CalendarExpansionService } from "../services/CalendarExpansionService";
 import { useCalendarStyles } from "../components/calendarStyles";
 import { formatNumber } from "../components/CalendarViews";
+import { KpiHelpIcon, kpiHelp } from "../components/HelpDialog";
 import {
     DayKey, DayTotals, EPSILON, IMPOSSIBLE_HOURS, Level, Notice, PROJECT_PALETTE, ProjectRow, Workload, buildWorkload, cellAmounts, computeWindow, daysBetween,
     isWeekend, loadLevel,
@@ -317,7 +318,7 @@ export function WorkloadTab(props: WorkloadTabProps): React.ReactElement {
         {toolbar}
         {warnings.map((warning) => <MessageBar key={warning} intent="warning"><MessageBarBody>{warning}</MessageBarBody></MessageBar>)}
         <div className={common.kpis}>{kpis.map((kpi) => <Card key={kpi.key} className={common.kpi}>
-            <span className={common.muted}>{getString(kpi.key)}</span>
+            <span className={common.row}><span className={common.muted}>{getString(kpi.key)}</span><KpiHelpIcon text={kpiHelp(getString, kpi.key)} label={getString(kpi.key)} /></span>
             <span className={mergeClasses(common.value, kpi.alert && styles.alertValue)}>{kpi.value}</span>
         </Card>)}</div>
         <details open>

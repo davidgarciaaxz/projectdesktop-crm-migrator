@@ -1,0 +1,170 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Inicio del proyecto</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Panel de inicio del proyecto: una tarjeta por área (tareas, avance, EVM, plazos, presupuesto, previsión, facturación, equipo, asignaciones, riesgos, registro) con su dato clave y semáforo; al pulsarla se abre la pestaña del formulario.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Columna anfitriona</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Cualquier columna de texto del proyecto. Su valor no se usa.</value></data>
+  <data name="tabMapName" xml:space="preserve"><value>Pestaña de cada tarjeta</value></data>
+  <data name="tabMapDescription" xml:space="preserve"><value>Opcional. clave=nombre de pestaña separados por ; (p. ej. tasks=PexWebTab; evm=tab_evm). Vacío: los nombres de pestaña del formulario de proyecto de OESIA y después las etiquetas habituales. Ver «Cómo se calcula» &gt; Pestañas del formulario.</value></data>
+  <data name="summaryTabName" xml:space="preserve"><value>Pestaña Resumen</value></data>
+  <data name="summaryTabDescription" xml:space="preserve"><value>Opcional. Nombre de la pestaña que se abre al crear un proyecto. Vacío: Summary.</value></data>
+  <data name="hiddenTilesName" xml:space="preserve"><value>Tarjetas ocultas</value></data>
+  <data name="hiddenTilesDescription" xml:space="preserve"><value>Opcional. Claves de las tarjetas que se ocultan, separadas por comas (p. ej. execution, calendar).</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Guarda el proyecto para ver su panel de inicio.</value></data>
+  <data name="heading" xml:space="preserve"><value>¿Qué quieres hacer?</value></data>
+  <data name="dataDate" xml:space="preserve"><value>Datos a {0}</value></data>
+  <data name="dataDateCutoff" xml:space="preserve"><value>Datos a {0} · último cierre EVM {1}</value></data>
+  <data name="refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="open" xml:space="preserve"><value>Abrir ›</value></data>
+  <data name="helpOf" xml:space="preserve"><value>Ayuda: {0}</value></data>
+  <data name="tileError" xml:space="preserve"><value>No se ha podido leer: {0}</value></data>
+  <data name="tabNotFound" xml:space="preserve"><value>Pestaña no encontrada</value></data>
+  <data name="tabHidden" xml:space="preserve"><value>Pestaña oculta en este formulario</value></data>
+  <data name="navUnavailable" xml:space="preserve"><value>La navegación entre pestañas no está disponible aquí (no se encuentra la API del formulario). Las tarjetas muestran sus datos, pero no abren su pestaña.</value></data>
+  <data name="navError" xml:space="preserve"><value>No se ha podido abrir la pestaña {0}.</value></data>
+  <data name="configUnknown" xml:space="preserve"><value>Claves no reconocidas en tabMap o hiddenTiles: {0}. Claves válidas: {1}.</value></data>
+  <data name="pillOpen" xml:space="preserve"><value>Abrir {0}</value></data>
+  <data name="group_planning" xml:space="preserve"><value>Planificación</value></data>
+  <data name="group_tracking" xml:space="preserve"><value>Seguimiento</value></data>
+  <data name="group_finance" xml:space="preserve"><value>Finanzas</value></data>
+  <data name="group_resources" xml:space="preserve"><value>Recursos</value></data>
+  <data name="group_quality" xml:space="preserve"><value>Riesgos y calidad</value></data>
+  <data name="tile_tasks" xml:space="preserve"><value>Tareas</value></data>
+  <data name="tile_execution" xml:space="preserve"><value>Plan de ejecución</value></data>
+  <data name="tile_baseline" xml:space="preserve"><value>Líneas base</value></data>
+  <data name="tile_progress" xml:space="preserve"><value>Avance del mes</value></data>
+  <data name="tile_evm" xml:space="preserve"><value>EVM</value></data>
+  <data name="tile_schedule" xml:space="preserve"><value>Plazos</value></data>
+  <data name="tile_budget" xml:space="preserve"><value>Presupuesto</value></data>
+  <data name="tile_forecast" xml:space="preserve"><value>Previsión económica</value></data>
+  <data name="tile_billing" xml:space="preserve"><value>Facturación</value></data>
+  <data name="tile_team" xml:space="preserve"><value>Equipo</value></data>
+  <data name="tile_assignments" xml:space="preserve"><value>Asignaciones</value></data>
+  <data name="tile_calendar" xml:space="preserve"><value>Calendario</value></data>
+  <data name="tile_risks" xml:space="preserve"><value>Riesgos</value></data>
+  <data name="tile_log" xml:space="preserve"><value>Registro</value></data>
+  <data name="pillLogErrors" xml:space="preserve"><value>1 error abierto en el registro|{0} errores abiertos en el registro</value></data>
+  <data name="pillCpi" xml:space="preserve"><value>CPI {0}: coste por encima del valor ganado</value></data>
+  <data name="pillOverBudget" xml:space="preserve"><value>Previsión por encima del presupuesto aprobado</value></data>
+  <data name="pillNotUpdated" xml:space="preserve"><value>1 tarea en curso sin avance este mes|{0} tareas en curso sin avance este mes</value></data>
+  <data name="pillOverdue" xml:space="preserve"><value>1 tarea vencida sin terminar|{0} tareas vencidas sin terminar</value></data>
+  <data name="pillWithinBudget" xml:space="preserve"><value>Previsión dentro del presupuesto</value></data>
+  <data name="tasksValue" xml:space="preserve"><value>1 tarea|{0} tareas</value></data>
+  <data name="tasksOverdue" xml:space="preserve"><value>1 vencida sin terminar|{0} vencidas sin terminar</value></data>
+  <data name="tasksNoOverdue" xml:space="preserve"><value>ninguna vencida</value></data>
+  <data name="executionDetail" xml:space="preserve"><value>Tablero Kanban de las tareas de ejecución</value></data>
+  <data name="baselineNone" xml:space="preserve"><value>Sin línea base</value></data>
+  <data name="baselineNoneDetail" xml:space="preserve"><value>ninguna completada o aprobada</value></data>
+  <data name="baselineValue" xml:space="preserve"><value>LB n.º {0}</value></data>
+  <data name="baselineDetail" xml:space="preserve"><value>{0} · desde {1}</value></data>
+  <data name="progressNone" xml:space="preserve"><value>avance físico · sin tareas en curso</value></data>
+  <data name="progressPending" xml:space="preserve"><value>avance físico · {0} de {1} en curso sin actualizar</value></data>
+  <data name="progressOk" xml:space="preserve"><value>avance físico · 1 en curso, actualizada|avance físico · {0} en curso, todas actualizadas</value></data>
+  <data name="evmNone" xml:space="preserve"><value>Sin cierre EVM</value></data>
+  <data name="evmNoneDetail" xml:space="preserve"><value>ningún snapshot activo</value></data>
+  <data name="evmValue" xml:space="preserve"><value>CPI {0} · SPI {1}</value></data>
+  <data name="evmDetail" xml:space="preserve"><value>mano de obra {0} · material {1}</value></data>
+  <data name="evmDetailEac" xml:space="preserve"><value>EAC {0}</value></data>
+  <data name="scheduleMilestones" xml:space="preserve"><value>1 hito vencido|{0} hitos vencidos</value></data>
+  <data name="scheduleMonths" xml:space="preserve"><value>{0} meses</value></data>
+  <data name="scheduleDetail" xml:space="preserve"><value>SV(t) · {0}</value></data>
+  <data name="scheduleSvt" xml:space="preserve"><value>SV(t) del último cierre EVM</value></data>
+  <data name="scheduleNoSvt" xml:space="preserve"><value>el último cierre EVM no tiene SV(t)</value></data>
+  <data name="scheduleNoSnapshot" xml:space="preserve"><value>sin cierre EVM: sin SV(t)</value></data>
+  <data name="budgetNone" xml:space="preserve"><value>Sin presupuesto</value></data>
+  <data name="budgetApprovedOnly" xml:space="preserve"><value>aprobado {0}</value></data>
+  <data name="budgetNoApproved" xml:space="preserve"><value>sin aprobar · previsión {0}</value></data>
+  <data name="budgetDetail" xml:space="preserve"><value>aprobado · previsión {0}</value></data>
+  <data name="forecastNone" xml:space="preserve"><value>sin cierre EVM</value></data>
+  <data name="forecastDetail" xml:space="preserve"><value>coste pendiente · EAC {0}</value></data>
+  <data name="billingNone" xml:space="preserve"><value>Sin hitos</value></data>
+  <data name="billingNoneDetail" xml:space="preserve"><value>ningún hito de facturación</value></data>
+  <data name="billingValue" xml:space="preserve"><value>1 hito|{0} hitos</value></data>
+  <data name="billingDetail" xml:space="preserve"><value>pendientes de facturar · {0}</value></data>
+  <data name="billingOverdue" xml:space="preserve"><value>1 con fecha pasada|{0} con fecha pasada</value></data>
+  <data name="teamValue" xml:space="preserve"><value>1 miembro|{0} miembros</value></data>
+  <data name="teamDetail" xml:space="preserve"><value>{0} genéricos · {1} con nombre</value></data>
+  <data name="assignmentsValue" xml:space="preserve"><value>{0} h</value></data>
+  <data name="assignmentsDetail" xml:space="preserve"><value>próximas 4 semanas · 1 miembro · ver carga|próximas 4 semanas · {0} miembros · ver carga</value></data>
+  <data name="calendarDetail" xml:space="preserve"><value>Calendario de trabajo del equipo</value></data>
+  <data name="risksNone" xml:space="preserve"><value>Sin riesgos abiertos</value></data>
+  <data name="risksValue" xml:space="preserve"><value>1 alto|{0} altos</value></data>
+  <data name="risksDetail" xml:space="preserve"><value>{0} abiertos · {1} showstopper</value></data>
+  <data name="logErrors" xml:space="preserve"><value>1 error|{0} errores</value></data>
+  <data name="logWarnings" xml:space="preserve"><value>1 aviso|{0} avisos</value></data>
+  <data name="logPending" xml:space="preserve"><value>1 pendiente de OESIA|{0} pendientes de OESIA</value></data>
+  <data name="help_button" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_title" xml:space="preserve"><value>Inicio del proyecto: cómo se calcula</value></data>
+  <data name="help_close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Elemento</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secConfig" xml:space="preserve"><value>Navegación y configuración</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Panel de inicio|Resumen del proyecto en una sola pestaña|Cada tarjeta muestra el dato clave de un área con su semáforo. Al pulsarla se abre la pestaña del formulario donde se trabaja ese dato.</value></data>
+  <data name="help_dataDate" xml:space="preserve"><value>Fecha de los datos|Hoy y el último cierre EVM|Datos a = la fecha de hoy (los datos se leen al abrir el formulario o al pulsar «Actualizar»).¶Último cierre EVM = fecha de corte (axz_cutoffdate) del último snapshot EVM activo del proyecto.</value></data>
+  <data name="help_pills" xml:space="preserve"><value>Avisos|Lo más urgente, arriba|Se calculan con los datos de las tarjetas (como máximo 5, primero los rojos):¶» Rojo: errores abiertos en el registro; CPI en rojo; previsión por encima del presupuesto aprobado.¶» Ámbar: tareas en curso sin avance este mes; tareas vencidas sin terminar.¶» Verde: previsión dentro del presupuesto.¶Al pulsar un aviso se abre la pestaña de su tarjeta.</value></data>
+  <data name="help_dots" xml:space="preserve"><value>Semáforo de las tarjetas|Estado de cada área|» Rojo, ámbar y verde según la regla de cada tarjeta (ver su fila).¶Gris: sin datos para valorar, o tarjeta solo informativa.¶Sin punto: tarjeta solo de navegación.</value></data>
+  <data name="help_thresholds" xml:space="preserve"><value>Umbrales|Límites de CPI, SPI y SV(t)|CPI y SPI: los de la tabla de umbrales EVM (axz_evmthreshold) si tiene una fila para ellos; si no, rojo &lt; 0,90, ámbar &lt; 1,00, verde ≥ 1,00.¶SV(t): verde ≥ 0, ámbar entre −1 y 0 meses, rojo &lt; −1 mes (como el panel EVM).¶⚠ Umbrales provisionales: pendientes de decisión de la PMO.</value></data>
+  <data name="help_loading" xml:space="preserve"><value>Carga independiente|Una tarjeta que falla no bloquea el resto|Cada tarjeta lee sus datos por separado. Si su consulta falla muestra «—» y, al pasar el ratón, el error.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Solo lectura|Lo que no hace el panel|No crea ni modifica registros. Para cambiar datos, abre la pestaña de la tarjeta.</value></data>
+  <data name="help_tileTasks" xml:space="preserve"><value>Tareas|Tareas hoja y vencidas|Tareas = tareas hoja del proyecto (msdyn_projecttask que no son resumen ni tienen tareas hijas).¶Vencidas = tareas hoja con fin programado (msdyn_scheduledend) anterior a hoy y avance (axz_pmpercentcomplete) menor que 100 %.¶» Ámbar si hay vencidas; verde si no; gris sin tareas.¶Abre: pestaña Tasks (PexWebTab).</value></data>
+  <data name="help_tileExecution" xml:space="preserve"><value>Plan de ejecución|Acceso al tablero Kanban de las tareas de ejecución|Sin dato: la tabla del tablero no se lee en esta versión.¶Abre: pestaña Execution Plan (tab_executionplan).</value></data>
+  <data name="help_tileBaseline" xml:space="preserve"><value>Líneas base|Línea base vigente|Línea base vigente = axz_projectbaseline del proyecto en estado Completada o Aprobada con el número más alto (misma regla que el cálculo EVM).¶Fecha = axz_baselinedate (o la fecha de creación).¶» Verde si hay línea base vigente; ámbar si no (el EVM no se puede calcular).¶Abre: pestaña BaseLine (tab_baselineviewer).</value></data>
+  <data name="help_tileProgress" xml:space="preserve"><value>Avance del mes|Avance físico del proyecto y tareas sin actualizar|Avance = axz_pmpercentcomplete del proyecto (lo recalcula axz_RecalculatePMProgress).¶En curso = tareas hoja con inicio ≤ fin del mes, fin ≥ inicio del mes y avance menor que 100 %, o con avance entre 1 y 99 % (filtro «En curso» de Avance del mes, con el avance de hoy).¶Sin actualizar = tareas en curso sin fila de axz_progressupdate del mes actual (axz_periodend = último día del mes).¶» Ámbar si alguna está sin actualizar; verde si todas lo están; gris sin tareas en curso.¶Abre: pestaña Progress (tab_progress).</value></data>
+  <data name="help_tileEvm" xml:space="preserve"><value>EVM|CPI y SPI del último cierre|CPI y SPI: axz_cpi y axz_spi del último snapshot EVM activo (axz_evmsnapshot con el axz_periodstart más reciente).¶CPI mano de obra = axz_evlabor / axz_aclabor¶CPI material = axz_evmaterial / axz_acmaterial¶Si el snapshot no tiene EV por tipo se muestra el EAC.¶» Semáforo según el CPI (ver Umbrales).¶Abre: pestaña EVM (tab_evm).</value></data>
+  <data name="help_tileSchedule" xml:space="preserve"><value>Plazos|Retraso en meses e hitos vencidos|SV(t) = axz_svtmonths del último snapshot EVM (en meses; negativo = retraso).¶Hitos vencidos = hitos (msdyn_ismilestone) con fin anterior a hoy y avance menor que 100 %.¶» Con SV(t): verde ≥ 0, ámbar entre −1 y 0, rojo &lt; −1 mes.¶» Sin SV(t): ámbar si hay hitos vencidos, verde si no.¶Abre: pestaña EVM (tab_evm): el formulario no tiene pestaña de plazos.</value></data>
+  <data name="help_tileBudget" xml:space="preserve"><value>Presupuesto|Presupuesto aprobado y previsión|Aprobado = axz_approvedbudget del proyecto.¶Previsión = Σ msdyn_forecastamount de las líneas de coste activas (msdyn_module = coste) del presupuesto vigente (msdyn_budget del proyecto).¶» Rojo si previsión &gt; aprobado; verde si no; gris sin presupuesto o sin importe aprobado.¶Abre: pestaña Budget Viewer (tab_budgetviewer), no la pestaña estándar de presupuesto.</value></data>
+  <data name="help_tileForecast" xml:space="preserve"><value>Previsión económica|Coste pendiente hasta el final|Coste pendiente = ETC del último snapshot EVM (axz_etcplan si existe, si no axz_etc); sin ETC: EAC − AC.¶EAC = axz_eacplan si existe, si no axz_eac.¶Es la cifra del último cierre, no el detalle por años de la pestaña.¶Abre: pestaña Financial Forecast (tab_forecast).</value></data>
+  <data name="help_tileBilling" xml:space="preserve"><value>Facturación|Hitos pendientes de facturar|Pendientes = hitos de facturación activos del proyecto (msdyn_contractlinescheduleofvalue) cuyo estado de factura no es «Factura creada» ni «Factura registrada».¶Importe = Σ msdyn_amount de los pendientes; fecha pasada = msdyn_milestonedate anterior a hoy.¶» Ámbar si algún pendiente tiene fecha pasada; verde si no; gris sin hitos pendientes.¶Abre: pestaña Billing (tab_billing).</value></data>
+  <data name="help_tileTeam" xml:space="preserve"><value>Equipo|Miembros del equipo|Miembros = msdyn_projectteam del proyecto.¶Genérico = sin recurso o con recurso genérico (bookableresource.resourcetype = 1), como en Asignaciones y carga.¶Abre: pestaña Team (Team).</value></data>
+  <data name="help_tileAssignments" xml:space="preserve"><value>Asignaciones|Horas asignadas en las próximas 4 semanas|Horas = Σ horas planificadas (msdyn_plannedwork) de las asignaciones activas de este proyecto desde hoy hasta 27 días después; cada tramo se reparte por igual entre sus días laborables.¶Miembros = miembros del equipo con horas en ese periodo.¶Aquí no se calculan sobreasignaciones (necesitan la carga de otros proyectos): abre la pestaña para verlas.¶Abre: pestaña Assigments (tab_assigments).</value></data>
+  <data name="help_tileCalendar" xml:space="preserve"><value>Calendario|Acceso al calendario del equipo|Sin dato: solo abre la pestaña.¶Abre: pestaña Calendar Viewer (tab_calendarviewer).</value></data>
+  <data name="help_tileRisks" xml:space="preserve"><value>Riesgos|Riesgos abiertos, altos y showstopper|Abiertos = msdyn_projectrisk activos del proyecto.¶Puntuación = banda de probabilidad (1-5, cada 20 %) × impacto (axz_impact, 1-5), como la matriz de riesgos.¶Altos = puntuación ≥ 10 (severidad alta o crítica). Showstopper = axz_isshowstopper.¶» Rojo si hay altos o showstopper; ámbar si solo hay otros abiertos; verde sin riesgos abiertos.¶Abre: pestaña Risks (RisksTab).</value></data>
+  <data name="help_tileLog" xml:space="preserve"><value>Registro|Errores y avisos abiertos del registro del proyecto|Errores y avisos: entradas activas de axz_projectlog del proyecto de tipo Error y Aviso.¶Pendientes de OESIA = entradas activas en estado «Pendiente OESIA».¶» Rojo si hay errores; ámbar si solo avisos; verde si ninguno.¶Abre: pestaña Log (tab_projectlog).</value></data>
+  <data name="help_navigation" xml:space="preserve"><value>Navegación|Cómo se abre la pestaña|El panel usa la API del formulario (Xrm.Page.ui.tabs) de la página que lo contiene.¶En cada clic vuelve a leer las pestañas, busca la de la tarjeta, la muestra si está oculta y la activa.¶Nunca abre su propia pestaña (tab_home).</value></data>
+  <data name="help_hiddenTabs" xml:space="preserve"><value>Pestañas ocultas|Pestañas que Project Operations muestra por script|Algunas pestañas estándar están ocultas en el formulario y Project Operations las muestra al cargar (por ejemplo RisksTab).¶Si la pestaña está oculta el panel la hace visible antes de abrirla.¶⚠ Si no puede, la tarjeta queda en gris con el aviso «Pestaña oculta en este formulario».</value></data>
+  <data name="help_tabMap" xml:space="preserve"><value>tabMap|Pestaña de cada tarjeta (propiedad del control)|Texto «clave=nombre de pestaña» separado por «;» o saltos de línea, por ejemplo: tasks=PexWebTab; evm=tab_evm¶Claves: tasks, execution, baseline, progress, evm, schedule, budget, forecast, billing, team, assignments, calendar, risks, log.¶Si el nombre no existe se prueba como etiqueta. La sección «Pestañas del formulario» de esta ayuda lista nombres y etiquetas y propone el texto.</value></data>
+  <data name="help_tabDefaults" xml:space="preserve"><value>Pestañas por defecto|Pestaña que se usa si tabMap no dice nada|1. El nombre de pestaña del formulario de proyecto de OESIA: PexWebTab, tab_executionplan, tab_baselineviewer, tab_progress, tab_evm (EVM y Plazos), tab_budgetviewer, tab_forecast, tab_billing, Team, tab_assigments, tab_calendarviewer, RisksTab, tab_projectlog.¶2. Las etiquetas habituales en inglés y español (Tasks / Tareas, Budget Viewer / Presupuesto, Risks / Riesgos...).¶Si no se encuentra ninguna, la tarjeta queda en gris con el aviso «Pestaña no encontrada».</value></data>
+  <data name="help_summaryTab" xml:space="preserve"><value>summaryTab|Pestaña Resumen (propiedad del control)|Nombre (o etiqueta) de la pestaña que se abre al crear un proyecto.¶Por defecto: la pestaña llamada Summary; si no, la de etiqueta Summary, Resumen o General; si no, la segunda pestaña.</value></data>
+  <data name="help_hiddenTiles" xml:space="preserve"><value>hiddenTiles|Tarjetas ocultas (propiedad del control)|Claves de tarjeta separadas por comas, por ejemplo: execution, calendar¶Las tarjetas ocultas no se leen ni dan avisos. Un grupo sin tarjetas desaparece.</value></data>
+  <data name="help_createMode" xml:space="preserve"><value>Proyecto nuevo|Qué pasa al crear un proyecto|Mientras el proyecto no se ha guardado el panel solo muestra «Guarda el proyecto para ver su panel de inicio» y abre una vez la pestaña Resumen, para rellenar sus datos.¶Después de guardar no vuelve a saltar.</value></data>
+  <data name="help_noNavigation" xml:space="preserve"><value>Sin navegación|Panel fuera de un formulario|Si la API del formulario no está disponible (por ejemplo en el banco de pruebas), las tarjetas muestran sus datos pero no abren pestañas, y un aviso lo indica.</value></data>
+  <data name="tabs_title" xml:space="preserve"><value>Pestañas del formulario</value></data>
+  <data name="tabs_intro" xml:space="preserve"><value>Nombre interno y etiqueta de cada pestaña de este formulario, leídos de la API del formulario. tabMap usa el nombre.</value></data>
+  <data name="tabs_colName" xml:space="preserve"><value>Nombre</value></data>
+  <data name="tabs_colLabel" xml:space="preserve"><value>Etiqueta</value></data>
+  <data name="tabs_colVisible" xml:space="preserve"><value>Visible</value></data>
+  <data name="tabs_colTiles" xml:space="preserve"><value>Tarjetas que la abren</value></data>
+  <data name="tabs_yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="tabs_no" xml:space="preserve"><value>No (oculta)</value></data>
+  <data name="tabs_home" xml:space="preserve"><value>Pestaña de este panel</value></data>
+  <data name="tabs_suggested" xml:space="preserve"><value>tabMap con las pestañas encontradas (cópialo en la propiedad del control para fijarlas):</value></data>
+  <data name="tabs_missing" xml:space="preserve"><value>Tarjetas sin pestaña:</value></data>
+  <data name="tabs_unavailable" xml:space="preserve"><value>La API del formulario no está disponible aquí: no se pueden listar las pestañas.</value></data>
+</root>

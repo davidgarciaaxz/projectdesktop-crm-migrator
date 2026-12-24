@@ -8,7 +8,8 @@ import { CATEGORY_ORDER, EstimateRow, ProfessionalCategory } from "./model";
 
 const PROJECT_SELECT = "msdyn_subject,msdyn_scheduledstart,msdyn_finish,_msdyn_projectmanager_value,_axz_companyid_value,_axz_sectorid_value,_axz_domainid_value,_axz_subdomainid_value";
 const PROJECT_SELECT_MIN = "msdyn_subject,msdyn_scheduledstart,msdyn_finish,_msdyn_projectmanager_value";
-const SNAPSHOT_SELECT = "axz_periodstart,axz_cutoffdate,axz_ac,axz_aclabor,axz_acmaterial,axz_acexpense";
+const SNAPSHOT_SELECT = "axz_evmsnapshotid,axz_periodstart,axz_cutoffdate,axz_ac,axz_aclabor,axz_acmaterial,axz_acexpense";
+const SNAPSHOT_LIMIT = 24;
 const FORMATTED = "@OData.Community.Display.V1.FormattedValue";
 const MONEY = "#,##0.00 €";
 const HOURS = "#,##0.00";
@@ -33,7 +34,7 @@ const pad = (v: number): string => String(v).padStart(2, "0");
 const dayText = (d: Date | null): string => (d === null ? "—" : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
 
 export interface FrpCosts { labour: number; material: number; expense: number; total: number }
-export interface FrpSnapshot { cutoff: Date; costs: FrpCosts }
+export interface FrpSnapshot { id: string; cutoff: Date; costs: FrpCosts }
 export interface FrpHeader {
     project: string; company: string; sector: string; domain: string; subdomain: string; manager: string;
     start: Date | null; finish: Date | null;
@@ -218,9 +219,13 @@ function notes(d: FrpData): Row[] {
         [text("Cómo se ha generado", { fontWeight: "bold", fontSize: 13 })],
         [text(`Generado desde Project Operations el ${dayText(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}.`)],
         [text(d.current
-            ? `Coste real: última foto EVM activa (corte ${dayText(d.current.cutoff)}), saldo inicial migrado + reales de Project Operations, por tipo (mano de obra, material, gastos).`
+            ? `Coste real: foto EVM elegida al exportar (corte ${dayText(d.current.cutoff)}), saldo inicial migrado + reales de Project Operations, por tipo (mano de obra, material, gastos).`
             : "No hay foto EVM activa: el coste real queda vacío.")],
         [text(d.previous ? `Último mes = foto del corte − foto anterior (corte ${dayText(d.previous.cutoff)}).` : "Sin foto anterior: «Acumulado anterior» vacío y «Último mes» = acumulado.")],
+        ...(d.current && d.previous && Math.abs(d.current.costs.total - d.previous.costs.total) < 0.005
+            ? [[text("⚠ La foto elegida no tiene coste real nuevo respecto a la anterior: el último mes sale vacío. Si los reales llegan hasta un mes anterior, exporta con ese corte para que la previsión empiece en el mes siguiente.", { fontWeight: "bold" })]]
+            : []),
+        [text("Material acumulado: el saldo migrado del MPP incluye en material los gastos y subcontratistas que en Project eran recursos de material.")],
         [text("Previsión: plan actual del proyecto (asignaciones de mano de obra y líneas de estimación de material y gastos, medida coste) en los meses posteriores al corte.")],
         [text("Categorías IS / IJ / OP: sufijo del nombre del miembro del equipo, como en la previsión económica.")],
         [text("Subcontratistas y facturación: todavía no disponibles (subcontratistas van como material o gasto; la facturación vendrá de los hitos de facturación o de SAP).")],
@@ -250,7 +255,31 @@ const asDate = (v: unknown): Date | null => {
 };
 const amount = (v: unknown): number => Number(v ?? 0) || 0;
 
-export async function loadFrpData(webAPI: ComponentFramework.WebApi, projectId: string, rows: EstimateRow[]): Promise<FrpData> {
+export interface FrpSnapshotOption { id: string; cutoff: Date }
+
+async function listSnapshotEntities(webAPI: ComponentFramework.WebApi, projectId: string): Promise<Entity[]> {
+    try {
+        const page = await webAPI.retrieveMultipleRecords("axz_evmsnapshot",
+            `?$select=${SNAPSHOT_SELECT}&$filter=_axz_projectid_value eq ${projectId} and statecode eq 0&$orderby=axz_periodstart desc&$top=${SNAPSHOT_LIMIT}`);
+        return page.entities;
+    } catch {
+        return [];
+    }
+}
+
+/** Active EVM snapshots of the project, newest first: the cutoffs the user can pick for the FRP. */
+export async function listFrpSnapshots(webAPI: ComponentFramework.WebApi, projectId: string): Promise<FrpSnapshotOption[]> {
+    const rows = await listSnapshotEntities(webAPI, projectId);
+    const options: FrpSnapshotOption[] = [];
+    rows.forEach((e) => {
+        const cutoff = asDate(e.axz_cutoffdate) ?? asDate(e.axz_periodstart);
+        const id = String(e.axz_evmsnapshotid ?? "");
+        if (cutoff !== null && id !== "") options.push({ id, cutoff });
+    });
+    return options;
+}
+
+export async function loadFrpData(webAPI: ComponentFramework.WebApi, projectId: string, rows: EstimateRow[], snapshotId?: string): Promise<FrpData> {
     let project: Entity;
     try {
         project = await webAPI.retrieveRecord("msdyn_project", projectId, `?$select=${PROJECT_SELECT}`);
@@ -267,22 +296,22 @@ export async function loadFrpData(webAPI: ComponentFramework.WebApi, projectId: 
         start: asDate(project.msdyn_scheduledstart),
         finish: asDate(project.msdyn_finish),
     };
-    let snaps: Entity[] = [];
-    try {
-        const page = await webAPI.retrieveMultipleRecords("axz_evmsnapshot",
-            `?$select=${SNAPSHOT_SELECT}&$filter=_axz_projectid_value eq ${projectId} and statecode eq 0&$orderby=axz_periodstart desc&$top=2`);
-        snaps = page.entities;
-    } catch {
-        snaps = [];
-    }
+    const snaps = await listSnapshotEntities(webAPI, projectId);
     const toSnap = (e: Entity | undefined): FrpSnapshot | null => {
         if (!e) return null;
         const cutoff = asDate(e.axz_cutoffdate) ?? asDate(e.axz_periodstart);
         if (cutoff === null) return null;
-        return { cutoff, costs: { labour: amount(e.axz_aclabor), material: amount(e.axz_acmaterial), expense: amount(e.axz_acexpense), total: amount(e.axz_ac) } };
+        return {
+            id: String(e.axz_evmsnapshotid ?? ""),
+            cutoff,
+            costs: { labour: amount(e.axz_aclabor), material: amount(e.axz_acmaterial), expense: amount(e.axz_acexpense), total: amount(e.axz_ac) },
+        };
     };
-    const current = toSnap(snaps[0]);
-    const previous = toSnap(snaps[1]);
+    // The chosen snapshot (or the latest) is the cutoff; the previous one gives «Último mes».
+    let position = snapshotId ? snaps.findIndex((e) => String(e.axz_evmsnapshotid ?? "").toLowerCase() === snapshotId.toLowerCase()) : 0;
+    if (position < 0) position = 0;
+    const current = toSnap(snaps[position]);
+    const previous = toSnap(snaps[position + 1]);
     // Without a snapshot the cutoff is the end of last month: everything from this month on is forecast.
     const today = new Date();
     const cutoff = current?.cutoff ?? new Date(today.getFullYear(), today.getMonth(), 0);

@@ -111,6 +111,18 @@
     <value>Exportar FRP</value>
   </data>
   <data name="howFrp" xml:space="preserve">
-    <value>Genera el Excel del FRP con las hojas CHAFO, CHAFA + 1 año (mensualizado) y CHAFA resto. Coste real: última foto EVM del proyecto (saldo inicial + reales), por mano de obra, material y gastos; «Último mes» es la diferencia con la foto anterior. Previsión: el plan actual (coste) en los meses posteriores al corte de esa foto, por tipo y por categoría IS / IJ / OP con sus horas. Subcontratistas y facturación quedan vacíos hasta tener los hitos de facturación o SAP. La hoja «Notas» explica el origen de cada cifra.</value>
+    <value>Genera el Excel del FRP con las hojas CHAFO, CHAFA + 1 año (mensualizado) y CHAFA resto. Coste real: última foto EVM del proyecto (saldo inicial + reales), por mano de obra, material y gastos; «Último mes» es la diferencia con la foto anterior. Al exportar se elige la foto (corte); por defecto, la última. Previsión: el plan actual (coste) en los meses posteriores al corte de esa foto, por tipo y por categoría IS / IJ / OP con sus horas. Subcontratistas y facturación quedan vacíos hasta tener los hitos de facturación o SAP. La hoja «Notas» explica el origen de cada cifra.</value>
+  </data>
+  <data name="frpDialogTitle" xml:space="preserve">
+    <value>Exportar FRP</value>
+  </data>
+  <data name="frpCutoffLabel" xml:space="preserve">
+    <value>Corte (foto EVM)</value>
+  </data>
+  <data name="frpCutoffHint" xml:space="preserve">
+    <value>El coste real sale de esta foto y la previsión empieza el mes siguiente. Elige el último mes con reales.</value>
+  </data>
+  <data name="frpNoSnapshots" xml:space="preserve">
+    <value>El proyecto no tiene fotos EVM: el FRP saldrá sin coste real y con la previsión desde este mes.</value>
   </data>
 </root>

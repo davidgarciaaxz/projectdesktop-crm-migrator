@@ -14,7 +14,7 @@ import {
     format, loadSettings, normalizeSettings, saveSettings, showsHours,
 } from "../model";
 import { ExportLabels, exportForecastToExcel } from "../exportExcel";
-import { exportFrp, loadFrpData } from "../exportFrp";
+import { FrpSnapshotOption, exportFrp, listFrpSnapshots, loadFrpData } from "../exportFrp";
 import { ForecastChart } from "./ForecastChart";
 import { PivotTable } from "./PivotTable";
 
@@ -172,11 +172,28 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
 
     // A.14: FRP workbook (CHAFO, CHAFA + 1 año, CHAFA resto) from the latest EVM snapshot and the plan after its cutoff.
     const [frpBusy, setFrpBusy] = React.useState(false);
+    const [frpOpen, setFrpOpen] = React.useState(false);
+    const [frpOptions, setFrpOptions] = React.useState<FrpSnapshotOption[] | null>(null);
+    const [frpChoice, setFrpChoice] = React.useState("");
+    // The dialog lists the EVM snapshots so the user can pick the cutoff (the latest by default).
+    const openFrp = async (): Promise<void> => {
+        setExportError(null);
+        setFrpOptions(null);
+        setFrpOpen(true);
+        try {
+            const options = await listFrpSnapshots(latest.current.webAPI, projectId);
+            setFrpOptions(options);
+            setFrpChoice(options.length > 0 ? options[0].id : "");
+        } catch (e: unknown) {
+            setFrpOptions([]);
+            setExportError(e instanceof Error ? e.message : String(e));
+        }
+    };
     const handleExportFrp = async (): Promise<void> => {
         setExportError(null);
         setFrpBusy(true);
         try {
-            const data = await loadFrpData(latest.current.webAPI, projectId, rows);
+            const data = await loadFrpData(latest.current.webAPI, projectId, rows, frpChoice === "" ? undefined : frpChoice);
             const now = new Date();
             const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
             const safeName = data.header.project.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Proyecto";
@@ -185,6 +202,7 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
             setExportError(e instanceof Error ? e.message : String(e));
         } finally {
             setFrpBusy(false);
+            setFrpOpen(false);
         }
     };
 
@@ -269,10 +287,41 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                         icon={frpBusy ? <Spinner size="extra-tiny" /> : <DocumentTable16Regular />}
                         title={t("exportFrpHint")}
                         disabled={loading || frpBusy || projectId === "" || rows.length === 0}
-                        onClick={() => { void handleExportFrp(); }}
+                        onClick={() => { void openFrp(); }}
                     >
                         {t("exportFrp")}
                     </Button>
+                    <Dialog open={frpOpen} onOpenChange={(_e, d) => { if (!frpBusy) setFrpOpen(d.open); }}>
+                        <DialogSurface style={{ maxWidth: "460px" }}>
+                            <DialogBody>
+                                <DialogTitle>{t("frpDialogTitle")}</DialogTitle>
+                                <DialogContent>
+                                    {frpOptions === null ? <Spinner size="small" /> : frpOptions.length === 0 ? (
+                                        <Text>{t("frpNoSnapshots")}</Text>
+                                    ) : (
+                                        <Field label={t("frpCutoffLabel")} hint={t("frpCutoffHint")}>
+                                            <Select value={frpChoice} onChange={(_e, d) => setFrpChoice(d.value)}>
+                                                {frpOptions.map((option) => (
+                                                    <option key={option.id} value={option.id}>{fmt.date(option.cutoff)}</option>
+                                                ))}
+                                            </Select>
+                                        </Field>
+                                    )}
+                                </DialogContent>
+                                <DialogActions>
+                                    <Button appearance="secondary" disabled={frpBusy} onClick={() => setFrpOpen(false)}>{t("close")}</Button>
+                                    <Button
+                                        appearance="primary"
+                                        icon={frpBusy ? <Spinner size="extra-tiny" /> : <DocumentTable16Regular />}
+                                        disabled={frpBusy || frpOptions === null}
+                                        onClick={() => { void handleExportFrp(); }}
+                                    >
+                                        {t("exportFrp")}
+                                    </Button>
+                                </DialogActions>
+                            </DialogBody>
+                        </DialogSurface>
+                    </Dialog>
                     <Button appearance="secondary" icon={<Info16Regular />} onClick={() => setHelpOpen(true)}>
                         {t("howCalculated")}
                     </Button>

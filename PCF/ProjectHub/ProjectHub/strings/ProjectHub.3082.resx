@@ -30,7 +30,7 @@
   <data name="hostName" xml:space="preserve"><value>Columna anfitriona</value></data>
   <data name="hostDescription" xml:space="preserve"><value>Cualquier columna de texto del proyecto. Su valor no se usa.</value></data>
   <data name="tabMapName" xml:space="preserve"><value>Pestaña de cada tarjeta</value></data>
-  <data name="tabMapDescription" xml:space="preserve"><value>Opcional. clave=nombre de pestaña separados por ; (p. ej. tasks=PexWebTab; evm=tab_evm). Vacío: los nombres de pestaña del formulario de proyecto de OESIA y después las etiquetas habituales. Ver «Cómo se calcula» &gt; Pestañas del formulario.</value></data>
+  <data name="tabMapDescription" xml:space="preserve"><value>Opcional. clave=nombre de pestaña separados por ; (p. ej. tasks=PexWebTab; evm=tab_evm). Vacío: los nombres de pestaña del formulario de proyecto de OESIA y después las etiquetas habituales. Ver «Cómo leer este panel» &gt; Pestañas del formulario.</value></data>
   <data name="summaryTabName" xml:space="preserve"><value>Pestaña Resumen</value></data>
   <data name="summaryTabDescription" xml:space="preserve"><value>Opcional. Nombre de la pestaña que se abre al crear un proyecto. Vacío: Summary.</value></data>
   <data name="hiddenTilesName" xml:space="preserve"><value>Tarjetas ocultas</value></data>
@@ -118,12 +118,12 @@
   <data name="logErrors" xml:space="preserve"><value>1 error|{0} errores</value></data>
   <data name="logWarnings" xml:space="preserve"><value>1 aviso|{0} avisos</value></data>
   <data name="logPending" xml:space="preserve"><value>1 pendiente de OESIA|{0} pendientes de OESIA</value></data>
-  <data name="help_button" xml:space="preserve"><value>Cómo se calcula</value></data>
-  <data name="help_title" xml:space="preserve"><value>Inicio del proyecto: cómo se calcula</value></data>
+  <data name="help_button" xml:space="preserve"><value>Cómo leer este panel</value></data>
+  <data name="help_title" xml:space="preserve"><value>Inicio del proyecto: cómo leer este panel</value></data>
   <data name="help_close" xml:space="preserve"><value>Cerrar</value></data>
   <data name="help_colElement" xml:space="preserve"><value>Elemento</value></data>
   <data name="help_colShows" xml:space="preserve"><value>Qué muestra</value></data>
-  <data name="help_colHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>De dónde sale el dato</value></data>
   <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
   <data name="help_secConfig" xml:space="preserve"><value>Navegación y configuración</value></data>
   <data name="help_purpose" xml:space="preserve"><value>Panel de inicio|Resumen del proyecto en una sola pestaña|Cada tarjeta muestra el dato clave de un área con su semáforo. Al pulsarla se abre la pestaña del formulario donde se trabaja ese dato.</value></data>

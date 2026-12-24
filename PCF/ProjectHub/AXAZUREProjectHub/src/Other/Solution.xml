@@ -10,7 +10,7 @@
     <Descriptions>
       <Description description="PCF control ProjectHub: project home panel with one tile per form tab (key figure and traffic light of tasks, progress, EVM, schedule, budget, forecast, billing, team, assignments, risks and log) that opens the tab when clicked." languagecode="1033" />
     </Descriptions>
-    <Version>1.0.0.1</Version>
+    <Version>1.0.0.2</Version>
     <!-- Solution Package Type: Unmanaged(0)/Managed(1)/Both(2)-->
     <Managed>2</Managed>
     <Publisher>

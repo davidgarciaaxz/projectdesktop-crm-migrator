@@ -1,0 +1,224 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Project budget</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Read-only budget panel of the project: approved budget, actual, forecast and variance by cost line, budget versions and comparison with the EVM baseline.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Host column</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Save the project to see its budget.</value></data>
+  <data name="loading" xml:space="preserve"><value>Loading budget versions and EVM baseline...</value></data>
+  <data name="loadingLines" xml:space="preserve"><value>Loading budget lines...</value></data>
+  <data name="loadError" xml:space="preserve"><value>The project budget could not be loaded: {0}</value></data>
+  <data name="linesError" xml:space="preserve"><value>The lines of this budget version could not be loaded: {0}</value></data>
+  <data name="noBudget" xml:space="preserve"><value>The project has no budget.</value></data>
+  <data name="noLines" xml:space="preserve"><value>This budget version has no active cost lines.</value></data>
+  <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="versionLabel" xml:space="preserve"><value>Version:</value></data>
+  <data name="versionOption" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="versionOptionDate" xml:space="preserve"><value>{0} · {1} {2}</value></data>
+  <data name="status1" xml:space="preserve"><value>Draft</value></data>
+  <data name="status2" xml:space="preserve"><value>In review</value></data>
+  <data name="status3" xml:space="preserve"><value>Approved</value></data>
+  <data name="status4" xml:space="preserve"><value>Rejected</value></data>
+  <data name="status5" xml:space="preserve"><value>Revised</value></data>
+  <data name="statusUnknown" xml:space="preserve"><value>No status</value></data>
+  <data name="calculatedOn" xml:space="preserve"><value>Variance calculated on {0}</value></data>
+  <data name="calculatedOnTip" xml:space="preserve"><value>Last change of the lines of this version. «Recalculate variance» in the Budget tab updates their actual and forecast.</value></data>
+  <data name="groupLabel" xml:space="preserve"><value>Group:</value></data>
+  <data name="groupType" xml:space="preserve"><value>Cost type</value></data>
+  <data name="groupTask" xml:space="preserve"><value>Task</value></data>
+  <data name="onlyWarnings" xml:space="preserve"><value>Only with warnings</value></data>
+  <data name="filterCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exporting...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Downloads the selected version: summary, all the lines and their monthly distribution</value></data>
+  <data name="exportError" xml:space="preserve"><value>The Excel file could not be generated: {0}</value></data>
+  <data name="warnDraft" xml:space="preserve"><value>You are viewing a draft: its figures are not the ceiling in force until it is approved.</value></data>
+  <data name="warnNotCurrent" xml:space="preserve"><value>You are viewing a version that is not in force ({0}): its figures are not the current ceiling. Version in force: {1}.</value></data>
+  <data name="warnOverCeiling" xml:space="preserve"><value>The final forecast ({0}) exceeds the approved budget with contingency by {1}.</value></data>
+  <data name="warnLineOver" xml:space="preserve"><value>{0}: consumption to date {1} ({2} actual against {3} planned).</value></data>
+  <data name="warnMoreLines" xml:space="preserve"><value>{0} more lines with consumption to date over 100 %.</value></data>
+  <data name="totalsError" xml:space="preserve"><value>The totals of the versions could not be read: {0}. They show «—».</value></data>
+  <data name="baselineError" xml:space="preserve"><value>The EVM baseline could not be read: {0}</value></data>
+  <data name="detailsError" xml:space="preserve"><value>The monthly distribution of the lines could not be read: {0}. Budget to date, consumption to date and the chart are not available.</value></data>
+  <data name="kpiBudget" xml:space="preserve"><value>Approved budget</value></data>
+  <data name="kpiBudgetHint" xml:space="preserve"><value>contingency included: {0}</value></data>
+  <data name="kpiActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="kpiActualHint" xml:space="preserve"><value>{0} of the budget without contingency</value></data>
+  <data name="kpiConsumption" xml:space="preserve"><value>Consumption to date</value></data>
+  <data name="kpiConsumptionHint" xml:space="preserve"><value>actual / budget to {1} ({0})</value></data>
+  <data name="kpiConsumptionNone" xml:space="preserve"><value>no budget in the months closed to {0}</value></data>
+  <data name="kpiForecast" xml:space="preserve"><value>Final forecast</value></data>
+  <data name="kpiForecastHint" xml:space="preserve"><value>actual + pending cost of the plan</value></data>
+  <data name="kpiVariance" xml:space="preserve"><value>Variance</value></data>
+  <data name="kpiVarianceOver" xml:space="preserve"><value>the forecast exceeds the ceiling</value></data>
+  <data name="kpiVarianceOk" xml:space="preserve"><value>margin available</value></data>
+  <data name="kpiContingency" xml:space="preserve"><value>Contingency consumed</value></data>
+  <data name="kpiContingencyHint" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="kpiNoContingency" xml:space="preserve"><value>the lines have no contingency</value></data>
+  <data name="chartTitle" xml:space="preserve"><value>Cumulative budget, actual and forecast</value></data>
+  <data name="chartBudget" xml:space="preserve"><value>Budget without contingency</value></data>
+  <data name="chartActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="chartForecast" xml:space="preserve"><value>Forecast (actual + pending)</value></data>
+  <data name="chartCeiling" xml:space="preserve"><value>Ceiling with contingency</value></data>
+  <data name="chartBac" xml:space="preserve"><value>EVM baseline BAC</value></data>
+  <data name="chartAxis" xml:space="preserve"><value>{0} k€</value></data>
+  <data name="chartCutoff" xml:space="preserve"><value>closed to {0}</value></data>
+  <data name="chartPointTip" xml:space="preserve"><value>{0} · budget {1} · actual {2} · forecast {3} (cumulative)</value></data>
+  <data name="chartEnd" xml:space="preserve"><value>At {0}: budget {1}, forecast {2}</value></data>
+  <data name="chartNoData" xml:space="preserve"><value>The lines of this version have no monthly distribution: there is nothing to draw.</value></data>
+  <data name="versionsTitle" xml:space="preserve"><value>Versions</value></data>
+  <data name="versionsTotalTip" xml:space="preserve"><value>Total: Σ budget with contingency of the active cost lines of the version</value></data>
+  <data name="versionApprovedOn" xml:space="preserve"><value>approved {0}</value></data>
+  <data name="versionCreatedOn" xml:space="preserve"><value>created {0}</value></data>
+  <data name="versionInForce" xml:space="preserve"><value>in force</value></data>
+  <data name="projectApproved" xml:space="preserve"><value>Approved budget on the project: {0} ({1})</value></data>
+  <data name="projectApprovedNoDate" xml:space="preserve"><value>Approved budget on the project: {0}</value></data>
+  <data name="evmTitle" xml:space="preserve"><value>Against the EVM baseline</value></data>
+  <data name="evmBac" xml:space="preserve"><value>BAC of the current baseline:</value></data>
+  <data name="evmBudget" xml:space="preserve"><value>Approved budget without contingency:</value></data>
+  <data name="evmDifference" xml:space="preserve"><value>Difference:</value></data>
+  <data name="evmDifferenceTip" xml:space="preserve"><value>Budget without contingency − BAC</value></data>
+  <data name="evmNoBaseline" xml:space="preserve"><value>The project has no Completed or Approved EVM baseline.</value></data>
+  <data name="colLineType" xml:space="preserve"><value>Type / line</value></data>
+  <data name="colLineTask" xml:space="preserve"><value>Task / line</value></data>
+  <data name="colStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="colStatusTip" xml:space="preserve"><value>Traffic light of the line (see the note under the table)</value></data>
+  <data name="colBudget" xml:space="preserve"><value>Budget</value></data>
+  <data name="colBudgetTip" xml:space="preserve"><value>Budget of the line without contingency</value></data>
+  <data name="colContingency" xml:space="preserve"><value>Contingency</value></data>
+  <data name="colBudgetToDate" xml:space="preserve"><value>Budget to date</value></data>
+  <data name="colBudgetToDateTip" xml:space="preserve"><value>Budget without contingency of the periods closed to {0}</value></data>
+  <data name="colActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="colConsumption" xml:space="preserve"><value>Consumption to date</value></data>
+  <data name="colConsumptionTip" xml:space="preserve"><value>Actual / budget to date</value></data>
+  <data name="colForecast" xml:space="preserve"><value>Final forecast</value></data>
+  <data name="colVariance" xml:space="preserve"><value>Variance</value></data>
+  <data name="colVarianceTip" xml:space="preserve"><value>Budget with contingency − final forecast</value></data>
+  <data name="typeTime" xml:space="preserve"><value>Labour</value></data>
+  <data name="typeExpense" xml:space="preserve"><value>Expenses</value></data>
+  <data name="typeMaterial" xml:space="preserve"><value>Material</value></data>
+  <data name="typeOther" xml:space="preserve"><value>Other</value></data>
+  <data name="noTask" xml:space="preserve"><value>No task</value></data>
+  <data name="groupCount" xml:space="preserve"><value>({0} lines)</value></data>
+  <data name="total" xml:space="preserve"><value>Total</value></data>
+  <data name="lightRed" xml:space="preserve"><value>Red</value></data>
+  <data name="lightAmber" xml:space="preserve"><value>Amber</value></data>
+  <data name="lightGreen" xml:space="preserve"><value>Green</value></data>
+  <data name="reasonConsumptionOver" xml:space="preserve"><value>consumption to date over 100 %</value></data>
+  <data name="reasonForecastOverCeiling" xml:space="preserve"><value>forecast over the budget with contingency</value></data>
+  <data name="reasonConsumptionHigh" xml:space="preserve"><value>consumption to date between 80 % and 100 %</value></data>
+  <data name="reasonForecastOverBudget" xml:space="preserve"><value>forecast over the budget (within the contingency)</value></data>
+  <data name="reasonGreen" xml:space="preserve"><value>consumption to date under 80 % and forecast within the budget</value></data>
+  <data name="standardConsumption" xml:space="preserve"><value>Standard consumption (Project Operations): {0}</value></data>
+  <data name="expandLabel" xml:space="preserve"><value>Show the months of {0}</value></data>
+  <data name="monthBudget" xml:space="preserve"><value>Budget</value></data>
+  <data name="monthActual" xml:space="preserve"><value>Actual</value></data>
+  <data name="monthForecast" xml:space="preserve"><value>Forecast</value></data>
+  <data name="monthNone" xml:space="preserve"><value>This line has no monthly distribution.</value></data>
+  <data name="noWarningRows" xml:space="preserve"><value>No line has warnings.</value></data>
+  <data name="footLabel" xml:space="preserve"><value>Traffic light of each line:</value></data>
+  <data name="footGreen" xml:space="preserve"><value>consumption to date under 80 % of the budget to date and forecast within the budget ·</value></data>
+  <data name="footAmber" xml:space="preserve"><value>80–100 % or forecast over the budget but within the contingency ·</value></data>
+  <data name="footRed" xml:space="preserve"><value>over 100 % or forecast over the budget with contingency.</value></data>
+  <data name="footProvisional" xml:space="preserve"><value>Provisional thresholds.</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Budget {0} {1}</value></data>
+  <data name="exportSheetSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="exportSheetLines" xml:space="preserve"><value>Lines</value></data>
+  <data name="exportSheetMonthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="exportTitle" xml:space="preserve"><value>Project budget: {0} · {1}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generated on {0}</value></data>
+  <data name="exportConcept" xml:space="preserve"><value>Concept</value></data>
+  <data name="exportValue" xml:space="preserve"><value>Value</value></data>
+  <data name="exportVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="exportStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="exportApprovedOn" xml:space="preserve"><value>Approved on</value></data>
+  <data name="exportApprovedBy" xml:space="preserve"><value>Approved or rejected by</value></data>
+  <data name="exportBudgetWithoutContingency" xml:space="preserve"><value>Budget without contingency</value></data>
+  <data name="exportBudgetWithContingency" xml:space="preserve"><value>Budget with contingency</value></data>
+  <data name="exportActualShare" xml:space="preserve"><value>Actual / budget without contingency</value></data>
+  <data name="exportClosedTo" xml:space="preserve"><value>Months closed to</value></data>
+  <data name="exportLineId" xml:space="preserve"><value>Line id</value></data>
+  <data name="exportType" xml:space="preserve"><value>Cost type</value></data>
+  <data name="exportTask" xml:space="preserve"><value>Task</value></data>
+  <data name="exportRole" xml:space="preserve"><value>Role</value></data>
+  <data name="exportResource" xml:space="preserve"><value>Resource</value></data>
+  <data name="exportDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="exportStart" xml:space="preserve"><value>Start</value></data>
+  <data name="exportEnd" xml:space="preserve"><value>End</value></data>
+  <data name="exportQuantity" xml:space="preserve"><value>Quantity</value></data>
+  <data name="exportMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="exportStdConsumption" xml:space="preserve"><value>Standard consumption %</value></data>
+  <data name="exportForecastWithContingency" xml:space="preserve"><value>Forecast with contingency</value></data>
+  <data name="exportStdVariance" xml:space="preserve"><value>Standard variance</value></data>
+  <data name="exportNote" xml:space="preserve"><value>Read-only export of the selected version: all the active cost lines, whatever the grouping or filter on screen. Actual and forecast are those of Project Operations at the last «Recalculate variance». This file cannot be imported back.</value></data>
+  <data name="help_button" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_title" xml:space="preserve"><value>Project budget: how it is calculated</value></data>
+  <data name="help_close" xml:space="preserve"><value>Close</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Element</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>What it shows</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secKpis" xml:space="preserve"><value>Cards</value></data>
+  <data name="help_secChart" xml:space="preserve"><value>Chart</value></data>
+  <data name="help_secSide" xml:space="preserve"><value>Versions and EVM baseline</value></data>
+  <data name="help_secTable" xml:space="preserve"><value>Lines table</value></data>
+  <data name="help_secData" xml:space="preserve"><value>Data sources</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Project budget|Spending ceiling of the project and how it is going against it|Read-only panel of the standard Project Operations budget: one budget version, its cost lines and their monthly distribution, with actual, forecast and variance.¶By default the version in force of the project is shown.¶Revenue lines are not shown.</value></data>
+  <data name="help_version" xml:space="preserve"><value>Version|Budget version analysed|All the versions of the project, newest first, with their status.¶By default: the current budget of the project; if it has none, the latest approved version; if none is approved, the newest one.¶The colour tag shows the status: green Approved, amber In review, red Rejected, grey Draft or Revised.</value></data>
+  <data name="help_warnings" xml:space="preserve"><value>Warnings|Messages above the cards|Draft or in review → «You are viewing a draft»: its figures are not the ceiling in force.¶Any other version that is not the one in force (revised, rejected or an older approved one) → «version not in force».¶Final forecast &gt; budget with contingency → red warning with the excess.¶One warning per line with consumption to date &gt; 100 % (the first 5; the rest are counted).¶Project without budget → only «The project has no budget».</value></data>
+  <data name="help_calculatedOn" xml:space="preserve"><value>Variance calculated on|When the figures of the lines were last updated|Last change of the cost lines of the selected version.¶«Recalculate variance» (Budget tab) updates the actual and forecast of the lines, and so this date.¶⚠ Editing a line by hand also changes this date. This panel cannot run the recalculation.</value></data>
+  <data name="help_export" xml:space="preserve"><value>Export to Excel|The selected version in an Excel workbook|Three sheets: Summary (the cards, the version and the comparison with the EVM baseline), Lines (one row per cost line with all the amounts, the standard consumption and variance and the traffic light) and Monthly (one row per line and month with budget, actual and forecast).¶All the lines are exported even with «Only with warnings» on.¶⚠ The file cannot be imported back.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Read only|This panel writes nothing|It only reads Dataverse. To change the budget, send it for approval or recalculate the variance, use the standard Budget tab of the project.</value></data>
+  <data name="help_kpiBudget" xml:space="preserve"><value>Approved budget|Spending ceiling of the selected version, with contingency|Approved budget = Σ budget with contingency of the lines¶Below the value: Σ contingency of the lines.¶Only the active cost lines of the selected version.</value></data>
+  <data name="help_kpiActual" xml:space="preserve"><value>Actual|Cost incurred|Actual = Σ actual amount of the lines¶Below the value: actual / Σ budget without contingency.¶They are the Project Operations actuals linked to the lines; «Recalculate variance» updates them.</value></data>
+  <data name="help_kpiConsumption" xml:space="preserve"><value>Consumption to date|Actual spending against what was planned up to the last closed month|Consumption = Actual / Budget to date¶Budget to date = Σ budget without contingency of the distribution periods that end on the last day of the month before today or earlier¶«—» if that budget is 0 (for example, the budget starts this month).¶» Green &lt; 80 % · amber 80–100 % · red &gt; 100 % (provisional thresholds).</value></data>
+  <data name="help_kpiForecast" xml:space="preserve"><value>Final forecast|Expected cost at completion|Final forecast = Σ forecast amount of the lines¶It is the standard Project Operations forecast (actual + pending cost of the plan), updated by «Recalculate variance».</value></data>
+  <data name="help_kpiVariance" xml:space="preserve"><value>Variance|Margin left against the ceiling|Variance = Budget with contingency − Final forecast¶» Negative (red): the forecast exceeds the ceiling; zero or positive (green): there is margin.¶Same meaning as the standard Project Operations variance.</value></data>
+  <data name="help_kpiContingency" xml:space="preserve"><value>Contingency consumed|How much of the reserve is being used|Overrun = max(0, Final forecast − Σ budget without contingency)¶Contingency consumed = Overrun / Σ contingency¶» Green up to 50 % · amber &gt; 50 % · red &gt; 100 % (the forecast also exceeds the contingency). «—» if there is no contingency.</value></data>
+  <data name="help_chart" xml:space="preserve"><value>Cumulative chart|Budget, actual and forecast added up month by month|From the first to the last month of the monthly distribution of the lines of the version.¶A dashed vertical line marks the end of the last closed month. Hover a month to see its values.¶Nothing is drawn if the lines have no monthly distribution.</value></data>
+  <data name="help_chartBudget" xml:space="preserve"><value>Budget (dark blue)|Cumulative budget without contingency|Σ amount of the distribution periods of all the lines, added up month by month.</value></data>
+  <data name="help_chartActual" xml:space="preserve"><value>Actual (green)|Cumulative actual cost|Σ actual of the distribution periods, added up to the current month (included).</value></data>
+  <data name="help_chartForecast" xml:space="preserve"><value>Forecast (dashed amber)|Actual up to the last closed month, then the forecast|Up to the last closed month it is the cumulative actual; from the current month the forecast of each distribution period is added.¶If there are no actuals yet and the forecast is the plan, it matches the budget curve.</value></data>
+  <data name="help_chartCeiling" xml:space="preserve"><value>Ceiling with contingency (red)|Approved budget with contingency|Horizontal line at Σ budget with contingency of the lines. If the forecast crosses it, the variance is negative.</value></data>
+  <data name="help_chartBac" xml:space="preserve"><value>EVM baseline BAC (dashed purple)|Budget of the current EVM baseline|Horizontal line at the BAC (see «Against the EVM baseline»). Not drawn if the project has no baseline.</value></data>
+  <data name="help_versions" xml:space="preserve"><value>Versions|All the budget versions of the project|Status, approval date (or creation date), who approved or rejected it and total.¶Total = Σ budget with contingency of the active cost lines of the version¶«in force» marks the version the project has as its current budget. «—» if the total could not be read.</value></data>
+  <data name="help_projectApproved" xml:space="preserve"><value>Approved budget on the project|Approved amount stored on the project|Approved budget column of the project (axz_approvedbudget) and its date, when they exist in the environment. Useful to compare it with the total of the approved version.</value></data>
+  <data name="help_evm" xml:space="preserve"><value>Against the EVM baseline|Consistency between the budget and earned value|BAC = Σ total cost of the tasks of the current baseline (Completed or Approved with the highest number, without summary rows), as in the EVM calculation¶Difference = Budget without contingency − BAC¶» Green if they match; amber if they do not.¶⚠ Should they match? PMO decision D-02 (pending).</value></data>
+  <data name="help_group" xml:space="preserve"><value>Group|How the lines are grouped|Cost type: Labour (time), Expenses, Material and other types, with a subtotal row per group.¶Task: a subtotal row per task, from the largest to the smallest overrun (forecast − budget without contingency); inside each task, the lines in the same order.</value></data>
+  <data name="help_onlyWarnings" xml:space="preserve"><value>Only with warnings|Hides the green lines|Keeps the amber and red lines. Subtotals and the total still add up all the lines.</value></data>
+  <data name="help_colBudget" xml:space="preserve"><value>Budget / Contingency|Planned amounts of the line|Budget = amount of the line without contingency¶Contingency = contingency of the line¶Budget with contingency = Budget + Contingency</value></data>
+  <data name="help_colBudgetToDate" xml:space="preserve"><value>Budget to date|Budget of the months already closed|Σ budget without contingency of the distribution periods that end on the last day of the month before today or earlier.</value></data>
+  <data name="help_colConsumption" xml:space="preserve"><value>Consumption to date|Actual against the budget to date|Consumption = Actual / Budget to date¶The bar is coloured with the traffic light thresholds. «—» if the budget to date is 0.</value></data>
+  <data name="help_colVariance" xml:space="preserve"><value>Variance|Margin of the line|Variance = Budget with contingency − Final forecast¶In red when it is negative.</value></data>
+  <data name="help_trafficLight" xml:space="preserve"><value>Traffic light|Status of each line|» Red: consumption to date &gt; 100 % or forecast &gt; budget with contingency.¶» Amber: consumption to date between 80 % and 100 % or forecast &gt; budget without contingency.¶» Green: the rest.¶⚠ Provisional thresholds: pending a PMO decision.¶Hover the traffic light to see the reason.</value></data>
+  <data name="help_consumptionStd" xml:space="preserve"><value>Consumption to date and standard consumption|Two different measures of consumption|Consumption to date (this panel) is the actual against the budget of the closed months: it tells whether spending follows the plan.¶Standard consumption is the consumption percentage stored by Project Operations on the line (msdyn_consumptionpercent). It refers to the whole line, not to the closed months, so it is lower early in the project. It is shown in the traffic light tooltip and in the Excel file.</value></data>
+  <data name="help_monthly" xml:space="preserve"><value>Monthly detail|Months of a line|Click a line to see its distribution: budget, actual (up to the current month) and forecast (from the current month) of each period.¶Distribution rows of the same month are added up.</value></data>
+  <data name="help_sources" xml:space="preserve"><value>Data sources|Standard Project Operations budget|Versions: msdyn_budget of the project.¶Lines: msdyn_budgetline of the version, active and of cost (revenue lines are not read).¶Monthly distribution: msdyn_budgetlinedetail of each line.¶BAC: Axazure EVM baseline (axz_projectbaseline).</value></data>
+  <data name="help_recalculate" xml:space="preserve"><value>Recalculate variance|How actual and forecast are updated|Actual, forecast and variance of the lines are calculated by Project Operations, not by this panel.¶⚠ To refresh them, run «Recalculate variance» in the Budget tab of the project and then press «Refresh» here.</value></data>
+  <data name="help_varianceStd" xml:space="preserve"><value>Standard variance|What «variance» means in Project Operations|Variance = Budget with contingency − Forecast¶Positive: the forecast fits in the budget with contingency. Negative: it exceeds it.¶The panel recalculates it from the same columns; the Excel file also has the variance stored by Project Operations.</value></data>
+</root>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Axazure.ProjectOps.ApprovedBudget</AssemblyName>
+    <RootNamespace>Axazure.ProjectOps.ApprovedBudget</RootNamespace>
+    <Version>1.0.0.0</Version>
+    <SignAssembly>true</SignAssembly>
+    <!-- Same key as AvancePM (repo: AvancePM\Axazure.snk). -->
+    <AssemblyOriginatorKeyFile>..\..\..\AvancePM\Axazure.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.59" />
+  </ItemGroup>
+</Project>

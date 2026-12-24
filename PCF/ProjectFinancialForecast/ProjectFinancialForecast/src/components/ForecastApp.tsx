@@ -4,7 +4,8 @@ import {
     Select, Spinner, Text, Theme, tokens,
 } from "@fluentui/react-components";
 import {
-    ArrowClockwise16Regular, ArrowDownload16Regular, ArrowTrendingLines20Regular, Box20Regular, CalendarLtr20Regular, Filter20Regular,
+    ArrowClockwise16Regular, ArrowDownload16Regular, ArrowTrendingLines20Regular, Box20Regular, CalendarLtr20Regular, DocumentTable16Regular,
+    DocumentTable20Regular, Filter20Regular,
     Info16Regular, PeopleTeam20Regular, Tag20Regular,
 } from "@fluentui/react-icons";
 import { loadEstimateRows, loadLabourRows } from "../dataService";
@@ -13,6 +14,7 @@ import {
     format, loadSettings, normalizeSettings, saveSettings, showsHours,
 } from "../model";
 import { ExportLabels, exportForecastToExcel } from "../exportExcel";
+import { exportFrp, loadFrpData } from "../exportFrp";
 import { ForecastChart } from "./ForecastChart";
 import { PivotTable } from "./PivotTable";
 
@@ -32,6 +34,7 @@ const HOW_SECTIONS: { icon: React.ComponentType<{ style?: React.CSSProperties }>
     { icon: CalendarLtr20Regular, titleKey: "howPeriodsTitle", textKey: "howPeriods" },
     { icon: ArrowTrendingLines20Regular, titleKey: "howCumulativeTitle", textKey: "howCumulative" },
     { icon: Filter20Regular, titleKey: "howExcludedTitle", textKey: "howExcluded" },
+    { icon: DocumentTable20Regular, titleKey: "howFrpTitle", textKey: "howFrp" },
 ];
 
 const HOW_FORMULA_STYLE: React.CSSProperties = {
@@ -167,6 +170,24 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
         }
     };
 
+    // A.14: FRP workbook (CHAFO, CHAFA + 1 año, CHAFA resto) from the latest EVM snapshot and the plan after its cutoff.
+    const [frpBusy, setFrpBusy] = React.useState(false);
+    const handleExportFrp = async (): Promise<void> => {
+        setExportError(null);
+        setFrpBusy(true);
+        try {
+            const data = await loadFrpData(latest.current.webAPI, projectId, rows);
+            const now = new Date();
+            const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+            const safeName = data.header.project.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Proyecto";
+            await exportFrp(data, `FRP ${safeName} ${stamp}.xlsx`);
+        } catch (e: unknown) {
+            setExportError(e instanceof Error ? e.message : String(e));
+        } finally {
+            setFrpBusy(false);
+        }
+    };
+
     const renderBody = (): React.ReactNode => {
         if (projectId === "") return <MessageBar intent="info"><MessageBarBody>{t("saveProject")}</MessageBarBody></MessageBar>;
         if (loading) return <Spinner label={t("loading")} />;
@@ -242,6 +263,15 @@ export const ForecastApp: React.FC<ForecastAppProps> = (props) => {
                         onClick={() => { void handleExport(); }}
                     >
                         {t("exportExcel")}
+                    </Button>
+                    <Button
+                        appearance="secondary"
+                        icon={frpBusy ? <Spinner size="extra-tiny" /> : <DocumentTable16Regular />}
+                        title={t("exportFrpHint")}
+                        disabled={loading || frpBusy || projectId === "" || rows.length === 0}
+                        onClick={() => { void handleExportFrp(); }}
+                    >
+                        {t("exportFrp")}
                     </Button>
                     <Button appearance="secondary" icon={<Info16Regular />} onClick={() => setHelpOpen(true)}>
                         {t("howCalculated")}

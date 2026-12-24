@@ -1,0 +1,181 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Avance del mes</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Introducción masiva del avance físico del jefe de proyecto por tarea para el cierre mensual, con histórico mensual.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Columna anfitriona</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Cualquier columna de texto del proyecto. Su valor no se usa.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Guarda el proyecto para informar su avance.</value></data>
+  <data name="loading" xml:space="preserve"><value>Cargando tareas, línea base e histórico...</value></data>
+  <data name="loadError" xml:space="preserve"><value>No se han podido cargar las tareas del proyecto: {0}</value></data>
+  <data name="lastSaved" xml:space="preserve"><value>Último avance guardado: {0} · {1} ({2} tareas en este cierre)</value></data>
+  <data name="lastSavedPrevious" xml:space="preserve"><value>Último avance guardado: {0} · {1} ({2} tareas en el cierre anterior)</value></data>
+  <data name="noLastSaved" xml:space="preserve"><value>No hay avance guardado en este cierre ni en el anterior.</value></data>
+  <data name="periodLabel" xml:space="preserve"><value>Cierre:</value></data>
+  <data name="periodLocked" xml:space="preserve"><value>Guarda o deshaz los cambios antes de cambiar el mes de cierre.</value></data>
+  <data name="filterLabel" xml:space="preserve"><value>Mostrar:</value></data>
+  <data name="filterInProgress" xml:space="preserve"><value>En curso</value></data>
+  <data name="filterShouldStart" xml:space="preserve"><value>Deberían haber empezado</value></data>
+  <data name="filterOverdue" xml:space="preserve"><value>Fin previsto pasado sin 100 %</value></data>
+  <data name="filterAll" xml:space="preserve"><value>Todas las hojas</value></data>
+  <data name="onlyChanged" xml:space="preserve"><value>Solo cambiadas</value></data>
+  <data name="filterCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="suggestButton" xml:space="preserve"><value>Sugerir según plan</value></data>
+  <data name="suggestTip" xml:space="preserve"><value>Filas visibles sin cambios: % nuevo = máx(% anterior, % plan). Revísalo antes de guardar.</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exportando...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Descarga las filas visibles con los id de tarea, los valores escritos y los avisos</value></data>
+  <data name="exportError" xml:space="preserve"><value>No se ha podido generar el Excel: {0}</value></data>
+  <data name="refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="closingInfo" xml:space="preserve"><value>Cierre de {0}: informa el avance físico de las tareas hoja. Las tareas resumen las recalcula el servidor al guardar.</value></data>
+  <data name="readOnly" xml:space="preserve"><value>Solo lectura: el avance se puede ver y exportar, pero no cambiar.</value></data>
+  <data name="noBaseline" xml:space="preserve"><value>El proyecto no tiene línea base vigente (Completada o Aprobada): peso, plan, EV, CPI y SPI muestran «—». Puedes introducir y guardar el avance igualmente.</value></data>
+  <data name="baselineError" xml:space="preserve"><value>No se ha podido leer la línea base: {0}. Peso, plan y EV no están disponibles.</value></data>
+  <data name="historyError" xml:space="preserve"><value>No se ha podido leer el histórico de avance: {0}. El avance anterior es el avance actual de cada tarea.</value></data>
+  <data name="snapshotError" xml:space="preserve"><value>No se ha podido leer la última instantánea EVM: {0}. El CPI no está disponible.</value></data>
+  <data name="saveDone" xml:space="preserve"><value>Avance guardado: {0} tareas.</value></data>
+  <data name="savePartial" xml:space="preserve"><value>{0} tareas guardadas, {1} con error (quedan pendientes): {2}</value></data>
+  <data name="saveError" xml:space="preserve"><value>No se ha podido guardar el avance: {0}</value></data>
+  <data name="historyPending" xml:space="preserve"><value>{0} tareas tienen el % guardado pero no su fila de histórico: vuelve a guardar para escribirla.</value></data>
+  <data name="kpiEvSaved" xml:space="preserve"><value>EV guardado</value></data>
+  <data name="kpiEvSavedHint" xml:space="preserve"><value>a {0}, antes de este cierre</value></data>
+  <data name="kpiEvNew" xml:space="preserve"><value>EV con el avance nuevo</value></data>
+  <data name="kpiEvNewHint" xml:space="preserve"><value>{0} este mes</value></data>
+  <data name="kpiCpi" xml:space="preserve"><value>CPI previsto</value></data>
+  <data name="kpiCpiHint" xml:space="preserve"><value>EV / AC ({0} a {1})</value></data>
+  <data name="kpiSpi" xml:space="preserve"><value>SPI previsto</value></data>
+  <data name="kpiSpiHint" xml:space="preserve"><value>EV / PV a {1} ({0})</value></data>
+  <data name="kpiNoSnapshot" xml:space="preserve"><value>sin instantánea EVM: AC desconocido</value></data>
+  <data name="kpiNoBaseline" xml:space="preserve"><value>sin línea base vigente</value></data>
+  <data name="colOutline" xml:space="preserve"><value>EDT</value></data>
+  <data name="colTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="colStart" xml:space="preserve"><value>Inicio</value></data>
+  <data name="colFinish" xml:space="preserve"><value>Fin</value></data>
+  <data name="colWeight" xml:space="preserve"><value>Peso (BAC)</value></data>
+  <data name="colWeightTip" xml:space="preserve"><value>BAC de la tarea en la línea base vigente y su % sobre el BAC del proyecto</value></data>
+  <data name="colPrevious" xml:space="preserve"><value>Avance a {0}</value></data>
+  <data name="colPreviousTip" xml:space="preserve"><value>Avance físico al inicio del mes de cierre</value></data>
+  <data name="colPlan" xml:space="preserve"><value>Plan a {0}</value></data>
+  <data name="colPlanTip" xml:space="preserve"><value>% previsto de la línea base vigente al final del mes de cierre</value></data>
+  <data name="colNew" xml:space="preserve"><value>Avance nuevo</value></data>
+  <data name="colNewTip" xml:space="preserve"><value>Número entero de 0 a 100</value></data>
+  <data name="colEv" xml:space="preserve"><value>EV del mes</value></data>
+  <data name="colEvTip" xml:space="preserve"><value>BAC × (nuevo − anterior) / 100</value></data>
+  <data name="colWarning" xml:space="preserve"><value>Aviso</value></data>
+  <data name="colComment" xml:space="preserve"><value>Comentario</value></data>
+  <data name="milestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="summaryTip" xml:space="preserve"><value>Tarea resumen: la recalcula el servidor</value></data>
+  <data name="newPercentLabel" xml:space="preserve"><value>Avance nuevo de {0}</value></data>
+  <data name="commentLabel" xml:space="preserve"><value>Comentario de {0}</value></data>
+  <data name="commentOptional" xml:space="preserve"><value>opcional</value></data>
+  <data name="commentRequired" xml:space="preserve"><value>comentario obligatorio</value></data>
+  <data name="lastCommentTip" xml:space="preserve"><value>Comentario del mes anterior: {0}</value></data>
+  <data name="issueRange" xml:space="preserve"><value>0–100</value></data>
+  <data name="issueRangeTip" xml:space="preserve"><value>Escribe un número entero de 0 a 100. Bloquea el guardado.</value></data>
+  <data name="issueBack" xml:space="preserve"><value>Retrocede</value></data>
+  <data name="issueBackTip" xml:space="preserve"><value>El avance nuevo es menor que el anterior ({0} %). Bloquea el guardado.</value></data>
+  <data name="issueJump" xml:space="preserve"><value>Salto &gt; {0} pts: comenta</value></data>
+  <data name="issueJumpTip" xml:space="preserve"><value>Subida de más de {0} puntos en un mes: comentario obligatorio para guardar.</value></data>
+  <data name="issueBehind" xml:space="preserve"><value>{0} pts bajo el plan: comenta</value></data>
+  <data name="issueBehindTip" xml:space="preserve"><value>Más de {0} puntos por debajo del plan: comentario obligatorio para guardar.</value></data>
+  <data name="issueOk" xml:space="preserve"><value>OK</value></data>
+  <data name="issueOkTip" xml:space="preserve"><value>Avance del mes sin avisos.</value></data>
+  <data name="noTasks" xml:space="preserve"><value>El proyecto no tiene tareas.</value></data>
+  <data name="noRows" xml:space="preserve"><value>Ninguna tarea cumple el filtro.</value></data>
+  <data name="summaryNote" xml:space="preserve"><value>Las filas grises son tareas resumen: el servidor recalcula su avance a partir de sus tareas hijas.</value></data>
+  <data name="noChanges" xml:space="preserve"><value>Sin cambios</value></data>
+  <data name="changedCount" xml:space="preserve"><value>{0} tareas cambiadas</value></data>
+  <data name="blockingCount" xml:space="preserve"><value>corrige {0} avisos para guardar</value></data>
+  <data name="undoButton" xml:space="preserve"><value>Deshacer cambios</value></data>
+  <data name="saveButton" xml:space="preserve"><value>Guardar avance</value></data>
+  <data name="saveTip" xml:space="preserve"><value>Guarda el % de las tareas cambiadas y su fila de histórico del mes</value></data>
+  <data name="saveBlockedTip" xml:space="preserve"><value>Corrige antes los avisos rojos y ámbar de las filas cambiadas</value></data>
+  <data name="savingProgress" xml:space="preserve"><value>Guardando {0} de {1}...</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Avance del mes {0}</value></data>
+  <data name="exportSheet" xml:space="preserve"><value>Avance</value></data>
+  <data name="exportTitle" xml:space="preserve"><value>Avance del mes: cierre de {0}</value></data>
+  <data name="exportFilter" xml:space="preserve"><value>Filtro: {0}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generado el {0}</value></data>
+  <data name="exportTaskId" xml:space="preserve"><value>Id de tarea</value></data>
+  <data name="exportType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="exportSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="exportLeaf" xml:space="preserve"><value>Tarea</value></data>
+  <data name="exportBac" xml:space="preserve"><value>BAC (€)</value></data>
+  <data name="exportWeight" xml:space="preserve"><value>Peso %</value></data>
+  <data name="exportPrevious" xml:space="preserve"><value>% anterior</value></data>
+  <data name="exportPlan" xml:space="preserve"><value>% plan</value></data>
+  <data name="exportDelta" xml:space="preserve"><value>Δ puntos</value></data>
+  <data name="exportLastComment" xml:space="preserve"><value>Comentario del mes anterior</value></data>
+  <data name="exportNote" xml:space="preserve"><value>Filas de la pantalla con los filtros aplicados, incluidos los valores escritos y aún no guardados (amarillo). Las tareas resumen (gris) las recalcula el servidor. Este fichero no se puede volver a importar.</value></data>
+  <data name="help_button" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_title" xml:space="preserve"><value>Avance del mes: cómo se calcula</value></data>
+  <data name="help_close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Elemento</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secFilters" xml:space="preserve"><value>Filtros</value></data>
+  <data name="help_secColumns" xml:space="preserve"><value>Columnas</value></data>
+  <data name="help_secRules" xml:space="preserve"><value>Avisos y reglas</value></data>
+  <data name="help_secKpis" xml:space="preserve"><value>Tarjetas</value></data>
+  <data name="help_secSave" xml:space="preserve"><value>Guardado e histórico</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Avance del mes|Avance físico del jefe de proyecto por tarea para el cierre mensual|Una fila por tarea hoja del proyecto, en orden de esquema; las tareas resumen son filas grises de grupo y no se editan.¶Introduce el % nuevo de cada tarea, revisa los avisos y el EV que genera y pulsa «Guardar avance».¶Solo se dibujan las filas visibles (filtros), así los proyectos con cientos de tareas van rápidos.</value></data>
+  <data name="help_period" xml:space="preserve"><value>Mes de cierre|Mes cuyo avance se informa|Por defecto el mes actual; se puede elegir el mes anterior mientras no haya cambios pendientes.¶Fin de periodo = último día del mes de cierre¶El avance anterior es el del inicio del mes y el plan, el del fin de periodo.</value></data>
+  <data name="help_lastSaved" xml:space="preserve"><value>Último guardado|Cuándo se guardó el avance por última vez|Última modificación de las filas de histórico del mes de cierre, con el usuario y el número de tareas.¶Si este mes no se ha guardado nada, se muestra la del cierre anterior.</value></data>
+  <data name="help_suggest" xml:space="preserve"><value>Sugerir según plan|Rellena el % nuevo con el plan|Solo filas hoja visibles, sin cambios y con plan.¶% nuevo = máx(% anterior, % plan)¶Nunca baja un valor ya guardado este mes. Revisa cada sugerencia antes de guardar: el plan no es el avance real.</value></data>
+  <data name="help_undo" xml:space="preserve"><value>Deshacer cambios|Descarta lo que no se ha guardado|Todas las filas vuelven a los valores leídos de Dataverse. No se escribe nada.</value></data>
+  <data name="help_export" xml:space="preserve"><value>Exportar a Excel|La rejilla tal como se ve|Una hoja con las filas visibles (con los filtros) y los id de tarea: EDT, tarea, tipo, fechas, BAC, peso, % anterior, % plan, % nuevo, Δ, EV del mes, aviso, comentario y comentario del mes anterior.¶Incluye los valores escritos y aún no guardados (filas amarillas).¶⚠ No se puede volver a importar el fichero.</value></data>
+  <data name="help_filterInProgress" xml:space="preserve"><value>En curso|Tareas hoja en ejecución en el mes de cierre|Inicio ≤ fin de periodo, fin ≥ inicio del mes y % anterior &lt; 100;¶o % anterior entre 1 y 99, sean cuales sean sus fechas.</value></data>
+  <data name="help_filterShouldStart" xml:space="preserve"><value>Deberían haber empezado|Tareas hoja sin empezar que ya deberían haberlo hecho|Inicio ≤ fin de periodo, % anterior = 0 y % plan &gt; 0.</value></data>
+  <data name="help_filterOverdue" xml:space="preserve"><value>Fin previsto pasado sin 100 %|Tareas hoja que ya deberían haber terminado|Fin ≤ fin de periodo y % nuevo &lt; 100.¶Mientras escribes, una fila cambiada sigue visible hasta que se guarda.</value></data>
+  <data name="help_filterAll" xml:space="preserve"><value>Todas las hojas|Todas las tareas editables|Todas las tareas sin tareas hijas que no son resumen.</value></data>
+  <data name="help_filterChanged" xml:space="preserve"><value>Solo cambiadas|Filas pendientes de guardar|Se combina con el filtro elegido: deja las filas con el % o el comentario cambiados (o con la fila de histórico pendiente). Elige «Todas las hojas» para ver todos los cambios.</value></data>
+  <data name="help_colOutline" xml:space="preserve"><value>EDT|Posición de la tarea en el plan|Se calcula con la tarea padre y el orden de presentación (1, 1.2, 1.2.3): las tareas del proyecto no tienen columna de EDT.</value></data>
+  <data name="help_colTask" xml:space="preserve"><value>Tarea|Nombre de la tarea|Con sangría según su nivel de esquema. ◆ indica un hito.¶Las filas grises son tareas resumen: solo aparecen si contienen alguna fila visible.</value></data>
+  <data name="help_colDates" xml:space="preserve"><value>Inicio / Fin|Fechas programadas de la tarea|Inicio y fin programados de la tarea, en tu zona horaria.</value></data>
+  <data name="help_colWeight" xml:space="preserve"><value>Peso (BAC)|Presupuesto de la tarea en la línea base vigente|BAC = Σ coste total de la tarea en la línea base¶Peso % = BAC / BAC del proyecto × 100¶Línea base vigente: la Completada o Aprobada de número más alto, como en el cálculo EVM. No cuentan las filas resumen de la línea base.</value></data>
+  <data name="help_colPrevious" xml:space="preserve"><value>Avance anterior|Avance físico antes de este cierre|Si la tarea ya se guardó este mes: el % anterior de la fila de histórico de este mes.¶Si no: el % JP actual de la tarea.</value></data>
+  <data name="help_colPlan" xml:space="preserve"><value>Plan|% previsto al final del mes de cierre|% plan = PV hasta fin de periodo / BAC × 100¶PV = Σ coste de línea base de la tarea en los meses hasta el de cierre¶Meses completos: en el último día del mes el cálculo EVM cuenta el mes entero. «—» sin línea base o con BAC 0.</value></data>
+  <data name="help_colNew" xml:space="preserve"><value>Avance nuevo|Avance físico al cierre del mes|Número entero de 0 a 100. La barra muestra el avance anterior (azul) y el incremento del mes (verde).¶Las filas cambiadas se ven en amarillo.</value></data>
+  <data name="help_colEv" xml:space="preserve"><value>EV del mes|Valor ganado que genera la tarea este mes|EV mes = BAC × (% nuevo − % anterior) / 100¶«—» si no cambia o no hay línea base.</value></data>
+  <data name="help_colWarning" xml:space="preserve"><value>Aviso|Comprobaciones del avance nuevo|Ver «Avisos y reglas».¶Los avisos rojos y ámbar solo bloquean el guardado en las filas cambiadas; en las demás son informativos.</value></data>
+  <data name="help_colComment" xml:space="preserve"><value>Comentario|Explicación del avance del mes|Opcional; obligatorio en saltos grandes y en tareas muy por debajo del plan.¶Se guarda en la fila de histórico del mes aunque el % no cambie.¶💬 muestra el comentario del mes anterior.</value></data>
+  <data name="help_ruleBack" xml:space="preserve"><value>Retrocede|El % nuevo es menor que el anterior|% nuevo &lt; % anterior → rojo «Retrocede».¶⚠ Bloquea el guardado: el avance no puede retroceder en el cierre mensual.</value></data>
+  <data name="help_ruleRange" xml:space="preserve"><value>0–100|El valor no es un entero de 0 a 100|Vacío, decimales, negativos o más de 100 → rojo «0–100».¶⚠ Bloquea el guardado.</value></data>
+  <data name="help_ruleJump" xml:space="preserve"><value>Salto &gt; 30 puntos|Subida grande en un mes|Δ = % nuevo − % anterior¶Δ &gt; 30 sin comentario → ámbar «Salto &gt; 30 pts: comenta» (comentario obligatorio).¶⚠ Bloquea el guardado hasta escribir un comentario.</value></data>
+  <data name="help_ruleBehind" xml:space="preserve"><value>Por debajo del plan|El % nuevo está muy por debajo del plan|% nuevo más de 20 puntos por debajo del % plan y sin comentario → ámbar «N pts bajo el plan: comenta».¶⚠ Bloquea el guardado hasta escribir un comentario.</value></data>
+  <data name="help_ruleOk" xml:space="preserve"><value>OK|Avance del mes sin avisos|Δ &gt; 0 y ningún otro aviso → verde «OK».¶También se guarda un cambio solo del comentario (mismo %).</value></data>
+  <data name="help_kpiEvSaved" xml:space="preserve"><value>EV guardado|Valor ganado antes de este cierre|EV guardado = Σ BAC × % anterior / 100¶Tareas hoja con BAC en la línea base vigente.</value></data>
+  <data name="help_kpiEvNew" xml:space="preserve"><value>EV con el avance nuevo|Valor ganado si se guarda el avance|EV nuevo = Σ BAC × % nuevo / 100¶Debajo del valor: EV nuevo − EV guardado, el EV del mes.</value></data>
+  <data name="help_kpiCpi" xml:space="preserve"><value>CPI previsto|Eficiencia en coste con el avance nuevo|CPI = EV nuevo / AC¶AC = coste real de la última instantánea EVM activa del proyecto (se muestra su fecha de corte).¶⚠ Ese corte puede ser anterior al mes de cierre. «—» sin instantánea, sin línea base o con AC 0.</value></data>
+  <data name="help_kpiSpi" xml:space="preserve"><value>SPI previsto|Eficiencia en plazo con el avance nuevo|SPI = EV nuevo / PV¶PV = Σ valor planificado de la línea base vigente hasta el fin del mes de cierre (todas las tareas de la línea base)¶«—» sin línea base o con PV 0.</value></data>
+  <data name="help_save" xml:space="preserve"><value>Guardar avance|Qué se escribe|Por cada tarea hoja cambiada, como máximo 4 a la vez:¶1. El % JP de la tarea (axz_pmpercentcomplete), solo si el % cambia.¶2. La fila de histórico de la tarea y el mes: se crea o, si ya existe, se actualiza.¶Los errores se recogen por tarea: las filas con error quedan pendientes y el resto se recarga.</value></data>
+  <data name="help_summaries" xml:space="preserve"><value>Tareas resumen|Avance de las filas grises|Este control nunca las escribe: el servidor las recalcula a partir de sus tareas hijas tras guardar.</value></data>
+  <data name="help_history" xml:space="preserve"><value>Histórico mensual|Tabla axz_progressupdate|Una fila por tarea y mes de cierre (clave alternativa: tarea + fin de periodo).¶El % anterior se conserva desde el primer guardado del mes; % nuevo, % plan, Δ, vs plan, EV del mes y comentario se actualizan en cada guardado.¶Vs plan = % nuevo − % plan¶EV mes = BAC × Δ / 100</value></data>
+  <data name="help_baseline" xml:space="preserve"><value>Sin línea base|Proyecto sin línea base Completada o Aprobada|Peso, plan, EV, CPI y SPI muestran «—» y aparece un aviso informativo.¶El avance se puede introducir y guardar igualmente; el % plan de la fila de histórico queda vacío.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Solo lectura|Formulario o columna no editable|Si el control está deshabilitado (formulario de solo lectura, proyecto inactivo o sin permisos), la rejilla se puede ver y exportar, pero no cambiar.</value></data>
+</root>

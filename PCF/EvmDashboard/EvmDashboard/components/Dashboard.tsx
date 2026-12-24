@@ -53,6 +53,8 @@ import {
     monthlyPoints,
     percentHours,
     pointsGap,
+    cpiOfPeriod,
+    cpiOfType,
     previousByMonth,
     rag,
     ruleFor,
@@ -519,7 +521,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
         setReloadToken((value) => value + 1);
     };
 
+    const previous = header ? previousByMonth(
+        (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
+        header.reportingMonth,
+    ) : null;
+    // A.19: CPI of labor, of material and of the month under the CPI card ("—" parts are left out).
+    const cpiHint = header ? [
+        { key: "CpiHintLabor", value: cpiOfType(header.evLabor, header.acLabor) },
+        { key: "CpiHintMaterial", value: cpiOfType(header.evMaterial, header.acMaterial) },
+        { key: "CpiHintPeriod", value: cpiOfPeriod(header, previous?.header ?? null) },
+    ].filter((part) => part.value !== null).map((part) => fill(getString(part.key), index(part.value))).join(" · ") : "";
     const extra: KpiExtra = {
+        cpiHint: cpiHint || undefined,
         months: (value) => (value === null ? dash : fill(getString("MonthsValue"), formatSigned(locale, value, 1, dash))),
         plainMonths: (value) => (value === null ? dash : formatNumber(locale, value, 1, dash)),
         monthLabel,
@@ -527,10 +540,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     };
     const primary = header ? kpiPrimary(header, unit, bundle?.contractPrice ?? null, getString, money, percent, index, hours, signed, tone, extra) : [];
     const secondary = header ? kpiDetail(header, unit, bundle?.reserve ?? null, getString, money, percent, index, hours, signed, tone, extra) : [];
-    const previous = header ? previousByMonth(
-        (bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{ month: row.header.reportingMonth, header: row.header }] : []),
-        header.reportingMonth,
-    ) : null;
     const board = boardRows(tasks ?? [], bundle?.risks ?? [], getString, money);
     const chartMonths = monthlyPoints((bundle?.snapshots ?? []).flatMap((row) => row.header.reportingMonth ? [{
         month: row.header.reportingMonth, cpi: row.header.cpi, spi: row.header.spi, ev: row.header.ev, ac: row.header.ac,
@@ -1013,6 +1022,8 @@ function varianceCards(
 }
 
 interface KpiExtra {
+    /** A.19: "Labor 0.98 · Material 0.61 · Month 0.90" under the CPI card (cost view only). */
+    cpiHint?: string;
     /** Signed months, e.g. "-1.9 months". */
     months: (value: number | null) => string;
     plainMonths: (value: number | null) => string;
@@ -1102,7 +1113,7 @@ function kpiPrimary(
     }
     return [
         { label: text("KpiEv"), value: percent(header.percentComplete), tone: tone("ev", header.percentComplete), help: helpText(text, "HelpEvPct") },
-        { label: text("KpiCpi"), value: index(header.cpi), tone: tone("cpi", header.cpi), help: helpText(text, "HelpCpi") },
+        { label: text("KpiCpi"), value: index(header.cpi), hint: extra.cpiHint, tone: tone("cpi", header.cpi), help: helpText(text, "HelpCpi") },
         { label: text("KpiSpi"), value: index(header.spi), tone: tone("spi", header.spi), help: helpText(text, "HelpSpi") },
         ...varianceCards(header, unit, text, money, hours, signed, tone),
         scheduleMonthsCard(header, text, extra),

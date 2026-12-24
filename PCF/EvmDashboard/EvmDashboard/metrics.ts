@@ -34,6 +34,9 @@ export interface EvmHeader {
     acMaterial: number | null;
     acExpense: number | null;
     acOutsideBaseline: number | null;
+    /** A.19: EV split by cost type (null in snapshots saved before 24/12/2026). */
+    evLabor: number | null;
+    evMaterial: number | null;
     etc: number | null;
     eac: number | null;
     vac: number | null;
@@ -649,13 +652,27 @@ function emptyHeader(): EvmHeader {
     return {
         reportingMonth: null, cutoffDate: null, baselineName: "",
         bac: null, pv: null, ev: null, ac: null, acOpening: null, acProjectOps: null,
-        acLabor: null, acMaterial: null, acExpense: null, acOutsideBaseline: null,
+        acLabor: null, acMaterial: null, acExpense: null, acOutsideBaseline: null, evLabor: null, evMaterial: null,
         etc: null, eac: null, vac: null, tcpi: null, spi: null, cpi: null, percentComplete: null,
         bacHours: null, pvHours: null, evHours: null, acHours: null, spiHours: null, cpiHours: null,
         etcPlan: null, eacPlan: null, vacPlan: null, vacCpi: null, esMonths: null, atMonths: null, svtMonths: null,
         pdMonths: null, eactMonths: null, vactMonths: null, eactEsMonths: null, vactEsMonths: null, scd: null, eact: null, forecast: [],
         warnings: [],
     };
+}
+
+/** A.19: CPI of one cost type = EV of the type / AC of the type; null when either is missing or AC is 0. */
+export function cpiOfType(ev: number | null, ac: number | null): number | null {
+    return ev === null || ac === null || ac === 0 ? null : ev / ac;
+}
+
+/** A.19: CPI of the month = EV earned in the month / AC spent in the month (difference with the previous snapshot); null if AC did not change. */
+export function cpiOfPeriod(current: EvmHeader, previous: EvmHeader | null): number | null {
+    if (!previous || current.ev === null || current.ac === null || previous.ev === null || previous.ac === null) return null;
+    // A previous snapshot without actual cost (saved before the opening balance was loaded) is not a valid start of month.
+    if (previous.ac <= 0 || previous.cpi === null) return null;
+    const spent = current.ac - previous.ac;
+    return spent === 0 ? null : (current.ev - previous.ev) / spent;
 }
 
 /** ponytail: ResultJson has no baseline id. Zero BAC/PV/EV with a non-zero AC is treated as outside the baseline. */
@@ -687,6 +704,8 @@ export function parseResultJson(json: string): { header: EvmHeader; tasks: EvmTa
     header.acMaterial = num(pickTotal("acMaterial"));
     header.acExpense = num(pickTotal("acExpense"));
     header.acOutsideBaseline = num(pickTotal("acOutsideBaseline"));
+    header.evLabor = num(pickTotal("evLabor"));
+    header.evMaterial = num(pickTotal("evMaterial"));
     header.etc = num(body.etc);
     header.eac = num(body.eac);
     header.vac = num(body.vac);

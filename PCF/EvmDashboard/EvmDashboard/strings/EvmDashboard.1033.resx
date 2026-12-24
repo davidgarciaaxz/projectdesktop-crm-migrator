@@ -180,7 +180,7 @@
   <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>A snapshot for {0} already exists (cutoff {1}). Overwrite it with today's calculation?</value></data>
   <data name="PreviewNotSaved" xml:space="preserve"><value>Calculated on {0} (not saved)</value></data>
   <data name="HelpEvPct" xml:space="preserve"><value>Earned progress:¶% EV = EV / BAC</value></data>
-  <data name="HelpCpi" xml:space="preserve"><value>Cost efficiency:¶CPI = EV / AC (above 1: spending less than planned for the work done)</value></data>
+  <data name="HelpCpi" xml:space="preserve"><value>Cost efficiency:¶CPI = EV / AC (above 1: spending less than planned for the work done)¶Below, by cost type and for the month:¶CPI labor = EV of labor / AC of labor¶CPI material = EV of material / AC of material¶The EV of each task is split by the weight of labor and material in its baseline.¶CPI of month = (EV − EV of previous month) / (AC − AC of previous month)¶Only if the previous month already had actual cost and CPI.¶⚠ Snapshots saved before 24/12/2026 have no split by type: recalculate the month to see it.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Schedule efficiency:¶SPI = EV / PV (above 1: ahead of plan)</value></data>
   <data name="HelpCv" xml:space="preserve"><value>Cost variance:¶CV = EV − AC (positive: savings; negative: overrun)¶Below: CV as % of EV.¶» Green if CV ≥ 0, amber if CV is between −5 % of EV and 0, red below −5 % of EV.</value></data>
   <data name="HelpSv" xml:space="preserve"><value>Schedule variance:¶SV = EV − PV (positive: ahead of plan; negative: behind)¶Below: SV as % of PV.¶» The same colour as the SPI card (SPI thresholds).</value></data>
@@ -258,4 +258,13 @@
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV forecast</value></data>
   <data name="MarginPctHint" xml:space="preserve"><value>{0} of contract price</value></data>
   <data name="BaselineChanges" xml:space="preserve"><value>Baseline change from: {0}. BAC, PV and EV can jump in that month; earlier snapshots keep their baseline.</value></data>
+  <data name="CpiHintLabor" xml:space="preserve">
+    <value>Labor {0}</value>
+  </data>
+  <data name="CpiHintMaterial" xml:space="preserve">
+    <value>Material {0}</value>
+  </data>
+  <data name="CpiHintPeriod" xml:space="preserve">
+    <value>Month {0}</value>
+  </data>
 </root>

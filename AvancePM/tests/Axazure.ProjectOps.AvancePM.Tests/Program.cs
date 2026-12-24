@@ -114,6 +114,26 @@ Ok(ActualDatesCalculator.TodayIn("Romance Standard Time", U("2026-11-29T23:30:00
     Ok(nb.BaselineTaskId == null && nb.Bac == 0m && nb.Pv == 0m && nb.Ev == 0m && nb.Ac == 10m && nb.Spi == null && nb.Cpi == null && nb.Percent == 40m, "task without baseline");
     Ok(br.Rows.Find(x => x.TaskId == null && x.BaselineTaskId == null).Percent == null, "no task: percent empty");
 }
+// --- EvmCalculator: EV and CPI by cost type (A.19) ---
+{
+    var ta = Guid.NewGuid(); var tb = Guid.NewGuid(); var ba = Guid.NewGuid(); var bb = Guid.NewGuid();
+    // A: BAC 1000 = labor 600 + material 400 (two months), 50 % -> EV 500 = labor 300 + material 200. B: labor only 200, 100 % -> EV 200 labor.
+    var bl = new List<EvmBaselineTask> { new EvmBaselineTask { Id = ba, TaskId = ta, Name = "A", Bac = 1000m }, new EvmBaselineTask { Id = bb, TaskId = tb, Name = "B", Bac = 200m } };
+    var per = new List<EvmPeriod> {
+        new EvmPeriod { TaskBaselineId = ba, Month = D("2026-09-01"), Cost = 500m, Labor = 300m, Material = 200m },
+        new EvmPeriod { TaskBaselineId = ba, Month = D("2026-12-01"), Cost = 500m, Labor = 300m, Material = 200m },
+        new EvmPeriod { TaskBaselineId = bb, Month = D("2026-09-01"), Cost = 200m, Labor = 200m } };
+    var tk = new List<EvmTask> { new EvmTask { Id = ta, Subject = "A", Percent = 50m }, new EvmTask { Id = tb, Subject = "B", Percent = 100m } };
+    var op = new List<EvmOpening> { new EvmOpening { TaskId = ta, Cost = 800m, Labor = 400m, Material = 400m } };
+    var ac = new List<EvmActual> { new EvmActual { TaskId = tb, Amount = 100m, Kind = CostKind.Labor } };
+    Func<DateTime, bool> wd = d => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday;
+    var k = EvmCalculator.Calculate(D("2026-10-31"), 1, 1, null, bl, per, tk, op, ac, wd);
+    Eq(k.Ev, 700m, "EV by type: total"); Eq(k.EvLabor, 500m, "EV labor"); Eq(k.EvMaterial, 200m, "EV material");
+    Eq(k.CpiLabor, 1m, "CPI labor = 500 / 500"); Eq(k.CpiMaterial, 0.5m, "CPI material = 200 / 400");
+    // No material AC -> CPI material empty, never 0 or infinity
+    var k2 = EvmCalculator.Calculate(D("2026-10-31"), 1, 1, null, bl, per, tk, new List<EvmOpening>(), ac, wd);
+    Ok(k2.CpiMaterial == null && k2.CpiLabor == 5m, "CPI by type without AC of the type (labor 500 / 100)");
+}
 // --- EvmCalculator: ETC/EAC of the plan, Earned Schedule in months, SCD / EAC_t / VAC_t (PMO OESIA 22/12/2026) ---
 {
     var tk1 = Guid.NewGuid(); var bk1 = Guid.NewGuid();

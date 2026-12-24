@@ -8,7 +8,8 @@ namespace Axazure.ProjectOps.AvancePM
     // hours and Earned Schedule. Amounts may be negative (MPP adjustment resources): nothing is filtered or forced to zero.
 
     public class EvmBaselineTask { public Guid Id; public Guid? TaskId; public int? MppUid; public string Name; public string Wbs; public decimal Bac, BacHours; }
-    public class EvmPeriod { public Guid TaskBaselineId; public DateTime Month; public decimal Cost, Hours; }
+    /// <summary>Labor/Material = axz_laborcost/axz_materialcost of the baseline month (0 if unknown); they only split EV by cost type.</summary>
+    public class EvmPeriod { public Guid TaskBaselineId; public DateTime Month; public decimal Cost, Hours, Labor, Material; }
     public class EvmTask { public Guid Id; public string Subject, Wbs; public decimal? Percent; }
     /// <summary>Labor/Material/Expense = axz_actuallaborcost/axz_actualmaterialcost/axz_actualfixedcost. Any difference with Cost goes to expense (with a warning).</summary>
     public class EvmOpening { public int? MppUid; public Guid? TaskId; public decimal Cost, Hours, Labor, Material, Expense; }
@@ -28,6 +29,8 @@ namespace Axazure.ProjectOps.AvancePM
         public decimal Bac, BacHours, Pv, PvHours, AcOpening, AcPo, AcOpeningHours, AcPoHours, AcLabor, AcMaterial, AcExpense;
         public decimal? Percent;   // axz_pmpercentcomplete of the task, null if unknown
         public decimal Ev, EvHours;
+        /// <summary>Baseline cost of the task by type (sum of all its baseline months) and EV split in the same proportion (A.19).</summary>
+        public decimal BacLabor, BacMaterial, BacPeriods, EvLabor, EvMaterial;
         public decimal Ac { get { return AcOpening + AcPo; } }
         public decimal AcHours { get { return AcOpeningHours + AcPoHours; } }
         public decimal Sv { get { return Ev - Pv; } }
@@ -45,6 +48,9 @@ namespace Axazure.ProjectOps.AvancePM
         public DateTime Cutoff;
         public decimal Bac, Pv, Ev, AcOpening, AcPo, Ac, AcLabor, AcMaterial, AcExpense, Sv, Cv, EacBudget;
         public decimal BacHours, PvHours, EvHours, AcHours, SvHours;
+        // A.19: EV and CPI by cost type. EV of each task is split by the weight of labor and material in its baseline; CPI = EV of the type / AC of the type.
+        public decimal EvLabor, EvMaterial;
+        public decimal? CpiLabor, CpiMaterial;
         public decimal? Spi, Cpi, Eac, EacCpi, EacCpiSpi, EacManual, Etc, Vac, Tcpi, SpiHours, CpiHours;
         public decimal? PercentPlanned, PercentComplete;
         public decimal? EsDays, AtDays, SvtDays, Spit;
@@ -86,8 +92,12 @@ namespace Axazure.ProjectOps.AvancePM
             // PV per baseline task: full months before the cutoff month + prorated cutoff month.
             var pvCost = new Dictionary<Guid, decimal>();
             var pvHours = new Dictionary<Guid, decimal>();
+            var split = new Dictionary<Guid, decimal[]>();   // baseline task -> { labor, material, total } over all months
             foreach (var p in periods)
             {
+                decimal[] sp;
+                if (!split.TryGetValue(p.TaskBaselineId, out sp)) split[p.TaskBaselineId] = sp = new decimal[3];
+                sp[0] += p.Labor; sp[1] += p.Material; sp[2] += p.Cost;
                 decimal f = p.Month < cutMonth ? 1m : p.Month == cutMonth ? frac : 0m;
                 if (f == 0m) continue;
                 decimal c, h;
@@ -101,6 +111,8 @@ namespace Axazure.ProjectOps.AvancePM
                 decimal v;
                 if (pvCost.TryGetValue(b.Id, out v)) row.Pv = v;
                 if (pvHours.TryGetValue(b.Id, out v)) row.PvHours = v;
+                decimal[] bs;
+                if (split.TryGetValue(b.Id, out bs)) { row.BacLabor = bs[0]; row.BacMaterial = bs[1]; row.BacPeriods = bs[2]; }
                 EvmTask t;
                 if (b.TaskId.HasValue && po.TryGetValue(b.TaskId.Value, out t))
                 {
@@ -178,6 +190,8 @@ namespace Axazure.ProjectOps.AvancePM
                 }
                 if (evMethod == 4) { r.Ev = r.Pv; r.EvHours = r.PvHours; }          // LOE: earned = planned
                 else { r.Ev = r.Bac * ratio; r.EvHours = r.BacHours * ratio; }
+                // Split EV by the weight of each type in the task baseline (rows with no baseline months keep EV by type 0).
+                if (r.BacPeriods != 0m) { r.EvLabor = r.Ev * r.BacLabor / r.BacPeriods; r.EvMaterial = r.Ev * r.BacMaterial / r.BacPeriods; }
             }
 
             // Header: indices over totals, never an average of task indices.
@@ -188,6 +202,8 @@ namespace Axazure.ProjectOps.AvancePM
             res.EvHours = res.Rows.Sum(r => r.EvHours); res.AcHours = res.Rows.Sum(r => r.AcHours);
             res.Sv = res.Ev - res.Pv; res.Cv = res.Ev - res.Ac; res.SvHours = res.EvHours - res.PvHours;
             res.Spi = Div(res.Ev, res.Pv); res.Cpi = Div(res.Ev, res.Ac);
+            res.EvLabor = res.Rows.Sum(r => r.EvLabor); res.EvMaterial = res.Rows.Sum(r => r.EvMaterial);
+            res.CpiLabor = Div(res.EvLabor, res.AcLabor); res.CpiMaterial = Div(res.EvMaterial, res.AcMaterial);
             res.SpiHours = Div(res.EvHours, res.PvHours); res.CpiHours = Div(res.EvHours, res.AcHours);
             res.PercentPlanned = Div(res.Pv, res.Bac) * 100m; res.PercentComplete = Div(res.Ev, res.Bac) * 100m;
 

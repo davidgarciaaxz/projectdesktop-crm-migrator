@@ -180,7 +180,7 @@
   <data name="ConfirmOverwriteSnapshot" xml:space="preserve"><value>Ya existe un snapshot de {0} (corte {1}). ¿Sobrescribirlo con el cálculo de hoy?</value></data>
   <data name="PreviewNotSaved" xml:space="preserve"><value>Calculado el {0} (no guardado)</value></data>
   <data name="HelpEvPct" xml:space="preserve"><value>Avance ganado:¶% EV = EV / BAC</value></data>
-  <data name="HelpCpi" xml:space="preserve"><value>Eficiencia en coste:¶CPI = EV / AC (mayor que 1: se gasta menos de lo previsto para el trabajo hecho)</value></data>
+  <data name="HelpCpi" xml:space="preserve"><value>Eficiencia en coste:¶CPI = EV / AC (mayor que 1: se gasta menos de lo previsto para el trabajo hecho)¶Debajo, por tipo de coste y del mes:¶CPI personal = EV de mano de obra / AC de mano de obra¶CPI material = EV de material / AC de material¶El EV de cada tarea se reparte según el peso de mano de obra y material en su línea base.¶CPI del mes = (EV − EV del mes anterior) / (AC − AC del mes anterior)¶Solo si el mes anterior ya tenía coste real y CPI.¶⚠ Las fotos guardadas antes del 24/12/2026 no tienen el reparto por tipo: recalcular el mes para verlo.</value></data>
   <data name="HelpSpi" xml:space="preserve"><value>Eficiencia en plazo:¶SPI = EV / PV (mayor que 1: por delante del plan)</value></data>
   <data name="HelpCv" xml:space="preserve"><value>Desviación en coste:¶CV = EV − AC (positivo: ahorro; negativo: sobrecoste)¶Debajo, el CV en % sobre el EV.¶» Verde si CV ≥ 0, ámbar si el CV está entre −5 % del EV y 0, rojo por debajo de −5 % del EV.</value></data>
   <data name="HelpSv" xml:space="preserve"><value>Desviación en plazo:¶SV = EV − PV (positivo: adelanto sobre el plan; negativo: retraso)¶Debajo, el SV en % sobre el PV.¶» El mismo color que la tarjeta SPI (umbrales del SPI).</value></data>
@@ -258,4 +258,13 @@
   <data name="SeriesEvForecast" xml:space="preserve"><value>EV previsto</value></data>
   <data name="MarginPctHint" xml:space="preserve"><value>{0} s/ precio contractual</value></data>
   <data name="BaselineChanges" xml:space="preserve"><value>Cambio de línea base desde: {0}. BAC, PV y EV pueden saltar ese mes; las fotos anteriores conservan su línea base.</value></data>
+  <data name="CpiHintLabor" xml:space="preserve">
+    <value>Personal {0}</value>
+  </data>
+  <data name="CpiHintMaterial" xml:space="preserve">
+    <value>Material {0}</value>
+  </data>
+  <data name="CpiHintPeriod" xml:space="preserve">
+    <value>Mes {0}</value>
+  </data>
 </root>

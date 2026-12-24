@@ -453,7 +453,7 @@ namespace Axazure.ProjectOps.AvancePM
             snap["axz_forecastjson"] = ForecastJson(r);
 
             // New month: header, lines (CreateMultiple in batches of 100), project.
-            // Existing month: lines are reconciled by key (update / create / delete only the surplus); if the keys are not unique,
+            // Existing month: lines are reconciled by key (delete the surplus, update, create); if the keys are not unique,
             // the old behaviour is kept (delete all, header, CreateMultiple). Project is always last.
             Guid id = existing == null ? Guid.Empty : existing.Id;
             var sw = new Stopwatch();
@@ -503,11 +503,12 @@ namespace Axazure.ProjectOps.AvancePM
                     trace.Trace("EVM save: header updated {0}", id);
 
                     sw.Restart();
+                    // Surplus lines are deleted first, so a create can never collide with a line that is about to disappear.
+                    foreach (var did in plan.DeleteIds) svc.Delete("axz_evmsnapshotline", did);
                     var updates = plan.Updates.Select(u => { var e = Line(r.Rows[u.NewIndex], id, project, true); e.Id = u.ExistingId; return e; }).ToList();
                     BatchExecute(svc, updates, false);
                     var creates = plan.CreateIndexes.Select(i => Line(r.Rows[i], id, project, false)).ToList();
                     BatchExecute(svc, creates, true);
-                    foreach (var did in plan.DeleteIds) svc.Delete("axz_evmsnapshotline", did);
                     stats.LinesMs = linesMs + sw.ElapsedMilliseconds;
                     stats.Updated = updates.Count; stats.Created = creates.Count; stats.Deleted = plan.DeleteIds.Count;
                     trace.Trace("EVM save: lines reconciled (updated {0}, created {1}, deleted {2})", stats.Updated, stats.Created, stats.Deleted);
@@ -553,11 +554,17 @@ namespace Axazure.ProjectOps.AvancePM
             public bool Reactivated;
         }
 
-        /// <summary>Line key = task + baseline task (either can be empty: tasks without baseline, baseline rows without task, AC without task).</summary>
+        /// <summary>
+        /// Line key = the project task when there is one (same as the Dataverse alternate key axz_snapshotandtask = snapshot + task),
+        /// otherwise the baseline task (baseline rows without task), otherwise "-" (AC without task).
+        /// The baseline task is NOT part of the key when the task exists: a new or partial baseline gives every task a new baseline-task id,
+        /// and matching on it made the reconcile create a second line for the same task (duplicate key error, ZZ-TEST 24/12).
+        /// </summary>
         static string LineKey(EntityReference task, EntityReference baselineTask) { return LineKey(task == null ? (Guid?)null : task.Id, baselineTask == null ? (Guid?)null : baselineTask.Id); }
         static string LineKey(Guid? task, Guid? baselineTask)
         {
-            return (task.HasValue ? task.Value.ToString("N") : "-") + "|" + (baselineTask.HasValue ? baselineTask.Value.ToString("N") : "-");
+            if (task.HasValue) return "t|" + task.Value.ToString("N");
+            return baselineTask.HasValue ? "b|" + baselineTask.Value.ToString("N") : "-";
         }
 
         /// <summary>CreateMultiple / UpdateMultiple on axz_evmsnapshotline in batches of 100.</summary>

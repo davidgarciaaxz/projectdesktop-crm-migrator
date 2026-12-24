@@ -30,7 +30,7 @@
   <data name="hostName" xml:space="preserve"><value>Host column</value></data>
   <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
   <data name="tabMapName" xml:space="preserve"><value>Tab of each tile</value></data>
-  <data name="tabMapDescription" xml:space="preserve"><value>Optional. key=tab name separated by ; (e.g. tasks=PexWebTab; evm=tab_evm). Empty: the tab names of the OESIA project form, then the usual labels. See «How it is calculated» &gt; Form tabs.</value></data>
+  <data name="tabMapDescription" xml:space="preserve"><value>Optional. key=tab name separated by ; (e.g. tasks=PexWebTab; evm=tab_evm). Empty: the tab names of the OESIA project form, then the usual labels. See «How to read this panel» &gt; Form tabs.</value></data>
   <data name="summaryTabName" xml:space="preserve"><value>Summary tab</value></data>
   <data name="summaryTabDescription" xml:space="preserve"><value>Optional. Name of the tab opened when a project is being created. Empty: Summary.</value></data>
   <data name="hiddenTilesName" xml:space="preserve"><value>Hidden tiles</value></data>
@@ -118,12 +118,12 @@
   <data name="logErrors" xml:space="preserve"><value>1 error|{0} errors</value></data>
   <data name="logWarnings" xml:space="preserve"><value>1 warning|{0} warnings</value></data>
   <data name="logPending" xml:space="preserve"><value>1 pending OESIA|{0} pending OESIA</value></data>
-  <data name="help_button" xml:space="preserve"><value>How it is calculated</value></data>
-  <data name="help_title" xml:space="preserve"><value>Project home: how it is calculated</value></data>
+  <data name="help_button" xml:space="preserve"><value>How to read this panel</value></data>
+  <data name="help_title" xml:space="preserve"><value>Project home: how to read this panel</value></data>
   <data name="help_close" xml:space="preserve"><value>Close</value></data>
   <data name="help_colElement" xml:space="preserve"><value>Element</value></data>
   <data name="help_colShows" xml:space="preserve"><value>What it shows</value></data>
-  <data name="help_colHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>Where the data comes from</value></data>
   <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
   <data name="help_secConfig" xml:space="preserve"><value>Navigation and configuration</value></data>
   <data name="help_purpose" xml:space="preserve"><value>Home panel|Summary of the project in one tab|Each tile shows the key figure of an area with its traffic light. Clicking it opens the form tab where that data is worked on.</value></data>

@@ -1,0 +1,181 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Monthly progress entry</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Bulk entry of the project manager's physical progress per task for the monthly closing, with monthly history.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Host column</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Save the project to enter its progress.</value></data>
+  <data name="loading" xml:space="preserve"><value>Loading tasks, baseline and history...</value></data>
+  <data name="loadError" xml:space="preserve"><value>The tasks of the project could not be loaded: {0}</value></data>
+  <data name="lastSaved" xml:space="preserve"><value>Last progress saved: {0} · {1} ({2} tasks in this closing)</value></data>
+  <data name="lastSavedPrevious" xml:space="preserve"><value>Last progress saved: {0} · {1} ({2} tasks in the previous closing)</value></data>
+  <data name="noLastSaved" xml:space="preserve"><value>No progress saved in this closing or the previous one.</value></data>
+  <data name="periodLabel" xml:space="preserve"><value>Closing:</value></data>
+  <data name="periodLocked" xml:space="preserve"><value>Save or undo the changes before changing the closing month.</value></data>
+  <data name="filterLabel" xml:space="preserve"><value>Show:</value></data>
+  <data name="filterInProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="filterShouldStart" xml:space="preserve"><value>Should have started</value></data>
+  <data name="filterOverdue" xml:space="preserve"><value>Finish passed without 100 %</value></data>
+  <data name="filterAll" xml:space="preserve"><value>All leaf tasks</value></data>
+  <data name="onlyChanged" xml:space="preserve"><value>Only changed</value></data>
+  <data name="filterCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="suggestButton" xml:space="preserve"><value>Suggest from plan</value></data>
+  <data name="suggestTip" xml:space="preserve"><value>Visible unchanged rows: new % = max(previous %, plan %). Review before saving.</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exporting...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Downloads the visible rows with the task ids, the values typed and the warnings</value></data>
+  <data name="exportError" xml:space="preserve"><value>The Excel file could not be generated: {0}</value></data>
+  <data name="refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="closingInfo" xml:space="preserve"><value>Closing of {0}: enter the physical progress of the leaf tasks. Summary tasks are recalculated by the server after saving.</value></data>
+  <data name="readOnly" xml:space="preserve"><value>Read only: the progress can be viewed and exported but not changed.</value></data>
+  <data name="noBaseline" xml:space="preserve"><value>The project has no current baseline (Completed or Approved): weight, plan, EV, CPI and SPI show «—». You can still enter and save the progress.</value></data>
+  <data name="baselineError" xml:space="preserve"><value>The baseline could not be read: {0}. Weight, plan and EV are not available.</value></data>
+  <data name="historyError" xml:space="preserve"><value>The progress history could not be read: {0}. The previous progress is the current progress of each task.</value></data>
+  <data name="snapshotError" xml:space="preserve"><value>The latest EVM snapshot could not be read: {0}. CPI is not available.</value></data>
+  <data name="saveDone" xml:space="preserve"><value>Progress saved: {0} tasks.</value></data>
+  <data name="savePartial" xml:space="preserve"><value>{0} tasks saved, {1} with errors (they stay pending): {2}</value></data>
+  <data name="saveError" xml:space="preserve"><value>The progress could not be saved: {0}</value></data>
+  <data name="historyPending" xml:space="preserve"><value>{0} tasks have their % saved but not their history row: save again to write it.</value></data>
+  <data name="kpiEvSaved" xml:space="preserve"><value>EV saved</value></data>
+  <data name="kpiEvSavedHint" xml:space="preserve"><value>at {0}, before this closing</value></data>
+  <data name="kpiEvNew" xml:space="preserve"><value>EV with the new progress</value></data>
+  <data name="kpiEvNewHint" xml:space="preserve"><value>{0} this month</value></data>
+  <data name="kpiCpi" xml:space="preserve"><value>Forecast CPI</value></data>
+  <data name="kpiCpiHint" xml:space="preserve"><value>EV / AC ({0} at {1})</value></data>
+  <data name="kpiSpi" xml:space="preserve"><value>Forecast SPI</value></data>
+  <data name="kpiSpiHint" xml:space="preserve"><value>EV / PV at {1} ({0})</value></data>
+  <data name="kpiNoSnapshot" xml:space="preserve"><value>no EVM snapshot: AC unknown</value></data>
+  <data name="kpiNoBaseline" xml:space="preserve"><value>no current baseline</value></data>
+  <data name="colOutline" xml:space="preserve"><value>Outline</value></data>
+  <data name="colTask" xml:space="preserve"><value>Task</value></data>
+  <data name="colStart" xml:space="preserve"><value>Start</value></data>
+  <data name="colFinish" xml:space="preserve"><value>Finish</value></data>
+  <data name="colWeight" xml:space="preserve"><value>Weight (BAC)</value></data>
+  <data name="colWeightTip" xml:space="preserve"><value>BAC of the task in the current baseline and its % of the project BAC</value></data>
+  <data name="colPrevious" xml:space="preserve"><value>Progress at {0}</value></data>
+  <data name="colPreviousTip" xml:space="preserve"><value>Physical progress at the start of the closing month</value></data>
+  <data name="colPlan" xml:space="preserve"><value>Plan at {0}</value></data>
+  <data name="colPlanTip" xml:space="preserve"><value>Planned % of the current baseline at the end of the closing month</value></data>
+  <data name="colNew" xml:space="preserve"><value>New progress</value></data>
+  <data name="colNewTip" xml:space="preserve"><value>Whole number from 0 to 100</value></data>
+  <data name="colEv" xml:space="preserve"><value>EV of the month</value></data>
+  <data name="colEvTip" xml:space="preserve"><value>BAC × (new − previous) / 100</value></data>
+  <data name="colWarning" xml:space="preserve"><value>Warning</value></data>
+  <data name="colComment" xml:space="preserve"><value>Comment</value></data>
+  <data name="milestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="summaryTip" xml:space="preserve"><value>Summary task: recalculated by the server</value></data>
+  <data name="newPercentLabel" xml:space="preserve"><value>New progress of {0}</value></data>
+  <data name="commentLabel" xml:space="preserve"><value>Comment of {0}</value></data>
+  <data name="commentOptional" xml:space="preserve"><value>optional</value></data>
+  <data name="commentRequired" xml:space="preserve"><value>comment required</value></data>
+  <data name="lastCommentTip" xml:space="preserve"><value>Last month's comment: {0}</value></data>
+  <data name="issueRange" xml:space="preserve"><value>0–100</value></data>
+  <data name="issueRangeTip" xml:space="preserve"><value>Enter a whole number from 0 to 100. Blocks the save.</value></data>
+  <data name="issueBack" xml:space="preserve"><value>Goes back</value></data>
+  <data name="issueBackTip" xml:space="preserve"><value>The new progress is below the previous one ({0} %). Blocks the save.</value></data>
+  <data name="issueJump" xml:space="preserve"><value>Jump &gt; {0} pts: comment</value></data>
+  <data name="issueJumpTip" xml:space="preserve"><value>Increase above {0} points in one month: comment required to save.</value></data>
+  <data name="issueBehind" xml:space="preserve"><value>{0} pts below plan: comment</value></data>
+  <data name="issueBehindTip" xml:space="preserve"><value>More than {0} points below the plan: comment required to save.</value></data>
+  <data name="issueOk" xml:space="preserve"><value>OK</value></data>
+  <data name="issueOkTip" xml:space="preserve"><value>Progress this month without warnings.</value></data>
+  <data name="noTasks" xml:space="preserve"><value>The project has no tasks.</value></data>
+  <data name="noRows" xml:space="preserve"><value>No task matches the filter.</value></data>
+  <data name="summaryNote" xml:space="preserve"><value>Grey rows are summary tasks: their progress is recalculated by the server from their child tasks.</value></data>
+  <data name="noChanges" xml:space="preserve"><value>No changes</value></data>
+  <data name="changedCount" xml:space="preserve"><value>{0} tasks changed</value></data>
+  <data name="blockingCount" xml:space="preserve"><value>fix {0} warnings to save</value></data>
+  <data name="undoButton" xml:space="preserve"><value>Undo changes</value></data>
+  <data name="saveButton" xml:space="preserve"><value>Save progress</value></data>
+  <data name="saveTip" xml:space="preserve"><value>Saves the % of the changed tasks and their monthly history row</value></data>
+  <data name="saveBlockedTip" xml:space="preserve"><value>Fix the red and amber warnings of the changed rows first</value></data>
+  <data name="savingProgress" xml:space="preserve"><value>Saving {0} of {1}...</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Monthly progress {0}</value></data>
+  <data name="exportSheet" xml:space="preserve"><value>Progress</value></data>
+  <data name="exportTitle" xml:space="preserve"><value>Monthly progress: closing of {0}</value></data>
+  <data name="exportFilter" xml:space="preserve"><value>Filter: {0}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generated on {0}</value></data>
+  <data name="exportTaskId" xml:space="preserve"><value>Task id</value></data>
+  <data name="exportType" xml:space="preserve"><value>Type</value></data>
+  <data name="exportSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="exportLeaf" xml:space="preserve"><value>Task</value></data>
+  <data name="exportBac" xml:space="preserve"><value>BAC (€)</value></data>
+  <data name="exportWeight" xml:space="preserve"><value>Weight %</value></data>
+  <data name="exportPrevious" xml:space="preserve"><value>Previous %</value></data>
+  <data name="exportPlan" xml:space="preserve"><value>Plan %</value></data>
+  <data name="exportDelta" xml:space="preserve"><value>Δ points</value></data>
+  <data name="exportLastComment" xml:space="preserve"><value>Last month's comment</value></data>
+  <data name="exportNote" xml:space="preserve"><value>Rows of the screen with the filters applied, including values typed and not yet saved (yellow). Summary tasks (grey) are recalculated by the server. This file cannot be imported back.</value></data>
+  <data name="help_button" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_title" xml:space="preserve"><value>Monthly progress entry: how it is calculated</value></data>
+  <data name="help_close" xml:space="preserve"><value>Close</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Item</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>What it shows</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secFilters" xml:space="preserve"><value>Filters</value></data>
+  <data name="help_secColumns" xml:space="preserve"><value>Columns</value></data>
+  <data name="help_secRules" xml:space="preserve"><value>Warnings and rules</value></data>
+  <data name="help_secKpis" xml:space="preserve"><value>KPI cards</value></data>
+  <data name="help_secSave" xml:space="preserve"><value>Save and history</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Monthly progress entry|Physical progress of the project manager per task for the monthly closing|One row per leaf task of the project, in outline order; summary tasks are grey group rows and cannot be edited.¶Enter the new % of each task, review the warnings and the EV it earns, then «Save progress».¶Only the visible rows are drawn (filters), so projects with hundreds of tasks stay fast.</value></data>
+  <data name="help_period" xml:space="preserve"><value>Closing month|Month whose progress is entered|Current month by default; the previous month can be chosen while there are no pending changes.¶Period end = last day of the closing month¶The previous progress is the one at the start of the month and the plan is the one at the period end.</value></data>
+  <data name="help_lastSaved" xml:space="preserve"><value>Last saved|When the progress was saved last time|Latest modification of the history rows of the closing month, with the user and the number of tasks.¶If nothing was saved this month, the one of the previous closing is shown.</value></data>
+  <data name="help_suggest" xml:space="preserve"><value>Suggest from plan|Fills the new % with the plan|Only visible, unchanged leaf rows with a plan.¶New % = max(previous %, plan %)¶A value already saved this month is never lowered. Review each suggestion before saving: the plan is not the real progress.</value></data>
+  <data name="help_undo" xml:space="preserve"><value>Undo changes|Discards what has not been saved|Every row goes back to the values read from Dataverse. Nothing is written.</value></data>
+  <data name="help_export" xml:space="preserve"><value>Export to Excel|The grid as shown|One sheet with the visible rows (filters applied) and the task ids: outline, task, type, dates, BAC, weight, previous %, plan %, new %, Δ, EV of the month, warning, comment and last month's comment.¶Values typed and not yet saved are included (yellow rows).¶⚠ Importing the file back is not supported.</value></data>
+  <data name="help_filterInProgress" xml:space="preserve"><value>In progress|Leaf tasks being worked on in the closing month|Start ≤ period end, finish ≥ start of the month and previous % &lt; 100;¶or previous % between 1 and 99, whatever its dates.</value></data>
+  <data name="help_filterShouldStart" xml:space="preserve"><value>Should have started|Leaf tasks not started that should have|Start ≤ period end, previous % = 0 and plan % &gt; 0.</value></data>
+  <data name="help_filterOverdue" xml:space="preserve"><value>Finish passed without 100 %|Leaf tasks that should have finished|Finish ≤ period end and new % &lt; 100.¶While you type, a changed row stays visible until it is saved.</value></data>
+  <data name="help_filterAll" xml:space="preserve"><value>All leaf tasks|Every editable task|All the tasks without child tasks that are not summaries.</value></data>
+  <data name="help_filterChanged" xml:space="preserve"><value>Only changed|Rows pending to save|Combined with the selected filter: keeps the rows whose % or comment changed (or whose history row is pending). Choose «All leaf tasks» to see every change.</value></data>
+  <data name="help_colOutline" xml:space="preserve"><value>Outline|Position of the task in the plan|Built from the parent task and the display order (1, 1.2, 1.2.3): the project tasks have no WBS column.</value></data>
+  <data name="help_colTask" xml:space="preserve"><value>Task|Name of the task|Indented by its outline level. ◆ marks a milestone.¶Grey rows are summary tasks: they are shown only when they contain a visible row.</value></data>
+  <data name="help_colDates" xml:space="preserve"><value>Start / Finish|Scheduled dates of the task|Scheduled start and finish of the task, in your time zone.</value></data>
+  <data name="help_colWeight" xml:space="preserve"><value>Weight (BAC)|Budget of the task in the current baseline|BAC = Σ total cost of the task in the baseline¶Weight % = BAC / BAC of the project × 100¶Current baseline: the Completed or Approved one with the highest number, as in the EVM calculation. Summary rows of the baseline are not counted.</value></data>
+  <data name="help_colPrevious" xml:space="preserve"><value>Progress at the start of the month|Physical progress before this closing|If the task was already saved this month: the previous % of this month's history row.¶Otherwise: the current PM % of the task.</value></data>
+  <data name="help_colPlan" xml:space="preserve"><value>Plan|Planned % at the end of the closing month|Plan % = PV up to the period end / BAC × 100¶PV = Σ baseline cost of the task in the months up to the closing month¶Whole months: at the last day of the month the EVM calculation counts the month in full. «—» without baseline or with BAC 0.</value></data>
+  <data name="help_colNew" xml:space="preserve"><value>New progress|Physical progress at the end of the closing month|Whole number from 0 to 100. The bar shows the previous progress (blue) and the increment of the month (green).¶Changed rows are yellow.</value></data>
+  <data name="help_colEv" xml:space="preserve"><value>EV of the month|Earned value generated this month by the task|EV month = BAC × (new % − previous %) / 100¶«—» when there is no change or no baseline.</value></data>
+  <data name="help_colWarning" xml:space="preserve"><value>Warning|Checks of the new progress|See «Warnings and rules».¶Red and amber warnings block the save only on changed rows; on the other rows they are information.</value></data>
+  <data name="help_colComment" xml:space="preserve"><value>Comment|Explanation of the progress of the month|Optional; mandatory for big jumps and for tasks far below the plan.¶It is saved in the history row of the month even when the % does not change.¶💬 shows the comment of the previous month.</value></data>
+  <data name="help_ruleBack" xml:space="preserve"><value>Goes back|The new % is below the previous %|New % &lt; previous % → red «Goes back».¶⚠ Blocks the save: progress cannot go back in the monthly closing.</value></data>
+  <data name="help_ruleRange" xml:space="preserve"><value>0–100|The value is not a whole number from 0 to 100|Empty, decimals, negative values or above 100 → red «0–100».¶⚠ Blocks the save.</value></data>
+  <data name="help_ruleJump" xml:space="preserve"><value>Jump &gt; 30 points|Big increase in one month|Δ = new % − previous %¶Δ &gt; 30 without comment → amber «Jump &gt; 30 pts: comment».¶⚠ Blocks the save until a comment is written.</value></data>
+  <data name="help_ruleBehind" xml:space="preserve"><value>Below plan|The new % is far below the plan|New % more than 20 points below plan % and without comment → amber «N pts below plan: comment».¶⚠ Blocks the save until a comment is written.</value></data>
+  <data name="help_ruleOk" xml:space="preserve"><value>OK|Progress of the month without warnings|Δ &gt; 0 and no other warning → green «OK».¶A change of the comment only (same %) is also saved.</value></data>
+  <data name="help_kpiEvSaved" xml:space="preserve"><value>EV saved|Earned value before this closing|EV saved = Σ BAC × previous % / 100¶Leaf tasks with BAC in the current baseline.</value></data>
+  <data name="help_kpiEvNew" xml:space="preserve"><value>EV with the new progress|Earned value if the progress is saved|EV new = Σ BAC × new % / 100¶Below the value: EV new − EV saved, the EV of the month.</value></data>
+  <data name="help_kpiCpi" xml:space="preserve"><value>Forecast CPI|Cost performance with the new progress|CPI = EV new / AC¶AC = actual cost of the latest active EVM snapshot of the project (its cutoff date is shown).¶⚠ That cutoff may be earlier than the closing month. «—» without snapshot, without baseline or with AC 0.</value></data>
+  <data name="help_kpiSpi" xml:space="preserve"><value>Forecast SPI|Schedule performance with the new progress|SPI = EV new / PV¶PV = Σ planned value of the current baseline up to the end of the closing month (all the baseline tasks)¶«—» without baseline or with PV 0.</value></data>
+  <data name="help_save" xml:space="preserve"><value>Save progress|What is written|For each changed leaf task, at most 4 at a time:¶1. The PM % of the task (axz_pmpercentcomplete), only when the % changed.¶2. The history row of the task and month: created, or updated when it already exists.¶Errors are collected per task: failed rows stay pending and the rest is reloaded.</value></data>
+  <data name="help_summaries" xml:space="preserve"><value>Summary tasks|Progress of the grey rows|This control never writes them: the server recalculates them from their child tasks after the save.</value></data>
+  <data name="help_history" xml:space="preserve"><value>Monthly history|Table axz_progressupdate|One row per task and closing month (alternate key: task + period end).¶The previous % is kept from the first save of the month; new %, plan %, Δ, vs plan, EV of the month and comment are updated on each save.¶Vs plan = new % − plan %¶EV month = BAC × Δ / 100</value></data>
+  <data name="help_baseline" xml:space="preserve"><value>No baseline|Project without a Completed or Approved baseline|Weight, plan, EV, CPI and SPI show «—» and an information message is shown.¶Progress can still be entered and saved; the plan % of the history row is left empty.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Read only|Form or column not editable|When the control is disabled (read-only form, inactive project or no permission), the grid can be viewed and exported but not changed.</value></data>
+</root>

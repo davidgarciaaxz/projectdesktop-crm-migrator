@@ -1,0 +1,224 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="controlName" xml:space="preserve"><value>Presupuesto del proyecto</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Panel de solo lectura del presupuesto del proyecto: presupuesto aprobado, real, previsión y desviación por línea de coste, versiones del presupuesto y comparación con la línea base EVM.</value></data>
+  <data name="hostName" xml:space="preserve"><value>Columna anfitriona</value></data>
+  <data name="hostDescription" xml:space="preserve"><value>Cualquier columna de texto del proyecto. Su valor no se usa.</value></data>
+  <data name="saveProject" xml:space="preserve"><value>Guarda el proyecto para ver su presupuesto.</value></data>
+  <data name="loading" xml:space="preserve"><value>Cargando versiones del presupuesto y línea base EVM...</value></data>
+  <data name="loadingLines" xml:space="preserve"><value>Cargando líneas del presupuesto...</value></data>
+  <data name="loadError" xml:space="preserve"><value>No se ha podido cargar el presupuesto del proyecto: {0}</value></data>
+  <data name="linesError" xml:space="preserve"><value>No se han podido cargar las líneas de esta versión del presupuesto: {0}</value></data>
+  <data name="noBudget" xml:space="preserve"><value>El proyecto no tiene presupuesto.</value></data>
+  <data name="noLines" xml:space="preserve"><value>Esta versión del presupuesto no tiene líneas de coste activas.</value></data>
+  <data name="refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="versionLabel" xml:space="preserve"><value>Versión:</value></data>
+  <data name="versionOption" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="versionOptionDate" xml:space="preserve"><value>{0} · {1} {2}</value></data>
+  <data name="status1" xml:space="preserve"><value>Borrador</value></data>
+  <data name="status2" xml:space="preserve"><value>En revisión</value></data>
+  <data name="status3" xml:space="preserve"><value>Aprobada</value></data>
+  <data name="status4" xml:space="preserve"><value>Rechazada</value></data>
+  <data name="status5" xml:space="preserve"><value>Revisada</value></data>
+  <data name="statusUnknown" xml:space="preserve"><value>Sin estado</value></data>
+  <data name="calculatedOn" xml:space="preserve"><value>Desviación calculada el {0}</value></data>
+  <data name="calculatedOnTip" xml:space="preserve"><value>Última modificación de las líneas de esta versión. «Recalcular desviación» en la pestaña Presupuesto actualiza su real y su previsión.</value></data>
+  <data name="groupLabel" xml:space="preserve"><value>Agrupar:</value></data>
+  <data name="groupType" xml:space="preserve"><value>Tipo de coste</value></data>
+  <data name="groupTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="onlyWarnings" xml:space="preserve"><value>Solo con avisos</value></data>
+  <data name="filterCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exportando...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Descarga la versión elegida: resumen, todas las líneas y su reparto mensual</value></data>
+  <data name="exportError" xml:space="preserve"><value>No se ha podido generar el Excel: {0}</value></data>
+  <data name="warnDraft" xml:space="preserve"><value>Estás viendo un borrador: sus cifras no son el techo vigente hasta que se apruebe.</value></data>
+  <data name="warnNotCurrent" xml:space="preserve"><value>Estás viendo una versión no vigente ({0}): sus cifras no son el techo actual. Versión vigente: {1}.</value></data>
+  <data name="warnOverCeiling" xml:space="preserve"><value>La previsión final ({0}) supera el presupuesto aprobado con contingencia en {1}.</value></data>
+  <data name="warnLineOver" xml:space="preserve"><value>{0}: consumo a la fecha {1} ({2} real frente a {3} previstos).</value></data>
+  <data name="warnMoreLines" xml:space="preserve"><value>{0} líneas más con consumo a la fecha por encima del 100 %.</value></data>
+  <data name="totalsError" xml:space="preserve"><value>No se han podido leer los totales de las versiones: {0}. Se muestran como «—».</value></data>
+  <data name="baselineError" xml:space="preserve"><value>No se ha podido leer la línea base EVM: {0}</value></data>
+  <data name="detailsError" xml:space="preserve"><value>No se ha podido leer el reparto mensual de las líneas: {0}. El presupuesto a la fecha, el consumo a la fecha y el gráfico no están disponibles.</value></data>
+  <data name="kpiBudget" xml:space="preserve"><value>Presupuesto aprobado</value></data>
+  <data name="kpiBudgetHint" xml:space="preserve"><value>contingencia incluida: {0}</value></data>
+  <data name="kpiActual" xml:space="preserve"><value>Real</value></data>
+  <data name="kpiActualHint" xml:space="preserve"><value>{0} del presupuesto sin contingencia</value></data>
+  <data name="kpiConsumption" xml:space="preserve"><value>Consumo a la fecha</value></data>
+  <data name="kpiConsumptionHint" xml:space="preserve"><value>real / presupuesto a {1} ({0})</value></data>
+  <data name="kpiConsumptionNone" xml:space="preserve"><value>sin presupuesto en los meses cerrados a {0}</value></data>
+  <data name="kpiForecast" xml:space="preserve"><value>Previsión final</value></data>
+  <data name="kpiForecastHint" xml:space="preserve"><value>real + coste pendiente del plan</value></data>
+  <data name="kpiVariance" xml:space="preserve"><value>Desviación</value></data>
+  <data name="kpiVarianceOver" xml:space="preserve"><value>la previsión supera el techo</value></data>
+  <data name="kpiVarianceOk" xml:space="preserve"><value>margen disponible</value></data>
+  <data name="kpiContingency" xml:space="preserve"><value>Contingencia consumida</value></data>
+  <data name="kpiContingencyHint" xml:space="preserve"><value>{0} de {1}</value></data>
+  <data name="kpiNoContingency" xml:space="preserve"><value>las líneas no tienen contingencia</value></data>
+  <data name="chartTitle" xml:space="preserve"><value>Presupuesto, real y previsión acumulados</value></data>
+  <data name="chartBudget" xml:space="preserve"><value>Presupuesto sin contingencia</value></data>
+  <data name="chartActual" xml:space="preserve"><value>Real</value></data>
+  <data name="chartForecast" xml:space="preserve"><value>Previsión (real + pendiente)</value></data>
+  <data name="chartCeiling" xml:space="preserve"><value>Techo con contingencia</value></data>
+  <data name="chartBac" xml:space="preserve"><value>BAC línea base EVM</value></data>
+  <data name="chartAxis" xml:space="preserve"><value>{0} k€</value></data>
+  <data name="chartCutoff" xml:space="preserve"><value>cerrado a {0}</value></data>
+  <data name="chartPointTip" xml:space="preserve"><value>{0} · presupuesto {1} · real {2} · previsión {3} (acumulados)</value></data>
+  <data name="chartEnd" xml:space="preserve"><value>A {0}: presupuesto {1}, previsión {2}</value></data>
+  <data name="chartNoData" xml:space="preserve"><value>Las líneas de esta versión no tienen reparto mensual: no hay nada que dibujar.</value></data>
+  <data name="versionsTitle" xml:space="preserve"><value>Versiones</value></data>
+  <data name="versionsTotalTip" xml:space="preserve"><value>Total: Σ presupuesto con contingencia de las líneas de coste activas de la versión</value></data>
+  <data name="versionApprovedOn" xml:space="preserve"><value>aprobada el {0}</value></data>
+  <data name="versionCreatedOn" xml:space="preserve"><value>creada el {0}</value></data>
+  <data name="versionInForce" xml:space="preserve"><value>vigente</value></data>
+  <data name="projectApproved" xml:space="preserve"><value>Presupuesto aprobado en la ficha del proyecto: {0} ({1})</value></data>
+  <data name="projectApprovedNoDate" xml:space="preserve"><value>Presupuesto aprobado en la ficha del proyecto: {0}</value></data>
+  <data name="evmTitle" xml:space="preserve"><value>Frente a la línea base EVM</value></data>
+  <data name="evmBac" xml:space="preserve"><value>BAC de la línea base vigente:</value></data>
+  <data name="evmBudget" xml:space="preserve"><value>Presupuesto aprobado sin contingencia:</value></data>
+  <data name="evmDifference" xml:space="preserve"><value>Diferencia:</value></data>
+  <data name="evmDifferenceTip" xml:space="preserve"><value>Presupuesto sin contingencia − BAC</value></data>
+  <data name="evmNoBaseline" xml:space="preserve"><value>El proyecto no tiene línea base EVM Completada o Aprobada.</value></data>
+  <data name="colLineType" xml:space="preserve"><value>Tipo / línea</value></data>
+  <data name="colLineTask" xml:space="preserve"><value>Tarea / línea</value></data>
+  <data name="colStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="colStatusTip" xml:space="preserve"><value>Semáforo de la línea (ver la nota bajo la tabla)</value></data>
+  <data name="colBudget" xml:space="preserve"><value>Presupuesto</value></data>
+  <data name="colBudgetTip" xml:space="preserve"><value>Presupuesto de la línea sin contingencia</value></data>
+  <data name="colContingency" xml:space="preserve"><value>Contingencia</value></data>
+  <data name="colBudgetToDate" xml:space="preserve"><value>Presup. a la fecha</value></data>
+  <data name="colBudgetToDateTip" xml:space="preserve"><value>Presupuesto sin contingencia de los periodos cerrados a {0}</value></data>
+  <data name="colActual" xml:space="preserve"><value>Real</value></data>
+  <data name="colConsumption" xml:space="preserve"><value>Consumo a la fecha</value></data>
+  <data name="colConsumptionTip" xml:space="preserve"><value>Real / presupuesto a la fecha</value></data>
+  <data name="colForecast" xml:space="preserve"><value>Previsión final</value></data>
+  <data name="colVariance" xml:space="preserve"><value>Desviación</value></data>
+  <data name="colVarianceTip" xml:space="preserve"><value>Presupuesto con contingencia − previsión final</value></data>
+  <data name="typeTime" xml:space="preserve"><value>Mano de obra</value></data>
+  <data name="typeExpense" xml:space="preserve"><value>Gastos</value></data>
+  <data name="typeMaterial" xml:space="preserve"><value>Material</value></data>
+  <data name="typeOther" xml:space="preserve"><value>Otros</value></data>
+  <data name="noTask" xml:space="preserve"><value>Sin tarea</value></data>
+  <data name="groupCount" xml:space="preserve"><value>({0} líneas)</value></data>
+  <data name="total" xml:space="preserve"><value>Total</value></data>
+  <data name="lightRed" xml:space="preserve"><value>Rojo</value></data>
+  <data name="lightAmber" xml:space="preserve"><value>Ámbar</value></data>
+  <data name="lightGreen" xml:space="preserve"><value>Verde</value></data>
+  <data name="reasonConsumptionOver" xml:space="preserve"><value>consumo a la fecha por encima del 100 %</value></data>
+  <data name="reasonForecastOverCeiling" xml:space="preserve"><value>previsión por encima del presupuesto con contingencia</value></data>
+  <data name="reasonConsumptionHigh" xml:space="preserve"><value>consumo a la fecha entre el 80 % y el 100 %</value></data>
+  <data name="reasonForecastOverBudget" xml:space="preserve"><value>previsión por encima del presupuesto (dentro de la contingencia)</value></data>
+  <data name="reasonGreen" xml:space="preserve"><value>consumo a la fecha por debajo del 80 % y previsión dentro del presupuesto</value></data>
+  <data name="standardConsumption" xml:space="preserve"><value>Consumo estándar (Project Operations): {0}</value></data>
+  <data name="expandLabel" xml:space="preserve"><value>Ver los meses de {0}</value></data>
+  <data name="monthBudget" xml:space="preserve"><value>Presupuesto</value></data>
+  <data name="monthActual" xml:space="preserve"><value>Real</value></data>
+  <data name="monthForecast" xml:space="preserve"><value>Previsión</value></data>
+  <data name="monthNone" xml:space="preserve"><value>Esta línea no tiene reparto mensual.</value></data>
+  <data name="noWarningRows" xml:space="preserve"><value>Ninguna línea tiene avisos.</value></data>
+  <data name="footLabel" xml:space="preserve"><value>Semáforo de cada línea:</value></data>
+  <data name="footGreen" xml:space="preserve"><value>consumo a la fecha &lt; 80 % del presupuesto a la fecha y previsión dentro del presupuesto ·</value></data>
+  <data name="footAmber" xml:space="preserve"><value>80–100 % o previsión por encima del presupuesto pero dentro de la contingencia ·</value></data>
+  <data name="footRed" xml:space="preserve"><value>&gt; 100 % o previsión por encima del presupuesto con contingencia.</value></data>
+  <data name="footProvisional" xml:space="preserve"><value>Umbrales provisionales.</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Presupuesto {0} {1}</value></data>
+  <data name="exportSheetSummary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="exportSheetLines" xml:space="preserve"><value>Líneas</value></data>
+  <data name="exportSheetMonthly" xml:space="preserve"><value>Mensual</value></data>
+  <data name="exportTitle" xml:space="preserve"><value>Presupuesto del proyecto: {0} · {1}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generado el {0}</value></data>
+  <data name="exportConcept" xml:space="preserve"><value>Concepto</value></data>
+  <data name="exportValue" xml:space="preserve"><value>Valor</value></data>
+  <data name="exportVersion" xml:space="preserve"><value>Versión</value></data>
+  <data name="exportStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="exportApprovedOn" xml:space="preserve"><value>Aprobada el</value></data>
+  <data name="exportApprovedBy" xml:space="preserve"><value>Aprobada o rechazada por</value></data>
+  <data name="exportBudgetWithoutContingency" xml:space="preserve"><value>Presupuesto sin contingencia</value></data>
+  <data name="exportBudgetWithContingency" xml:space="preserve"><value>Presupuesto con contingencia</value></data>
+  <data name="exportActualShare" xml:space="preserve"><value>Real / presupuesto sin contingencia</value></data>
+  <data name="exportClosedTo" xml:space="preserve"><value>Meses cerrados a</value></data>
+  <data name="exportLineId" xml:space="preserve"><value>Id de línea</value></data>
+  <data name="exportType" xml:space="preserve"><value>Tipo de coste</value></data>
+  <data name="exportTask" xml:space="preserve"><value>Tarea</value></data>
+  <data name="exportRole" xml:space="preserve"><value>Rol</value></data>
+  <data name="exportResource" xml:space="preserve"><value>Recurso</value></data>
+  <data name="exportDescription" xml:space="preserve"><value>Descripción</value></data>
+  <data name="exportStart" xml:space="preserve"><value>Inicio</value></data>
+  <data name="exportEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="exportQuantity" xml:space="preserve"><value>Cantidad</value></data>
+  <data name="exportMonth" xml:space="preserve"><value>Mes</value></data>
+  <data name="exportStdConsumption" xml:space="preserve"><value>Consumo estándar %</value></data>
+  <data name="exportForecastWithContingency" xml:space="preserve"><value>Previsión con contingencia</value></data>
+  <data name="exportStdVariance" xml:space="preserve"><value>Desviación estándar</value></data>
+  <data name="exportNote" xml:space="preserve"><value>Exportación de solo lectura de la versión elegida: todas las líneas de coste activas, sea cual sea la agrupación o el filtro de la pantalla. El real y la previsión son los de Project Operations en el último «Recalcular desviación». Este fichero no se puede volver a importar.</value></data>
+  <data name="help_button" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_title" xml:space="preserve"><value>Presupuesto del proyecto: cómo se calcula</value></data>
+  <data name="help_close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Elemento</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>Qué muestra</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>Cómo se calcula</value></data>
+  <data name="help_secGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="help_secKpis" xml:space="preserve"><value>Tarjetas</value></data>
+  <data name="help_secChart" xml:space="preserve"><value>Gráfico</value></data>
+  <data name="help_secSide" xml:space="preserve"><value>Versiones y línea base EVM</value></data>
+  <data name="help_secTable" xml:space="preserve"><value>Tabla de líneas</value></data>
+  <data name="help_secData" xml:space="preserve"><value>Origen de los datos</value></data>
+  <data name="help_purpose" xml:space="preserve"><value>Presupuesto del proyecto|Techo de gasto del proyecto y cómo va frente a él|Panel de solo lectura del presupuesto estándar de Project Operations: una versión del presupuesto, sus líneas de coste y su reparto mensual, con el real, la previsión y la desviación.¶Por defecto se muestra la versión vigente del proyecto.¶Las líneas de ingresos no se muestran.</value></data>
+  <data name="help_version" xml:space="preserve"><value>Versión|Versión del presupuesto que se analiza|Todas las versiones del proyecto, de la más nueva a la más antigua, con su estado.¶Por defecto: el presupuesto actual del proyecto; si no tiene, la última versión aprobada; si no hay ninguna aprobada, la más reciente.¶La etiqueta de color muestra el estado: verde Aprobada, ámbar En revisión, rojo Rechazada, gris Borrador o Revisada.</value></data>
+  <data name="help_warnings" xml:space="preserve"><value>Avisos|Mensajes encima de las tarjetas|Borrador o en revisión → «Estás viendo un borrador»: sus cifras no son el techo vigente.¶Cualquier otra versión que no sea la vigente (revisada, rechazada o una aprobada anterior) → «versión no vigente».¶Previsión final &gt; presupuesto con contingencia → aviso rojo con el exceso.¶Un aviso por cada línea con consumo a la fecha &gt; 100 % (las 5 primeras; el resto se cuentan).¶Proyecto sin presupuesto → solo «El proyecto no tiene presupuesto».</value></data>
+  <data name="help_calculatedOn" xml:space="preserve"><value>Desviación calculada el|Cuándo se actualizaron por última vez las cifras de las líneas|Última modificación de las líneas de coste de la versión elegida.¶«Recalcular desviación» (pestaña Presupuesto) actualiza el real y la previsión de las líneas, y con ello esta fecha.¶⚠ Editar una línea a mano también cambia esta fecha. Este panel no puede lanzar el recálculo.</value></data>
+  <data name="help_export" xml:space="preserve"><value>Exportar a Excel|La versión elegida en un libro de Excel|Tres hojas: Resumen (las tarjetas, la versión y la comparación con la línea base EVM), Líneas (una fila por línea de coste con todos los importes, el consumo y la desviación estándar y el semáforo) y Mensual (una fila por línea y mes con presupuesto, real y previsión).¶Se exportan todas las líneas aunque esté activo «Solo con avisos».¶⚠ El fichero no se puede volver a importar.</value></data>
+  <data name="help_readOnly" xml:space="preserve"><value>Solo lectura|Este panel no escribe nada|Solo lee Dataverse. Para cambiar el presupuesto, enviarlo a aprobación o recalcular la desviación, usa la pestaña Presupuesto estándar del proyecto.</value></data>
+  <data name="help_kpiBudget" xml:space="preserve"><value>Presupuesto aprobado|Techo de gasto de la versión elegida, con contingencia|Presupuesto aprobado = Σ presupuesto con contingencia de las líneas¶Debajo del valor: Σ contingencia de las líneas.¶Solo las líneas de coste activas de la versión elegida.</value></data>
+  <data name="help_kpiActual" xml:space="preserve"><value>Real|Coste incurrido|Real = Σ importe real de las líneas¶Debajo del valor: real / Σ presupuesto sin contingencia.¶Son los reales de Project Operations asociados a las líneas; los actualiza «Recalcular desviación».</value></data>
+  <data name="help_kpiConsumption" xml:space="preserve"><value>Consumo a la fecha|Gasto real frente a lo previsto hasta el último mes cerrado|Consumo = Real / Presupuesto a la fecha¶Presupuesto a la fecha = Σ presupuesto sin contingencia de los periodos del reparto que terminan el último día del mes anterior a hoy o antes¶«—» si ese presupuesto es 0 (por ejemplo, el presupuesto empieza este mes).¶» Verde &lt; 80 % · ámbar 80–100 % · rojo &gt; 100 % (umbrales provisionales).</value></data>
+  <data name="help_kpiForecast" xml:space="preserve"><value>Previsión final|Coste previsto al terminar|Previsión final = Σ importe previsto de las líneas¶Es la previsión estándar de Project Operations (real + coste pendiente del plan), que actualiza «Recalcular desviación».</value></data>
+  <data name="help_kpiVariance" xml:space="preserve"><value>Desviación|Margen que queda frente al techo|Desviación = Presupuesto con contingencia − Previsión final¶» Negativa (rojo): la previsión supera el techo; cero o positiva (verde): hay margen.¶Mismo significado que la desviación estándar de Project Operations.</value></data>
+  <data name="help_kpiContingency" xml:space="preserve"><value>Contingencia consumida|Cuánta reserva se está usando|Exceso = máx(0, Previsión final − Σ presupuesto sin contingencia)¶Contingencia consumida = Exceso / Σ contingencia¶» Verde hasta el 50 % · ámbar &gt; 50 % · rojo &gt; 100 % (la previsión supera también la contingencia). «—» si no hay contingencia.</value></data>
+  <data name="help_chart" xml:space="preserve"><value>Gráfico acumulado|Presupuesto, real y previsión sumados mes a mes|Del primer al último mes del reparto mensual de las líneas de la versión.¶Una línea vertical discontinua marca el final del último mes cerrado. Pasa el ratón por un mes para ver sus valores.¶No se dibuja nada si las líneas no tienen reparto mensual.</value></data>
+  <data name="help_chartBudget" xml:space="preserve"><value>Presupuesto (azul oscuro)|Presupuesto sin contingencia acumulado|Σ importe de los periodos del reparto de todas las líneas, acumulado mes a mes.</value></data>
+  <data name="help_chartActual" xml:space="preserve"><value>Real (verde)|Coste real acumulado|Σ real de los periodos del reparto, acumulado hasta el mes actual (incluido).</value></data>
+  <data name="help_chartForecast" xml:space="preserve"><value>Previsión (ámbar discontinua)|Real hasta el último mes cerrado y después la previsión|Hasta el último mes cerrado es el real acumulado; desde el mes actual se le suma la previsión de cada periodo del reparto.¶Si todavía no hay reales y la previsión es la del plan, coincide con la curva del presupuesto.</value></data>
+  <data name="help_chartCeiling" xml:space="preserve"><value>Techo con contingencia (rojo)|Presupuesto aprobado con contingencia|Línea horizontal en Σ presupuesto con contingencia de las líneas. Si la previsión la cruza, la desviación es negativa.</value></data>
+  <data name="help_chartBac" xml:space="preserve"><value>BAC línea base EVM (morado discontinua)|Presupuesto de la línea base EVM vigente|Línea horizontal en el BAC (ver «Frente a la línea base EVM»). No se dibuja si el proyecto no tiene línea base.</value></data>
+  <data name="help_versions" xml:space="preserve"><value>Versiones|Todas las versiones del presupuesto del proyecto|Estado, fecha de aprobación (o de creación), quién la aprobó o rechazó y total.¶Total = Σ presupuesto con contingencia de las líneas de coste activas de la versión¶«vigente» marca la versión que el proyecto tiene como presupuesto actual. «—» si no se ha podido leer el total.</value></data>
+  <data name="help_projectApproved" xml:space="preserve"><value>Presupuesto aprobado en la ficha|Importe aprobado guardado en el proyecto|Columna Presupuesto aprobado del proyecto (axz_approvedbudget) y su fecha, si existen en el entorno. Sirve para contrastarlo con el total de la versión aprobada.</value></data>
+  <data name="help_evm" xml:space="preserve"><value>Frente a la línea base EVM|Coherencia entre el presupuesto y el valor ganado|BAC = Σ coste total de las tareas de la línea base vigente (Completada o Aprobada de número más alto, sin filas resumen), como en el cálculo EVM¶Diferencia = Presupuesto sin contingencia − BAC¶» Verde si coinciden; ámbar si no.¶⚠ ¿Deben coincidir? Decisión D-02 de la PMO (pendiente).</value></data>
+  <data name="help_group" xml:space="preserve"><value>Agrupar|Cómo se agrupan las líneas|Tipo de coste: Mano de obra (tiempo), Gastos, Material y otros tipos, con una fila de subtotal por grupo.¶Tarea: una fila de subtotal por tarea, de mayor a menor exceso (previsión − presupuesto sin contingencia); dentro de cada tarea, las líneas en el mismo orden.</value></data>
+  <data name="help_onlyWarnings" xml:space="preserve"><value>Solo con avisos|Oculta las líneas en verde|Deja las líneas en ámbar o rojo. Los subtotales y el total siguen sumando todas las líneas.</value></data>
+  <data name="help_colBudget" xml:space="preserve"><value>Presupuesto / Contingencia|Importes planificados de la línea|Presupuesto = importe de la línea sin contingencia¶Contingencia = contingencia de la línea¶Presupuesto con contingencia = Presupuesto + Contingencia</value></data>
+  <data name="help_colBudgetToDate" xml:space="preserve"><value>Presup. a la fecha|Presupuesto de los meses ya cerrados|Σ presupuesto sin contingencia de los periodos del reparto que terminan el último día del mes anterior a hoy o antes.</value></data>
+  <data name="help_colConsumption" xml:space="preserve"><value>Consumo a la fecha|Real frente al presupuesto a la fecha|Consumo = Real / Presupuesto a la fecha¶La barra se colorea con los umbrales del semáforo. «—» si el presupuesto a la fecha es 0.</value></data>
+  <data name="help_colVariance" xml:space="preserve"><value>Desviación|Margen de la línea|Desviación = Presupuesto con contingencia − Previsión final¶En rojo si es negativa.</value></data>
+  <data name="help_trafficLight" xml:space="preserve"><value>Semáforo|Estado de cada línea|» Rojo: consumo a la fecha &gt; 100 % o previsión &gt; presupuesto con contingencia.¶» Ámbar: consumo a la fecha entre el 80 % y el 100 % o previsión &gt; presupuesto sin contingencia.¶» Verde: el resto.¶⚠ Umbrales provisionales: pendientes de decisión de la PMO.¶Pasa el ratón por el semáforo para ver el motivo.</value></data>
+  <data name="help_consumptionStd" xml:space="preserve"><value>Consumo a la fecha y consumo estándar|Dos medidas distintas del consumo|El consumo a la fecha (este panel) es el real frente al presupuesto de los meses cerrados: indica si se gasta al ritmo previsto.¶El consumo estándar es el porcentaje de consumo que guarda Project Operations en la línea (msdyn_consumptionpercent). Se refiere a la línea completa, no a los meses cerrados, por eso es más bajo al principio del proyecto. Se ve en el tooltip del semáforo y en el Excel.</value></data>
+  <data name="help_monthly" xml:space="preserve"><value>Detalle mensual|Meses de una línea|Pulsa una línea para ver su reparto: presupuesto, real (hasta el mes actual) y previsión (desde el mes actual) de cada periodo.¶Las filas de reparto del mismo mes se suman.</value></data>
+  <data name="help_sources" xml:space="preserve"><value>Origen de los datos|Presupuesto estándar de Project Operations|Versiones: msdyn_budget del proyecto.¶Líneas: msdyn_budgetline de la versión, activas y de coste (las de ingresos no se leen).¶Reparto mensual: msdyn_budgetlinedetail de cada línea.¶BAC: línea base EVM de Axazure (axz_projectbaseline).</value></data>
+  <data name="help_recalculate" xml:space="preserve"><value>Recalcular desviación|Cómo se actualizan el real y la previsión|El real, la previsión y la desviación de las líneas los calcula Project Operations, no este panel.¶⚠ Para refrescarlos hay que ejecutar «Recalcular desviación» en la pestaña Presupuesto del proyecto y después pulsar «Actualizar» aquí.</value></data>
+  <data name="help_varianceStd" xml:space="preserve"><value>Desviación estándar|Qué significa «desviación» en Project Operations|Desviación = Presupuesto con contingencia − Previsión¶Positiva: la previsión cabe en el presupuesto con contingencia. Negativa: lo supera.¶El panel la recalcula con las mismas columnas; el Excel incluye también la desviación guardada por Project Operations.</value></data>
+</root>

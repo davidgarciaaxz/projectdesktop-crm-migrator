@@ -89,7 +89,7 @@
   <data name="howCumulativeTitle" xml:space="preserve"><value>Cumulative line</value></data>
   <data name="howExcludedTitle" xml:space="preserve"><value>Not included</value></data>
   <data name="close" xml:space="preserve"><value>Close</value></data>
-  <data name="exportExcel" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exportExcel" xml:space="preserve"><value>Forecast to Excel</value></data>
   <data name="exportError" xml:space="preserve"><value>The Excel file could not be generated:</value></data>
   <data name="sheetForecast" xml:space="preserve"><value>Forecast</value></data>
   <data name="sheetDetail" xml:space="preserve"><value>Detail</value></data>
@@ -101,4 +101,16 @@
   <data name="resetZoom" xml:space="preserve"><value>Reset zoom</value></data>
   <data name="zoomRange" xml:space="preserve"><value>Zoom:</value></data>
   <data name="zoomHint" xml:space="preserve"><value>Drag over the chart or click a year to zoom in.</value></data>
+  <data name="exportFrp" xml:space="preserve">
+    <value>Export FRP</value>
+  </data>
+  <data name="exportFrpHint" xml:space="preserve">
+    <value>Excel in OESIA's FRP layout: CHAFO, CHAFA + 1 year (monthly) and CHAFA rest</value>
+  </data>
+  <data name="howFrpTitle" xml:space="preserve">
+    <value>Export FRP</value>
+  </data>
+  <data name="howFrp" xml:space="preserve">
+    <value>Builds the FRP workbook with the CHAFO, CHAFA + 1 year (monthly) and CHAFA rest sheets. Actual cost: latest EVM snapshot of the project (opening balance + actuals), by labor, material and expenses; «Last month» is the difference with the previous snapshot. Forecast: the current plan (cost) in the months after that snapshot's cutoff, by type and by IS / IJ / OP category with its hours. Subcontractors and billing stay empty until billing milestones or SAP are available. The «Notas» sheet explains where each figure comes from.</value>
+  </data>
 </root>

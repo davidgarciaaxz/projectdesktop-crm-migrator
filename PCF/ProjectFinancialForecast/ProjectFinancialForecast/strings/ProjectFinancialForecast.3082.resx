@@ -89,7 +89,7 @@
   <data name="howCumulativeTitle" xml:space="preserve"><value>Línea de acumulado</value></data>
   <data name="howExcludedTitle" xml:space="preserve"><value>Qué no se incluye</value></data>
   <data name="close" xml:space="preserve"><value>Cerrar</value></data>
-  <data name="exportExcel" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="exportExcel" xml:space="preserve"><value>Previsión a Excel</value></data>
   <data name="exportError" xml:space="preserve"><value>No se pudo generar el Excel:</value></data>
   <data name="sheetForecast" xml:space="preserve"><value>Previsión</value></data>
   <data name="sheetDetail" xml:space="preserve"><value>Detalle</value></data>
@@ -101,4 +101,16 @@
   <data name="resetZoom" xml:space="preserve"><value>Quitar zoom</value></data>
   <data name="zoomRange" xml:space="preserve"><value>Zoom:</value></data>
   <data name="zoomHint" xml:space="preserve"><value>Arrastra sobre el gráfico o haz clic en un año para ampliar.</value></data>
+  <data name="exportFrp" xml:space="preserve">
+    <value>Exportar FRP</value>
+  </data>
+  <data name="exportFrpHint" xml:space="preserve">
+    <value>Excel con el formato del FRP de OESIA: CHAFO, CHAFA + 1 año (mensualizado) y CHAFA resto</value>
+  </data>
+  <data name="howFrpTitle" xml:space="preserve">
+    <value>Exportar FRP</value>
+  </data>
+  <data name="howFrp" xml:space="preserve">
+    <value>Genera el Excel del FRP con las hojas CHAFO, CHAFA + 1 año (mensualizado) y CHAFA resto. Coste real: última foto EVM del proyecto (saldo inicial + reales), por mano de obra, material y gastos; «Último mes» es la diferencia con la foto anterior. Previsión: el plan actual (coste) en los meses posteriores al corte de esa foto, por tipo y por categoría IS / IJ / OP con sus horas. Subcontratistas y facturación quedan vacíos hasta tener los hitos de facturación o SAP. La hoja «Notas» explica el origen de cada cifra.</value>
+  </data>
 </root>

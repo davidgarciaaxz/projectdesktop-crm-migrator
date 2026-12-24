@@ -42,7 +42,7 @@ export const LoadMatrix: React.FC<LoadMatrixProps> = (props) => {
             `${getString("capacity")}: ${hours(cell.capacity)}`,
             `${getString("load")}: ${hours(cell.load)}${cell.ratio === undefined ? "" : ` (${formatPercent(cell.ratio, locale)})`}`,
             `${getString("legendThis")}: ${hours(cell.thisLoad)}`,
-            `${getString("legendOther")}: ${hours(cell.otherLoad)}`,
+            row.member.generic ? getString("genericTip") : `${getString("legendOther")}: ${hours(cell.otherLoad)}`,
         ];
         if (cell.unbooked > EPSILON) lines.push(`${getString("kpiUnbooked")}: ${hours(cell.unbooked)}`);
         if (cell.load > EPSILON && cell.capacity <= 0) lines.push(getString("noCapacity"));
@@ -89,13 +89,14 @@ export const LoadMatrix: React.FC<LoadMatrixProps> = (props) => {
                     </span>
                     <span className={styles.sub}>
                         {category} · {capacity}
+                        {row.load.capacitySource === "standard" && <> · {getString("capacityStandardShort")}</>}
                         {row.capacityMissing && <span className={styles.alert}> · ⚠ {getString("noCalendarShort")}</span>}
                     </span>
                 </th>
                 {row.cells.map((cell) => renderCell(row, cell))}
                 <td className={styles.totalCell}>
                     <strong>{hours(row.thisTotal)}</strong>
-                    <span className={styles.sub}>{template(getString("otherTotal"), formatNumber(row.otherTotal, locale))}</span>
+                    {!row.member.generic && <span className={styles.sub}>{template(getString("otherTotal"), formatNumber(row.otherTotal, locale))}</span>}
                 </td>
             </tr>
         );

@@ -1,5 +1,5 @@
 /**
- * Copied from ResourceCalendarViewer (same queries and rules). Changes: retrieveAll and toWarning are exported,
+ * Copied from ResourceCalendarViewer (same queries and rules). Changes: retrieveAll, toWarning and loadCapacity are exported,
  * the booking statuses are read once per session and clearWorkload() empties the caches.
  */
 import { CalendarRuleNormalizer } from "../services/CalendarRuleNormalizer";
@@ -93,7 +93,8 @@ async function loadProjectNames(webApi: ComponentFramework.WebApi, ids: string[]
     }
 }
 
-async function loadCapacity(
+/** Working hours per day of a calendar over the window, widened to the span of the chunks (at most one extra year each way). */
+export async function loadCapacity(
     data: ResourceCalendarData, expansion: CalendarExpansionService, window: WindowRange, chunks: AssignmentChunk[],
 ): Promise<{ capacity: Map<DayKey, number>; holidays: Map<DayKey, string> }> {
     const capacity = new Map<DayKey, number>();

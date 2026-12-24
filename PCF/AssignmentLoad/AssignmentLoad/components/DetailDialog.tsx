@@ -36,6 +36,7 @@ export const DetailDialog: React.FC<DetailDialogProps> = (props) => {
 
     const renderBody = ({ row, cell }: DetailSelection): React.ReactElement => {
         const colors = LEVEL_COLORS[cell.level];
+        const generic = row.member.generic;
         const percent = cell.ratio === undefined ? "—" : formatPercent(cell.ratio, locale);
         const bookingLines: { key: string; value: number; alert?: boolean }[] = [
             { key: "confirmed", value: cell.confirmed },
@@ -52,6 +53,12 @@ export const DetailDialog: React.FC<DetailDialogProps> = (props) => {
                     <span className={styles.chip} style={{ backgroundColor: colors.background, color: colors.color }}>{getString(LEVEL_KEYS[cell.level])}</span>
                 </div>
                 {row.capacityMissing && <MessageBar intent="warning"><MessageBarBody>{getString("noCalendarDetail")}</MessageBarBody></MessageBar>}
+                {generic && <MessageBar intent="info"><MessageBarBody>{getString("genericDetail")}</MessageBarBody></MessageBar>}
+                {generic && (
+                    <span className={styles.muted}>
+                        {getString(row.load.capacitySource === "standard" ? "capacityStandard" : "capacityMember")}
+                    </span>
+                )}
 
                 <h4 className={styles.sectionTitle}>{getString("detailTasks")}</h4>
                 {assignmentsFailed && <MessageBar intent="warning"><MessageBarBody>{getString("tasksError")}</MessageBarBody></MessageBar>}
@@ -75,46 +82,48 @@ export const DetailDialog: React.FC<DetailDialogProps> = (props) => {
                     </table>
                 )}
 
-                <h4 className={styles.sectionTitle}>{getString("detailBookings")}</h4>
-                <table className={styles.detailTable}>
-                    <tbody>
-                        {bookingLines.map((line) => (
-                            <tr key={line.key}>
-                                <td className={styles.detailCell}>{getString(line.key)}</td>
-                                <td className={mergeClasses(styles.detailCell, styles.number, line.alert && styles.alert)}>{hours(line.value)}</td>
-                            </tr>
-                        ))}
-                        <tr>
-                            <td className={styles.detailCell}><strong>{getString("thisProjectLoad")}</strong></td>
-                            <td className={mergeClasses(styles.detailCell, styles.number)}><strong>{hours(cell.thisLoad)}</strong></td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <h4 className={styles.sectionTitle}>{getString("detailOther")}</h4>
-                {cell.others.length === 0 && <span className={styles.muted}>{getString("detailNoOther")}</span>}
-                {cell.others.length > 0 && (
+                {!generic && (<>
+                    <h4 className={styles.sectionTitle}>{getString("detailBookings")}</h4>
                     <table className={styles.detailTable}>
-                        <thead>
-                            <tr>
-                                <th className={styles.detailHead}>{getString("detailProject")}</th>
-                                <th className={mergeClasses(styles.detailHead, styles.number)}>{getString("detailHours")}</th>
-                            </tr>
-                        </thead>
                         <tbody>
-                            {cell.others.map((other) => (
-                                <tr key={other.projectId || "none"}>
-                                    <td className={styles.detailCell}>{other.name}</td>
-                                    <td className={mergeClasses(styles.detailCell, styles.number)}>{hours(other.hours)}</td>
+                            {bookingLines.map((line) => (
+                                <tr key={line.key}>
+                                    <td className={styles.detailCell}>{getString(line.key)}</td>
+                                    <td className={mergeClasses(styles.detailCell, styles.number, line.alert && styles.alert)}>{hours(line.value)}</td>
                                 </tr>
                             ))}
                             <tr>
-                                <td className={styles.detailCell}><strong>{getString("colTotal")}</strong></td>
-                                <td className={mergeClasses(styles.detailCell, styles.number)}><strong>{hours(cell.otherLoad)}</strong></td>
+                                <td className={styles.detailCell}><strong>{getString("thisProjectLoad")}</strong></td>
+                                <td className={mergeClasses(styles.detailCell, styles.number)}><strong>{hours(cell.thisLoad)}</strong></td>
                             </tr>
                         </tbody>
                     </table>
-                )}
+
+                    <h4 className={styles.sectionTitle}>{getString("detailOther")}</h4>
+                    {cell.others.length === 0 && <span className={styles.muted}>{getString("detailNoOther")}</span>}
+                    {cell.others.length > 0 && (
+                        <table className={styles.detailTable}>
+                            <thead>
+                                <tr>
+                                    <th className={styles.detailHead}>{getString("detailProject")}</th>
+                                    <th className={mergeClasses(styles.detailHead, styles.number)}>{getString("detailHours")}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {cell.others.map((other) => (
+                                    <tr key={other.projectId || "none"}>
+                                        <td className={styles.detailCell}>{other.name}</td>
+                                        <td className={mergeClasses(styles.detailCell, styles.number)}>{hours(other.hours)}</td>
+                                    </tr>
+                                ))}
+                                <tr>
+                                    <td className={styles.detailCell}><strong>{getString("colTotal")}</strong></td>
+                                    <td className={mergeClasses(styles.detailCell, styles.number)}><strong>{hours(cell.otherLoad)}</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    )}
+                </>)}
             </div>
         );
     };

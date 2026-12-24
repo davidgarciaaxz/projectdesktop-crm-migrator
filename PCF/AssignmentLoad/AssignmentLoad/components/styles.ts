@@ -74,6 +74,7 @@ export const useStyles = makeStyles({
     },
     flag: { fontSize: "10px", fontWeight: tokens.fontWeightBold, padding: "0 4px", borderRadius: "8px", lineHeight: "14px" },
     stack: { display: "flex", height: "6px", borderRadius: "3px", overflow: "hidden", backgroundColor: tokens.colorNeutralBackground5 },
+    note: { fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground3 },
     legend: {
         display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: tokens.spacingHorizontalL, rowGap: tokens.spacingVerticalXS,
         fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground2,

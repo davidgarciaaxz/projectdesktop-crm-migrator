@@ -26,24 +26,24 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="controlName" xml:space="preserve"><value>Assignments and load</value></data>
-  <data name="controlDescription" xml:space="preserve"><value>Resource × week matrix of the project team: load in this and other projects against each resource calendar.</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Team member × week matrix of the project team: load in this and other projects against each calendar.</value></data>
   <data name="hostName" xml:space="preserve"><value>Host column</value></data>
   <data name="hostDescription" xml:space="preserve"><value>Any text column of the project. Its value is not used.</value></data>
   <data name="weeksName" xml:space="preserve"><value>Weeks shown</value></data>
   <data name="weeksDescription" xml:space="preserve"><value>Initial window length in weeks (8, 13 or 26). Default: 13.</value></data>
   <data name="saveProject" xml:space="preserve"><value>Save the project to see its assignments and load.</value></data>
   <data name="loadingTeam" xml:space="preserve"><value>Loading team...</value></data>
-  <data name="loadingResources" xml:space="preserve"><value>Loading {0} of {1} resources...</value></data>
+  <data name="loadingResources" xml:space="preserve"><value>Loading {0} of {1} resources and calendars...</value></data>
   <data name="teamError" xml:space="preserve"><value>The project team could not be loaded: {0}</value></data>
   <data name="loadError" xml:space="preserve"><value>The load could not be calculated: {0}</value></data>
-  <data name="noTeam" xml:space="preserve"><value>The project has no team members with a bookable resource.</value></data>
+  <data name="noTeam" xml:space="preserve"><value>The project has no team members.</value></data>
   <data name="noAssignments" xml:space="preserve"><value>The project has no resource assignments yet; only the load in other projects is shown.</value></data>
   <data name="noAssignmentsWindow" xml:space="preserve"><value>There are no hours of this project in this window.</value></data>
-  <data name="noWarningRows" xml:space="preserve"><value>No resource has warnings in this window.</value></data>
+  <data name="noWarningRows" xml:space="preserve"><value>No team member has warnings in this window.</value></data>
   <data name="otherForbidden" xml:space="preserve"><value>You do not have permission to see the bookings or assignments of some projects; the load in other projects may be incomplete.</value></data>
   <data name="partialError" xml:space="preserve"><value>Some data could not be read: {0}</value></data>
   <data name="calendarMissing" xml:space="preserve"><value>No calendar or capacity could not be read for: {0}. Their load is shown in red.</value></data>
-  <data name="tasksError" xml:space="preserve"><value>The tasks of this project could not be read; the detail panel cannot show them.</value></data>
+  <data name="tasksError" xml:space="preserve"><value>The assignments of this project could not be read: the hours of generic team members and the task detail are not available.</value></data>
   <data name="prevWindow" xml:space="preserve"><value>Previous window</value></data>
   <data name="nextWindow" xml:space="preserve"><value>Next window</value></data>
   <data name="today" xml:space="preserve"><value>Today</value></data>
@@ -64,13 +64,17 @@
   <data name="kpiOther" xml:space="preserve"><value>Hours in other projects</value></data>
   <data name="ofTotal" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="hoursValue" xml:space="preserve"><value>{0} h</value></data>
-  <data name="colResource" xml:space="preserve"><value>Resource</value></data>
+  <data name="colResource" xml:space="preserve"><value>Team member</value></data>
   <data name="colTotal" xml:space="preserve"><value>Total</value></data>
   <data name="weekShort" xml:space="preserve"><value>W{0}</value></data>
   <data name="generic" xml:space="preserve"><value>(generic)</value></data>
   <data name="capacityWeek" xml:space="preserve"><value>capacity {0} h/week</value></data>
   <data name="noCalendarShort" xml:space="preserve"><value>no calendar</value></data>
   <data name="noCalendarDetail" xml:space="preserve"><value>The resource has no calendar or it could not be read: capacity is 0 h and any load is shown in red.</value></data>
+  <data name="genericDetail" xml:space="preserve"><value>Generic team member: only this project's tasks and hours in the period are shown. Bookings and other projects are not checked for generic members.</value></data>
+  <data name="capacityMember" xml:space="preserve"><value>Capacity: calendar of the team member.</value></data>
+  <data name="capacityStandard" xml:space="preserve"><value>Capacity: standard week of 40 h (Monday to Friday, 8 h per working day); the team member has no calendar that can be read.</value></data>
+  <data name="capacityStandardShort" xml:space="preserve"><value>standard week</value></data>
   <data name="otherTotal" xml:space="preserve"><value>+{0} other</value></data>
   <data name="flagUnbooked" xml:space="preserve"><value>NB</value></data>
   <data name="flagOther" xml:space="preserve"><value>+{0}h</value></data>
@@ -83,6 +87,8 @@
   <data name="legendOther" xml:space="preserve"><value>Other projects</value></data>
   <data name="legendUnbooked" xml:space="preserve"><value>assigned without booking</value></data>
   <data name="legendOtherHours" xml:space="preserve"><value>hours in other projects</value></data>
+  <data name="genericNote" xml:space="preserve"><value>{0} generic team members: other projects and bookings are not checked</value></data>
+  <data name="genericTip" xml:space="preserve"><value>Generic: other projects and bookings are not checked</value></data>
   <data name="noProject" xml:space="preserve"><value>(No project)</value></data>
   <data name="capacity" xml:space="preserve"><value>Capacity</value></data>
   <data name="load" xml:space="preserve"><value>Load</value></data>
@@ -118,25 +124,26 @@
   <data name="help_secKpis" xml:space="preserve"><value>KPI cards</value></data>
   <data name="help_secDetail" xml:space="preserve"><value>Detail panel</value></data>
   <data name="help_secOther" xml:space="preserve"><value>Other projects and permissions</value></data>
-  <data name="help_matrix" xml:space="preserve"><value>Matrix|One row per team member and one column per week or month|Rows are the bookable resources of the project team, by name; generic resources are marked «(generic)» and listed last.¶The load of each resource includes all its projects, not only this one.</value></data>
+  <data name="help_matrix" xml:space="preserve"><value>Matrix|One row per project team member and one column per week or month|Rows are the team members of the project, labelled with the team member name; the IS / IJ / OP category comes from the end of that name.¶The hours of this project are the assignments of each team member.¶Named members are listed first and generic members, marked «(generic)», last; both alphabetically.¶A team member with no hours in the window is also shown, with «—» in its cells.</value></data>
+  <data name="help_generic" xml:space="preserve"><value>Generic team members|Placeholders without a named bookable resource|A team member is generic when its bookable resource is generic or it has none.¶Generic capacity = calendar of the team member, or 40 h/week¶The standard week is Monday to Friday, 8 h per working day, with no holidays; the row shows «standard week».¶Colour = load of this project / that capacity¶⚠ Other projects and bookings are not checked for generic members: they never show the NB or +Nh flags.</value></data>
   <data name="help_window" xml:space="preserve"><value>Window|Weeks shown|8, 13 or 26 weeks starting on Monday of the current week; ◀ ▶ move by the window length and «Today» goes back to the current week.¶In month view the window is widened to whole calendar months.¶Only the visible window is read; each resource and window is kept in memory until «Refresh».</value></data>
   <data name="help_view" xml:space="preserve"><value>Week / Month and % / Hours|Column grouping and unit of the cells|Week: Monday to Sunday, local time. Month: calendar month.¶% = load / capacity¶Hours: the load of the period in hours.</value></data>
-  <data name="help_filter" xml:space="preserve"><value>Only with warnings|Resources that need attention|Keeps the resources with an amber or red period, hours without booking or hours in other projects.</value></data>
-  <data name="help_capacity" xml:space="preserve"><value>Capacity|Working hours of the resource in the period|Capacity = Σ working hours of the resource calendar, day by day¶The row header shows the average per week of the window.</value></data>
-  <data name="help_load" xml:space="preserve"><value>Load|Hours that occupy the resource|Load = max(confirmed + proposed, assigned), per project and day¶Cell load = Σ load of all projects in the period¶Assignments are spread by day following their work plan and the resource calendar.</value></data>
+  <data name="help_filter" xml:space="preserve"><value>Only with warnings|Team members that need attention|Keeps the named members with an amber or red period, hours without booking or hours in other projects, and the generic members with an amber or red period.¶Team members without any of these warnings are hidden.</value></data>
+  <data name="help_capacity" xml:space="preserve"><value>Capacity|Working hours of the team member in the period|Capacity = Σ working hours of the calendar, day by day¶Named members: calendar of their bookable resource. Generic members: their own calendar or the standard 40 h week.¶The row header shows the average per week of the window.</value></data>
+  <data name="help_load" xml:space="preserve"><value>Load|Hours that occupy the team member|Load = max(confirmed + proposed, assigned), per project and day¶Cell load = Σ load of all projects in the period¶Assignments are spread by day following their work plan and the calendar.¶Generic members: only the assignments of this project.</value></data>
   <data name="help_cellColour" xml:space="preserve"><value>Cell colour|Load against capacity|% = load / capacity¶» Green ≤ 100 % · amber ≤ 120 % · red &gt; 120 % or load with no capacity¶«—»: no load in the period.</value></data>
   <data name="help_cellBar" xml:space="preserve"><value>Bar under the value|Split of the load|Teal: this project. Purple: other projects.¶The full bar is the capacity, or the load when it is above capacity.</value></data>
-  <data name="help_rowTotal" xml:space="preserve"><value>Total|Hours of the resource in the window|Total = Σ load of this project in the window¶«+N other»: Σ load in other projects in the window.</value></data>
-  <data name="help_flagUnbooked" xml:space="preserve"><value>NB|Assigned hours of this project without booking|NB = assigned − (confirmed + proposed) of this project in the period¶It is shown when it is above 0.01 h.</value></data>
-  <data name="help_flagOther" xml:space="preserve"><value>+Nh|Hours in other projects|Σ load of the resource in other projects during the period (bookings and assignments).</value></data>
-  <data name="help_kpiAssigned" xml:space="preserve"><value>Assigned in this project|Hours of the assignments of this project in the window|Assigned = Σ assigned hours of this project, all resources</value></data>
-  <data name="help_kpiBooked" xml:space="preserve"><value>Booked in this project|Hours of the bookings of this project in the window|Booked = Σ (confirmed + proposed) of this project¶Cancelled bookings are not counted.</value></data>
-  <data name="help_kpiUnbooked" xml:space="preserve"><value>Assigned without booking|Assigned hours of this project not covered by bookings|Without booking = Σ max(0, assigned − booked), per resource and period¶It depends on the columns: week or month.</value></data>
-  <data name="help_kpiOver" xml:space="preserve"><value>Overallocated resources|Resources with at least one amber or red period|N of M: resources with a period above 100 % of capacity (or with load and no capacity) out of all the resources shown.</value></data>
-  <data name="help_kpiOther" xml:space="preserve"><value>Hours in other projects|Load of the team in other projects|Other = Σ load in other projects, all resources, in the window</value></data>
-  <data name="help_detailTasks" xml:space="preserve"><value>Tasks|Hours of this project per task|Task assignments of the resource spread by day and added up for the period.</value></data>
-  <data name="help_detailBookings" xml:space="preserve"><value>Bookings|Confirmed and proposed hours of this project|Bookings of the resource in this project in the period, without the cancelled ones; also the assigned hours and those without booking.</value></data>
-  <data name="help_detailOther" xml:space="preserve"><value>Other projects|Hours per project|Load per project in the period; bookings without a project appear as «(No project)».</value></data>
+  <data name="help_rowTotal" xml:space="preserve"><value>Total|Hours of the team member in the window|Total = Σ load of this project in the window¶«+N other»: Σ load in other projects in the window (named members only).</value></data>
+  <data name="help_flagUnbooked" xml:space="preserve"><value>NB|Assigned hours of this project without booking|NB = assigned − (confirmed + proposed) of this project in the period¶It is shown when it is above 0.01 h.¶Only for named members.</value></data>
+  <data name="help_flagOther" xml:space="preserve"><value>+Nh|Hours in other projects|Σ load of the bookable resource in other projects during the period (bookings and assignments).¶Only for named members.</value></data>
+  <data name="help_kpiAssigned" xml:space="preserve"><value>Assigned in this project|Hours of the assignments of this project in the window|Assigned = Σ assigned hours of this project, all team members (named and generic)</value></data>
+  <data name="help_kpiBooked" xml:space="preserve"><value>Booked in this project|Hours of the bookings of this project in the window|Booked = Σ (confirmed + proposed) of this project¶Named members only, once per bookable resource. Cancelled bookings are not counted.</value></data>
+  <data name="help_kpiUnbooked" xml:space="preserve"><value>Assigned without booking|Assigned hours of this project not covered by bookings|Without booking = Σ max(0, assigned − booked), per named member and period¶Generic members are not counted. It depends on the columns: week or month.</value></data>
+  <data name="help_kpiOver" xml:space="preserve"><value>Overallocated resources|Team members with at least one amber or red period|N of M: team members (named and generic) with a period above 100 % of capacity (or with load and no capacity) out of all the team members in the matrix.</value></data>
+  <data name="help_kpiOther" xml:space="preserve"><value>Hours in other projects|Load of the team in other projects|Other = Σ load in other projects, named members only (once per bookable resource), in the window</value></data>
+  <data name="help_detailTasks" xml:space="preserve"><value>Tasks|Hours of this project per task|Task assignments of the team member spread by day and added up for the period.</value></data>
+  <data name="help_detailBookings" xml:space="preserve"><value>Bookings|Confirmed and proposed hours of this project|Bookings of the bookable resource in this project in the period, without the cancelled ones; also the assigned hours and those without booking.¶Not shown for generic members.</value></data>
+  <data name="help_detailOther" xml:space="preserve"><value>Other projects|Hours per project|Load per project in the period; bookings without a project appear as «(No project)».¶Not shown for generic members: their other projects are not checked.</value></data>
   <data name="help_permissions" xml:space="preserve"><value>Permissions|Completeness of the load|The bookings and assignments of other projects are read with your own permissions.¶⚠ If you cannot read some of them, a warning is shown and the load in other projects may be incomplete.</value></data>
-  <data name="help_calendar" xml:space="preserve"><value>No calendar|Resources whose capacity is unknown|If the resource has no calendar or it cannot be read, its capacity is 0 h and any load is red.</value></data>
+  <data name="help_calendar" xml:space="preserve"><value>No calendar|Named members whose capacity is unknown|If the bookable resource of a named member has no calendar or it cannot be read, its capacity is 0 h and any load is red.¶Generic members always have a capacity: without a readable calendar they use the standard 40 h week.</value></data>
 </root>

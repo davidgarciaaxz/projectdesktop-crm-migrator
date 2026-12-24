@@ -1,5 +1,5 @@
 /**
- * Pure model of the resource x period matrix. Days use the DayKey convention of workload/compute.ts
+ * Pure model of the team member x period matrix. Days use the DayKey convention of workload/compute.ts
  * (UTC midnight of the LOCAL calendar date); weeks start on Monday and months are calendar months.
  */
 import {
@@ -135,11 +135,14 @@ function emptyCell(period: Period, capacity: number): PeriodCell {
 }
 
 /**
- * Aggregates the workload of one resource (all projects) by period. Load = max(confirmed + proposed, assigned) per project
- * and day (cellAmounts), added up over the days of the period; colours with the same thresholds as the resource panel (loadLevel).
+ * Aggregates the workload of one team member by period. Load = max(confirmed + proposed, assigned) per project and day
+ * (cellAmounts), added up over the days of the period; colours with the same thresholds as the resource panel (loadLevel).
+ * Named members include all projects of their bookable resource; generic members only have this project's assignments,
+ * so they never get hours without booking or hours in other projects.
  */
 export function buildResourceRow(load: ResourceLoad, grid: GridWindow, projectId: string, noProjectName: string): ResourceRow {
     const { inputs } = load;
+    const generic = load.member.generic;
     const workload = buildWorkload({
         from: grid.from, to: grid.to, bookings: inputs.bookings, chunks: inputs.chunks, capacity: inputs.capacity,
         holidays: inputs.holidays, names: inputs.names, noProjectName,
@@ -173,7 +176,7 @@ export function buildResourceRow(load: ResourceLoad, grid: GridWindow, projectId
         }
         cell.others.sort((left, right) => right.hours - left.hours || left.name.localeCompare(right.name));
         const gap = cell.assigned - (cell.confirmed + cell.proposed);
-        cell.unbooked = gap > EPSILON ? gap : 0;
+        cell.unbooked = !generic && gap > EPSILON ? gap : 0;
         cell.load = cell.thisLoad + cell.otherLoad;
         cell.level = loadLevel(cell.load, cell.capacity);
         if (cell.load > EPSILON && cell.capacity > 0) cell.ratio = cell.load / cell.capacity;
@@ -190,25 +193,37 @@ export function buildResourceRow(load: ResourceLoad, grid: GridWindow, projectId
         weeklyCapacity: windowWeeks > 0 ? sum((cell) => cell.capacity) / windowWeeks : 0,
         thisTotal, otherTotal, assigned: sum((cell) => cell.assigned), booked: sum((cell) => cell.confirmed + cell.proposed), unbooked,
         overallocated,
-        hasWarnings: overallocated || unbooked > EPSILON || otherTotal > EPSILON,
+        hasWarnings: overallocated || (!generic && (unbooked > EPSILON || otherTotal > EPSILON)),
         capacityMissing: !load.hasCalendar || load.calendarError || load.inputs.calendarFailed,
     };
 }
 
+/**
+ * KPIs of the matrix. Assigned and overallocated count every row (named and generic). Without booking counts named members;
+ * booked and hours in other projects belong to the bookable resource, so they are counted once per distinct named resource.
+ */
 export function buildKpis(rows: readonly ResourceRow[]): MatrixKpis {
-    const sum = (pick: (row: ResourceRow) => number): number => rows.reduce((acc, row) => acc + pick(row), 0);
+    const sum = (list: readonly ResourceRow[], pick: (row: ResourceRow) => number): number => list.reduce((acc, row) => acc + pick(row), 0);
+    const named = rows.filter((row) => !row.member.generic);
+    const seen = new Set<string>();
+    const perResource = named.filter((row) => {
+        const key = row.member.resourceId ?? row.member.id;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
     return {
-        assigned: sum((row) => row.assigned), booked: sum((row) => row.booked), unbooked: sum((row) => row.unbooked),
-        overallocated: rows.filter((row) => row.overallocated).length, resources: rows.length, otherHours: sum((row) => row.otherTotal),
+        assigned: sum(rows, (row) => row.assigned), booked: sum(perResource, (row) => row.booked), unbooked: sum(named, (row) => row.unbooked),
+        overallocated: rows.filter((row) => row.overallocated).length, resources: rows.length, otherHours: sum(perResource, (row) => row.otherTotal),
     };
 }
 
-/** Hours of THIS project per task for one resource and period, spread with the same rule as the workload (distributeChunk). */
+/** Hours of THIS project per task for one team member and period, spread with the same rule as the workload (distributeChunk). */
 export function taskHours(assignments: readonly ProjectAssignment[], load: ResourceLoad, period: Period): TaskHours[] {
     const capacity = load.inputs.capacity;
     const byTask = new Map<string, TaskHours>();
     for (const assignment of assignments) {
-        if (assignment.resourceId !== load.member.id) continue;
+        if (assignment.memberId !== load.member.id) continue;
         let hours = 0;
         for (const chunk of assignment.chunks) {
             for (const part of distributeChunk(chunk, (day) => capacity.get(day), period.start, period.end)) hours += part.hours;

@@ -526,6 +526,8 @@ export interface EarnedValueRow extends EarnedValueSnapshot {
     cv: number | null;
     /** VAC / BAC × 100. */
     vacPct: number | null;
+    /** EV > 0 but no actual cost (AC empty or 0): EAC, VAC and VAC % are not shown (opening balance not loaded). */
+    noActualCost: boolean;
 }
 
 export interface EarnedValueTones {
@@ -556,6 +558,8 @@ export interface EarnedValueGroup {
     spi: number | null;
     /** ΣVAC / ΣBAC × 100 over the projects with both values. */
     vacPct: number | null;
+    /** Projects with EV but without actual cost (left out of EAC, VAC and VAC %). */
+    withoutActualCost: number;
 }
 
 /** Defaults of the EVM panel when axz_evmthreshold has no row for the metric (PMO OESIA 22/12/2026). */
@@ -590,7 +594,11 @@ export function cvTone(cv: number | null, ev: number | null): Rag {
 export function earnedValueRow(snapshot: EarnedValueSnapshot): EarnedValueRow {
     // Without actual cost (AC empty or 0) the CV would just repeat the EV: shown empty, as the CPI.
     const cv = snapshot.ev === null || snapshot.ac === null || snapshot.ac <= 0 ? null : snapshot.ev - snapshot.ac;
-    return { ...snapshot, cv, vacPct: vacPercent(snapshot.vac, snapshot.bac) };
+    // Work done (EV > 0) without any actual cost means the AC is missing, not free: EAC = AC + ETC would only be the remaining
+    // plan and VAC a false saving. EAC, VAC and VAC % are left empty and out of the group sums.
+    const noActualCost = (snapshot.ev ?? 0) > 0 && (snapshot.ac === null || snapshot.ac <= 0);
+    if (noActualCost) return { ...snapshot, cv, eac: null, vac: null, vacPct: null, noActualCost };
+    return { ...snapshot, cv, vacPct: vacPercent(snapshot.vac, snapshot.bac), noActualCost };
 }
 
 /** Colours of the earned value columns: CPI/SPI/VAC % from axz_evmthreshold when present, otherwise the EVM panel defaults. */
@@ -624,6 +632,7 @@ export function earnedValueGroup(items: (EarnedValueRow | null)[]): EarnedValueG
     const planned = rows.filter((row) => (row.pv ?? 0) > 0 && row.ev !== null);
     const withCv = rows.filter((row) => row.cv !== null);
     const withVac = rows.filter((row) => row.vac !== null && row.bac !== null);
+    const forecast = rows.filter((row) => !row.noActualCost);
     const ratioOf = (list: EarnedValueRow[], divisor: (row: EarnedValueRow) => number | null): number | null => {
         const base = sumOf(list, divisor) ?? 0;
         return base === 0 ? null : (sumOf(list, (row) => row.ev) ?? 0) / base;
@@ -633,13 +642,14 @@ export function earnedValueGroup(items: (EarnedValueRow | null)[]): EarnedValueG
         bac: sumOf(rows, (row) => row.bac),
         ev: sumOf(rows, (row) => row.ev),
         ac: sumOf(rows, (row) => row.ac),
-        eac: sumOf(rows, (row) => row.eac),
-        vac: sumOf(rows, (row) => row.vac),
+        eac: sumOf(forecast, (row) => row.eac),
+        vac: sumOf(forecast, (row) => row.vac),
         cv: sumOf(withCv, (row) => row.cv),
         cvEv: sumOf(withCv, (row) => row.ev),
         cpi: ratioOf(costed, (row) => row.ac),
         spi: ratioOf(planned, (row) => row.pv),
         vacPct: vacPercent(sumOf(withVac, (row) => row.vac), sumOf(withVac, (row) => row.bac)),
+        withoutActualCost: rows.filter((row) => row.noActualCost).length,
     };
 }
 
@@ -874,15 +884,20 @@ export function selfCheck(): void {
     const blank = earnedValueRow(evSnap({}));
     check(blank.cv === null && blank.vacPct === null, "an old snapshot without values must give empty CV and VAC %");
     check(earnedValueRow(evSnap({ ev: 673044.54, ac: 0 })).cv === null, "AC 0 (no actual cost yet) must give an empty CV, as the CPI");
+    const noAc = earnedValueRow(evSnap({ bac: 920476.84, ev: 673044.54, ac: 0, eac: 242375, vac: 678102 }));
+    check(noAc.noActualCost && noAc.eac === null && noAc.vac === null && noAc.vacPct === null, "EV without AC (I-4025): EAC, VAC and VAC % empty");
+    const notStarted = earnedValueRow(evSnap({ bac: 1000, ev: 0, ac: 0, eac: 1000, vac: 0 }));
+    check(!notStarted.noActualCost && notStarted.eac === 1000 && notStarted.vacPct === 0, "not started (EV 0, AC 0): EAC and VAC kept");
 
     const other = earnedValueRow(evSnap({ bac: 1000, pv: 500, ev: 400, ac: 0, eac: 1100, vac: -100, svtMonths: -3, scd: "2027-01" }));
     const group = earnedValueGroup([i0015, other, null]);
     check(group.withSnapshot === 2, "projects without snapshot must not count");
     check(near(group.bac, 2421921.47) && near(group.ev, 2007468.85) && near(group.ac, 2055115.92), "group BAC, EV and AC must be sums");
-    check(near(group.eac, 2462153.14) && near(group.vac, -40231.67) && near(group.cv, -48047.07), "group EAC, VAC and CV must be sums (CV only with AC > 0)");
+    check(near(group.eac, 2461053.14) && near(group.vac, -40131.67) && near(group.cv, -48047.07), "group EAC, VAC and CV must be sums of projects with AC (EV without AC left out)");
+    check(group.withoutActualCost === 1, "the group must count the projects with EV but no AC");
     check(near(group.cpi, 2007068.85 / 2055115.92, 1e-9), "group CPI must only use projects with AC > 0");
     check(near(group.spi, 2007468.85 / (i0015Pv + 500), 1e-9), "group SPI must be ΣEV / ΣPV");
-    check(near(group.vacPct, (-40231.67 / 2421921.47) * 100, 1e-9), "group VAC % must be ΣVAC / ΣBAC");
+    check(near(group.vacPct, (-40131.67 / 2420921.47) * 100, 1e-9), "group VAC % must be ΣVAC / ΣBAC (projects with VAC)");
     check(!("svtMonths" in group) && !("scd" in group), "the group must not aggregate months");
     const noGroup = earnedValueGroup([null, null]);
     check(

@@ -730,3 +730,53 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* KPI help icon with a CSS tooltip (shared help layout) */
+.risk-kpi {
+    position: relative;
+}
+
+.risk-kpi__help {
+    align-self: flex-start;
+    color: var(--risk-muted);
+    cursor: help;
+    font-size: 13px;
+    line-height: 1;
+    margin-left: auto;
+    position: relative;
+}
+
+.risk-kpi__help:focus-visible {
+    outline: 2px solid #0f6cbd;
+    outline-offset: 2px;
+}
+
+.risk-kpi__tip {
+    background: #fff;
+    border: 1px solid var(--risk-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 14%);
+    color: #242424;
+    cursor: default;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 8px 10px;
+    position: absolute;
+    right: -8px;
+    text-align: left;
+    top: calc(100% + 6px);
+    visibility: hidden;
+    width: 280px;
+    z-index: 20;
+}
+
+.risk-kpi__help:hover .risk-kpi__tip,
+.risk-kpi__help:focus .risk-kpi__tip {
+    visibility: visible;
+}
+
+@media print {
+    .risk-kpi__help {
+        display: none;
+    }
+}

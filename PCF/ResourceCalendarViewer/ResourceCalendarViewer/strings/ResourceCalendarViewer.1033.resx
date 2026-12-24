@@ -160,4 +160,32 @@
   <data name="cal_monthFooter" xml:space="preserve"><value>{0} h &#183; {1} days</value></data>
   <data name="cal_partialTimeOff" xml:space="preserve"><value>Partial time off</value></data>
   <data name="cal_letters" xml:space="preserve"><value>H,V,T,E</value></data>
+  <data name="help_button" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_title" xml:space="preserve"><value>Resource calendar and workload: how it is calculated</value></data>
+  <data name="help_close" xml:space="preserve"><value>Close</value></data>
+  <data name="help_colElement" xml:space="preserve"><value>Item</value></data>
+  <data name="help_colShows" xml:space="preserve"><value>What it shows</value></data>
+  <data name="help_colHow" xml:space="preserve"><value>How it is calculated</value></data>
+  <data name="help_secCalendar" xml:space="preserve"><value>Calendar tab</value></data>
+  <data name="help_secWorkload" xml:space="preserve"><value>Workload tab</value></data>
+  <data name="help_workingHours" xml:space="preserve"><value>Working hours|Resource working hours in the visible period|Working hours = Σ working periods of the calendar in the period, overlaps counted once¶Includes nested calendars and working exceptions.</value></data>
+  <data name="help_workingDays" xml:space="preserve"><value>Working days|Days with at least one working period|Working day = day of the period with at least one working period</value></data>
+  <data name="help_vacationDays" xml:space="preserve"><value>Vacation days|Days with vacation in the calendar|Days of the period with any vacation period, partial ones included.</value></data>
+  <data name="help_cal_holidays" xml:space="preserve"><value>Holidays|Closure days with no work|Holiday = day with a business closure and 0 working hours</value></data>
+  <data name="help_absenceHours" xml:space="preserve"><value>Absence hours|Hours marked as absence|Absence hours = Σ absence periods in the period</value></data>
+  <data name="help_exceptions" xml:space="preserve"><value>Calendar exceptions|Exceptions that affect the period|Number of distinct exceptions that touch the visible period.</value></data>
+  <data name="help_breakHours" xml:space="preserve"><value>Break hours|Breaks within the working day|Break hours = Σ break periods in the period¶Only shown if there are any.</value></data>
+  <data name="help_nonWorkingHours" xml:space="preserve"><value>Non-working hours|Periods marked as non-working|Non-working hours = Σ non-working periods in the period¶Only shown if there are any.</value></data>
+  <data name="help_availability" xml:space="preserve"><value>Calendar availability|Which share of the schedulable time is work|Availability = working hours / (working + vacation + absence)¶⚠ Bookings and assignments are not considered: it is not free capacity or utilisation.</value></data>
+  <data name="help_views" xml:space="preserve"><value>Views|Week, 3 months, Month and Timeline|3 months and Month: one square per day with its hours; click a day to open it in the Week view.¶Colours: red holiday · blue vacation · purple absence · orange exception.¶Typical week = most frequent hours of each weekday in the period¶Upcoming events: next holidays, vacations, absences and exceptions (up to 15).</value></data>
+  <data name="help_overlay" xml:space="preserve"><value>Overlay workload|Days with more load than capacity|Marks in the 3 months and Month squares the days the Workload tab shows in amber or red.</value></data>
+  <data name="help_wl_capacity" xml:space="preserve"><value>Capacity|Resource working hours in the period|Capacity = Σ working hours of the resource calendar, day by day</value></data>
+  <data name="help_wl_confirmed" xml:space="preserve"><value>Confirmed|Hours of confirmed bookings|Resource bookings in any project with confirmed status.</value></data>
+  <data name="help_wl_proposed" xml:space="preserve"><value>Proposed|Hours of proposed bookings|Bookings with proposed status. They also count as booked.</value></data>
+  <data name="help_wl_assigned" xml:space="preserve"><value>Assigned|Hours assigned on project tasks|Resource assignments spread by day following their work plan.</value></data>
+  <data name="help_wl_unbooked" xml:space="preserve"><value>Unbooked|Assigned work with no booking|Unbooked = assigned − (confirmed + proposed), per project and day, if positive</value></data>
+  <data name="help_wl_occupancy" xml:space="preserve"><value>Occupancy|Load against capacity|Load = max(confirmed + proposed, assigned), per project and day¶Occupancy = Σ load / Σ capacity</value></data>
+  <data name="help_wl_overDays" xml:space="preserve"><value>Overallocated days|Days in amber or red|» Green ≤ 100 % · amber ≤ 120 % · red &gt; 120 % or load on a day with no capacity.¶Counts the amber and red days.</value></data>
+  <data name="help_wl_notices" xml:space="preserve"><value>Notices|Conflicts in the period|Impossible assignment (more than 24 h in a day), overallocation, high load, assigned without booking, work on a non-working day and proposed booking.¶«Unusual working calendar» (more than 12 h on average per working day) is informational only.</value></data>
+  <data name="help_wl_range" xml:space="preserve"><value>Range|Months analysed|3 or 6 calendar months; with «From today», from today to the end of the current month + 2 or + 5.¶⚠ If you cannot see the bookings of other projects, the load may be incomplete.</value></data>
 </root>

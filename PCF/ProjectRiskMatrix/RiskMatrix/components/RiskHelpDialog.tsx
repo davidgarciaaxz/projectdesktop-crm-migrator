@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { getProbabilityBand, getSeverity } from "../utils/RiskCalculator";
+import { HelpText } from "./HelpText";
 
 interface RiskHelpDialogProps {
     onClose: () => void;
@@ -65,7 +66,7 @@ export const RiskHelpDialog: React.FC<RiskHelpDialogProps> = ({ onClose, getStri
             shows: getString("Help_Probability_Shows"),
             how: (
                 <>
-                    {getString("Help_Probability_How")}
+                    <HelpText text={getString("Help_Probability_How")} />
                     <ul>
                         {levels.map((level) => {
                             const range = probabilityRanges.get(level);
@@ -82,7 +83,7 @@ export const RiskHelpDialog: React.FC<RiskHelpDialogProps> = ({ onClose, getStri
             shows: getString("Help_Impact_Shows"),
             how: (
                 <>
-                    {getString("Help_Impact_How")}
+                    <HelpText text={getString("Help_Impact_How")} />
                     <ul>
                         {levels.map((level) => <li key={level}>{`${level} ${getString(`Band_${level}`)}`}</li>)}
                     </ul>
@@ -92,14 +93,14 @@ export const RiskHelpDialog: React.FC<RiskHelpDialogProps> = ({ onClose, getStri
         {
             name: getString("Score"),
             shows: getString("Help_Score_Shows"),
-            how: getString("Help_Score_How"),
+            how: <HelpText text={getString("Help_Score_How")} />,
         },
         {
             name: getString("Severity"),
             shows: getString("Help_Severity_Shows"),
             how: (
                 <>
-                    {getString("Help_Severity_How")}
+                    <HelpText text={getString("Help_Severity_How")} />
                     <ul>
                         {severities.map((severity) => {
                             const range = severityRanges.get(severity);
@@ -116,22 +117,22 @@ export const RiskHelpDialog: React.FC<RiskHelpDialogProps> = ({ onClose, getStri
         {
             name: getString("Matrix_Title"),
             shows: getString("Help_Matrix_Shows"),
-            how: getString("Help_Matrix_How"),
+            how: <HelpText text={getString("Help_Matrix_How")} />,
         },
         {
             name: getString("Register_Title"),
             shows: getString("Help_Register_Shows"),
-            how: getString("Help_Register_How"),
+            how: <HelpText text={getString("Help_Register_How")} />,
         },
         {
             name: getString("Report_Col_Showstopper"),
             shows: getString("Help_Showstopper_Shows"),
-            how: getString("Help_Showstopper_How"),
+            how: <HelpText text={getString("Help_Showstopper_How")} />,
         },
         {
             name: getString("Help_Kpi_Name"),
             shows: getString("Help_Kpi_Shows"),
-            how: getString("Help_Kpi_How"),
+            how: <HelpText text={getString("Help_Kpi_How")} />,
         },
     ];
 

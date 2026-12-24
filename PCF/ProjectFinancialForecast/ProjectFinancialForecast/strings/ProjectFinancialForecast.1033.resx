@@ -111,6 +111,18 @@
     <value>Export FRP</value>
   </data>
   <data name="howFrp" xml:space="preserve">
-    <value>Builds the FRP workbook with the CHAFO, CHAFA + 1 year (monthly) and CHAFA rest sheets. Actual cost: latest EVM snapshot of the project (opening balance + actuals), by labor, material and expenses; «Last month» is the difference with the previous snapshot. Forecast: the current plan (cost) in the months after that snapshot's cutoff, by type and by IS / IJ / OP category with its hours. Subcontractors and billing stay empty until billing milestones or SAP are available. The «Notas» sheet explains where each figure comes from.</value>
+    <value>Builds the FRP workbook with the CHAFO, CHAFA + 1 year (monthly) and CHAFA rest sheets. Actual cost: latest EVM snapshot of the project (opening balance + actuals), by labor, material and expenses; «Last month» is the difference with the previous snapshot. When exporting you pick the snapshot (cutoff); the latest by default. Forecast: the current plan (cost) in the months after that snapshot's cutoff, by type and by IS / IJ / OP category with its hours. Subcontractors and billing stay empty until billing milestones or SAP are available. The «Notas» sheet explains where each figure comes from.</value>
+  </data>
+  <data name="frpDialogTitle" xml:space="preserve">
+    <value>Export FRP</value>
+  </data>
+  <data name="frpCutoffLabel" xml:space="preserve">
+    <value>Cutoff (EVM snapshot)</value>
+  </data>
+  <data name="frpCutoffHint" xml:space="preserve">
+    <value>Actual cost comes from this snapshot and the forecast starts the next month. Pick the last month with actuals.</value>
+  </data>
+  <data name="frpNoSnapshots" xml:space="preserve">
+    <value>The project has no EVM snapshots: the FRP will have no actual cost and the forecast from this month.</value>
   </data>
 </root>

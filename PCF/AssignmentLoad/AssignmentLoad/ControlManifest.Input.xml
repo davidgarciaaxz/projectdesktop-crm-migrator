@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<manifest>
+  <control namespace="Axazure" constructor="AssignmentLoad" version="0.1.1" display-name-key="controlName" description-key="controlDescription" control-type="virtual">
+    <external-service-usage enabled="false">
+    </external-service-usage>
+    <!-- Bound to any text column of the project; its value is not used. -->
+    <property name="hostValue" display-name-key="hostName" description-key="hostDescription" of-type="SingleLine.Text" usage="bound" required="true" />
+    <property name="weeks" display-name-key="weeksName" description-key="weeksDescription" of-type="Whole.None" usage="input" required="false" default-value="13" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.46.2" />
+      <resx path="strings/AssignmentLoad.1033.resx" version="1.0.0" />
+      <resx path="strings/AssignmentLoad.3082.resx" version="1.0.0" />
+    </resources>
+    <feature-usage>
+      <uses-feature name="WebAPI" required="true" />
+    </feature-usage>
+  </control>
+</manifest>

@@ -26,24 +26,24 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="controlName" xml:space="preserve"><value>Asignaciones y carga</value></data>
-  <data name="controlDescription" xml:space="preserve"><value>Matriz recurso × semana del equipo del proyecto: carga en este y otros proyectos frente al calendario de cada recurso.</value></data>
+  <data name="controlDescription" xml:space="preserve"><value>Matriz miembro del equipo × semana: carga en este y otros proyectos frente a cada calendario.</value></data>
   <data name="hostName" xml:space="preserve"><value>Columna de anclaje</value></data>
   <data name="hostDescription" xml:space="preserve"><value>Cualquier columna de texto del proyecto. Su valor no se usa.</value></data>
   <data name="weeksName" xml:space="preserve"><value>Semanas visibles</value></data>
   <data name="weeksDescription" xml:space="preserve"><value>Longitud inicial de la ventana en semanas (8, 13 o 26). Por defecto: 13.</value></data>
   <data name="saveProject" xml:space="preserve"><value>Guarda el proyecto para ver sus asignaciones y su carga.</value></data>
   <data name="loadingTeam" xml:space="preserve"><value>Cargando equipo...</value></data>
-  <data name="loadingResources" xml:space="preserve"><value>Cargando {0} de {1} recursos...</value></data>
+  <data name="loadingResources" xml:space="preserve"><value>Cargando {0} de {1} recursos y calendarios...</value></data>
   <data name="teamError" xml:space="preserve"><value>No se ha podido cargar el equipo del proyecto: {0}</value></data>
   <data name="loadError" xml:space="preserve"><value>No se ha podido calcular la carga: {0}</value></data>
-  <data name="noTeam" xml:space="preserve"><value>El proyecto no tiene miembros de equipo con recurso reservable.</value></data>
+  <data name="noTeam" xml:space="preserve"><value>El proyecto no tiene miembros de equipo.</value></data>
   <data name="noAssignments" xml:space="preserve"><value>El proyecto todavía no tiene asignaciones de recursos; solo se muestra la carga en otros proyectos.</value></data>
   <data name="noAssignmentsWindow" xml:space="preserve"><value>No hay horas de este proyecto en esta ventana.</value></data>
-  <data name="noWarningRows" xml:space="preserve"><value>Ningún recurso tiene avisos en esta ventana.</value></data>
+  <data name="noWarningRows" xml:space="preserve"><value>Ningún miembro del equipo tiene avisos en esta ventana.</value></data>
   <data name="otherForbidden" xml:space="preserve"><value>No tienes permisos para ver las reservas o asignaciones de algunos proyectos; la carga en otros proyectos puede estar incompleta.</value></data>
   <data name="partialError" xml:space="preserve"><value>No se han podido leer algunos datos: {0}</value></data>
   <data name="calendarMissing" xml:space="preserve"><value>Sin calendario o sin capacidad legible para: {0}. Su carga sale en rojo.</value></data>
-  <data name="tasksError" xml:space="preserve"><value>No se han podido leer las tareas de este proyecto; el panel de detalle no puede mostrarlas.</value></data>
+  <data name="tasksError" xml:space="preserve"><value>No se han podido leer las asignaciones de este proyecto: las horas de los miembros genéricos y el detalle de tareas no están disponibles.</value></data>
   <data name="prevWindow" xml:space="preserve"><value>Ventana anterior</value></data>
   <data name="nextWindow" xml:space="preserve"><value>Ventana siguiente</value></data>
   <data name="today" xml:space="preserve"><value>Hoy</value></data>
@@ -64,13 +64,17 @@
   <data name="kpiOther" xml:space="preserve"><value>Horas en otros proyectos</value></data>
   <data name="ofTotal" xml:space="preserve"><value>{0} de {1}</value></data>
   <data name="hoursValue" xml:space="preserve"><value>{0} h</value></data>
-  <data name="colResource" xml:space="preserve"><value>Recurso</value></data>
+  <data name="colResource" xml:space="preserve"><value>Miembro del equipo</value></data>
   <data name="colTotal" xml:space="preserve"><value>Total</value></data>
   <data name="weekShort" xml:space="preserve"><value>S{0}</value></data>
   <data name="generic" xml:space="preserve"><value>(genérico)</value></data>
   <data name="capacityWeek" xml:space="preserve"><value>capacidad {0} h/sem</value></data>
   <data name="noCalendarShort" xml:space="preserve"><value>sin calendario</value></data>
   <data name="noCalendarDetail" xml:space="preserve"><value>El recurso no tiene calendario o no se ha podido leer: la capacidad es 0 h y cualquier carga sale en rojo.</value></data>
+  <data name="genericDetail" xml:space="preserve"><value>Miembro genérico del equipo: solo se muestran las tareas y horas de este proyecto en el periodo. En los miembros genéricos no se comprueban reservas ni otros proyectos.</value></data>
+  <data name="capacityMember" xml:space="preserve"><value>Capacidad: calendario del miembro del equipo.</value></data>
+  <data name="capacityStandard" xml:space="preserve"><value>Capacidad: semana estándar de 40 h (de lunes a viernes, 8 h por día laborable); el miembro del equipo no tiene un calendario que se pueda leer.</value></data>
+  <data name="capacityStandardShort" xml:space="preserve"><value>semana estándar</value></data>
   <data name="otherTotal" xml:space="preserve"><value>+{0} otros</value></data>
   <data name="flagUnbooked" xml:space="preserve"><value>SR</value></data>
   <data name="flagOther" xml:space="preserve"><value>+{0}h</value></data>
@@ -83,6 +87,8 @@
   <data name="legendOther" xml:space="preserve"><value>Otros proyectos</value></data>
   <data name="legendUnbooked" xml:space="preserve"><value>asignado sin reserva</value></data>
   <data name="legendOtherHours" xml:space="preserve"><value>horas en otros proyectos</value></data>
+  <data name="genericNote" xml:space="preserve"><value>{0} miembros genéricos del equipo: no se comprueban otros proyectos ni reservas</value></data>
+  <data name="genericTip" xml:space="preserve"><value>Genérico: no se comprueban otros proyectos ni reservas</value></data>
   <data name="noProject" xml:space="preserve"><value>(Sin proyecto)</value></data>
   <data name="capacity" xml:space="preserve"><value>Capacidad</value></data>
   <data name="load" xml:space="preserve"><value>Carga</value></data>
@@ -118,25 +124,26 @@
   <data name="help_secKpis" xml:space="preserve"><value>Tarjetas</value></data>
   <data name="help_secDetail" xml:space="preserve"><value>Panel de detalle</value></data>
   <data name="help_secOther" xml:space="preserve"><value>Otros proyectos y permisos</value></data>
-  <data name="help_matrix" xml:space="preserve"><value>Matriz|Una fila por miembro del equipo y una columna por semana o mes|Las filas son los recursos reservables del equipo del proyecto, por nombre; los genéricos se marcan «(genérico)» y van al final.¶La carga de cada recurso incluye todos sus proyectos, no solo este.</value></data>
+  <data name="help_matrix" xml:space="preserve"><value>Matriz|Una fila por miembro del equipo del proyecto y una columna por semana o mes|Las filas son los miembros del equipo del proyecto, con el nombre del miembro; la categoría IS / IJ / OP sale del final de ese nombre.¶Las horas de este proyecto son las asignaciones de cada miembro.¶Primero van los miembros con nombre y al final los genéricos, marcados «(genérico)»; ambos por orden alfabético.¶Un miembro sin horas en la ventana también se muestra, con «—» en sus celdas.</value></data>
+  <data name="help_generic" xml:space="preserve"><value>Miembros genéricos|Marcadores de posición sin un recurso reservable con nombre|Un miembro es genérico si su recurso reservable es genérico o no tiene recurso.¶Capacidad genérica = calendario del miembro, o 40 h/semana¶La semana estándar es de lunes a viernes, 8 h por día laborable y sin festivos; la fila muestra «semana estándar».¶Color = carga de este proyecto / esa capacidad¶⚠ En los miembros genéricos no se comprueban otros proyectos ni reservas: nunca muestran las marcas SR ni +Nh.</value></data>
   <data name="help_window" xml:space="preserve"><value>Ventana|Semanas que se muestran|8, 13 o 26 semanas desde el lunes de la semana actual; ◀ ▶ avanzan o retroceden una ventana completa y «Hoy» vuelve a la semana actual.¶En la vista por meses la ventana se amplía a meses naturales completos.¶Solo se lee la ventana visible; cada recurso y ventana se guarda en memoria hasta pulsar «Actualizar».</value></data>
   <data name="help_view" xml:space="preserve"><value>Semana / Mes y % / Horas|Agrupación de columnas y unidad de las celdas|Semana: de lunes a domingo, hora local. Mes: mes natural.¶% = carga / capacidad¶Horas: la carga del periodo en horas.</value></data>
-  <data name="help_filter" xml:space="preserve"><value>Solo con avisos|Recursos que requieren atención|Deja los recursos con algún periodo en ámbar o rojo, con horas sin reserva o con horas en otros proyectos.</value></data>
-  <data name="help_capacity" xml:space="preserve"><value>Capacidad|Horas de trabajo del recurso en el periodo|Capacidad = Σ horas laborables del calendario del recurso, día a día¶La cabecera de la fila muestra la media semanal de la ventana.</value></data>
-  <data name="help_load" xml:space="preserve"><value>Carga|Horas que ocupan al recurso|Carga = máx(confirmado + propuesto, asignado), por proyecto y día¶Carga celda = Σ carga de todos los proyectos en el periodo¶Las asignaciones se reparten por día según su plan de trabajo y el calendario del recurso.</value></data>
+  <data name="help_filter" xml:space="preserve"><value>Solo con avisos|Miembros que requieren atención|Deja los miembros con nombre con algún periodo en ámbar o rojo, con horas sin reserva o con horas en otros proyectos, y los genéricos con algún periodo en ámbar o rojo.¶Los miembros sin ninguno de estos avisos se ocultan.</value></data>
+  <data name="help_capacity" xml:space="preserve"><value>Capacidad|Horas de trabajo del miembro en el periodo|Capacidad = Σ horas laborables del calendario, día a día¶Miembros con nombre: calendario de su recurso reservable. Genéricos: su propio calendario o la semana estándar de 40 h.¶La cabecera de la fila muestra la media semanal de la ventana.</value></data>
+  <data name="help_load" xml:space="preserve"><value>Carga|Horas que ocupan al miembro|Carga = máx(confirmado + propuesto, asignado), por proyecto y día¶Carga celda = Σ carga de todos los proyectos en el periodo¶Las asignaciones se reparten por día según su plan de trabajo y el calendario.¶Miembros genéricos: solo las asignaciones de este proyecto.</value></data>
   <data name="help_cellColour" xml:space="preserve"><value>Color de la celda|Carga frente a capacidad|% = carga / capacidad¶» Verde ≤ 100 % · ámbar ≤ 120 % · rojo &gt; 120 % o carga sin capacidad¶«—»: sin carga en el periodo.</value></data>
   <data name="help_cellBar" xml:space="preserve"><value>Barra bajo el valor|Reparto de la carga|Verde azulado: este proyecto. Morado: otros proyectos.¶La barra completa es la capacidad, o la carga si la supera.</value></data>
-  <data name="help_rowTotal" xml:space="preserve"><value>Total|Horas del recurso en la ventana|Total = Σ carga de este proyecto en la ventana¶«+N otros»: Σ carga en otros proyectos en la ventana.</value></data>
-  <data name="help_flagUnbooked" xml:space="preserve"><value>SR|Horas asignadas de este proyecto sin reserva|SR = asignado − (confirmado + propuesto) de este proyecto en el periodo¶Se muestra si supera 0,01 h.</value></data>
-  <data name="help_flagOther" xml:space="preserve"><value>+Nh|Horas en otros proyectos|Σ carga del recurso en otros proyectos durante el periodo (reservas y asignaciones).</value></data>
-  <data name="help_kpiAssigned" xml:space="preserve"><value>Asignado en el proyecto|Horas de las asignaciones de este proyecto en la ventana|Asignado = Σ horas asignadas de este proyecto, todos los recursos</value></data>
-  <data name="help_kpiBooked" xml:space="preserve"><value>Reservado en el proyecto|Horas de las reservas de este proyecto en la ventana|Reservado = Σ (confirmado + propuesto) de este proyecto¶Las reservas canceladas no cuentan.</value></data>
-  <data name="help_kpiUnbooked" xml:space="preserve"><value>Asignado sin reserva|Horas asignadas de este proyecto que no cubren las reservas|Sin reserva = Σ máx(0, asignado − reservado), por recurso y periodo¶Depende de las columnas: semana o mes.</value></data>
-  <data name="help_kpiOver" xml:space="preserve"><value>Recursos sobreasignados|Recursos con al menos un periodo en ámbar o rojo|N de M: recursos con algún periodo por encima del 100 % de su capacidad (o con carga y sin capacidad) sobre el total de recursos.</value></data>
-  <data name="help_kpiOther" xml:space="preserve"><value>Horas en otros proyectos|Carga del equipo en otros proyectos|Otros = Σ carga en otros proyectos, todos los recursos, en la ventana</value></data>
-  <data name="help_detailTasks" xml:space="preserve"><value>Tareas|Horas de este proyecto por tarea|Asignaciones de tareas del recurso repartidas por día y sumadas en el periodo.</value></data>
-  <data name="help_detailBookings" xml:space="preserve"><value>Reservas|Horas confirmadas y propuestas de este proyecto|Reservas del recurso en este proyecto en el periodo, sin las canceladas; también las horas asignadas y las que no tienen reserva.</value></data>
-  <data name="help_detailOther" xml:space="preserve"><value>Otros proyectos|Horas por proyecto|Carga por proyecto en el periodo; las reservas sin proyecto aparecen como «(Sin proyecto)».</value></data>
+  <data name="help_rowTotal" xml:space="preserve"><value>Total|Horas del miembro en la ventana|Total = Σ carga de este proyecto en la ventana¶«+N otros»: Σ carga en otros proyectos en la ventana (solo miembros con nombre).</value></data>
+  <data name="help_flagUnbooked" xml:space="preserve"><value>SR|Horas asignadas de este proyecto sin reserva|SR = asignado − (confirmado + propuesto) de este proyecto en el periodo¶Se muestra si supera 0,01 h.¶Solo en miembros con nombre.</value></data>
+  <data name="help_flagOther" xml:space="preserve"><value>+Nh|Horas en otros proyectos|Σ carga del recurso reservable en otros proyectos durante el periodo (reservas y asignaciones).¶Solo en miembros con nombre.</value></data>
+  <data name="help_kpiAssigned" xml:space="preserve"><value>Asignado en el proyecto|Horas de las asignaciones de este proyecto en la ventana|Asignado = Σ horas asignadas de este proyecto, todos los miembros (con nombre y genéricos)</value></data>
+  <data name="help_kpiBooked" xml:space="preserve"><value>Reservado en el proyecto|Horas de las reservas de este proyecto en la ventana|Reservado = Σ (confirmado + propuesto) de este proyecto¶Solo miembros con nombre, una vez por recurso reservable. Las reservas canceladas no cuentan.</value></data>
+  <data name="help_kpiUnbooked" xml:space="preserve"><value>Asignado sin reserva|Horas asignadas de este proyecto que no cubren las reservas|Sin reserva = Σ máx(0, asignado − reservado), por miembro con nombre y periodo¶Los genéricos no cuentan. Depende de las columnas: semana o mes.</value></data>
+  <data name="help_kpiOver" xml:space="preserve"><value>Recursos sobreasignados|Miembros con al menos un periodo en ámbar o rojo|N de M: miembros (con nombre y genéricos) con algún periodo por encima del 100 % de su capacidad (o con carga y sin capacidad) sobre el total de miembros de la matriz.</value></data>
+  <data name="help_kpiOther" xml:space="preserve"><value>Horas en otros proyectos|Carga del equipo en otros proyectos|Otros = Σ carga en otros proyectos, solo miembros con nombre (una vez por recurso reservable), en la ventana</value></data>
+  <data name="help_detailTasks" xml:space="preserve"><value>Tareas|Horas de este proyecto por tarea|Asignaciones de tareas del miembro repartidas por día y sumadas en el periodo.</value></data>
+  <data name="help_detailBookings" xml:space="preserve"><value>Reservas|Horas confirmadas y propuestas de este proyecto|Reservas del recurso reservable en este proyecto en el periodo, sin las canceladas; también las horas asignadas y las que no tienen reserva.¶No se muestra en los miembros genéricos.</value></data>
+  <data name="help_detailOther" xml:space="preserve"><value>Otros proyectos|Horas por proyecto|Carga por proyecto en el periodo; las reservas sin proyecto aparecen como «(Sin proyecto)».¶No se muestra en los miembros genéricos: sus otros proyectos no se comprueban.</value></data>
   <data name="help_permissions" xml:space="preserve"><value>Permisos|Si la carga está completa|Las reservas y asignaciones de otros proyectos se leen con tus propios permisos.¶⚠ Si no puedes leer alguna, se muestra un aviso y la carga en otros proyectos puede estar incompleta.</value></data>
-  <data name="help_calendar" xml:space="preserve"><value>Sin calendario|Recursos con capacidad desconocida|Si el recurso no tiene calendario o no se puede leer, su capacidad es 0 h y cualquier carga sale en rojo.</value></data>
+  <data name="help_calendar" xml:space="preserve"><value>Sin calendario|Miembros con nombre con capacidad desconocida|Si el recurso reservable de un miembro con nombre no tiene calendario o no se puede leer, su capacidad es 0 h y cualquier carga sale en rojo.¶Los genéricos siempre tienen capacidad: sin un calendario legible usan la semana estándar de 40 h.</value></data>
 </root>

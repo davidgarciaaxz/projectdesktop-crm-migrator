@@ -91,21 +91,12 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
     React.useEffect(() => {
         if (!team || team.members.length === 0) return undefined;
         let active = true;
-        setLoadState({ key: loadKey, status: "loading", done: 0, total: team.members.length, loads: [], assignmentsFailed: false });
-        const readAssignments = async (): Promise<ProjectAssignment[] | undefined> => {
-            try {
-                return await service.loadProjectAssignments(projectId, grid);
-            } catch {
-                return undefined;
-            }
-        };
+        setLoadState({ key: loadKey, status: "loading", done: 0, total: 0, loads: [], assignmentsFailed: false });
         void (async () => {
-            const assignmentsTask = readAssignments();
             try {
-                const loads = await service.loadResources(team.members, grid, (done, total) => {
+                const { loads, assignments } = await service.loadMembers(projectId, team.members, grid, (done, total) => {
                     if (active) setLoadState((current) => current.key === loadKey ? { ...current, done, total } : current);
                 });
-                const assignments = await assignmentsTask;
                 if (active) {
                     setLoadState({
                         key: loadKey, status: "loaded", done: loads.length, total: loads.length, loads, assignments,
@@ -113,7 +104,6 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
                     });
                 }
             } catch (error: unknown) {
-                await assignmentsTask;
                 if (active) {
                     setLoadState({ key: loadKey, status: "loaded", done: 0, total: 0, loads: [], assignmentsFailed: true, error: messageOf(error) });
                 }
@@ -219,6 +209,7 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
         { labelKey: "kpiOther", helpKey: "help_kpiOther", value: hours(kpis.otherHours) },
     ];
     const thisProjectInWindow = rows.some((row) => row.thisTotal > EPSILON || row.assigned > EPSILON);
+    const genericCount = team.members.filter((member) => member.generic).length;
 
     return wrap(<>
         {toolbar}
@@ -239,6 +230,7 @@ export const AssignmentLoadView: React.FC<AssignmentLoadViewProps> = (props) => 
         {visibleRows.length === 0
             ? message("info", getString("noWarningRows"))
             : <LoadMatrix rows={visibleRows} grid={grid} unit={unit} getString={getString} locale={locale} onSelect={select} />}
+        {genericCount > 0 && <span className={styles.note}>{template(getString("genericNote"), String(genericCount))}</span>}
         <div className={styles.legend}>
             <span className={styles.legendItem}><span className={styles.swatch} style={{ backgroundColor: LEVEL_COLORS.green.background, border: `1px solid ${LEVEL_COLORS.green.color}` }} />{getString("legendGreen")}</span>
             <span className={styles.legendItem}><span className={styles.swatch} style={{ backgroundColor: LEVEL_COLORS.amber.background, border: `1px solid ${LEVEL_COLORS.amber.color}` }} />{getString("legendAmber")}</span>

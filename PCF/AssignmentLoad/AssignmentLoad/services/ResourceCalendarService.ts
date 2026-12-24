@@ -49,8 +49,13 @@ export class ResourceCalendarService {
 
     public async load(resourceId: string): Promise<ResourceCalendarData> {
         const resource = await this.getResource(normalizeGuid(resourceId));
+        if (!resource._calendarid_value) return { resource, tree: [], warnings: [], nestedCalendarCount: 0 };
+        return this.loadCalendar(resource._calendarid_value, resource);
+    }
+
+    /** Calendar tree of any calendar (also the own calendar of a generic project team member); `resource` only describes its owner. */
+    public async loadCalendar(rootCalendarId: string, resource: ResourceDto): Promise<ResourceCalendarData> {
         const warnings: CalendarWarning[] = [];
-        if (!resource._calendarid_value) return { resource, tree: [], warnings, nestedCalendarCount: 0 };
         const cache = new Map<string, CalendarDto>();
         const visited = new Set<string>();
         let nodeCount = 0;
@@ -91,7 +96,7 @@ export class ResourceCalendarService {
             return nodes;
         };
 
-        const calendarId = normalizeGuid(resource._calendarid_value);
+        const calendarId = normalizeGuid(rootCalendarId);
         const tree = await loadCalendar(calendarId, 0, new Set());
         return { resource, calendar: cache.get(calendarId), tree, warnings, nestedCalendarCount: Math.max(0, cache.size - 1) };
     }

@@ -146,4 +146,29 @@
   <data name="help_detailOther" xml:space="preserve"><value>Other projects|Hours per project|Load per project in the period; bookings without a project appear as «(No project)».¶Not shown for generic members: their other projects are not checked.</value></data>
   <data name="help_permissions" xml:space="preserve"><value>Permissions|Completeness of the load|The bookings and assignments of other projects are read with your own permissions.¶⚠ If you cannot read some of them, a warning is shown and the load in other projects may be incomplete.</value></data>
   <data name="help_calendar" xml:space="preserve"><value>No calendar|Named members whose capacity is unknown|If the bookable resource of a named member has no calendar or it cannot be read, its capacity is 0 h and any load is red.¶Generic members always have a capacity: without a readable calendar they use the standard 40 h week.</value></data>
+  <data name="exportButton" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="exporting" xml:space="preserve"><value>Exporting...</value></data>
+  <data name="exportTip" xml:space="preserve"><value>Downloads the matrix as shown (window, weeks or months, filter) with the detail per period and the hours per task</value></data>
+  <data name="exportError" xml:space="preserve"><value>The Excel file could not be generated: {0}</value></data>
+  <data name="exportFileName" xml:space="preserve"><value>Assignments and load {0} to {1}</value></data>
+  <data name="exportSheetMatrix" xml:space="preserve"><value>Load</value></data>
+  <data name="exportSheetDetail" xml:space="preserve"><value>Detail by period</value></data>
+  <data name="exportSheetTasks" xml:space="preserve"><value>Hours by task</value></data>
+  <data name="exportMatrixTitle" xml:space="preserve"><value>Assignments and load: % of capacity</value></data>
+  <data name="exportDetailTitle" xml:space="preserve"><value>Assignments and load: one row per team member and period</value></data>
+  <data name="exportTasksTitle" xml:space="preserve"><value>Assignments and load: this project's hours per task</value></data>
+  <data name="exportWindow" xml:space="preserve"><value>Window: {0}</value></data>
+  <data name="exportGenerated" xml:space="preserve"><value>Generated on {0}</value></data>
+  <data name="exportType" xml:space="preserve"><value>Type</value></data>
+  <data name="exportNamed" xml:space="preserve"><value>Named</value></data>
+  <data name="exportGeneric" xml:space="preserve"><value>Generic</value></data>
+  <data name="exportCapacityWeek" xml:space="preserve"><value>Capacity h/week</value></data>
+  <data name="exportThisHours" xml:space="preserve"><value>This project (h)</value></data>
+  <data name="exportOtherHours" xml:space="preserve"><value>Other projects (h)</value></data>
+  <data name="exportWeek" xml:space="preserve"><value>Week</value></data>
+  <data name="exportFrom" xml:space="preserve"><value>From</value></data>
+  <data name="exportTo" xml:space="preserve"><value>To</value></data>
+  <data name="exportLevel" xml:space="preserve"><value>Status</value></data>
+  <data name="exportMatrixNote" xml:space="preserve"><value>Each cell is the total load of the member (this project and, for named members, other projects) as a % of its capacity, coloured as in the panel. Load in a period without capacity is shown in hours. Generic members do not check other projects (—).</value></data>
+  <data name="help_export" xml:space="preserve"><value>Export to Excel|The matrix as shown, in three sheets|Same window, columns (week or month) and rows (all, or only those with warnings) as the screen.¶«Load»: % of capacity per period, with the panel colours.¶«Detail by period»: one row per member and period with capacity, this project, other projects, load, %, status, assigned, confirmed, proposed and without booking (for pivot tables).¶«Hours by task»: this project's hours per member, period and task.</value></data>
 </root>

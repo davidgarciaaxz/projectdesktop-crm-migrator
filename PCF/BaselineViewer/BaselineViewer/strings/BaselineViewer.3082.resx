@@ -168,13 +168,13 @@
   <data name="H2CmpL5" xml:space="preserve"><value>Nueva</value></data>
   <data name="H2CmpL6" xml:space="preserve"><value>Eliminada</value></data>
   <data name="H2CmpB1" xml:space="preserve"><value>Desviación: días laborables del calendario del proyecto; positiva = más tarde.</value></data>
-  <data name="H2CmpB2" xml:space="preserve"><value>Barras: gris fina = línea base; de color = destino.</value></data>
+  <data name="H2CmpB2" xml:space="preserve"><value>Barras:¶Gris fina = línea base¶De color = destino</value></data>
   <data name="H2CmpB3" xml:space="preserve"><value>Tarjetas: cuentan tareas e hitos, no resúmenes.</value></data>
   <data name="H2CmpB4" xml:space="preserve"><value>Filtros: Todas, Solo cambiadas, Retrasadas. El Excel incluye siempre las columnas Δ coste, Δ horas y EV.</value></data>
   <data name="H2CmpB5" xml:space="preserve"><value>Coste / horas / EV: este interruptor (desactivado por defecto) muestra cinco columnas más a la izquierda del gráfico.</value></data>
-  <data name="H2CmpB6" xml:space="preserve"><value>Δ coste y Δ horas: valor del destino − valor LB; Δ % = Δ / valor LB (vacío si el valor LB es 0).</value></data>
-  <data name="H2CmpB7" xml:space="preserve"><value>EV (valor ganado): % avance PM / 100 × coste LB de la tarea.</value></data>
-  <data name="H2CmpB8" xml:space="preserve"><value>Colores: rojo = más coste u horas que la LB, verde = menos, sin color = sin cambio. El EV no lleva color.</value></data>
+  <data name="H2CmpB6" xml:space="preserve"><value>Δ coste y Δ horas:¶Δ = valor del destino − valor LB¶Δ % = Δ / valor LB (vacío si el valor LB es 0)</value></data>
+  <data name="H2CmpB7" xml:space="preserve"><value>Valor ganado:¶EV = % avance PM / 100 × coste LB de la tarea</value></data>
+  <data name="H2CmpB8" xml:space="preserve"><value>» Rojo = más coste u horas que la LB, verde = menos, sin color = sin cambio.¶El EV no lleva color.</value></data>
   <data name="H2CmpD1" xml:space="preserve"><value>Cada tarea se empareja con su equivalente a través de la tarea actual. Si no se puede leer el calendario del proyecto, se usa lunes a viernes.</value></data>
   <data name="H2CmpD2" xml:space="preserve"><value>La tarjeta de fin del proyecto compara el fin más tardío de cada lado.</value></data>
   <data name="H2CmpD3" xml:space="preserve"><value>Los resúmenes suman el Δ coste, el Δ horas y el EV de sus tareas; sus Δ % se recalculan con esos totales, no se promedian. Las tareas nuevas o eliminadas no tienen Δ y no suman. Las fechas y el Δ fin de los resúmenes no cambian.</value></data>

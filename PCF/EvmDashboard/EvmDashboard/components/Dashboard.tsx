@@ -65,6 +65,7 @@ import {
 } from "../metrics";
 import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, formatSigned } from "./format";
 import { HelpIcon, KpiGrid, KpiItem } from "./KpiGrid";
+import { HelpText } from "./HelpText";
 import { LineChart } from "./LineChart";
 import { Phase2Blocks } from "./Phase2";
 import { riskScore } from "../risk";
@@ -931,18 +932,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                         <tr key={label}>
                                             <td className={`${styles.helpTd} ${styles.helpName}`}>{getString(label)}</td>
                                             <td className={styles.helpTd}>
-                                                {help === "HelpEac" && unit === "hours" ? `${getString(help)} ${getString("HelpEacHours")}` : getString(help)}
+                                                <HelpText text={help === "HelpEac" && unit === "hours" ? `${getString(help)} ${getString("HelpEacHours")}` : getString(help)} />
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
-                            <p className={styles.baseline}>{getString("LegendIndices")}</p>
-                            <p className={styles.baseline}>{getString("LegendColors")}</p>
-                            <p className={styles.baseline}>{getString("LegendCalcSave")}</p>
-                            <p className={styles.baseline}>{getString("LegendCutoff")}</p>
-                            <p className={styles.baseline}>{getString("LegendVariances")}</p>
-                            <p className={styles.baseline}>{getString("LegendRiskScore")}</p>
+                            <div className={styles.baseline}><HelpText text={getString("LegendIndices")} /></div>
+                            <div className={styles.baseline}><HelpText text={getString("LegendColors")} /></div>
+                            <div className={styles.baseline}><HelpText text={getString("LegendCalcSave")} /></div>
+                            <div className={styles.baseline}><HelpText text={getString("LegendCutoff")} /></div>
+                            <div className={styles.baseline}><HelpText text={getString("LegendVariances")} /></div>
+                            <div className={styles.baseline}><HelpText text={getString("LegendRiskScore")} /></div>
                         </DialogContent>
                         <DialogActions>
                             <Button appearance="secondary" onClick={() => setHelpOpen(false)}>{getString("Close")}</Button>

@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button, Tooltip, makeStyles } from "@fluentui/react-components";
 import { Rag } from "../metrics";
 import { palette, toneColor } from "./palette";
+import { HelpText } from "./HelpText";
 
 export interface KpiItem {
     label: string;
@@ -89,7 +90,7 @@ const valueFontSize = (value: string): string => {
 export const HelpIcon: React.FC<{ help: string; label: string }> = ({ help, label }) => {
     const styles = useStyles();
     return (
-        <Tooltip content={help} relationship="description">
+        <Tooltip content={<HelpText text={help} />} relationship="description">
             <Button data-noprint className={styles.helpIcon} appearance="transparent" size="small" aria-label={label}>ⓘ</Button>
         </Tooltip>
     );

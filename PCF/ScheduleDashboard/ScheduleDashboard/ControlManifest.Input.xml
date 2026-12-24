@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="Axazure" constructor="ScheduleDashboard" version="0.1.33" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
+  <control namespace="Axazure" constructor="ScheduleDashboard" version="0.1.34" display-name-key="Control_Display" description-key="Control_Desc" control-type="virtual">
     <external-service-usage enabled="false" />
     <!-- View of projects (msdyn_project). Only the view columns are read: msdyn_subject and, if present, msdyn_finish. -->
     <data-set name="projects" display-name-key="Projects_Dataset" />
@@ -8,8 +8,8 @@
       <code path="index.ts" order="1" />
       <platform-library name="React" version="16.14.0" />
       <platform-library name="Fluent" version="9.46.2" />
-      <resx path="strings/ScheduleDashboard.1033.resx" version="1.0.3" />
-      <resx path="strings/ScheduleDashboard.3082.resx" version="1.0.3" />
+      <resx path="strings/ScheduleDashboard.1033.resx" version="1.0.4" />
+      <resx path="strings/ScheduleDashboard.3082.resx" version="1.0.4" />
     </resources>
     <feature-usage>
       <uses-feature name="Utility" required="true" />

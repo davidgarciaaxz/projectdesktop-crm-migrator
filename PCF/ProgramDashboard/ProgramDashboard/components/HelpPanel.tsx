@@ -1,5 +1,6 @@
 import * as React from "react";
 import { palette } from "./palette";
+import { HelpText } from "./HelpText";
 
 export interface HelpSection {
     title: string;
@@ -105,7 +106,7 @@ export const HelpPanel: React.FC<HelpPanelProps> = ({ title, sections, footer, c
                     <section key={section.title}>
                         <h3 style={styles.sectionTitle}>{section.title}</h3>
                         <ul style={styles.list}>
-                            {section.bullets.map((bullet) => <li key={bullet} style={styles.bullet}>{bullet}</li>)}
+                            {section.bullets.map((bullet) => <li key={bullet} style={styles.bullet}><HelpText text={bullet} /></li>)}
                         </ul>
                     </section>
                 ))}

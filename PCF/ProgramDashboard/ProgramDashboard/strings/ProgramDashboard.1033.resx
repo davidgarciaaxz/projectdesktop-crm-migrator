@@ -176,31 +176,31 @@
   <data name="HelpSummary_S1_B1" xml:space="preserve"><value>On a portfolio, the dashboard adds up all projects of the portfolio, grouped by program; projects without a program appear under 'No program'.</value></data>
   <data name="HelpSummary_S1_B2" xml:space="preserve"><value>EVM figures of the program, adding up the latest active EVM snapshot of each project assigned to the program.</value></data>
   <data name="HelpSummary_S2_Title" xml:space="preserve"><value>Figures</value></data>
-  <data name="HelpSummary_S2_B1" xml:space="preserve"><value>BAC = budget at completion; EV = earned value (value of the work done); AC = actual cost; % of BAC = EV / BAC.</value></data>
-  <data name="HelpSummary_S2_B2" xml:space="preserve"><value>CPI = EV / AC (cost efficiency, above 1 = under budget). Program CPI = ΣEV / ΣAC over projects with actual cost only, so projects without costs do not inflate it.</value></data>
-  <data name="HelpSummary_S2_B3" xml:space="preserve"><value>SPI = EV / PV (schedule efficiency, above 1 = ahead). Program SPI = ΣEV / ΣPV.</value></data>
-  <data name="HelpSummary_S2_B4" xml:space="preserve"><value>EAC = estimate at completion. Deviation at completion = BAC − EAC: negative (red) = expected overrun, positive (green) = expected saving.</value></data>
+  <data name="HelpSummary_S2_B1" xml:space="preserve"><value>BAC = budget at completion¶EV = earned value (value of the work done)¶AC = actual cost¶% of BAC = EV / BAC</value></data>
+  <data name="HelpSummary_S2_B2" xml:space="preserve"><value>CPI = EV / AC (cost efficiency; above 1, under budget)¶Program CPI = ΣEV / ΣAC, over projects with actual cost only, so projects without costs do not inflate it</value></data>
+  <data name="HelpSummary_S2_B3" xml:space="preserve"><value>SPI = EV / PV (schedule efficiency; above 1, ahead)¶Program SPI = ΣEV / ΣPV</value></data>
+  <data name="HelpSummary_S2_B4" xml:space="preserve"><value>EAC = estimate at completion¶Deviation at completion = BAC − EAC¶» Negative (red): expected overrun; positive (green): expected saving.</value></data>
   <data name="HelpSummary_S3_Title" xml:space="preserve"><value>Table flags and colours</value></data>
   <data name="HelpSummary_S3_B1" xml:space="preserve"><value>"No snapshot": the project has no EVM snapshot yet and is not added to the totals.</value></data>
   <data name="HelpSummary_S3_B2" xml:space="preserve"><value>"Snapshot of [month]" (amber): the latest snapshot of the project is older than the latest month of the program.</value></data>
-  <data name="HelpSummary_S3_B3" xml:space="preserve"><value>Colours: green on target, amber watch, red out of range, according to the EVM thresholds configured by the PMO.</value></data>
+  <data name="HelpSummary_S3_B3" xml:space="preserve"><value>» Green on target, amber watch, red out of range, according to the EVM thresholds configured by the PMO.</value></data>
   <data name="HelpSummary_S3_B4" xml:space="preserve"><value>The coverage note under the table says when a total only covers part of the projects.</value></data>
   <data name="HelpSchedule_S1_Title" xml:space="preserve"><value>Timeline</value></data>
   <data name="HelpSchedule_S1_B1" xml:space="preserve"><value>One bar per project from its start to its finish; diamonds are milestones on their forecast date; the dashed line is today.</value></data>
   <data name="HelpSchedule_S2_Title" xml:space="preserve"><value>Milestones table</value></data>
-  <data name="HelpSchedule_S2_B1" xml:space="preserve"><value>Baseline = finish date in the current baseline of the project (highest baseline number, completed or approved). Forecast = current planned finish. Deviation = forecast − baseline, in calendar days.</value></data>
-  <data name="HelpSchedule_S2_B2" xml:space="preserve"><value>Status: Completed (100 %), Overdue (not completed and forecast date already passed), At risk (forecast after the contractual date), Late (later than the baseline), On time, No baseline. Same rules as the Schedule dashboard; inactive tasks are excluded.</value></data>
+  <data name="HelpSchedule_S2_B1" xml:space="preserve"><value>Baseline = finish date in the current baseline of the project (highest baseline number, completed or approved)¶Forecast = current planned finish¶Deviation = forecast − baseline, in calendar days</value></data>
+  <data name="HelpSchedule_S2_B2" xml:space="preserve"><value>» Completed (100 %), Overdue (not completed and forecast date already passed), At risk (forecast after the contractual date), Late (later than the baseline), On time, No baseline.¶Same rules as the Schedule dashboard; inactive tasks are excluded.</value></data>
   <data name="HelpSchedule_S2_B3" xml:space="preserve"><value>"Only delayed" shows late, at risk and overdue milestones.</value></data>
   <data name="HelpBudget_S1_Title" xml:space="preserve"><value>Reading the budget</value></data>
-  <data name="HelpBudget_S1_B1" xml:space="preserve"><value>For each project: Budget = BAC, Actual = AC and % consumed = AC / BAC, Forecast at completion = EAC, all from the latest EVM snapshot.</value></data>
-  <data name="HelpBudget_S1_B2" xml:space="preserve"><value>Bar: light track = budget, solid bar = actual cost, vertical marker = forecast at completion (red when above budget).</value></data>
+  <data name="HelpBudget_S1_B1" xml:space="preserve"><value>For each project, all from the latest EVM snapshot:¶Budget = BAC¶Actual = AC¶% consumed = AC / BAC¶Forecast at completion = EAC</value></data>
+  <data name="HelpBudget_S1_B2" xml:space="preserve"><value>Light track = budget¶Solid bar = actual cost¶Vertical marker = forecast at completion (red when above budget)</value></data>
   <data name="HelpBudget_S1_B3" xml:space="preserve"><value>Forecast source: 'EAC (EVM)' uses the estimate at completion of the latest EVM snapshot; 'Financial forecast' uses the project's financial forecast (labour + materials and expenses), the same figure as the 'Previsión económica' tab.</value></data>
   <data name="HelpBudget_S2_Title" xml:space="preserve"><value>Program budget</value></data>
   <data name="HelpBudget_S2_B1" xml:space="preserve"><value>The program budget is today the sum of its projects' budgets; a program-level budget will be added later.</value></data>
   <data name="HelpTrend_S1_Title" xml:space="preserve"><value>Trend</value></data>
   <data name="HelpTrend_S1_B1" xml:space="preserve"><value>Program CPI and SPI per month for the last 6 months, using the snapshots of each month. Months without data have no point.</value></data>
   <data name="HelpTrend_S1_B2" xml:space="preserve"><value>Each month only includes projects with a snapshot in that month, so the last point can differ from the Summary figure (which combines the latest snapshot of every project).</value></data>
-  <data name="HelpTrend_S1_B3" xml:space="preserve"><value>Dashed line = 1.00; shaded bands = watch and out-of-range thresholds.</value></data>
+  <data name="HelpTrend_S1_B3" xml:space="preserve"><value>Dashed line = 1.00¶Shaded bands = watch and out-of-range thresholds</value></data>
   <data name="HelpTrend_S2_Title" xml:space="preserve"><value>Risks</value></data>
-  <data name="HelpTrend_S2_B1" xml:space="preserve"><value>Open risks of the program projects. Score = probability band (1–5) × impact (1–5): Low up to 4, Medium up to 9, High up to 16, Critical above 16 (same scoring as the Schedule dashboard).</value></data>
+  <data name="HelpTrend_S2_B1" xml:space="preserve"><value>Open risks of the program projects.¶Score = probability band (1–5) × impact (1–5)¶» Low up to 4, Medium up to 9, High up to 16, Critical above 16 (same scoring as the Schedule dashboard).</value></data>
 </root>

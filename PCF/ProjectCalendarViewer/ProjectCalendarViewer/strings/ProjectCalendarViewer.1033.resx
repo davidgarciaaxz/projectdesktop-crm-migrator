@@ -83,4 +83,52 @@
   <data name="diffFewerHours" xml:space="preserve"><value>Fewer hours</value></data>
   <data name="diffMoreHours" xml:space="preserve"><value>More hours</value></data>
   <data name="diffWorksOnNonWorkingDay" xml:space="preserve"><value>Works on a project non-working day</value></data>
+  <data name="helpButton" xml:space="preserve">
+    <value>How it is calculated</value>
+  </data>
+  <data name="helpTitle" xml:space="preserve">
+    <value>Project calendar: how it is calculated</value>
+  </data>
+  <data name="helpClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="helpColElement" xml:space="preserve">
+    <value>Item</value>
+  </data>
+  <data name="helpColShows" xml:space="preserve">
+    <value>What it shows</value>
+  </data>
+  <data name="helpColHow" xml:space="preserve">
+    <value>How it is calculated</value>
+  </data>
+  <data name="helpCal1" xml:space="preserve">
+    <value>Project calendar|The project's working calendar|Read from the calendar assigned to the project and expanded day by day with its rules, nested calendars and exceptions.¶Change it in the native calendar tab («Edit in native calendar»).</value>
+  </data>
+  <data name="helpCal2" xml:space="preserve">
+    <value>Working hours|Working hours of the year shown|Day hours = sum of the day's working periods, overlaps counted once (2 decimals)¶Year hours = Σ hours of the working days¶The right-hand column of the grid is each month's total.</value>
+  </data>
+  <data name="helpCal3" xml:space="preserve">
+    <value>Working days|Days with working hours|Working day = day with more than 0 working hours¶Includes Saturdays or Sundays if the calendar gives them hours.</value>
+  </data>
+  <data name="helpCal4" xml:space="preserve">
+    <value>Non-working days|Holidays and exceptions on weekdays|Non-working day = Monday to Friday with no working hours and a calendar holiday or exception¶Weekends are not counted.</value>
+  </data>
+  <data name="helpCal5" xml:space="preserve">
+    <value>Resources with differences|Team members whose calendar does not match the project's|Shows '—' until you press «Compare team».¶Value = resources with at least one different day out of the resources compared (N of M)</value>
+  </data>
+  <data name="helpCal6" xml:space="preserve">
+    <value>Year grid|One square per day, with the weekday letters|Blue: working day (darker = more hours).¶Orange: different working day.¶Red: holiday or non-working day.¶Grey: weekend.¶Hover over a day to see the date, the hours and the holiday name.</value>
+  </data>
+  <data name="helpCal7" xml:space="preserve">
+    <value>Different working day|Period with other working hours (e.g. summer intensive day)|An hours value different from the usual one that only appears inside one continuous period longer than 30 days.¶Shown in orange in the grid and in the holidays panel.</value>
+  </data>
+  <data name="helpCal8" xml:space="preserve">
+    <value>Holidays and exceptions|Non-working exceptions of the year|Calendar exceptions sorted by date.¶Each one shows how many working days it affects, or «weekend» if it only falls on a weekend.</value>
+  </data>
+  <data name="helpCal9" xml:space="preserve">
+    <value>Compare team|Differences between each resource's calendar and the project's|Team members with a bookable resource, excluding generic resources and resources without a calendar (up to 50).¶Difference = resource hours − project hours, day by day (differences up to 0.01 h are ignored)¶Types: not working, fewer hours, more hours, works on a project non-working day.¶Difference hours = Σ |difference|¶Click a resource to highlight its days in the grid. Changing the year clears the comparison.¶⚠ If a resource's work hours start mid-year, the earlier days show as «Not working»: check the start date of their work hours.</value>
+  </data>
+  <data name="helpCal10" xml:space="preserve">
+    <value>Export to Excel|Workbook with the year's calendar|Sheet with the day-by-day calendar, monthly totals and legend.¶If a comparison is loaded, adds the «Team» sheet.</value>
+  </data>
 </root>

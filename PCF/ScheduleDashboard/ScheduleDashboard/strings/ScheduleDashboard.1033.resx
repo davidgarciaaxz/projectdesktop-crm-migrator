@@ -291,4 +291,52 @@
   <data name="HelpEv8" xml:space="preserve"><value>SCD / EAC_t / VAC_t|Planned and forecast end|SCD = last month with PV in the baseline (MMM-YY)¶EAC_t = last month with planned cost in the current plan (MMM-YY)¶VAC_t = PD − EAC_t, in months¶» VAC_t: red below −1 month, amber between −1 and 0.¶If the snapshot does not store those months, the duration in months is shown instead (PD and EAC_t).</value></data>
   <data name="HelpEv9" xml:space="preserve"><value>Group rows|Summary of the group|Added up: BAC, EV, AC and CV. EAC and VAC too, except the projects with EV but no actual cost (counted next to the group name).¶CPI = ΣEV / ΣAC (projects with AC &gt; 0)¶SPI = ΣEV / ΣPV (projects with PV &gt; 0)¶VAC % = ΣVAC / ΣBAC¶Months (ES, AT, SV_t, SCD, EAC_t, VAC_t) are never added up or averaged, so they are empty in the group row.</value></data>
   <data name="HelpEv10" xml:space="preserve"><value>Export|Excel of the active view|With Earned value: these columns with real numbers (amounts, indexes, % and months); cutoff, SCD and EAC_t as month dates.¶With Schedule: the usual columns.</value></data>
+  <data name="CardHelpPfProjects" xml:space="preserve">
+    <value>Portfolio projects that match the active filters.</value>
+  </data>
+  <data name="CardHelpPfTasks" xml:space="preserve">
+    <value>Sum of the overdue tasks of the visible projects.¶Overdue task = not summary, not milestone, finish before today and % PM below 100.</value>
+  </data>
+  <data name="CardHelpPfMilestones" xml:space="preserve">
+    <value>Sum of the overdue milestones of the visible projects.¶Overdue milestone = date before today and % PM below 100.</value>
+  </data>
+  <data name="CardHelpPfNoSnapshot" xml:space="preserve">
+    <value>Visible projects with no EVM cutoff: they have no CPI or SPI.¶» Amber if there are any, green if there are none.</value>
+  </data>
+  <data name="CardHelpRiskOpen" xml:space="preserve">
+    <value>Open risks of the portfolio projects.¶The subtitle counts the projects with at least one open risk.</value>
+  </data>
+  <data name="CardHelpRiskCritical" xml:space="preserve">
+    <value>Open risks in the highest severity band.¶Severity = probability band × impact level¶» Red if there are any.</value>
+  </data>
+  <data name="CardHelpRiskShowstoppers" xml:space="preserve">
+    <value>Open risks flagged as showstopper.¶» Red if there are any.</value>
+  </data>
+  <data name="CardHelpRiskProjectsCritical" xml:space="preserve">
+    <value>Projects with at least one open critical risk.¶» Amber if there are any.</value>
+  </data>
+  <data name="CardHelpRiskNoMitigation" xml:space="preserve">
+    <value>Open risks with an empty mitigation plan.¶» Amber if there are any.</value>
+  </data>
+  <data name="CardHelpTrendMonth" xml:space="preserve">
+    <value>Month of the latest monthly EVM cutoff of the selected projects.</value>
+  </data>
+  <data name="CardHelpTrendProjects" xml:space="preserve">
+    <value>Projects with an EVM cutoff in that month.</value>
+  </data>
+  <data name="CardHelpTrendCpi" xml:space="preserve">
+    <value>Portfolio cost performance in the latest month:¶CPI = ΣEV / ΣAC (only projects with actual cost)¶The subtitle shows how many projects have actual cost.</value>
+  </data>
+  <data name="CardHelpTrendSpi" xml:space="preserve">
+    <value>Portfolio schedule performance in the latest month:¶SPI = ΣEV / ΣPV</value>
+  </data>
+  <data name="CardHelpTrendAc" xml:space="preserve">
+    <value>Cumulative actual cost of the projects up to the latest cutoff:¶AC = ΣAC</value>
+  </data>
+  <data name="CardHelpTrendAcHours" xml:space="preserve">
+    <value>Cumulative actual hours of the projects up to the latest cutoff:¶AC = Σ actual hours</value>
+  </data>
+  <data name="CardHelpTrendEac" xml:space="preserve">
+    <value>Forecast total cost at completion:¶EAC = ΣEAC of the projects at the latest cutoff</value>
+  </data>
 </root>

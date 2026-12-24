@@ -6,7 +6,6 @@ import { RiskSeverity, getProbabilityBand, getSeverity, riskScore } from "../ris
 import { Rag, fill } from "../util";
 import { DownloadIcon } from "./DownloadIcon";
 import { formatNumber } from "./format";
-import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
 import { palette } from "./palette";
 import { ProjectItem } from "./ProjectList";
@@ -257,17 +256,17 @@ export const RiskPortfolioView: React.FC<RiskPortfolioViewProps> = ({
     const showstoppers = rows.filter((row) => row.risk.showstopper).length;
     const withoutMitigation = rows.filter((row) => row.risk.mitigation.trim() === "").length;
     const cards: KpiItem[] = ready ? [
-        { label: getString("RiskOpen"), value: whole(rows.length), hint: fill(getString("RiskOpenSub"), whole(bars.length)), tone: "neutral" },
-        { label: getString("RiskCritical"), value: whole(criticalRows.length), tone: countTone(criticalRows.length, "red") },
-        { label: getString("RiskShowstoppers"), value: whole(showstoppers), tone: countTone(showstoppers, "red") },
-        { label: getString("RiskProjectsCritical"), value: whole(criticalProjects), tone: countTone(criticalProjects, "amber") },
-        { label: getString("RiskNoMitigation"), value: whole(withoutMitigation), tone: countTone(withoutMitigation, "amber") },
+        { label: getString("RiskOpen"), value: whole(rows.length), hint: fill(getString("RiskOpenSub"), whole(bars.length)), tone: "neutral", help: getString("CardHelpRiskOpen") },
+        { label: getString("RiskCritical"), value: whole(criticalRows.length), tone: countTone(criticalRows.length, "red"), help: getString("CardHelpRiskCritical") },
+        { label: getString("RiskShowstoppers"), value: whole(showstoppers), tone: countTone(showstoppers, "red"), help: getString("CardHelpRiskShowstoppers") },
+        { label: getString("RiskProjectsCritical"), value: whole(criticalProjects), tone: countTone(criticalProjects, "amber"), help: getString("CardHelpRiskProjectsCritical") },
+        { label: getString("RiskNoMitigation"), value: whole(withoutMitigation), tone: countTone(withoutMitigation, "amber"), help: getString("CardHelpRiskNoMitigation") },
     ] : [
-        { label: getString("RiskOpen"), value: dash, tone: "neutral" },
-        { label: getString("RiskCritical"), value: dash, tone: "neutral" },
-        { label: getString("RiskShowstoppers"), value: dash, tone: "neutral" },
-        { label: getString("RiskProjectsCritical"), value: dash, tone: "neutral" },
-        { label: getString("RiskNoMitigation"), value: dash, tone: "neutral" },
+        { label: getString("RiskOpen"), value: dash, tone: "neutral", help: getString("CardHelpRiskOpen") },
+        { label: getString("RiskCritical"), value: dash, tone: "neutral", help: getString("CardHelpRiskCritical") },
+        { label: getString("RiskShowstoppers"), value: dash, tone: "neutral", help: getString("CardHelpRiskShowstoppers") },
+        { label: getString("RiskProjectsCritical"), value: dash, tone: "neutral", help: getString("CardHelpRiskProjectsCritical") },
+        { label: getString("RiskNoMitigation"), value: dash, tone: "neutral", help: getString("CardHelpRiskNoMitigation") },
     ];
 
     const toggleCell = (band: number, level: number): void => {
@@ -439,7 +438,6 @@ export const RiskPortfolioView: React.FC<RiskPortfolioViewProps> = ({
                         </Button>
                     ) : <span />}
                     <div className={styles.toolActions}>
-                        <HelpDialog getString={getString} />
                         <Button size="small" icon={<DownloadIcon />} title={getString("ExportHint")} disabled={visible.length === 0} onClick={exportTable}>
                             {getString("Export")}
                         </Button>

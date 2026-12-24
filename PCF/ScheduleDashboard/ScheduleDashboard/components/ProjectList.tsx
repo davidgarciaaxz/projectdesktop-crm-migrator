@@ -123,7 +123,29 @@ const useStyles = makeStyles({
     underline: { textDecorationLine: "underline" },
     finish: { display: "block", marginTop: "2px", color: palette.textMuted, fontSize: "11px" },
     sort: { marginTop: "8px" },
-    all: { marginTop: "8px", fontWeight: 700 },
+    all: {
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        marginTop: "8px",
+        fontWeight: 700,
+        color: palette.tealText,
+        borderTopWidth: "1px",
+        borderRightWidth: "1px",
+        borderBottomWidth: "1px",
+        borderTopStyle: "solid",
+        borderRightStyle: "solid",
+        borderBottomStyle: "solid",
+        borderTopColor: palette.teal,
+        borderRightColor: palette.teal,
+        borderBottomColor: palette.teal,
+        borderLeftColor: palette.teal,
+        borderRadius: "6px",
+        boxShadow: tokens.shadow2,
+        ":hover": { backgroundColor: palette.soft },
+    },
+    allIcon: { fontSize: "15px", lineHeight: "1", flexShrink: 0 },
+    allChevron: { marginLeft: "auto", fontSize: "14px", lineHeight: "1", flexShrink: 0 },
     metrics: { display: "flex", gap: "12px", marginTop: "2px", fontSize: "11px", fontWeight: 600 },
     chips: { display: "flex", gap: "6px", marginTop: "4px", flexWrap: "wrap" },
     chip: {
@@ -268,7 +290,9 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                 onMouseEnter={() => setHovered("all")}
                 onMouseLeave={() => setHovered(null)}
             >
+                <span className={styles.allIcon} aria-hidden="true">▦</span>
                 <span className={nameClass("all")}>{labels.allProjects}</span>
+                <span className={styles.allChevron} aria-hidden="true">›</span>
             </button>
             {filtered.length === 0 ? <p className={styles.empty}>{projects.length === 0 ? labels.empty : labels.noMatches}</p> : (
                 <ul className={styles.list}>

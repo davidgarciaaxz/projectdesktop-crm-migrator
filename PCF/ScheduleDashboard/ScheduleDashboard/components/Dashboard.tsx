@@ -32,6 +32,7 @@ import { formatDay, formatNumber, formatPercent, formatSigned } from "./format";
 import { DownloadIcon } from "./DownloadIcon";
 import { HelpDialog } from "./HelpDialog";
 import { KpiGrid, KpiItem } from "./KpiGrid";
+import { HELP_LINE_BREAK } from "./HelpText";
 import { MilestoneTimeline } from "./MilestoneTimeline";
 import { palette } from "./palette";
 import { PortfolioView } from "./PortfolioView";
@@ -133,6 +134,7 @@ const useStyles = makeStyles({
     label: { margin: "0 0 8px", color: palette.tealText, fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" },
     box: { backgroundColor: palette.card, border: `1px solid ${palette.border}`, borderRadius: "8px", padding: "10px 12px", minWidth: 0 },
     switch: { display: "flex", gap: "4px", marginBottom: "8px", alignItems: "center" },
+    switchSpacer: { flex: "1 1 auto" },
     exportButton: { marginLeft: "auto" },
     actions: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" },
     modes: { display: "flex", gap: "4px", alignItems: "center" },
@@ -444,6 +446,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
         void run();
     };
 
+    /** Card tooltip from the help table row (HelpCardN = name|shows|how): what it shows, then how it is calculated. */
+    const cardHelp = (key: string): string => {
+        const [, shows, how] = getString(key).split("|");
+        return shows && how ? `${shows}.${HELP_LINE_BREAK}${how}` : "";
+    };
+
     const kpis = (data: Analysis): KpiItem[] => {
         const longOverdue = data.overdue.filter((item) => item.days >= LONG_OVERDUE_DAYS).length;
         const slip = data.finishSlip;
@@ -451,18 +459,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return [
             {
                 label: getString("KpiOverdueTasks"),
+                help: cardHelp("HelpCard1"),
                 value: whole(data.overdue.length),
                 hint: fill(getString("KpiOverdueTasksHint"), whole(longOverdue)),
                 tone: countTone(data.overdue.length, "red"),
             },
             {
                 label: getString("KpiOverdueMilestones"),
+                help: cardHelp("HelpCard2"),
                 value: whole(data.milestones.length),
                 hint: data.milestones[0]?.task.name || undefined,
                 tone: countTone(data.milestones.length, "red"),
             },
             {
                 label: getString("KpiContractual"),
+                help: cardHelp("HelpCard3"),
                 value: contractual === null ? notAvailable : whole(contractual.length),
                 hint: contractual === null
                     ? getString("KpiContractualNone")
@@ -471,12 +482,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             },
             {
                 label: getString("KpiSlipped"),
+                help: cardHelp("HelpCard4"),
                 value: bundle?.baselineTasks ? whole(data.slipped.length) : notAvailable,
                 hint: getString("KpiSlippedHint"),
                 tone: bundle?.baselineTasks ? countTone(data.slipped.length, "amber") : "neutral",
             },
             {
                 label: getString("KpiFinishSlip"),
+                help: cardHelp("HelpCard5"),
                 value: slip === null ? notAvailable : fill(getString("DaysShort"), formatSigned(locale, slip.days, 0, dash)),
                 hint: slip === null
                     ? getString("KpiFinishSlipNoBaseline")
@@ -708,6 +721,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             >
                                 {getString("TabTrend")}
                             </Button>
+                            <span className={styles.switchSpacer} />
+                            <HelpDialog getString={getString} />
                         </div>
                     ) : null}
                     {portfolio && portfolioTab === "schedule" ? (

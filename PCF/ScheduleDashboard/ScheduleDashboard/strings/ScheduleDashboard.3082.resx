@@ -291,4 +291,52 @@
   <data name="HelpEv8" xml:space="preserve"><value>SCD / EAC_t / VAC_t|Fin planificado y fin previsto|SCD = último mes con PV en la línea base (MMM-AA)¶EAC_t = último mes con coste planificado en el plan vigente (MMM-AA)¶VAC_t = PD − EAC_t, en meses¶» VAC_t: rojo por debajo de −1 mes, ámbar entre −1 y 0.¶Si el snapshot no guarda esos meses, se muestra la duración en meses (PD y EAC_t).</value></data>
   <data name="HelpEv9" xml:space="preserve"><value>Filas de grupo|Resumen del grupo|Se suman BAC, EV, AC y CV. También EAC y VAC, salvo los proyectos con EV pero sin coste real (se indican junto al nombre del grupo).¶CPI = ΣEV / ΣAC (proyectos con AC &gt; 0)¶SPI = ΣEV / ΣPV (proyectos con PV &gt; 0)¶VAC % = ΣVAC / ΣBAC¶Los meses (ES, AT, SV_t, SCD, EAC_t, VAC_t) nunca se suman ni se promedian, por eso quedan vacíos en la fila de grupo.</value></data>
   <data name="HelpEv10" xml:space="preserve"><value>Exportar|Excel de la vista activa|Con Valor ganado: estas columnas con números reales (importes, índices, % y meses); corte, SCD y EAC_t como fechas de mes.¶Con Plazos: las columnas habituales.</value></data>
+  <data name="CardHelpPfProjects" xml:space="preserve">
+    <value>Proyectos de la cartera que cumplen los filtros activos.</value>
+  </data>
+  <data name="CardHelpPfTasks" xml:space="preserve">
+    <value>Suma de las tareas vencidas de los proyectos visibles.¶Tarea vencida = ni resumen ni hito, fin anterior a hoy y % PM menor que 100.</value>
+  </data>
+  <data name="CardHelpPfMilestones" xml:space="preserve">
+    <value>Suma de los hitos vencidos de los proyectos visibles.¶Hito vencido = fecha anterior a hoy y % PM menor que 100.</value>
+  </data>
+  <data name="CardHelpPfNoSnapshot" xml:space="preserve">
+    <value>Proyectos visibles sin ningún corte EVM: no tienen CPI ni SPI.¶» Ámbar si hay alguno, verde si no hay ninguno.</value>
+  </data>
+  <data name="CardHelpRiskOpen" xml:space="preserve">
+    <value>Riesgos abiertos de los proyectos de la cartera.¶El subtítulo cuenta los proyectos con algún riesgo abierto.</value>
+  </data>
+  <data name="CardHelpRiskCritical" xml:space="preserve">
+    <value>Riesgos abiertos en el tramo de gravedad más alto.¶Gravedad = tramo de probabilidad × nivel de impacto¶» Rojo si hay alguno.</value>
+  </data>
+  <data name="CardHelpRiskShowstoppers" xml:space="preserve">
+    <value>Riesgos abiertos marcados como showstopper (bloqueantes).¶» Rojo si hay alguno.</value>
+  </data>
+  <data name="CardHelpRiskProjectsCritical" xml:space="preserve">
+    <value>Proyectos con al menos un riesgo crítico abierto.¶» Ámbar si hay alguno.</value>
+  </data>
+  <data name="CardHelpRiskNoMitigation" xml:space="preserve">
+    <value>Riesgos abiertos con el plan de mitigación vacío.¶» Ámbar si hay alguno.</value>
+  </data>
+  <data name="CardHelpTrendMonth" xml:space="preserve">
+    <value>Mes del último corte EVM mensual de los proyectos seleccionados.</value>
+  </data>
+  <data name="CardHelpTrendProjects" xml:space="preserve">
+    <value>Proyectos con corte EVM en ese mes.</value>
+  </data>
+  <data name="CardHelpTrendCpi" xml:space="preserve">
+    <value>Rendimiento de coste de la cartera en el último mes:¶CPI = ΣEV / ΣAC (solo proyectos con coste real)¶El subtítulo indica cuántos proyectos tienen coste real.</value>
+  </data>
+  <data name="CardHelpTrendSpi" xml:space="preserve">
+    <value>Rendimiento de plazo de la cartera en el último mes:¶SPI = ΣEV / ΣPV</value>
+  </data>
+  <data name="CardHelpTrendAc" xml:space="preserve">
+    <value>Coste real acumulado de los proyectos hasta el último corte:¶AC = ΣAC</value>
+  </data>
+  <data name="CardHelpTrendAcHours" xml:space="preserve">
+    <value>Horas reales acumuladas de los proyectos hasta el último corte:¶AC = Σ horas reales</value>
+  </data>
+  <data name="CardHelpTrendEac" xml:space="preserve">
+    <value>Previsión de coste total a la conclusión:¶EAC = ΣEAC de los proyectos en el último corte</value>
+  </data>
 </root>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button, MessageBar, MessageBarBody, Spinner, makeStyles } from "@fluentui/react-components";
-import { ChangeLine, FinishRow, ProgressNote, loadChangeLines, loadFinishes, loadProgressNotes } from "../api";
+import { ChangeLine, FinishRow, MonthProgressData, ProgressNote, loadChangeLines, loadFinishes, loadMonthProgress, loadProgressNotes } from "../api";
 import {
     BridgeKey,
     CHANGES_TOP,
@@ -20,13 +20,15 @@ import {
     notesWindow,
     olderThan,
     planChecks,
+    roundsToZero,
     taskChanges,
+    taskMoved,
     topShare,
     typeRows,
     worstType,
 } from "../changes";
 import { exportChanges } from "../changesExport";
-import { MONTHS_RULE, Rag, SnapshotHeader, eacDeviation, fill, rag } from "../metrics";
+import { MONTHS_RULE, Rag, SnapshotHeader, eacDeviation, fill, lastDayOfMonth, rag } from "../metrics";
 import { formatDay, formatMonth, formatNumber, formatSigned } from "./format";
 import { HelpIcon, KpiGrid, KpiItem } from "./KpiGrid";
 import { palette, toneColor } from "./palette";
@@ -167,6 +169,8 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
         () => loadProgressNotes(webAPI, projectId, noteWindow?.after ?? null, noteWindow?.until ?? ""),
     );
     const finishes = useLoaded<FinishRow[]>(baselineId ? `finish:${baselineId}` : null, () => loadFinishes(webAPI, projectId, baselineId ?? ""));
+    const monthEnd = a?.header.reportingMonth ? lastDayOfMonth(a.header.reportingMonth) : null;
+    const monthProgress = useLoaded<MonthProgressData>(monthEnd ? `month:${monthEnd}` : null, () => loadMonthProgress(webAPI, projectId, monthEnd ?? ""));
 
     const selectA = (id: string): void => {
         setAId(id);
@@ -187,13 +191,20 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
     const signedMoney = (value: number | null): string => (value !== null && value > 0 ? `+${money(value)}` : money(value));
     const signedIndex = (value: number | null): string => formatSigned(locale, value, 2, dash);
     const months = (value: number | null): string => formatSigned(locale, value, 1, dash);
-    const points = (value: number | null): string => formatSigned(locale, value, 1, dash);
     const plainPercent = (value: number | null): string => formatNumber(locale, value, 0, dash);
     const fromTo = (before: number | null, after: number | null): string => fill(text("ChgPercentFromTo"), plainPercent(before), plainPercent(after));
-    const arrow = (value: number | null): string => (value === null || value === 0 ? "=" : value > 0 ? "▲" : "▼");
-    /** "▼ −0,03 (1,01)": change vs B and value of B. higherIsBetter decides the colour. */
-    const deltaHint = (value: DeltaValue, format: (value: number | null) => string, show: (value: number | null) => string): string =>
-        value.delta === null ? fill(text("ChgPreviousValue"), show(value.b)) : fill(text("ChgDeltaHint"), arrow(value.delta), format(value.delta), show(value.b));
+    /** A delta that is zero at the decimals it is shown with: «= 0,00», no arrow and neutral colour. */
+    const isZero = (value: number, digits: number): boolean => roundsToZero(value, digits);
+    const arrow = (value: number, digits: number): string => (isZero(value, digits) ? "=" : value > 0 ? "▲" : "▼");
+    const points = (value: number | null): string => (value !== null && isZero(value, 1) ? `= ${formatNumber(locale, 0, 1, dash)}` : formatSigned(locale, value, 1, dash));
+    /** "▼ −0,03 (antes 1,01)": change vs B and value of B; «= 0,00 (antes 1,01)» when the change rounds to zero. */
+    const deltaHint = (value: DeltaValue, format: (value: number | null) => string, show: (value: number | null) => string, digits: number, zero: string): string => {
+        if (value.delta === null) return fill(text("ChgPreviousValue"), show(value.b));
+        if (isZero(value.delta, digits)) return fill(text("ChgDeltaHint"), "=", zero, show(value.b));
+        return fill(text("ChgDeltaHint"), arrow(value.delta, digits), format(value.delta), show(value.b));
+    };
+    const zeroIndex = formatNumber(locale, 0, 2, dash);
+    const zeroMonths = formatNumber(locale, 0, 1, dash);
 
     const top = (
         <div className={styles.top} data-noprint>
@@ -228,13 +239,21 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
     const noteRows = notes?.rows ?? [];
     const tasks = linesReady ? taskChanges(linesReady.a, linesReady.b, noteRows) : null;
     const matched = (tasks ?? []).filter((row) => row.status === "both");
-    const shownTasks = allTasks ? matched : matched.slice(0, CHANGES_TOP);
+    const movedTasks = matched.filter(taskMoved);
+    const shownTasks = allTasks ? movedTasks : movedTasks.slice(0, CHANGES_TOP);
     const moved = finishes?.rows ? finishChanges(finishes.rows) : null;
     const shownFinishes = moved ? (allFinishes ? moved : moved.slice(0, CHANGES_TOP)) : [];
-    const checks = planChecks(a, b, tasks, noteRows, cards.acMonth);
+    const checks = planChecks(a, b, tasks, monthProgress?.rows ?? null, cards.acMonth);
     const share = tasks ? topShare(tasks) : null;
     const worst = worstType(types);
-    const summary = summaryText(text, cards, share, worst, moved, checks, index, money, months);
+    const finishTotal = moved ? fill(
+        text("ChgFinishTotal"),
+        String(moved.length),
+        String(moved.filter((row) => !row.milestone).length),
+        String(moved.filter((row) => row.milestone).length),
+    ) : null;
+    const acDown = cards.acMonth !== null && cards.acMonth < 0 && !roundsToZero(cards.acMonth, 2) ? fill(text("ChgAcDown"), money(-cards.acMonth)) : null;
+    const summary = summaryText(text, cards, share, worst, finishTotal, acDown, checks, index, money, months);
 
     async function runExport(): Promise<void> {
         if (!a || !b || !tasks) return;
@@ -254,17 +273,17 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
 
     const eacDev = eacDeviation(cards.eac.a, a.header.bac);
     const items: KpiItem[] = [
-        { label: text("KpiCpi"), value: index(cards.cpi.a), hint: deltaHint(cards.cpi, signedIndex, index), tone: tone("cpi", cards.cpi.a), help: text("HelpChgCpi") },
-        { label: text("KpiSpi"), value: index(cards.spi.a), hint: deltaHint(cards.spi, signedIndex, index), tone: tone("spi", cards.spi.a), help: text("HelpChgSpi") },
+        { label: text("KpiCpi"), value: index(cards.cpi.a), hint: deltaHint(cards.cpi, signedIndex, index, 2, zeroIndex), tone: tone("cpi", cards.cpi.a), help: text("HelpChgCpi") },
+        { label: text("KpiSpi"), value: index(cards.spi.a), hint: deltaHint(cards.spi, signedIndex, index, 2, zeroIndex), tone: tone("spi", cards.spi.a), help: text("HelpChgSpi") },
         {
             label: text("ChgCardSvt"),
             value: months(cards.svt.a),
-            hint: deltaHint(cards.svt, months, months),
+            hint: deltaHint(cards.svt, months, months, 1, zeroMonths),
             tone: rag(cards.svt.a, MONTHS_RULE),
             negative: cards.svt.a !== null && cards.svt.a < 0,
             help: text("HelpChgSvt"),
         },
-        { label: text("ExpEac"), value: money(cards.eac.a), hint: deltaHint(cards.eac, signedMoney, money), tone: tone("eac", eacDev), help: text("HelpChgEac") },
+        { label: text("ExpEac"), value: money(cards.eac.a), hint: deltaHint(cards.eac, signedMoney, money, 2, money(0)), tone: tone("eac", eacDev), help: text("HelpChgEac") },
         {
             label: text("ChgCardEvMonth"),
             value: money(cards.evMonth),
@@ -276,13 +295,13 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
         {
             label: text("ChgCardAcMonth"),
             value: money(cards.acMonth),
-            hint: cards.cpiMonth === null ? text("ChgCpiMonthNa") : fill(text("ChgCpiMonthValue"), index(cards.cpiMonth)),
+            hint: acDown ?? (cards.cpiMonth === null ? text("ChgCpiMonthNa") : fill(text("ChgCpiMonthValue"), index(cards.cpiMonth))),
             tone: tone("cpi", cards.cpiMonth),
             help: text("HelpChgAcMonth"),
         },
     ];
 
-    const amountClass = (value: number | null): string => (value === null || value === 0 ? "" : value < 0 ? styles.bad : styles.good);
+    const amountClass = (value: number | null, digits = 2): string => (value === null || isZero(value, digits) ? "" : value < 0 ? styles.bad : styles.good);
     const boxTitle = (key: string, help: string): JSX.Element => (
         <h3 className={styles.title}>{text(key)}<HelpIcon help={text(help)} label={text("HowCalculated")} /></h3>
     );
@@ -310,7 +329,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                     {boxTitle("ChgBridgeTitle", "HelpChgBridge")}
                     <p className={styles.explain}>{text("ChgBridgeExplain")}</p>
                     {bridge ? <BridgeChart bridge={bridge} label={(key) => text(BRIDGE_LABEL[key])} money={money} signedMoney={signedMoney} styles={styles} /> : <p className={styles.note}>{text("ChgBridgeNone")}</p>}
-                    {bridge ? <p className={styles.note}>{text(bridge.split ? "ChgBridgeAxis" : "ChgBridgeNoSplit")}</p> : null}
+                    {bridge ? <p className={styles.note}>{text(bridge.minimal ? (bridge.split ? "ChgBridgeMinimal" : "ChgBridgeNoSplitMinimal") : bridge.split ? "ChgBridgeAxis" : "ChgBridgeNoSplit")}</p> : null}
                 </section>
                 <section className={styles.box}>
                     {boxTitle("ChgTypesTitle", "HelpChgTypes")}
@@ -334,7 +353,9 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                                     <td className={`${styles.td} ${styles.num}`}>{row.cpiMonth === null ? dash : pill(tone("cpi", row.cpiMonth), index(row.cpiMonth))}</td>
                                     <td className={`${styles.td} ${styles.num}`}>
                                         {index(row.cpi.a)}{" "}
-                                        <span className={amountClass(row.cpi.delta)}>{row.cpi.delta === null ? "" : `${arrow(row.cpi.delta)}${signedIndex(row.cpi.delta)}`}</span>
+                                        <span className={amountClass(row.cpi.delta)}>
+                                            {row.cpi.delta === null ? "" : isZero(row.cpi.delta, 2) ? `= ${zeroIndex}` : `${arrow(row.cpi.delta, 2)}${signedIndex(row.cpi.delta)}`}
+                                        </span>
                                     </td>
                                 </tr>
                             ))}
@@ -352,7 +373,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                 {notes?.error ? <p className={styles.note}>{text("ChgNotesError")}</p> : null}
                 {tasks ? (
                     <>
-                        <table className={styles.table}>
+                        {movedTasks.length > 0 ? <table className={styles.table}>
                             <thead>
                                 <tr>
                                     <th className={styles.th}>{text("ColTask")}</th>
@@ -375,11 +396,12 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table> : null}
                         {matched.length === 0 ? <p className={styles.note}>{text("ChgTasksEmpty")}</p> : null}
+                        {matched.length > 0 && movedTasks.length === 0 ? <p className={styles.note}>{text("ChgTasksNoChange")}</p> : null}
                         <p className={styles.note}>
                             {fill(text("ChgTasksCount"), String(matched.length), String(checks.newTasks), String(checks.removedTasks))}
-                            {matched.length > CHANGES_TOP ? <>{" · "}<TextButton label={allTasks ? text("ChgSeeTop") : text("ChgSeeAll")} onClick={() => setAllTasks((value) => !value)} /></> : null}
+                            {movedTasks.length > CHANGES_TOP ? <>{" · "}<TextButton label={allTasks ? text("ChgSeeTop") : text("ChgSeeAll")} onClick={() => setAllTasks((value) => !value)} /></> : null}
                         </p>
                     </>
                 ) : null}
@@ -415,7 +437,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                                 </tbody>
                             </table>
                             <p className={styles.note}>
-                                {fill(text("ChgFinishCount"), String(moved.length), String(moved.filter((row) => row.milestone).length), String(moved.filter((row) => row.days > 0).length))}
+                                {fill(text("ChgFinishCount"), finishTotal ?? "", String(moved.filter((row) => row.days > 0).length))}
                                 {moved.length > CHANGES_TOP ? <>{" · "}<TextButton label={allFinishes ? text("ChgSeeTop") : text("ChgSeeAll")} onClick={() => setAllFinishes((value) => !value)} /></> : null}
                             </p>
                         </>
@@ -437,7 +459,8 @@ function summaryText(
     cards: ChangeCards,
     share: TopShare | null,
     worst: WorstType | null,
-    moved: { milestone: boolean }[] | null,
+    finishTotal: string | null,
+    acDown: string | null,
     checks: PlanChecks,
     index: (value: number | null) => string,
     money: (value: number | null) => string,
@@ -450,7 +473,7 @@ function summaryText(
         parts.push(fill(text(key), index(cpi.b), index(cpi.a)));
     }
     if (cards.evMonth !== null && cards.acMonth !== null) {
-        parts.push(cards.cpiMonth === null
+        parts.push(acDown !== null ? fill(text("ChgSumMonthAcDown"), acDown, money(cards.evMonth)) : cards.cpiMonth === null
             ? fill(text("ChgSumMonthNoCpi"), money(cards.acMonth), money(cards.evMonth))
             : fill(text("ChgSumMonth"), money(cards.acMonth), money(cards.evMonth), index(cards.cpiMonth)));
     }
@@ -462,10 +485,7 @@ function summaryText(
     }
     if (worst) parts.push(fill(text("ChgSumType"), text(TYPE_LABEL[worst.key]), money(worst.value)));
     if (cards.svt.a !== null && cards.svt.b !== null) parts.push(fill(text("ChgSumSvt"), months(cards.svt.b), months(cards.svt.a)));
-    if (moved) {
-        const milestones = moved.filter((row) => row.milestone).length;
-        parts.push(fill(text("ChgSumFinish"), String(moved.length - milestones), String(milestones)));
-    }
+    if (finishTotal !== null) parts.push(fill(text("ChgSumFinish"), finishTotal));
     parts.push(checks.baselineChanged ? fill(text("ChgSumBaselineChanged"), checks.baselineB || text("Dash"), checks.baselineA || text("Dash")) : text("ChgSumBaselineSame"));
     return parts.join(" ");
 }
@@ -494,7 +514,7 @@ const BridgeChart: React.FC<BridgeChartProps> = ({ bridge, label, money, signedM
     const max = Math.max(...levels, 0);
     const min = Math.min(...levels);
     const range = max - min;
-    const axis = range === 0 ? Math.min(0, min) : Math.max(Math.min(0, min), min - range * BRIDGE_PADDING);
+    const axis = range === 0 || bridge.minimal ? Math.min(0, min) : Math.max(Math.min(0, min), min - range * BRIDGE_PADDING);
     const span = max - axis || 1;
     const y = (value: number): number => ((value - axis) / span) * BRIDGE_HEIGHT;
     const color = (bar: (typeof bars)[number]): string => {
@@ -542,14 +562,15 @@ interface ChecksTableProps {
 
 const ChecksTable: React.FC<ChecksTableProps> = ({ checks, linesReady, text, money, signedMoney, pill, styles }) => {
     const dash = text("Dash");
-    const informedRule: Rag = checks.inProgress === 0 ? "neutral" : checks.informed >= checks.inProgress ? "green" : "amber";
+    const informedRule: Rag = !checks.inProgress ? "neutral" : (checks.informed ?? 0) >= checks.inProgress ? "green" : "amber";
     const rows: [string, React.ReactNode][] = [
         [text("ChgCheckBaseline"), checks.baselineChanged
             ? <>{pill("red", text("ChgBaselineChanged"))} {fill(text("ChgFromTo"), checks.baselineB || dash, checks.baselineA || dash)}</>
             : <>{pill("green", text("ChgBaselineSame"))} {checks.baselineA || dash}</>],
-        [text("KpiBac"), <>{money(checks.bac.a)} {checks.bac.delta === null || checks.bac.delta === 0 ? "=" : signedMoney(checks.bac.delta)}</>],
+        [text("KpiBac"), <>{money(checks.bac.a)} {checks.bac.delta === null || roundsToZero(checks.bac.delta, 2) ? "=" : signedMoney(checks.bac.delta)}</>],
         [text("ChgCheckNewRemoved"), linesReady ? fill(text("ChgCheckNewRemovedValue"), String(checks.newTasks), String(checks.removedTasks)) : dash],
-        [text("ChgCheckInformed"), linesReady ? pill(informedRule, fill(text("ChgCheckInformedValue"), String(checks.informed), String(checks.inProgress))) : dash],
+        [text("ChgCheckInformed"), checks.inProgress !== null && checks.informed !== null
+            ? pill(informedRule, fill(text("ChgCheckInformedValue"), String(checks.informed), String(checks.inProgress))) : dash],
         [text("ChgCheckAc"), checks.acLoaded === null ? dash : checks.acLoaded ? pill("green", text("ChgCheckAcYes")) : pill("red", text("ChgCheckAcNo"))],
         [text("ChgCheckJumps"), linesReady ? fill(text("ChgCheckJumpsValue"), String(checks.jumps), String(checks.jumpsWithComment)) : dash],
     ];

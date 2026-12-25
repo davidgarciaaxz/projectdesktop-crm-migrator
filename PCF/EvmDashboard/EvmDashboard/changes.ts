@@ -2,13 +2,17 @@
  * «What changed» tab: compares two saved closings (EVM snapshots) of the project. Pure functions, no Dataverse access.
  * A is the closing analysed (by default the latest), B the one it is compared with (by default the previous one).
  */
-import type { ChangeLine, FinishRow, ProgressNote } from "./api";
+import type { ChangeLine, FinishRow, MonthProgressData, MonthTask, ProgressNote } from "./api";
 import { EvmHeader, SnapshotHeader, compareWbs, cpiOfType, lastDayOfMonth, mainEac } from "./metrics";
 
 /** Progress jump (percentage points between both closings) that the plan checks report. */
 export const PROGRESS_JUMP_POINTS = 30;
 /** Rows shown before «see all» in the tasks and schedule tables. */
 export const CHANGES_TOP = 10;
+/** Smallest |impact| (€) that counts as a change: below it the amount shows as 0,00. */
+export const MIN_IMPACT = 0.005;
+/** EAC change below this share of the larger EAC is «minimal»: the waterfall axis starts at zero. */
+export const MINIMAL_EAC_SHARE = 0.01;
 
 export type ChangeTypeKey = "labor" | "material" | "expense" | "total";
 export type BridgeKey = "start" | "labor" | "material" | "expense" | "rest" | "variation" | "baseline" | "end";
@@ -52,6 +56,8 @@ export interface Bridge {
     /** start, contributions, end. The contributions always add up to eacA − eacB. */
     steps: BridgeStep[];
     split: boolean;
+    /** |EAC A − EAC B| < 1 % of max(|EAC A|, |EAC B|): the axis starts at zero. */
+    minimal: boolean;
 }
 
 export type TaskStatus = "both" | "new" | "removed";
@@ -92,8 +98,9 @@ export interface PlanChecks {
     bac: DeltaValue;
     newTasks: number;
     removedTasks: number;
-    inProgress: number;
-    informed: number;
+    /** Tasks in progress with ProjectHub's rule and how many have an «Avance del mes» row of A's month; null until loaded. */
+    inProgress: number | null;
+    informed: number | null;
     /** ΔAC > 0 (true), ≤ 0 (false) or unknown (null). */
     acLoaded: boolean | null;
     jumps: number;
@@ -110,6 +117,11 @@ export interface WorstType {
     key: ChangeTypeKey;
     /** ΔEV − ΔAC of the type (negative). */
     value: number;
+}
+
+/** The value as displayed with the given decimals is zero (e.g. 0,004 with 2 decimals). */
+export function roundsToZero(value: number, digits: number): boolean {
+    return Number(Math.abs(value).toFixed(digits)) === 0;
 }
 
 function delta(a: number | null, b: number | null): DeltaValue {
@@ -210,7 +222,8 @@ export function eacBridge(a: SnapshotHeader, b: SnapshotHeader): Bridge | null {
     const rest = eacA - eacB - explained;
     steps.push({ key: known.length > 0 ? "rest" : "variation", value: rest });
     if (baselineStep !== null) steps.push({ key: "baseline", value: baselineStep });
-    return { eacA, eacB, steps: [{ key: "start", value: eacB }, ...steps, { key: "end", value: eacA }], split: known.length > 0 };
+    const minimal = Math.abs(eacA - eacB) < MINIMAL_EAC_SHARE * Math.max(Math.abs(eacA), Math.abs(eacB));
+    return { eacA, eacB, steps: [{ key: "start", value: eacB }, ...steps, { key: "end", value: eacA }], split: known.length > 0, minimal };
 }
 
 function lineKeyMaps(lines: ChangeLine[]): { byTask: Map<string, number>; byBaseline: Map<string, number>; byWbs: Map<string, number> } {
@@ -285,13 +298,24 @@ export function taskChanges(linesA: ChangeLine[], linesB: ChangeLine[], notes: P
     return rows.sort((x, y) => rank(x.status) - rank(y.status) || Math.abs(y.impact) - Math.abs(x.impact) || compareWbs(x.wbs, y.wbs));
 }
 
-/** The two matched tasks with the largest |impact| and their share of Σ|impact| of all matched tasks. */
+/** A matched task moved: |impact| ≥ 0,005 € or its % complete changed between both closings. */
+export function taskMoved(row: TaskChange): boolean {
+    const percentChanged = row.percentA === null || row.percentB === null ? row.percentA !== row.percentB : Math.abs(row.percentA - row.percentB) > 1e-9;
+    return Math.abs(row.impact) >= MIN_IMPACT || percentChanged;
+}
+
+/** «WBS · name» (only the name when the task has no WBS). */
+export function taskLabel(row: { wbs: string; name: string }): string {
+    return row.wbs ? `${row.wbs} · ${row.name}` : row.name;
+}
+
+/** The two matched tasks with the largest |impact| (≥ 0,005 €) and their share of Σ|impact| of those tasks. */
 export function topShare(rows: TaskChange[]): TopShare {
-    const matched = rows.filter((row) => row.status === "both" && row.impact !== 0);
+    const matched = rows.filter((row) => row.status === "both" && Math.abs(row.impact) >= MIN_IMPACT);
     const total = matched.reduce((sum, row) => sum + Math.abs(row.impact), 0);
     const top = matched.slice(0, 2);
     const share = total === 0 ? null : (top.reduce((sum, row) => sum + Math.abs(row.impact), 0) / total) * 100;
-    return { names: top.map((row) => (row.wbs ? `${row.wbs} ${row.name}` : row.name)), share };
+    return { names: top.map(taskLabel), share };
 }
 
 /** Cost type with the largest negative ΔEV − ΔAC (labour or material, the ones with an EV split); null if none is negative. */
@@ -320,12 +344,32 @@ export function finishChanges(rows: FinishRow[]): FinishChange[] {
     }).sort((x, y) => Number(y.milestone) - Number(x.milestone) || Math.abs(y.days) - Math.abs(x.days) || compareWbs(x.wbs, y.wbs));
 }
 
-/** Plan and data checks of both closings. Tasks «in progress» are the lines of A with 0 < % < 100. */
-export function planChecks(a: SnapshotHeader, b: SnapshotHeader, rows: TaskChange[] | null, notes: ProgressNote[], acMonth: number | null): PlanChecks {
-    const monthEnd = a.header.reportingMonth ? lastDayOfMonth(a.header.reportingMonth) : "";
-    const informedTasks = new Set(notes.filter((note) => note.periodEnd === monthEnd).map((note) => note.taskId));
-    const current = (rows ?? []).filter((row) => row.status !== "removed");
-    const inProgress = current.filter((row) => row.taskId !== "" && row.percentA !== null && row.percentA > 0 && row.percentA < 100);
+/**
+ * Tasks «in progress» in a month with ProjectHub's rule (model/rules.ts taskStats): leaf tasks (not summary and not parent of another
+ * task) that overlap the month (start ≤ last day and no finish or finish ≥ first day) and are below 100 %, or whose % is 1–99.
+ * % = axz_pmpercentcomplete (empty = 0). month is yyyy-MM.
+ */
+export function monthInProgress(tasks: MonthTask[], month: string): string[] {
+    const parents = new Set(tasks.map((task) => task.parentId).filter((id) => id !== ""));
+    const first = `${month}-01`;
+    const last = lastDayOfMonth(month);
+    const ids: string[] = [];
+    for (const task of tasks) {
+        if (task.summary || parents.has(task.id)) continue;
+        const percent = task.percent ?? 0;
+        const inWindow = task.start !== null && task.start <= last && (task.finish === null || task.finish >= first);
+        if ((inWindow && percent < 100) || (percent >= 1 && percent <= 99)) ids.push(task.id);
+    }
+    return ids;
+}
+
+/** Plan and data checks of both closings. «Month progress reported» uses ProjectHub's rule on the current project tasks (A's month). */
+export function planChecks(
+    a: SnapshotHeader, b: SnapshotHeader, rows: TaskChange[] | null, progress: MonthProgressData | null, acMonth: number | null,
+): PlanChecks {
+    const month = a.header.reportingMonth;
+    const inProgress = progress && month ? monthInProgress(progress.tasks, month) : null;
+    const informedTasks = new Set(progress?.informedTaskIds ?? []);
     const jumps = (rows ?? []).filter((row) => row.status === "both" && row.percentA !== null && row.percentB !== null
         && Math.abs(row.percentA - row.percentB) > PROGRESS_JUMP_POINTS);
     return {
@@ -335,8 +379,8 @@ export function planChecks(a: SnapshotHeader, b: SnapshotHeader, rows: TaskChang
         bac: delta(a.header.bac, b.header.bac),
         newTasks: (rows ?? []).filter((row) => row.status === "new").length,
         removedTasks: (rows ?? []).filter((row) => row.status === "removed").length,
-        inProgress: inProgress.length,
-        informed: inProgress.filter((row) => informedTasks.has(row.taskId)).length,
+        inProgress: inProgress === null ? null : inProgress.length,
+        informed: inProgress === null ? null : inProgress.filter((id) => informedTasks.has(id)).length,
         acLoaded: acMonth === null ? null : acMonth > 0,
         jumps: jumps.length,
         jumpsWithComment: jumps.filter((row) => row.comment !== "").length,
@@ -374,5 +418,25 @@ export function changesSelfCheck(): string[] {
         { taskId: "y", wbs: "2", name: "b", milestone: true, currentFinish: "2027-01-01", baselineFinish: "2027-01-02" },
         { taskId: "z", wbs: "3", name: "c", milestone: false, currentFinish: "2027-01-01", baselineFinish: "2027-01-01" },
     ]).map((row) => `${row.wbs}:${row.days}`).join() === "2:-1,1:2", "changes: finish days (calendar, leap-free Feb)", failures);
+    assert(share.names.join("|") === "1 · T1|2 · T2", "changes: top names «WBS · name»", failures);
+    const still = taskChanges([line("t1", "", "1", 50, 50.004, 40)], [line("t1", "", "1", 50, 50, 40)], []);
+    assert(!taskMoved(still[0]) && topShare(still).share === null, "changes: |impact| < 0,005 and same % is not a move", failures);
+    const progressOnly = taskChanges([line("t1", "", "1", 50, 50, 45)], [line("t1", "", "1", 50, 50, 40)], []);
+    assert(taskMoved(progressOnly[0]), "changes: a % change is a move", failures);
+    assert(roundsToZero(0.004, 2) && roundsToZero(-0.0049, 2) && !roundsToZero(0.006, 2) && roundsToZero(0.04, 1) && !roundsToZero(0.05, 1), "changes: rounds to zero", failures);
+    const task = (id: string, parentId: string, start: string | null, finish: string | null, percent: number | null, summary = false): MonthTask => ({
+        id, parentId, summary, start, finish, percent,
+    });
+    const hub = monthInProgress([
+        task("p", "", "2026-01-01", "2027-12-31", 50),
+        task("c1", "p", "2026-12-10", "2027-01-15", null),
+        task("c2", "p", "2026-10-01", "2026-11-30", 50),
+        task("c3", "p", "2026-10-01", "2026-11-30", 100),
+        task("c4", "p", "2026-12-01", "2026-12-31", 100),
+        task("c5", "p", "2027-01-02", null, 0),
+        task("c6", "p", "2026-11-01", null, 0),
+        task("s", "", "2026-12-01", "2026-12-31", 10, true),
+    ], "2026-12");
+    assert(hub.join() === "c1,c2,c6", "changes: ProjectHub in-progress rule", failures);
     return failures;
 }

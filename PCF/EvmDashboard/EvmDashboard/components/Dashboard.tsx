@@ -223,7 +223,7 @@ const CHANGES_HELP_ROWS: [string, string][] = [
     ["ChgBridgeTitle", "HelpChgBridge"],
     ["ChgTypesTitle", "HelpChgTypes"],
     ["ChgTasksTitle", "HelpChgTasks"],
-    ["ChgFinishTitle", "HelpChgFinish"],
+    ["ChgFinishHelpTitle", "HelpChgFinish"],
     ["ChgChecksTitle", "HelpChgChecks"],
     ["ChgExport", "HelpChgExport"],
 ];
@@ -638,7 +638,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     );
 
     return (
-        <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
+        <FluentProvider theme={theme} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
         <div ref={rootRef} className={styles.page}>
             <style>{`@page { size: A4 landscape; margin: 8mm; }`}</style>
             <p className={styles.meta} data-print-hide="">

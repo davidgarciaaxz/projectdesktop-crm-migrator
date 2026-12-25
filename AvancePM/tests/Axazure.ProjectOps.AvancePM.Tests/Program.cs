@@ -170,6 +170,34 @@ Ok(ActualDatesCalculator.TodayIn("Romance Standard Time", U("2026-11-29T23:30:00
     var tkDone = new List<EvmTask> { new EvmTask { Id = tk1, Subject = "A", Percent = 100m } };
     Eq(EvmCalculator.Calculate(D("2026-02-28"), 1, 1, null, bl, per, tkDone, op, new List<EvmActual>(), wd, fc).EsMonths, 4m, "ES capped at PD");
 }
+// --- EvmCalculator: planned finish of the task on each line (axz_plannedfinish, «Qué ha cambiado» phase 2) ---
+{
+    var tf = Guid.NewGuid(); var tActual = Guid.NewGuid(); var tOpen = Guid.NewGuid(); var bf = Guid.NewGuid(); var bOrphan = Guid.NewGuid();
+    var bl = new List<EvmBaselineTask> {
+        new EvmBaselineTask { Id = bf, TaskId = tf, Name = "F", Bac = 100m },
+        new EvmBaselineTask { Id = bOrphan, TaskId = Guid.NewGuid(), Name = "Baseline only", Bac = 50m } };   // no PO task
+    var tk = new List<EvmTask> {
+        new EvmTask { Id = tf, Subject = "F", Percent = 10m, Finish = D("2027-03-15") },
+        new EvmTask { Id = tActual, Subject = "Actual only", Finish = D("2027-04-30") },
+        new EvmTask { Id = tOpen, Subject = "Opening only" } };   // task without finish
+    var op = new List<EvmOpening> { new EvmOpening { TaskId = tOpen, Cost = 5m } };
+    var ac = new List<EvmActual> { new EvmActual { TaskId = tActual, Amount = 7m }, new EvmActual { TaskId = null, Amount = 1m } };
+    Func<DateTime, bool> wd = d => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday;
+    var pf = EvmCalculator.Calculate(D("2026-12-31"), 1, 1, null, bl, new List<EvmPeriod>(), tk, op, ac, wd);
+    Ok(pf.Rows.Find(x => x.BaselineTaskId == bf).PlannedFinish == D("2027-03-15"), "planned finish: baseline row with PO task");
+    Ok(pf.Rows.Find(x => x.BaselineTaskId == bOrphan).PlannedFinish == null, "planned finish: baseline-only row stays empty");
+    Ok(pf.Rows.Find(x => x.TaskId == tActual).PlannedFinish == D("2027-04-30"), "planned finish: row created by an actual");
+    Ok(pf.Rows.Find(x => x.TaskId == tOpen).PlannedFinish == null, "planned finish: task without finish");
+    Ok(pf.Rows.Find(x => x.TaskId == null && x.BaselineTaskId == null).PlannedFinish == null, "planned finish: actuals without task");
+    // msdyn_scheduledend (UserLocal, UTC instant) → local day; a date-only value keeps its day; Kind Unspecified as axz_cutoffdate.
+    TimeZoneInfo madrid;
+    try { madrid = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time"); } catch (TimeZoneNotFoundException) { madrid = TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid"); }
+    var late = EvmCalculator.LocalDay(U("2027-03-14T23:30:00Z"), true, madrid);
+    Ok(late == D("2027-03-15") && late.Value.Kind == DateTimeKind.Unspecified, "local day of a UTC finish after 23:00 UTC (winter, UTC+1)");
+    Ok(EvmCalculator.LocalDay(U("2027-06-30T16:00:00Z"), true, madrid) == D("2027-06-30"), "local day of a summer finish");
+    Ok(EvmCalculator.LocalDay(D("2027-03-14"), false, madrid) == D("2027-03-14"), "date-only finish keeps its day");
+    Ok(EvmCalculator.LocalDay(null, true, madrid) == null, "empty finish");
+}
 // --- SnapshotLineReconciler ---
 {
     KeyValuePair<Guid, string> OL(Guid id, string k) => new KeyValuePair<Guid, string>(id, k);

@@ -556,6 +556,8 @@ export interface ChangeLine {
     ev: number | null;
     ac: number | null;
     percent: number | null;
+    /** axz_plannedfinish (yyyy-MM-dd): finish of the task when the closing was calculated; null on older closings or without the column. */
+    plannedFinish: string | null;
 }
 
 /** axz_progressupdate row ("Avance del mes" history). periodEnd is yyyy-MM-dd. */
@@ -591,14 +593,24 @@ function localDay(value: unknown): string | null {
 }
 
 /** Lines of one snapshot with their task (_axz_projecttaskid_value) and baseline task keys. */
-export async function loadChangeLines(webAPI: ComponentFramework.WebApi, snapshotId: string): Promise<ChangeLine[]> {
-    const query = (select: string): string => `?$select=${select}&$filter=_axz_evmsnapshotid_value eq ${snapshotId}`;
-    let rows: Record<string, unknown>[];
+async function changeLineRows(webAPI: ComponentFramework.WebApi, snapshotId: string, select: string): Promise<Record<string, unknown>[]> {
+    const query = (columns: string): string => `?$select=${columns}&$filter=_axz_evmsnapshotid_value eq ${snapshotId}`;
     try {
-        rows = await allRecords(webAPI, "axz_evmsnapshotline", query(`${CHANGE_LINE_SELECT},_axz_projecttaskid_value`));
+        return await allRecords(webAPI, "axz_evmsnapshotline", query(`${select},_axz_projecttaskid_value`));
     } catch {
         // Without the task lookup the lines are matched by baseline task (and WBS).
-        rows = await allRecords(webAPI, "axz_evmsnapshotline", query(CHANGE_LINE_SELECT));
+        return allRecords(webAPI, "axz_evmsnapshotline", query(select));
+    }
+}
+
+/** Lines of one snapshot, with axz_plannedfinish when the column exists (environments without it are read without it). */
+export async function loadChangeLines(webAPI: ComponentFramework.WebApi, snapshotId: string): Promise<ChangeLine[]> {
+    let rows: Record<string, unknown>[];
+    try {
+        rows = await changeLineRows(webAPI, snapshotId, `${CHANGE_LINE_SELECT},axz_plannedfinish`);
+    } catch {
+        // axz_plannedfinish is created before the AvancePM version that fills it; an environment may not have it yet.
+        rows = await changeLineRows(webAPI, snapshotId, CHANGE_LINE_SELECT);
     }
     return rows.map((row) => ({
         taskId: guid(row._axz_projecttaskid_value),
@@ -609,7 +621,14 @@ export async function loadChangeLines(webAPI: ComponentFramework.WebApi, snapsho
         ev: num(row.axz_ev),
         ac: num(row.axz_ac),
         percent: num(row.axz_percentcomplete),
+        plannedFinish: dayKey(row.axz_plannedfinish),
     }));
+}
+
+/** Project tasks flagged as milestones (msdyn_ismilestone), for the schedule table compared with the previous closing. */
+export async function loadMilestoneIds(webAPI: ComponentFramework.WebApi, projectId: string): Promise<string[]> {
+    const tasks = await projectTasks(webAPI, projectId);
+    return tasks.filter((task) => task.msdyn_ismilestone === true).map((task) => guid(task.msdyn_projecttaskid)).filter((id) => id !== "");
 }
 
 /** "Avance del mes" history of the project with axz_periodend in (after, until]. Dates are yyyy-MM-dd. */

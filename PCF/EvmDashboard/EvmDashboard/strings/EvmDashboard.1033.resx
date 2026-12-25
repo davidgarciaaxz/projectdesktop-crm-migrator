@@ -267,4 +267,128 @@
   <data name="CpiHintPeriod" xml:space="preserve">
     <value>Month {0}</value>
   </data>
+  <data name="ViewMain" xml:space="preserve"><value>Indicators</value></data>
+  <data name="ViewChanges" xml:space="preserve"><value>What changed</value></data>
+  <data name="ChgCompare" xml:space="preserve"><value>Compare</value></data>
+  <data name="ChgWith" xml:space="preserve"><value>with</value></data>
+  <data name="ChgClosingA" xml:space="preserve"><value>Closing analysed (A)</value></data>
+  <data name="ChgClosingB" xml:space="preserve"><value>Closing compared with (B)</value></data>
+  <data name="ChgClosingOption" xml:space="preserve"><value>Closing {0} ({1})</value></data>
+  <data name="ChgExport" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="ChgNeedTwo" xml:space="preserve"><value>At least two saved closings are needed to compare them.</value></data>
+  <data name="ChgSummaryLabel" xml:space="preserve"><value>In short:</value></data>
+  <data name="ChgSummaryTitle" xml:space="preserve"><value>Summary</value></data>
+  <data name="ChgSumCpiUp" xml:space="preserve"><value>CPI goes up from {0} to {1}.</value></data>
+  <data name="ChgSumCpiDown" xml:space="preserve"><value>CPI goes down from {0} to {1}.</value></data>
+  <data name="ChgSumCpiSame" xml:space="preserve"><value>CPI stays at {1} (it was {0}).</value></data>
+  <data name="ChgSumMonth" xml:space="preserve"><value>Between both closings {0} has been spent (AC) and {1} earned (EV): month CPI {2}.</value></data>
+  <data name="ChgSumMonthNoCpi" xml:space="preserve"><value>Between both closings the AC changed by {0} and the EV by {1} (no month CPI: no new AC).</value></data>
+  <data name="ChgSumTop2" xml:space="preserve"><value>{0} % of the CPI impact comes from {1} and {2}.</value></data>
+  <data name="ChgSumTop1" xml:space="preserve"><value>{0} % of the CPI impact comes from {1}.</value></data>
+  <data name="ChgSumType" xml:space="preserve"><value>By cost type, the largest deviation of the month is in {0} ({1}).</value></data>
+  <data name="ChgSumSvt" xml:space="preserve"><value>SV(t) goes from {0} to {1} months.</value></data>
+  <data name="ChgSumFinish" xml:space="preserve"><value>Finish different from the baseline today: {0} tasks and {1} milestones.</value></data>
+  <data name="ChgSumBaselineSame" xml:space="preserve"><value>The baseline did not change between both closings.</value></data>
+  <data name="ChgSumBaselineChanged" xml:space="preserve"><value>The baseline changed between both closings ({0} → {1}).</value></data>
+  <data name="ChgBaselineChangedNotice" xml:space="preserve"><value>Baseline change between both closings: {0} → {1}. BAC, PV and EV are measured against different baselines; part of the change is a re-plan, not a deviation.</value></data>
+  <data name="ChgEvTypeMissing" xml:space="preserve"><value>One of the closings has no EV by cost type (saved before 24/12/2026): the month EV and CPI by type show «—». Recalculate and save that month to see them.</value></data>
+  <data name="ChgDeltaHint" xml:space="preserve"><value>{0} {1} (before {2})</value></data>
+  <data name="ChgPreviousValue" xml:space="preserve"><value>Before {0}</value></data>
+  <data name="ChgCardSvt" xml:space="preserve"><value>SV(t) in months</value></data>
+  <data name="ChgCardEvMonth" xml:space="preserve"><value>EV of the month</value></data>
+  <data name="ChgCardAcMonth" xml:space="preserve"><value>AC of the month</value></data>
+  <data name="ChgEvMonthHint" xml:space="preserve"><value>progress {0} pts ({1})</value></data>
+  <data name="ChgPercentFromTo" xml:space="preserve"><value>{0} → {1} %</value></data>
+  <data name="ChgCpiMonth" xml:space="preserve"><value>Month CPI</value></data>
+  <data name="ChgCpiMonthValue" xml:space="preserve"><value>Month CPI {0}</value></data>
+  <data name="ChgCpiMonthNa" xml:space="preserve"><value>Month CPI n/a (no new AC)</value></data>
+  <data name="ChgBridgeTitle" xml:space="preserve"><value>Where the EAC change comes from</value></data>
+  <data name="ChgBridgeExplain" xml:space="preserve"><value>EAC of closing B → EAC of closing A, by cause.</value></data>
+  <data name="ChgBridgeStart" xml:space="preserve"><value>EAC B</value></data>
+  <data name="ChgBridgeEnd" xml:space="preserve"><value>EAC A</value></data>
+  <data name="ChgBridgeRest" xml:space="preserve"><value>Rest / ETC</value></data>
+  <data name="ChgBridgeVariation" xml:space="preserve"><value>Change</value></data>
+  <data name="ChgBridgeBaseline" xml:space="preserve"><value>Baseline change</value></data>
+  <data name="ChgBridgeAxis" xml:space="preserve"><value>The axis does not start at zero so that the changes can be seen.</value></data>
+  <data name="ChgBridgeNoSplit" xml:space="preserve"><value>The closings have no AC by cost type: the change is shown in a single bar. The axis does not start at zero.</value></data>
+  <data name="ChgBridgeNone" xml:space="preserve"><value>No EAC in one of the closings.</value></data>
+  <data name="ChgTypesTitle" xml:space="preserve"><value>By cost type (this month)</value></data>
+  <data name="ChgTypesExplain" xml:space="preserve"><value>EV and AC between both closings.</value></data>
+  <data name="ChgTypesNoEv" xml:space="preserve"><value>Closing B has no EV by cost type: month EV and CPI by type are not available.</value></data>
+  <data name="ChgColEvMonth" xml:space="preserve"><value>EV of the month</value></data>
+  <data name="ChgColAcMonth" xml:space="preserve"><value>AC of the month</value></data>
+  <data name="ChgColCpiCumulative" xml:space="preserve"><value>Cumulative CPI</value></data>
+  <data name="ChgTasksTitle" xml:space="preserve"><value>Tasks that moved the CPI most</value></data>
+  <data name="ChgTasksExplain" xml:space="preserve"><value>Sorted by impact (EV of the month − AC of the month). The comment comes from the «Avance del mes» panel.</value></data>
+  <data name="ChgColProgress" xml:space="preserve"><value>Progress</value></data>
+  <data name="ChgColImpact" xml:space="preserve"><value>Impact</value></data>
+  <data name="ChgColComment" xml:space="preserve"><value>PM comment</value></data>
+  <data name="ChgQuoted" xml:space="preserve"><value>“{0}”</value></data>
+  <data name="ChgTasksEmpty" xml:space="preserve"><value>No task is in both closings.</value></data>
+  <data name="ChgTasksCount" xml:space="preserve"><value>{0} tasks in both closings · {1} new · {2} removed</value></data>
+  <data name="ChgSeeAll" xml:space="preserve"><value>see all</value></data>
+  <data name="ChgSeeTop" xml:space="preserve"><value>see top 10</value></data>
+  <data name="ChgNotesError" xml:space="preserve"><value>The «Avance del mes» comments could not be read.</value></data>
+  <data name="ChgFinishTitle" xml:space="preserve"><value>Schedule: finish versus the baseline</value></data>
+  <data name="ChgFinishExplain" xml:space="preserve"><value>Current finish of each task and milestone versus its finish in the baseline of closing A (calendar days).</value></data>
+  <data name="ChgFinishFuture" xml:space="preserve"><value>This version compares with the baseline: closings do not store the planned finish of each task. A future version will compare with the previous closing.</value></data>
+  <data name="ChgFinishNoBaseline" xml:space="preserve"><value>Closing A has no baseline: the schedule cannot be compared.</value></data>
+  <data name="ChgFinishError" xml:space="preserve"><value>The tasks or the baseline could not be read.</value></data>
+  <data name="ChgFinishCount" xml:space="preserve"><value>{0} with a different finish ({1} milestones) · {2} later than the baseline</value></data>
+  <data name="ChgColTaskMilestone" xml:space="preserve"><value>Task / milestone</value></data>
+  <data name="ChgColBaselineFinish" xml:space="preserve"><value>Baseline finish</value></data>
+  <data name="ChgColCurrentFinish" xml:space="preserve"><value>Current finish</value></data>
+  <data name="ChgColDays" xml:space="preserve"><value>Δ days</value></data>
+  <data name="ChgColMilestone" xml:space="preserve"><value>Milestone</value></data>
+  <data name="ChgYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="ChgChecksTitle" xml:space="preserve"><value>Changes in the plan and closing data</value></data>
+  <data name="ChgChecksExplain" xml:space="preserve"><value>What can explain a jump without the work having changed.</value></data>
+  <data name="ChgCheckBaseline" xml:space="preserve"><value>Baseline</value></data>
+  <data name="ChgBaselineSame" xml:space="preserve"><value>No change</value></data>
+  <data name="ChgBaselineChanged" xml:space="preserve"><value>Changed</value></data>
+  <data name="ChgFromTo" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ChgCheckNewRemoved" xml:space="preserve"><value>New / removed tasks</value></data>
+  <data name="ChgCheckNewRemovedValue" xml:space="preserve"><value>{0} new · {1} removed</value></data>
+  <data name="ChgCheckInformed" xml:space="preserve"><value>Month progress reported</value></data>
+  <data name="ChgCheckInformedValue" xml:space="preserve"><value>{0} of {1} tasks in progress</value></data>
+  <data name="ChgCheckAc" xml:space="preserve"><value>Actuals of the month</value></data>
+  <data name="ChgCheckAcYes" xml:space="preserve"><value>Loaded</value></data>
+  <data name="ChgCheckAcNo" xml:space="preserve"><value>No new AC</value></data>
+  <data name="ChgCheckJumps" xml:space="preserve"><value>Progress jumps &gt; 30 pts</value></data>
+  <data name="ChgCheckJumpsValue" xml:space="preserve"><value>{0} ({1} with comment)</value></data>
+  <data name="ChgColA" xml:space="preserve"><value>Closing A</value></data>
+  <data name="ChgColB" xml:space="preserve"><value>Closing B</value></data>
+  <data name="ChgColDelta" xml:space="preserve"><value>Δ A − B</value></data>
+  <data name="ChgColCpiA" xml:space="preserve"><value>CPI A</value></data>
+  <data name="ChgColCpiB" xml:space="preserve"><value>CPI B</value></data>
+  <data name="ChgColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="ChgColPercentA" xml:space="preserve"><value>% A</value></data>
+  <data name="ChgColPercentB" xml:space="preserve"><value>% B</value></data>
+  <data name="ChgColEvA" xml:space="preserve"><value>EV A</value></data>
+  <data name="ChgColEvB" xml:space="preserve"><value>EV B</value></data>
+  <data name="ChgColAcA" xml:space="preserve"><value>AC A</value></data>
+  <data name="ChgColAcB" xml:space="preserve"><value>AC B</value></data>
+  <data name="ChgStatusBoth" xml:space="preserve"><value>In both</value></data>
+  <data name="ChgStatusNew" xml:space="preserve"><value>New</value></data>
+  <data name="ChgStatusRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="ChgSheetTypes" xml:space="preserve"><value>By type</value></data>
+  <data name="ChgSheetSchedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="ChgHelpSection" xml:space="preserve"><value>«What changed» tab</value></data>
+  <data name="ChgHelpElement" xml:space="preserve"><value>Element</value></data>
+  <data name="HelpChgIntro" xml:space="preserve"><value>Compares two saved closings (active EVM snapshots of the project) and explains where the change comes from. It only reads: it saves nothing.¶A = closing analysed; B = closing it is compared with. Every «Δ» is A − B.¶Data: axz_evmsnapshot (header), axz_evmsnapshotline (tasks), axz_progressupdate («Avance del mes» history), msdyn_projecttask and axz_projecttaskbaseline (finishes).</value></data>
+  <data name="HelpChgCompare" xml:space="preserve"><value>By default A is the latest closing and B the previous one (by reporting month, axz_periodstart).¶B only lists closings older than A. Changing A sets B to the closing just before it.</value></data>
+  <data name="HelpChgSummary" xml:space="preserve"><value>One sentence built with fixed rules from the figures below: CPI of B → A; AC and EV of the month and month CPI; share of the impact of the two tasks with the largest |impact|; cost type with the largest negative EV − AC of the month (labour or material); SV(t) of B → A; tasks and milestones whose finish differs from the baseline; whether the baseline changed.¶Share = (|impact| of the 2 first tasks) / Σ|impact| of the tasks present in both closings × 100</value></data>
+  <data name="HelpChgCpi" xml:space="preserve"><value>CPI of closing A (axz_cpi) and below its change against B.¶Δ CPI = CPI A − CPI B¶» Colour of the card: the EVM threshold of the CPI, as in the main panel.</value></data>
+  <data name="HelpChgSpi" xml:space="preserve"><value>SPI of closing A (axz_spi) and below its change against B.¶Δ SPI = SPI A − SPI B¶» Colour: the EVM threshold of the SPI.</value></data>
+  <data name="HelpChgSvt" xml:space="preserve"><value>Schedule deviation in months (Earned Schedule, axz_svtmonths) of A and its change against B. Negative: delay.¶» Green ≥ 0, amber between −1 and 0, red below −1 month.</value></data>
+  <data name="HelpChgEac" xml:space="preserve"><value>Main EAC of A (axz_eacplan = AC + ETC of the plan; axz_eac when there is no plan EAC) and its change against B.¶Δ EAC = EAC A − EAC B (positive: the forecast cost goes up)¶» Colour: EVM threshold of the EAC deviation against the BAC of A.</value></data>
+  <data name="HelpChgEvMonth" xml:space="preserve"><value>Value earned between both closings.¶EV of the month = EV A − EV B¶Below, the change of the project % complete (axz_percentcomplete) in points, B → A.</value></data>
+  <data name="HelpChgAcMonth" xml:space="preserve"><value>Actual cost incurred between both closings.¶AC of the month = AC A − AC B¶Month CPI = EV of the month / AC of the month (n/a when the AC of the month is 0 or negative)¶» Colour: EVM threshold of the CPI applied to the month CPI.</value></data>
+  <data name="HelpChgBridge" xml:space="preserve"><value>Waterfall from the EAC of B to the EAC of A.¶Bar per cost type = AC of the type in A − AC of the type in B (axz_aclabor, axz_acmaterial, axz_acexpense), only when both closings have it.¶Baseline change = BAC A − BAC B, only when A and B were calculated with a different baseline (axz_projectbaselineid).¶Rest = (EAC A − EAC B) − Σ bars above: change of the ETC and anything not explained by the AC of the month.¶The bars always add up exactly to EAC A − EAC B. Without AC by type a single «Change» bar is shown.¶» Red: raises the EAC; green: lowers it; purple: baseline change.</value></data>
+  <data name="HelpChgTypes" xml:space="preserve"><value>One row per cost type with data in the closings.¶EV of the month = EV of the type in A − EV of the type in B (axz_evlabor, axz_evmaterial)¶AC of the month = AC of the type in A − AC of the type in B¶Month CPI = EV of the month / AC of the month¶Cumulative CPI = EV of the type / AC of the type of closing A, with its change against B.¶Expenses have no EV split (AC only). The Total row uses the totals EV, AC and CPI.¶⚠ Closings saved before 24/12/2026 have no EV by type: «—».</value></data>
+  <data name="HelpChgTasks" xml:space="preserve"><value>Task lines of A (axz_evmsnapshotline) matched with those of B by project task; if a line has none, by baseline task; and last by WBS + name.¶Impact = ΔEV − ΔAC (negative: the task lowered the CPI)¶Progress = axz_percentcomplete of the line in B → A.¶Comment: axz_comment of «Avance del mes» (axz_progressupdate) of the task with closing month end after the cutoff of B and up to the cutoff of A.¶Top 10 by |impact|; «see all» shows the rest. Lines only in A (new) or only in B (removed) are counted below and listed in the Excel.</value></data>
+  <data name="HelpChgFinish" xml:space="preserve"><value>Active, non-summary tasks of the project whose current finish (msdyn_scheduledend) differs from their finish in the baseline of closing A (axz_finish of axz_projecttaskbaseline; the current baseline if A has none).¶Δ days = current finish − baseline finish, in calendar days (positive: later).¶◆ = milestone (msdyn_ismilestone or axz_ismilestone). Milestones first, then by |Δ days|; top 10 and the total count.¶⚠ It compares with the baseline, not with closing B: closings do not store the planned finish of each task. A future version will compare with the previous closing.</value></data>
+  <data name="HelpChgChecks" xml:space="preserve"><value>Baseline: same or different baseline in A and B (axz_projectbaselineid).¶BAC: BAC of A and its change against B.¶New / removed tasks: lines only in A / only in B.¶Month progress reported: tasks in progress in A (line with 0 &lt; % &lt; 100) that have an «Avance del mes» row for the month of A, out of all tasks in progress.¶Actuals of the month: «Loaded» if AC A − AC B &gt; 0.¶Progress jumps: tasks in both closings whose % changed more than 30 points, and how many have a comment.</value></data>
+  <data name="HelpChgExport" xml:space="preserve"><value>Excel with four sheets: Summary (summary sentence and indicators of A, B and Δ), By type, Tasks (all the lines, also new and removed, with their status) and Schedule (all the tasks with a finish different from the baseline).</value></data>
+  <data name="HelpChgWarnings" xml:space="preserve"><value>Notices of the tab:¶⚠ Only one closing: «At least two saved closings are needed».¶⚠ Baseline change between A and B: red notice and «Baseline change» bar in the EAC bridge, so that a re-plan is not read as a deviation.¶⚠ Closing without EV by cost type (saved before 24/12/2026): month EV and CPI by type show «—».</value></data>
 </root>

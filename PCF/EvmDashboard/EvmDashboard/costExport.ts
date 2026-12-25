@@ -5,9 +5,9 @@ import { EvmHeader, EvmTask, compareWbs, taskCv, taskSv } from "./metrics";
 export type CostExportFormat = "xlsx" | "csv-tasks" | "csv-monthly" | "json";
 
 /** Cell value of the Excel export. Text is written as text, Date as an Excel date, null leaves the cell empty. */
-type ExcelCell = string | number | Date | null;
+export type ExcelCell = string | number | Date | null;
 
-interface SheetData {
+export interface SheetData {
     name: string;
     header: string[];
     rows: ExcelCell[][];
@@ -86,7 +86,7 @@ export function rounded(value: number | null): number | null {
     return value === null || !Number.isFinite(value) ? null : Math.round(value * 100) / 100;
 }
 
-function dayDate(value: string | null): Date | null {
+export function dayDate(value: string | null): Date | null {
     const match = value === null ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
     return match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
 }
@@ -187,7 +187,7 @@ function downloadBlob(content: BlobPart, fileName: string, mime: string): void {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function buildAndDownload(fileName: string, sheets: SheetData[]): Promise<void> {
+export async function buildAndDownload(fileName: string, sheets: SheetData[]): Promise<void> {
     const workbook = new ExcelJS.Workbook();
     for (const data of sheets) {
         const sheet = workbook.addWorksheet(sheetName(data.name));

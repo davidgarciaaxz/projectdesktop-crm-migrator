@@ -69,10 +69,10 @@ namespace Axazure.ProjectOps.AvancePM
                 var header = CurrentBaseline(svc, target.Id);
                 if (header == null) { Out(ctx, "Skipped", "There is no current baseline (Completed or Approved)", null, null); return; }
 
-                var tasks = Tasks(svc, target.Id);
+                var warnings = new List<string>();
+                var tasks = Tasks(svc, target.Id, warnings);
                 if (tasks.Count == 0) { Out(ctx, "Error", "The project has no tasks", null, null); return; }
 
-                var warnings = new List<string>();
                 var baseline = BaselineTasks(svc, header.Id);
                 if (baseline.Sum(b => b.Bac) == 0m) { Out(ctx, "Skipped", "The current baseline (" + header.Name + ") has BAC 0; no snapshot was calculated.", null, null); return; }
                 var periods = Periods(svc, header.Id, warnings);
@@ -224,11 +224,18 @@ namespace Axazure.ProjectOps.AvancePM
             return list;
         }
 
-        static List<EvmTask> Tasks(IOrganizationService svc, Guid projectId)
+        /// <summary>Finish = msdyn_scheduledend as the local day (same rule as the periods and actuals): saved on each line as axz_plannedfinish.</summary>
+        List<EvmTask> Tasks(IOrganizationService svc, Guid projectId, List<string> warnings)
         {
-            var q = new QueryExpression("msdyn_projecttask") { ColumnSet = new ColumnSet("msdyn_subject", "axz_pmpercentcomplete") };
+            bool userLocal = IsUserLocal(svc, "msdyn_projecttask", "msdyn_scheduledend", warnings);
+            var zone = Zone();
+            var q = new QueryExpression("msdyn_projecttask") { ColumnSet = new ColumnSet("msdyn_subject", "axz_pmpercentcomplete", "msdyn_scheduledend") };
             q.Criteria.AddCondition("msdyn_project", ConditionOperator.Equal, projectId);
-            return All(svc, q).Select(e => new EvmTask { Id = e.Id, Subject = e.GetAttributeValue<string>("msdyn_subject") ?? "", Percent = Dec(e, "axz_pmpercentcomplete") }).ToList();
+            return All(svc, q).Select(e => new EvmTask
+            {
+                Id = e.Id, Subject = e.GetAttributeValue<string>("msdyn_subject") ?? "", Percent = Dec(e, "axz_pmpercentcomplete"),
+                Finish = EvmCalculator.LocalDay(e.GetAttributeValue<DateTime?>("msdyn_scheduledend"), userLocal, zone)
+            }).ToList();
         }
 
         static List<EvmOpening> Openings(IOrganizationService svc, Guid projectId)
@@ -539,13 +546,30 @@ namespace Axazure.ProjectOps.AvancePM
 
             // Project outputs.
             sw.Restart();
-            var p = new Entity("msdyn_project", project.Id);
-            p["axz_lastspi"] = r.Spi; p["axz_lastcpi"] = r.Cpi; p["axz_lastcutoffdate"] = r.Cutoff;
-            p["axz_lastevmsnapshotid"] = new EntityReference("axz_evmsnapshot", id);
-            svc.Update(p);
+            // Only the most recent closing feeds the project outputs: saving an older month must not overwrite them.
+            var current = svc.Retrieve("msdyn_project", project.Id, new ColumnSet("axz_lastcutoffdate"));
+            var lastCutoff = current.GetAttributeValue<DateTime?>("axz_lastcutoffdate");
+            if (lastCutoff.HasValue && lastCutoff.Value.Date > r.Cutoff.Date)
+            {
+                trace.Trace("EVM save: project outputs kept (last cutoff {0:yyyy-MM-dd} is later than {1:yyyy-MM-dd})", lastCutoff.Value, r.Cutoff);
+            }
+            else
+            {
+                var p = new Entity("msdyn_project", project.Id);
+                // axz_lastspi / axz_lastcpi accept 0..100: an index outside that range (tiny PV or AC at project start) is stored empty.
+                p["axz_lastspi"] = ProjectIndex(r.Spi); p["axz_lastcpi"] = ProjectIndex(r.Cpi); p["axz_lastcutoffdate"] = r.Cutoff;
+                p["axz_lastevmsnapshotid"] = new EntityReference("axz_evmsnapshot", id);
+                svc.Update(p);
+                trace.Trace("EVM save: project updated");
+            }
             stats.ProjectMs = sw.ElapsedMilliseconds;
-            trace.Trace("EVM save: project updated");
             return id;
+        }
+
+        static decimal? ProjectIndex(decimal? value)
+        {
+            if (!value.HasValue || value.Value < 0m || value.Value > 100m) return null;
+            return Math.Round(value.Value, 10);
         }
 
         class SaveStats
@@ -595,6 +619,9 @@ namespace Axazure.ProjectOps.AvancePM
             else if (forUpdate) l["axz_projecttaskid"] = null;
             if (x.BaselineTaskId.HasValue) l["axz_projecttaskbaselineid"] = new EntityReference("axz_projecttaskbaseline", x.BaselineTaskId.Value);
             else if (forUpdate) l["axz_projecttaskbaselineid"] = null;
+            // Planned finish of the task at the closing (date only, like axz_cutoffdate); lines without a PO task leave it empty.
+            if (x.PlannedFinish.HasValue) l["axz_plannedfinish"] = x.PlannedFinish.Value;
+            else if (forUpdate) l["axz_plannedfinish"] = null;
             l["axz_wbs"] = x.Wbs;
             l["axz_bac"] = M(x.Bac); l["axz_pv"] = M(x.Pv); l["axz_ev"] = M(x.Ev); l["axz_ac"] = M(x.Ac); l["axz_sv"] = M(x.Sv); l["axz_cv"] = M(x.Cv);
             Set(l, "axz_spi", x.Spi); Set(l, "axz_cpi", x.Cpi); Set(l, "axz_percentcomplete", x.Percent);

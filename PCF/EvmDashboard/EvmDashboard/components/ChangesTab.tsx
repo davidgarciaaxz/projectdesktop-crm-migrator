@@ -1,22 +1,26 @@
 import * as React from "react";
 import { Button, MessageBar, MessageBarBody, Spinner, makeStyles } from "@fluentui/react-components";
-import { ChangeLine, FinishRow, MonthProgressData, ProgressNote, loadChangeLines, loadFinishes, loadMonthProgress, loadProgressNotes } from "../api";
+import { ChangeLine, FinishRow, MonthProgressData, ProgressNote, loadChangeLines, loadFinishes, loadMilestoneIds, loadMonthProgress, loadProgressNotes } from "../api";
 import {
     BridgeKey,
     CHANGES_TOP,
     ChangeCards,
     ChangeTypeKey,
     DeltaValue,
+    FinishChange,
     PlanChecks,
+    ScheduleMode,
     TaskChange,
     TopShare,
     TypeRow,
     WorstType,
     changeCards,
+    closingFinishChanges,
     comparable,
     eacBridge,
     evByTypeMissing,
     finishChanges,
+    hasClosingFinishes,
     notesWindow,
     olderThan,
     planChecks,
@@ -164,11 +168,20 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
 
     const linesA = useLoaded<ChangeLine[]>(a ? `lines:${a.id}` : null, () => loadChangeLines(webAPI, a?.id ?? ""));
     const linesB = useLoaded<ChangeLine[]>(b ? `lines:${b.id}` : null, () => loadChangeLines(webAPI, b?.id ?? ""));
+    const linesLoaded = linesA?.rows && linesB?.rows ? { a: linesA.rows, b: linesB.rows } : null;
+    const linesFailed = linesA?.error === true || linesB?.error === true;
+    // Schedule table mode: against the previous closing when both closings saved the planned finish of a common task, else against the baseline.
+    const scheduleMode: ScheduleMode | null = linesLoaded && hasClosingFinishes(taskChanges(linesLoaded.a, linesLoaded.b, []))
+        ? "closing" : linesLoaded || linesFailed ? "baseline" : null;
     const notes = useLoaded<ProgressNote[]>(
         noteWindow ? `notes:${noteWindow.after ?? ""}:${noteWindow.until}` : null,
         () => loadProgressNotes(webAPI, projectId, noteWindow?.after ?? null, noteWindow?.until ?? ""),
     );
-    const finishes = useLoaded<FinishRow[]>(baselineId ? `finish:${baselineId}` : null, () => loadFinishes(webAPI, projectId, baselineId ?? ""));
+    const finishes = useLoaded<FinishRow[]>(
+        scheduleMode === "baseline" && baselineId ? `finish:${baselineId}` : null,
+        () => loadFinishes(webAPI, projectId, baselineId ?? ""),
+    );
+    const milestones = useLoaded<string[]>(scheduleMode === "closing" ? `milestones:${projectId}` : null, () => loadMilestoneIds(webAPI, projectId));
     const monthEnd = a?.header.reportingMonth ? lastDayOfMonth(a.header.reportingMonth) : null;
     const monthProgress = useLoaded<MonthProgressData>(monthEnd ? `month:${monthEnd}` : null, () => loadMonthProgress(webAPI, projectId, monthEnd ?? ""));
 
@@ -234,23 +247,30 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
     const types = typeRows(a.header, b.header);
     const bridge = eacBridge(a, b);
     const evMissing = evByTypeMissing(a.header, b.header);
-    const linesReady = linesA?.rows && linesB?.rows ? { a: linesA.rows, b: linesB.rows } : null;
-    const linesError = linesA?.error === true || linesB?.error === true;
+    const linesReady = linesLoaded;
+    const linesError = linesFailed;
     const noteRows = notes?.rows ?? [];
     const tasks = linesReady ? taskChanges(linesReady.a, linesReady.b, noteRows) : null;
     const matched = (tasks ?? []).filter((row) => row.status === "both");
     const movedTasks = matched.filter(taskMoved);
     const shownTasks = allTasks ? movedTasks : movedTasks.slice(0, CHANGES_TOP);
-    const moved = finishes?.rows ? finishChanges(finishes.rows) : null;
+    const byClosing = scheduleMode === "closing";
+    // Milestone flags only mark rows: if they cannot be read, the table is shown without them.
+    const milestonesReady = milestones?.rows || milestones?.error ? new Set(milestones.rows ?? []) : null;
+    let moved: FinishChange[] | null = null;
+    if (byClosing && tasks && milestonesReady) moved = closingFinishChanges(tasks, milestonesReady);
+    else if (scheduleMode === "baseline" && finishes?.rows) moved = finishChanges(finishes.rows);
     const shownFinishes = moved ? (allFinishes ? moved : moved.slice(0, CHANGES_TOP)) : [];
     const checks = planChecks(a, b, tasks, monthProgress?.rows ?? null, cards.acMonth);
     const share = tasks ? topShare(tasks) : null;
     const worst = worstType(types);
+    const later = moved ? String(moved.filter((row) => row.days > 0).length) : "";
     const finishTotal = moved ? fill(
-        text("ChgFinishTotal"),
+        text(byClosing ? "ChgFinishTotalPrev" : "ChgFinishTotal"),
         String(moved.length),
         String(moved.filter((row) => !row.milestone).length),
         String(moved.filter((row) => row.milestone).length),
+        later,
     ) : null;
     const acDown = cards.acMonth !== null && cards.acMonth < 0 && !roundsToZero(cards.acMonth, 2) ? fill(text("ChgAcDown"), money(-cards.acMonth)) : null;
     const summary = summaryText(text, cards, share, worst, finishTotal, acDown, checks, index, money, months);
@@ -261,7 +281,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
         setExportError(false);
         try {
             await exportChanges({
-                projectName, a, b, cards, types, tasks, finishes: moved ?? [], checks, summary, getString,
+                projectName, a, b, cards, types, tasks, finishes: moved ?? [], scheduleMode: byClosing ? "closing" : "baseline", checks, summary, getString,
             });
         } catch (reason: unknown) {
             console.warn(`EvmDashboard: «What changed» export failed: ${reason instanceof Error ? reason.message : String(reason)}`);
@@ -409,19 +429,19 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
 
             <div className={styles.grid2}>
                 <section className={styles.box}>
-                    {boxTitle("ChgFinishTitle", "HelpChgFinish")}
-                    <p className={styles.explain}>{text("ChgFinishExplain")}</p>
-                    {!baselineId ? <p className={styles.note}>{text("ChgFinishNoBaseline")}</p> : null}
-                    {finishes?.error ? <MessageBar intent="error"><MessageBarBody>{text("ChgFinishError")}</MessageBarBody></MessageBar> : null}
-                    {baselineId && !finishes?.rows && !finishes?.error ? <Spinner size="tiny" /> : null}
+                    {boxTitle(byClosing ? "ChgFinishTitlePrev" : "ChgFinishTitle", "HelpChgFinish")}
+                    <p className={styles.explain}>{text(byClosing ? "ChgFinishExplainPrev" : "ChgFinishExplain")}</p>
+                    {scheduleMode === "baseline" && !baselineId ? <p className={styles.note}>{text("ChgFinishNoBaseline")}</p> : null}
+                    {scheduleMode === "baseline" && finishes?.error ? <MessageBar intent="error"><MessageBarBody>{text("ChgFinishError")}</MessageBarBody></MessageBar> : null}
+                    {!moved && !(scheduleMode === "baseline" && (!baselineId || finishes?.error)) ? <Spinner size="tiny" /> : null}
                     {moved ? (
                         <>
                             <table className={styles.table}>
                                 <thead>
                                     <tr>
                                         <th className={styles.th}>{text("ChgColTaskMilestone")}</th>
-                                        <th className={`${styles.th} ${styles.thNum}`}>{text("ChgColBaselineFinish")}</th>
-                                        <th className={`${styles.th} ${styles.thNum}`}>{text("ChgColCurrentFinish")}</th>
+                                        <th className={`${styles.th} ${styles.thNum}`}>{text(byClosing ? "ChgColFinishB" : "ChgColBaselineFinish")}</th>
+                                        <th className={`${styles.th} ${styles.thNum}`}>{text(byClosing ? "ChgColFinishA" : "ChgColCurrentFinish")}</th>
                                         <th className={`${styles.th} ${styles.thNum}`}>{text("ChgColDays")}</th>
                                     </tr>
                                 </thead>
@@ -429,20 +449,20 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                                     {shownFinishes.map((row, position) => (
                                         <tr key={`${row.wbs}|${row.name}|${position}`}>
                                             <td className={styles.td}>{row.milestone ? "◆ " : ""}{row.wbs ? `${row.wbs} ${row.name}` : row.name}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.baselineFinish, dash)}</td>
-                                            <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.currentFinish, dash)}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.before, dash)}</td>
+                                            <td className={`${styles.td} ${styles.num}`}>{formatDay(locale, row.after, dash)}</td>
                                             <td className={`${styles.td} ${styles.num} ${row.days > 0 ? styles.bad : styles.good}`}>{formatSigned(locale, row.days, 0, dash)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                             <p className={styles.note}>
-                                {fill(text("ChgFinishCount"), finishTotal ?? "", String(moved.filter((row) => row.days > 0).length))}
+                                {byClosing ? finishTotal : fill(text("ChgFinishCount"), finishTotal ?? "", later)}
                                 {moved.length > CHANGES_TOP ? <>{" · "}<TextButton label={allFinishes ? text("ChgSeeTop") : text("ChgSeeAll")} onClick={() => setAllFinishes((value) => !value)} /></> : null}
                             </p>
                         </>
                     ) : null}
-                    <p className={styles.note}>{text("ChgFinishFuture")}</p>
+                    {scheduleMode === "baseline" ? <p className={styles.note}>{text("ChgFinishBaselineNote")}</p> : null}
                 </section>
                 <section className={styles.box}>
                     {boxTitle("ChgChecksTitle", "HelpChgChecks")}

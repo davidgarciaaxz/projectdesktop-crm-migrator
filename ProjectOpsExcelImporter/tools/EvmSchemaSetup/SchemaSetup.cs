@@ -94,6 +94,7 @@ internal sealed partial class SchemaSetup
         CreateDashboardColumns();
         DescribeDashboardColumns();
         CreateSnapshotColumns();
+        CreateSnapshotLineColumns();
         AddEacPlanOption();
         CreatePartialBaselineColumns();
         WidenMoneyRanges();
@@ -467,6 +468,25 @@ internal sealed partial class SchemaSetup
             SnapshotMonth("axz_eact"),
             SnapshotForecastJson()
         };
+    }
+
+    /// <summary>«Qué ha cambiado» phase 2 (25/12/2026): finish of the task (msdyn_scheduledend) at the closing, written by axz_CalculateEVM.
+    /// It must exist before the AvancePM assembly that writes it is uploaded.</summary>
+    private void CreateSnapshotLineColumns()
+    {
+        if (!_snapshotLineOk) return;
+
+        AttributeMetadata column = Date("axz_plannedfinish", AttributeRequiredLevel.None, DateTimeFormat.DateOnly, DateTimeBehavior.DateOnly);
+        column.Description = L("axz_plannedfinish.desc");
+        Step($"columna {SnapshotLineEntity}.axz_plannedfinish", () => AttributeExists(SnapshotLineEntity, "axz_plannedfinish"), () =>
+        {
+            _service.Execute(new CreateAttributeRequest
+            {
+                EntityName = SnapshotLineEntity,
+                Attribute = column,
+                SolutionUniqueName = _solution
+            });
+        }, "SIN CAMBIOS");
     }
 
     /// <summary>Signed decimal in months (SV_t and VAC_t are negative when late).</summary>

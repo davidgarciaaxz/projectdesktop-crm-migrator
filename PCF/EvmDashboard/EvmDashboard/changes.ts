@@ -79,15 +79,25 @@ export interface TaskChange {
     /** ΔEV − ΔAC: negative = the task lowered the CPI. */
     impact: number;
     comment: string;
+    /** Planned finish of the task saved in each closing (axz_plannedfinish, yyyy-MM-dd); null when the closing does not have it. */
+    finishA: string | null;
+    finishB: string | null;
 }
 
+/**
+ * «baseline»: current finish of the task against its baseline finish (closings without axz_plannedfinish).
+ * «closing»: planned finish saved in closing A against the one saved in closing B.
+ */
+export type ScheduleMode = "baseline" | "closing";
+
+/** A task whose finish moved. before / after = baseline / current finish («baseline» mode) or finish in B / in A («closing» mode). */
 export interface FinishChange {
     wbs: string;
     name: string;
     milestone: boolean;
-    baselineFinish: string;
-    currentFinish: string;
-    /** Calendar days: current finish − baseline finish (positive = later). */
+    before: string;
+    after: string;
+    /** Calendar days: after − before (positive = later). */
     days: number;
 }
 
@@ -284,6 +294,8 @@ export function taskChanges(linesA: ChangeLine[], linesB: ChangeLine[], notes: P
             evA, evB, acA, acB, evDelta, acDelta,
             impact: evDelta - acDelta,
             comment: commentOf(notes, taskId),
+            finishA: lineA?.plannedFinish ?? null,
+            finishB: lineB?.plannedFinish ?? null,
         };
     };
     linesA.forEach((line, position) => {
@@ -333,15 +345,35 @@ function dayNumber(value: string): number {
     return Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) / 86400000;
 }
 
+function finishMove(wbs: string, name: string, milestone: boolean, before: string | null, after: string | null): FinishChange[] {
+    if (!before || !after) return [];
+    const days = dayNumber(after) - dayNumber(before);
+    return days === 0 ? [] : [{ wbs, name, milestone, before, after, days }];
+}
+
+function byMilestoneAndDays(x: FinishChange, y: FinishChange): number {
+    return Number(y.milestone) - Number(x.milestone) || Math.abs(y.days) - Math.abs(x.days) || compareWbs(x.wbs, y.wbs);
+}
+
 /** Tasks and milestones whose current finish differs from the baseline finish, in calendar days. Milestones first, then |days|. */
 export function finishChanges(rows: FinishRow[]): FinishChange[] {
-    return rows.flatMap((row) => {
-        if (!row.currentFinish || !row.baselineFinish) return [];
-        const days = dayNumber(row.currentFinish) - dayNumber(row.baselineFinish);
-        return days === 0 ? [] : [{
-            wbs: row.wbs, name: row.name, milestone: row.milestone, baselineFinish: row.baselineFinish, currentFinish: row.currentFinish, days,
-        }];
-    }).sort((x, y) => Number(y.milestone) - Number(x.milestone) || Math.abs(y.days) - Math.abs(x.days) || compareWbs(x.wbs, y.wbs));
+    return rows.flatMap((row) => finishMove(row.wbs, row.name, row.milestone, row.baselineFinish, row.currentFinish)).sort(byMilestoneAndDays);
+}
+
+/** «closing» mode is possible: at least one task present in both closings has a planned finish saved in A and in B. */
+export function hasClosingFinishes(rows: TaskChange[]): boolean {
+    return rows.some((row) => row.status === "both" && row.finishA !== null && row.finishB !== null);
+}
+
+/**
+ * Tasks present in both closings whose saved planned finish moved from B to A, in calendar days (positive = later).
+ * Milestone = msdyn_ismilestone of the current task. Milestones first, then |days|.
+ */
+export function closingFinishChanges(rows: TaskChange[], milestoneIds: ReadonlySet<string>): FinishChange[] {
+    return rows
+        .filter((row) => row.status === "both")
+        .flatMap((row) => finishMove(row.wbs, row.name, row.taskId !== "" && milestoneIds.has(row.taskId), row.finishB, row.finishA))
+        .sort(byMilestoneAndDays);
 }
 
 /**
@@ -401,8 +433,8 @@ function assert(condition: boolean, message: string, failures: string[]): void {
 
 export function changesSelfCheck(): string[] {
     const failures: string[] = [];
-    const line = (taskId: string, baselineTaskId: string, wbs: string, ev: number, ac: number, percent: number): ChangeLine => ({
-        taskId, baselineTaskId, wbs, name: `T${wbs}`, bac: 100, ev, ac, percent,
+    const line = (taskId: string, baselineTaskId: string, wbs: string, ev: number, ac: number, percent: number, plannedFinish: string | null = null): ChangeLine => ({
+        taskId, baselineTaskId, wbs, name: `T${wbs}`, bac: 100, ev, ac, percent, plannedFinish,
     });
     const rows = taskChanges(
         [line("t1", "b1", "1", 50, 80, 50), line("", "b2", "2", 30, 20, 30), line("t3", "", "3", 5, 0, 5), line("", "", "4", 40, 40, 90)],
@@ -418,6 +450,19 @@ export function changesSelfCheck(): string[] {
         { taskId: "y", wbs: "2", name: "b", milestone: true, currentFinish: "2027-01-01", baselineFinish: "2027-01-02" },
         { taskId: "z", wbs: "3", name: "c", milestone: false, currentFinish: "2027-01-01", baselineFinish: "2027-01-01" },
     ]).map((row) => `${row.wbs}:${row.days}`).join() === "2:-1,1:2", "changes: finish days (calendar, leap-free Feb)", failures);
+    // Schedule against the previous closing: only tasks in both closings with a finish in A and B that moved; milestones first.
+    const finishRows = taskChanges(
+        [line("t1", "", "1", 0, 0, 0, "2027-03-01"), line("t2", "", "2", 0, 0, 0, "2027-01-01"), line("t3", "", "3", 0, 0, 0, "2027-05-05"),
+            line("t4", "", "4", 0, 0, 0, null), line("t5", "", "5", 0, 0, 0, "2027-06-01")],
+        [line("t1", "", "1", 0, 0, 0, "2027-02-27"), line("t2", "", "2", 0, 0, 0, "2027-01-11"), line("t3", "", "3", 0, 0, 0, "2027-05-05"),
+            line("t4", "", "4", 0, 0, 0, "2027-04-01")],
+        [],
+    );
+    assert(hasClosingFinishes(finishRows), "changes: closing finishes available", failures);
+    assert(closingFinishChanges(finishRows, new Set(["t2"])).map((row) => `${row.wbs}:${row.days}:${row.milestone ? "m" : ""}:${row.before}>${row.after}`).join()
+        === "2:-10:m:2027-01-11>2027-01-01,1:2::2027-02-27>2027-03-01", "changes: finish moved since the previous closing", failures);
+    const oldB = taskChanges([line("t1", "", "1", 0, 0, 0, "2027-03-01")], [line("t1", "", "1", 0, 0, 0, null)], []);
+    assert(!hasClosingFinishes(oldB) && closingFinishChanges(oldB, new Set()).length === 0, "changes: closing B without planned finish → baseline mode", failures);
     assert(share.names.join("|") === "1 · T1|2 · T2", "changes: top names «WBS · name»", failures);
     const still = taskChanges([line("t1", "", "1", 50, 50.004, 40)], [line("t1", "", "1", 50, 50, 40)], []);
     assert(!taskMoved(still[0]) && topShare(still).share === null, "changes: |impact| < 0,005 and same % is not a move", failures);

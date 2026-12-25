@@ -1,5 +1,5 @@
 import { ExcelCell, SheetData, buildAndDownload, costFileName, dayDate, rounded } from "./costExport";
-import { ChangeCards, FinishChange, PlanChecks, TaskChange, TypeRow } from "./changes";
+import { ChangeCards, FinishChange, PlanChecks, ScheduleMode, TaskChange, TypeRow } from "./changes";
 import { SnapshotHeader } from "./metrics";
 
 export interface ChangesExportRequest {
@@ -10,6 +10,8 @@ export interface ChangesExportRequest {
     types: TypeRow[];
     tasks: TaskChange[];
     finishes: FinishChange[];
+    /** Mode of the schedule table on screen: the «Schedule» sheet uses the same columns. */
+    scheduleMode: ScheduleMode;
     checks: PlanChecks | null;
     /** One-sentence summary shown on screen. */
     summary: string;
@@ -73,11 +75,15 @@ export async function exportChanges(request: ChangesExportRequest): Promise<void
         ]),
         boldLast: false,
     };
+    const byClosing = request.scheduleMode === "closing";
     const schedule: SheetData = {
         name: text("ChgSheetSchedule"),
-        header: [text("ExpColWbs"), text("ChgColTaskMilestone"), text("ChgColMilestone"), text("ChgColBaselineFinish"), text("ChgColCurrentFinish"), text("ChgColDays")],
+        header: [
+            text("ExpColWbs"), text("ChgColTaskMilestone"), text("ChgColMilestone"),
+            text(byClosing ? "ChgColFinishB" : "ChgColBaselineFinish"), text(byClosing ? "ChgColFinishA" : "ChgColCurrentFinish"), text("ChgColDays"),
+        ],
         rows: request.finishes.map((row) => [
-            row.wbs, row.name, row.milestone ? text("ChgYes") : "", dayDate(row.baselineFinish), dayDate(row.currentFinish), row.days,
+            row.wbs, row.name, row.milestone ? text("ChgYes") : "", dayDate(row.before), dayDate(row.after), row.days,
         ]),
         boldLast: false,
     };

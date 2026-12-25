@@ -10,7 +10,8 @@ namespace Axazure.ProjectOps.AvancePM
     public class EvmBaselineTask { public Guid Id; public Guid? TaskId; public int? MppUid; public string Name; public string Wbs; public decimal Bac, BacHours; }
     /// <summary>Labor/Material = axz_laborcost/axz_materialcost of the baseline month (0 if unknown); they only split EV by cost type.</summary>
     public class EvmPeriod { public Guid TaskBaselineId; public DateTime Month; public decimal Cost, Hours, Labor, Material; }
-    public class EvmTask { public Guid Id; public string Subject, Wbs; public decimal? Percent; }
+    /// <summary>Finish = msdyn_scheduledend as the local calendar day (null if empty); stored on the snapshot line as axz_plannedfinish.</summary>
+    public class EvmTask { public Guid Id; public string Subject, Wbs; public decimal? Percent; public DateTime? Finish; }
     /// <summary>Labor/Material/Expense = axz_actuallaborcost/axz_actualmaterialcost/axz_actualfixedcost. Any difference with Cost goes to expense (with a warning).</summary>
     public class EvmOpening { public int? MppUid; public Guid? TaskId; public decimal Cost, Hours, Labor, Material, Expense; }
     /// <summary>Cost bucket of a PO actual (msdyn_transactionclassification: Time → Labor, Material → Material, Expense/other → Expense).</summary>
@@ -28,6 +29,7 @@ namespace Axazure.ProjectOps.AvancePM
         public string Name, Wbs;
         public decimal Bac, BacHours, Pv, PvHours, AcOpening, AcPo, AcOpeningHours, AcPoHours, AcLabor, AcMaterial, AcExpense;
         public decimal? Percent;   // axz_pmpercentcomplete of the task, null if unknown
+        public DateTime? PlannedFinish;   // finish of the PO task at the cutoff (axz_plannedfinish); null when the row has no PO task
         public decimal Ev, EvHours;
         /// <summary>Baseline cost of the task by type (sum of all its baseline months) and EV split in the same proportion (A.19).</summary>
         public decimal BacLabor, BacMaterial, BacPeriods, EvLabor, EvMaterial;
@@ -67,6 +69,15 @@ namespace Axazure.ProjectOps.AvancePM
     public static class EvmCalculator
     {
         public static decimal? Div(decimal n, decimal d) { return d == 0m ? (decimal?)null : n / d; }
+
+        /// <summary>Calendar day of a Dataverse date: UserLocal columns hold a UTC instant (converted to <paramref name="zone"/>),
+        /// date-only ones the day itself. Kind Unspecified, as the snapshot's other date-only values (axz_cutoffdate).</summary>
+        public static DateTime? LocalDay(DateTime? value, bool userLocal, TimeZoneInfo zone)
+        {
+            if (!value.HasValue) return null;
+            DateTime day = userLocal ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value.Value, DateTimeKind.Utc), zone).Date : value.Value.Date;
+            return DateTime.SpecifyKind(day, DateTimeKind.Unspecified);
+        }
 
         /// <param name="isWorkday">Project calendar. Used only to prorate the cutoff month.</param>
         /// <param name="eacManual">Project's manual EAC (method 4); null if empty.</param>
@@ -117,6 +128,7 @@ namespace Axazure.ProjectOps.AvancePM
                 if (b.TaskId.HasValue && po.TryGetValue(b.TaskId.Value, out t))
                 {
                     row.Percent = t.Percent;
+                    row.PlannedFinish = t.Finish;
                     if (string.IsNullOrWhiteSpace(row.Name)) row.Name = t.Subject;
                     if (string.IsNullOrWhiteSpace(row.Wbs)) row.Wbs = t.Wbs;
                 }
@@ -136,7 +148,8 @@ namespace Axazure.ProjectOps.AvancePM
                 {
                     EvmTask t = null;
                     if (o.TaskId.HasValue) po.TryGetValue(o.TaskId.Value, out t);
-                    row = new EvmRow { TaskId = o.TaskId, MppUid = o.MppUid, Name = t != null ? t.Subject : "MPP " + o.MppUid, Wbs = t != null ? t.Wbs : null, Percent = t != null ? t.Percent : null };
+                    row = new EvmRow { TaskId = o.TaskId, MppUid = o.MppUid, Name = t != null ? t.Subject : "MPP " + o.MppUid, Wbs = t != null ? t.Wbs : null, Percent = t != null ? t.Percent : null,
+                        PlannedFinish = t != null ? t.Finish : null };
                     res.Rows.Add(row);
                     if (o.TaskId.HasValue) byTask[o.TaskId.Value] = row;
                     if (o.MppUid.HasValue && !byMpp.ContainsKey(o.MppUid.Value)) byMpp[o.MppUid.Value] = row;
@@ -160,7 +173,8 @@ namespace Axazure.ProjectOps.AvancePM
                     {
                         EvmTask t;
                         po.TryGetValue(a.TaskId.Value, out t);
-                        row = new EvmRow { TaskId = a.TaskId, Name = t != null ? t.Subject : a.TaskId.Value.ToString("D"), Wbs = t != null ? t.Wbs : null, Percent = t != null ? t.Percent : null };
+                        row = new EvmRow { TaskId = a.TaskId, Name = t != null ? t.Subject : a.TaskId.Value.ToString("D"), Wbs = t != null ? t.Wbs : null, Percent = t != null ? t.Percent : null,
+                            PlannedFinish = t != null ? t.Finish : null };
                         res.Rows.Add(row);
                         byTask[a.TaskId.Value] = row;
                     }

@@ -317,6 +317,7 @@ async function readSnapshots(webAPI: ComponentFramework.WebApi, projectId: strin
             source: source.source,
             sourceLabel: source.label,
             header: headerFromSnapshot(row),
+            baselineId: guid(row._axz_projectbaselineid_value),
         };
     }).filter((row) => row.id !== "");
 }
@@ -541,4 +542,143 @@ export async function openSnapshot(snapshotId: string): Promise<void> {
         { pageType: "entityrecord", entityName: "axz_evmsnapshot", entityId: snapshotId },
         { target: 2, position: 1, width: { value: 80, unit: "%" }, height: { value: 80, unit: "%" } },
     );
+}
+
+// ---------- "What changed" tab (read only) ----------
+
+/** Snapshot line of the "What changed" tab: the line plus the task and baseline-task keys used to match two closings. */
+export interface ChangeLine {
+    taskId: string;
+    baselineTaskId: string;
+    wbs: string;
+    name: string;
+    bac: number | null;
+    ev: number | null;
+    ac: number | null;
+    percent: number | null;
+}
+
+/** axz_progressupdate row ("Avance del mes" history). periodEnd is yyyy-MM-dd. */
+export interface ProgressNote {
+    taskId: string;
+    periodEnd: string;
+    previous: number | null;
+    newPercent: number | null;
+    comment: string;
+}
+
+/** Current finish of a project task next to its finish in a baseline. Dates are yyyy-MM-dd. */
+export interface FinishRow {
+    taskId: string;
+    wbs: string;
+    name: string;
+    milestone: boolean;
+    currentFinish: string | null;
+    baselineFinish: string | null;
+}
+
+const CHANGE_LINE_SELECT = [
+    "axz_name", "axz_wbs", "axz_bac", "axz_ev", "axz_ac", "axz_percentcomplete", "_axz_projecttaskbaselineid_value",
+].join(",");
+
+/** Date-time as the user's local day (msdyn_scheduledend is stored in UTC); date-only values are kept as they are. */
+function localDay(value: unknown): string | null {
+    const raw = text(value);
+    if (!/T\d{2}:/.test(raw)) return dayKey(raw);
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return dayKey(raw);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Lines of one snapshot with their task (_axz_projecttaskid_value) and baseline task keys. */
+export async function loadChangeLines(webAPI: ComponentFramework.WebApi, snapshotId: string): Promise<ChangeLine[]> {
+    const query = (select: string): string => `?$select=${select}&$filter=_axz_evmsnapshotid_value eq ${snapshotId}`;
+    let rows: Record<string, unknown>[];
+    try {
+        rows = await allRecords(webAPI, "axz_evmsnapshotline", query(`${CHANGE_LINE_SELECT},_axz_projecttaskid_value`));
+    } catch {
+        // Without the task lookup the lines are matched by baseline task (and WBS).
+        rows = await allRecords(webAPI, "axz_evmsnapshotline", query(CHANGE_LINE_SELECT));
+    }
+    return rows.map((row) => ({
+        taskId: guid(row._axz_projecttaskid_value),
+        baselineTaskId: guid(row._axz_projecttaskbaselineid_value),
+        wbs: text(row.axz_wbs),
+        name: text(row.axz_name),
+        bac: num(row.axz_bac),
+        ev: num(row.axz_ev),
+        ac: num(row.axz_ac),
+        percent: num(row.axz_percentcomplete),
+    }));
+}
+
+/** "Avance del mes" history of the project with axz_periodend in (after, until]. Dates are yyyy-MM-dd. */
+export async function loadProgressNotes(
+    webAPI: ComponentFramework.WebApi, projectId: string, after: string | null, until: string,
+): Promise<ProgressNote[]> {
+    const from = after ? ` and axz_periodend gt ${after}` : "";
+    const rows = await allRecords(
+        webAPI,
+        "axz_progressupdate",
+        `?$select=_axz_taskid_value,axz_periodend,axz_previouspercent,axz_newpercent,axz_comment&$filter=_axz_projectid_value eq ${projectId}${from} and axz_periodend le ${until}`,
+    );
+    return rows.flatMap((row) => {
+        const taskId = guid(row._axz_taskid_value);
+        const periodEnd = dayKey(row.axz_periodend);
+        return taskId && periodEnd ? [{
+            taskId,
+            periodEnd,
+            previous: num(row.axz_previouspercent),
+            newPercent: num(row.axz_newpercent),
+            comment: text(row.axz_comment),
+        }] : [];
+    });
+}
+
+async function projectTasks(webAPI: ComponentFramework.WebApi, projectId: string): Promise<Record<string, unknown>[]> {
+    const base = "msdyn_projecttaskid,msdyn_subject,msdyn_scheduledend,msdyn_summary";
+    const filter = `&$filter=_msdyn_project_value eq ${projectId} and statecode eq 0`;
+    try {
+        return await allRecords(webAPI, "msdyn_projecttask", `?$select=${base},msdyn_ismilestone${filter}`);
+    } catch {
+        // msdyn_ismilestone is optional (same fallback as ProgressEntry).
+        return allRecords(webAPI, "msdyn_projecttask", `?$select=${base}${filter}`);
+    }
+}
+
+async function baselineTaskRows(webAPI: ComponentFramework.WebApi, baselineId: string): Promise<Record<string, unknown>[]> {
+    const base = "axz_wbs,axz_name,axz_finish,axz_ismilestone,_axz_projecttaskid_value";
+    const filter = `&$filter=_axz_projectbaselineid_value eq ${baselineId}`;
+    try {
+        return await allRecords(webAPI, "axz_projecttaskbaseline", `?$select=${base},axz_issummary${filter}`);
+    } catch {
+        // Older baselines without axz_issummary.
+        return allRecords(webAPI, "axz_projecttaskbaseline", `?$select=${base}${filter}`);
+    }
+}
+
+/**
+ * Current finish (msdyn_scheduledend) of the active, non-summary project tasks next to their finish in the baseline (axz_finish of
+ * axz_projecttaskbaseline). Only tasks present in both are returned.
+ */
+export async function loadFinishes(webAPI: ComponentFramework.WebApi, projectId: string, baselineId: string): Promise<FinishRow[]> {
+    const [tasks, baseline] = await Promise.all([projectTasks(webAPI, projectId), baselineTaskRows(webAPI, baselineId)]);
+    const byTask = new Map<string, Record<string, unknown>>();
+    for (const row of baseline) {
+        const taskId = guid(row._axz_projecttaskid_value);
+        if (taskId && row.axz_issummary !== true) byTask.set(taskId, row);
+    }
+    return tasks.flatMap((task) => {
+        const taskId = guid(task.msdyn_projecttaskid);
+        const planned = byTask.get(taskId);
+        if (!planned || task.msdyn_summary === true) return [];
+        return [{
+            taskId,
+            wbs: text(planned.axz_wbs),
+            name: text(task.msdyn_subject) || text(planned.axz_name),
+            milestone: task.msdyn_ismilestone === true || planned.axz_ismilestone === true,
+            currentFinish: localDay(task.msdyn_scheduledend),
+            baselineFinish: dayKey(planned.axz_finish),
+        }];
+    });
 }

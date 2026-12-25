@@ -74,6 +74,7 @@ import { riskScore } from "../risk";
 import { palette } from "./palette";
 import { formatGenerated, openPrintReport } from "./print";
 import { BoardLine, BoardTable, CostSummaryTable, EvolutionTable, SnapshotTable, TaskDetail, TextButton } from "./Tables";
+import { ChangesTab } from "./ChangesTab";
 
 export interface DashboardProps {
     projectId: string;
@@ -180,6 +181,8 @@ const useStyles = makeStyles({
     },
     helpTd: { padding: "6px 8px", borderBottom: `1px solid ${palette.border}`, verticalAlign: "top" },
     helpName: { fontWeight: 600, whiteSpace: "nowrap" },
+    helpSection: { margin: "8px 0 0", color: palette.tealText, fontSize: "14px", fontWeight: 700 },
+    views: { marginBottom: "4px", "@media print": { display: "none" } },
 });
 
 const HELP_ROWS: [string, string][] = [
@@ -205,6 +208,24 @@ const HELP_ROWS: [string, string][] = [
     ["Trend", "HelpTrend"],
     ["SectionEvolution", "HelpEvolution"],
     ["ChartS", "HelpScurve"],
+];
+
+/** Help section of the «What changed» tab: [element, how it is calculated]. */
+const CHANGES_HELP_ROWS: [string, string][] = [
+    ["ChgCompare", "HelpChgCompare"],
+    ["ChgSummaryTitle", "HelpChgSummary"],
+    ["KpiCpi", "HelpChgCpi"],
+    ["KpiSpi", "HelpChgSpi"],
+    ["ChgCardSvt", "HelpChgSvt"],
+    ["ExpEac", "HelpChgEac"],
+    ["ChgCardEvMonth", "HelpChgEvMonth"],
+    ["ChgCardAcMonth", "HelpChgAcMonth"],
+    ["ChgBridgeTitle", "HelpChgBridge"],
+    ["ChgTypesTitle", "HelpChgTypes"],
+    ["ChgTasksTitle", "HelpChgTasks"],
+    ["ChgFinishTitle", "HelpChgFinish"],
+    ["ChgChecksTitle", "HelpChgChecks"],
+    ["ChgExport", "HelpChgExport"],
 ];
 
 const EVOLUTION_MONTHS = 12;
@@ -303,6 +324,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const [linesLoading, setLinesLoading] = React.useState(false);
     const [unit, setUnit] = React.useState<UnitMode>("cost");
     const [tab, setTab] = React.useState<"trend" | "scurve">("trend");
+    const [view, setView] = React.useState<"main" | "changes">("main");
     const [zoom, setZoom] = React.useState<ZoomMode>("all");
     const [detail, setDetail] = React.useState(false);
     const [banner, setBanner] = React.useState<Banner | null>(null);
@@ -591,6 +613,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return tone(unit === "hours" ? "spiHours" : "spi", row.spi);
     };
 
+    const changesHelp = (
+        <>
+            <h3 className={styles.helpSection}>{getString("ChgHelpSection")}</h3>
+            <div className={styles.baseline}><HelpText text={getString("HelpChgIntro")} /></div>
+            <table className={styles.helpTable}>
+                <thead>
+                    <tr>
+                        <th className={styles.helpTh}>{getString("ChgHelpElement")}</th>
+                        <th className={styles.helpTh}>{getString("HowCalculated")}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {CHANGES_HELP_ROWS.map(([label, help]) => (
+                        <tr key={help}>
+                            <td className={`${styles.helpTd} ${styles.helpName}`}>{getString(label)}</td>
+                            <td className={styles.helpTd}><HelpText text={getString(help)} /></td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <div className={styles.baseline}><HelpText text={getString("HelpChgWarnings")} /></div>
+        </>
+    );
+
     return (
         <FluentProvider theme={theme} applyStylesToPortals={false} style={{ width: "100%", minWidth: 0, flex: "1 1 auto" }}>
         <div ref={rootRef} className={styles.page}>
@@ -601,6 +647,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 {" · "}{getString("ReviewDate")}: {formatDay(locale, header?.cutoffDate ?? null, dash)}
                 {mode === "live" && live ? <span data-noprint className={styles.noPrint}>{" · "}{fill(getString("PreviewNotSaved"), formatDay(locale, todayKey(), dash))}</span> : null}
             </p>
+            {bundle ? (
+                <div data-noprint className={styles.views}>
+                    <TabList selectedValue={view} onTabSelect={(_, data) => setView(data.value === "changes" ? "changes" : "main")}>
+                        <Tab value="main">{getString("ViewMain")}</Tab>
+                        <Tab value="changes">{getString("ViewChanges")}</Tab>
+                    </TabList>
+                </div>
+            ) : null}
+            {view === "main" ? (<>
             <p className={styles.chip}>
                 {mode === "live" ? getString("CalculatedNow") : header?.reportingMonth ? fill(getString("SnapshotOf"), monthLabel(header.reportingMonth)) : ""}
                 {notLatest ? <span data-noprint className={styles.noPrint}>{" · "}<TextButton label={getString("BackToLatest")} onClick={() => setSelectedId(latestId)} /></span> : null}
@@ -657,6 +712,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </Button>
                 </div>
             </div>
+            </>) : null}
 
             {loading ? <Spinner label={getString("Loading")} /> : null}
             {!loading && blocked ? <MessageBar intent="error"><MessageBarBody>{getString("WrongEntity")}</MessageBarBody></MessageBar> : null}
@@ -664,8 +720,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : null}
             {exportMessage ? <div data-noprint><MessageBar intent="error"><MessageBarBody>{exportMessage}</MessageBarBody></MessageBar></div> : null}
             {banner ? <div data-noprint><MessageBar intent={banner.intent}><MessageBarBody>{banner.text}</MessageBarBody></MessageBar></div> : null}
-            {header?.warnings.length ? <MessageBar intent="warning"><MessageBarBody>{header.warnings.join(" ")}</MessageBarBody></MessageBar> : null}
+            {view === "main" && header?.warnings.length ? <MessageBar intent="warning"><MessageBarBody>{header.warnings.join(" ")}</MessageBarBody></MessageBar> : null}
 
+            {view === "changes" && bundle ? (
+                <ChangesTab
+                    snapshots={bundle.snapshots}
+                    webAPI={webAPI}
+                    projectId={projectId}
+                    projectName={bundle.projectName}
+                    currentBaselineId={bundle.baselineId}
+                    getString={getString}
+                    locale={locale}
+                    money={money}
+                    index={index}
+                    tone={tone}
+                    onHelp={() => setHelpOpen(true)}
+                />
+            ) : null}
+
+            {view === "main" ? (<>
             {!loading && bundle && !header ? <p className={styles.baseline}>{getString("EmptySnapshots")}</p> : null}
             {header ? (
                 <>
@@ -880,6 +953,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 financial={header ? tone("cpi", header.cpi) : "neutral"}
                 signed={formatDay(locale, bundle?.contractSigned ?? null, getString("NotAvailable"))}
             />
+            </>) : null}
 
             <Dialog open={saveOpen} onOpenChange={(_, data) => { if (!data.open && busy !== "save") setSaveOpen(false); }}>
                 <DialogSurface>
@@ -929,6 +1003,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <DialogBody>
                         <DialogTitle>{getString("HowCalculated")}</DialogTitle>
                         <DialogContent className={styles.helpBody}>
+                            {view === "changes" ? changesHelp : null}
                             <table className={styles.helpTable}>
                                 <thead>
                                     <tr>
@@ -953,6 +1028,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <div className={styles.baseline}><HelpText text={getString("LegendCutoff")} /></div>
                             <div className={styles.baseline}><HelpText text={getString("LegendVariances")} /></div>
                             <div className={styles.baseline}><HelpText text={getString("LegendRiskScore")} /></div>
+                            {view === "main" ? changesHelp : null}
                         </DialogContent>
                         <DialogActions>
                             <Button appearance="secondary" onClick={() => setHelpOpen(false)}>{getString("Close")}</Button>

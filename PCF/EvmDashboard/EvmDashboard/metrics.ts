@@ -148,6 +148,8 @@ export interface SnapshotHeader {
     source: "manual" | "automatic" | "other";
     sourceLabel: string;
     header: EvmHeader;
+    /** Baseline the snapshot was calculated against (_axz_projectbaselineid_value); "" when it has none. */
+    baselineId?: string;
 }
 
 export interface RiskInput {

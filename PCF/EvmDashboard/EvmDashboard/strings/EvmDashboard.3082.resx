@@ -267,4 +267,128 @@
   <data name="CpiHintPeriod" xml:space="preserve">
     <value>Mes {0}</value>
   </data>
+  <data name="ViewMain" xml:space="preserve"><value>Indicadores</value></data>
+  <data name="ViewChanges" xml:space="preserve"><value>Qué ha cambiado</value></data>
+  <data name="ChgCompare" xml:space="preserve"><value>Comparar</value></data>
+  <data name="ChgWith" xml:space="preserve"><value>con</value></data>
+  <data name="ChgClosingA" xml:space="preserve"><value>Cierre analizado (A)</value></data>
+  <data name="ChgClosingB" xml:space="preserve"><value>Cierre con el que se compara (B)</value></data>
+  <data name="ChgClosingOption" xml:space="preserve"><value>Cierre {0} ({1})</value></data>
+  <data name="ChgExport" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="ChgNeedTwo" xml:space="preserve"><value>Hace falta al menos dos cierres guardados para poder compararlos.</value></data>
+  <data name="ChgSummaryLabel" xml:space="preserve"><value>En resumen:</value></data>
+  <data name="ChgSummaryTitle" xml:space="preserve"><value>Resumen</value></data>
+  <data name="ChgSumCpiUp" xml:space="preserve"><value>El CPI sube de {0} a {1}.</value></data>
+  <data name="ChgSumCpiDown" xml:space="preserve"><value>El CPI baja de {0} a {1}.</value></data>
+  <data name="ChgSumCpiSame" xml:space="preserve"><value>El CPI se mantiene en {1} (era {0}).</value></data>
+  <data name="ChgSumMonth" xml:space="preserve"><value>Entre los dos cierres se han incurrido {0} (AC) y se han ganado {1} (EV): CPI del mes {2}.</value></data>
+  <data name="ChgSumMonthNoCpi" xml:space="preserve"><value>Entre los dos cierres el AC ha variado {0} y el EV {1} (sin CPI del mes: no hay AC nuevo).</value></data>
+  <data name="ChgSumTop2" xml:space="preserve"><value>El {0} % del impacto en el CPI viene de {1} y {2}.</value></data>
+  <data name="ChgSumTop1" xml:space="preserve"><value>El {0} % del impacto en el CPI viene de {1}.</value></data>
+  <data name="ChgSumType" xml:space="preserve"><value>Por tipo de coste, el mayor desvío del mes está en {0} ({1}).</value></data>
+  <data name="ChgSumSvt" xml:space="preserve"><value>El SV(t) pasa de {0} a {1} meses.</value></data>
+  <data name="ChgSumFinish" xml:space="preserve"><value>Con fin distinto del de la línea base hoy: {0} tareas y {1} hitos.</value></data>
+  <data name="ChgSumBaselineSame" xml:space="preserve"><value>No ha habido cambio de línea base entre los dos cierres.</value></data>
+  <data name="ChgSumBaselineChanged" xml:space="preserve"><value>La línea base ha cambiado entre los dos cierres ({0} → {1}).</value></data>
+  <data name="ChgBaselineChangedNotice" xml:space="preserve"><value>Cambio de línea base entre los dos cierres: {0} → {1}. BAC, PV y EV se miden contra líneas base distintas; parte de la variación es un replanificado, no un desvío.</value></data>
+  <data name="ChgEvTypeMissing" xml:space="preserve"><value>Uno de los cierres no tiene el EV por tipo de coste (guardado antes del 24/12/2026): el EV y el CPI del mes por tipo salen «—». Recalcula y guarda ese mes para verlos.</value></data>
+  <data name="ChgDeltaHint" xml:space="preserve"><value>{0} {1} (antes {2})</value></data>
+  <data name="ChgPreviousValue" xml:space="preserve"><value>Antes {0}</value></data>
+  <data name="ChgCardSvt" xml:space="preserve"><value>SV(t) en meses</value></data>
+  <data name="ChgCardEvMonth" xml:space="preserve"><value>EV del mes</value></data>
+  <data name="ChgCardAcMonth" xml:space="preserve"><value>AC del mes</value></data>
+  <data name="ChgEvMonthHint" xml:space="preserve"><value>avance {0} pts ({1})</value></data>
+  <data name="ChgPercentFromTo" xml:space="preserve"><value>{0} → {1} %</value></data>
+  <data name="ChgCpiMonth" xml:space="preserve"><value>CPI del mes</value></data>
+  <data name="ChgCpiMonthValue" xml:space="preserve"><value>CPI del mes {0}</value></data>
+  <data name="ChgCpiMonthNa" xml:space="preserve"><value>CPI del mes n/a (sin AC nuevo)</value></data>
+  <data name="ChgBridgeTitle" xml:space="preserve"><value>De dónde sale la variación del EAC</value></data>
+  <data name="ChgBridgeExplain" xml:space="preserve"><value>EAC del cierre B → EAC del cierre A, por causa.</value></data>
+  <data name="ChgBridgeStart" xml:space="preserve"><value>EAC B</value></data>
+  <data name="ChgBridgeEnd" xml:space="preserve"><value>EAC A</value></data>
+  <data name="ChgBridgeRest" xml:space="preserve"><value>Resto / ETC</value></data>
+  <data name="ChgBridgeVariation" xml:space="preserve"><value>Variación</value></data>
+  <data name="ChgBridgeBaseline" xml:space="preserve"><value>Cambio de línea base</value></data>
+  <data name="ChgBridgeAxis" xml:space="preserve"><value>El eje no empieza en cero para que se vean las variaciones.</value></data>
+  <data name="ChgBridgeNoSplit" xml:space="preserve"><value>Los cierres no tienen el AC por tipo de coste: la variación se muestra en una sola barra. El eje no empieza en cero.</value></data>
+  <data name="ChgBridgeNone" xml:space="preserve"><value>Uno de los cierres no tiene EAC.</value></data>
+  <data name="ChgTypesTitle" xml:space="preserve"><value>Por tipo de coste (este mes)</value></data>
+  <data name="ChgTypesExplain" xml:space="preserve"><value>EV y AC incurridos entre los dos cierres.</value></data>
+  <data name="ChgTypesNoEv" xml:space="preserve"><value>El cierre B no tiene EV por tipo de coste: el EV y el CPI del mes por tipo no están disponibles.</value></data>
+  <data name="ChgColEvMonth" xml:space="preserve"><value>EV del mes</value></data>
+  <data name="ChgColAcMonth" xml:space="preserve"><value>AC del mes</value></data>
+  <data name="ChgColCpiCumulative" xml:space="preserve"><value>CPI acumulado</value></data>
+  <data name="ChgTasksTitle" xml:space="preserve"><value>Tareas que más han movido el CPI</value></data>
+  <data name="ChgTasksExplain" xml:space="preserve"><value>Ordenadas por impacto (EV del mes − AC del mes). El comentario sale del panel «Avance del mes».</value></data>
+  <data name="ChgColProgress" xml:space="preserve"><value>Avance</value></data>
+  <data name="ChgColImpact" xml:space="preserve"><value>Impacto</value></data>
+  <data name="ChgColComment" xml:space="preserve"><value>Comentario del JP</value></data>
+  <data name="ChgQuoted" xml:space="preserve"><value>«{0}»</value></data>
+  <data name="ChgTasksEmpty" xml:space="preserve"><value>Ninguna tarea está en los dos cierres.</value></data>
+  <data name="ChgTasksCount" xml:space="preserve"><value>{0} tareas en los dos cierres · {1} nuevas · {2} eliminadas</value></data>
+  <data name="ChgSeeAll" xml:space="preserve"><value>ver todas</value></data>
+  <data name="ChgSeeTop" xml:space="preserve"><value>ver las 10 primeras</value></data>
+  <data name="ChgNotesError" xml:space="preserve"><value>No se han podido leer los comentarios de «Avance del mes».</value></data>
+  <data name="ChgFinishTitle" xml:space="preserve"><value>Plazos: fin frente a la línea base</value></data>
+  <data name="ChgFinishExplain" xml:space="preserve"><value>Fin actual de cada tarea e hito frente a su fin en la línea base del cierre A (días naturales).</value></data>
+  <data name="ChgFinishFuture" xml:space="preserve"><value>Esta versión compara con la línea base: los cierres no guardan el fin previsto de cada tarea. En una versión futura se comparará con el cierre anterior.</value></data>
+  <data name="ChgFinishNoBaseline" xml:space="preserve"><value>El cierre A no tiene línea base: no se pueden comparar los plazos.</value></data>
+  <data name="ChgFinishError" xml:space="preserve"><value>No se han podido leer las tareas o la línea base.</value></data>
+  <data name="ChgFinishCount" xml:space="preserve"><value>{0} con el fin distinto ({1} hitos) · {2} más tarde que la línea base</value></data>
+  <data name="ChgColTaskMilestone" xml:space="preserve"><value>Tarea / hito</value></data>
+  <data name="ChgColBaselineFinish" xml:space="preserve"><value>Fin línea base</value></data>
+  <data name="ChgColCurrentFinish" xml:space="preserve"><value>Fin actual</value></data>
+  <data name="ChgColDays" xml:space="preserve"><value>Δ días</value></data>
+  <data name="ChgColMilestone" xml:space="preserve"><value>Hito</value></data>
+  <data name="ChgYes" xml:space="preserve"><value>Sí</value></data>
+  <data name="ChgChecksTitle" xml:space="preserve"><value>Cambios en el plan y datos del cierre</value></data>
+  <data name="ChgChecksExplain" xml:space="preserve"><value>Lo que puede explicar un salto sin que haya cambiado el trabajo.</value></data>
+  <data name="ChgCheckBaseline" xml:space="preserve"><value>Línea base</value></data>
+  <data name="ChgBaselineSame" xml:space="preserve"><value>Sin cambios</value></data>
+  <data name="ChgBaselineChanged" xml:space="preserve"><value>Ha cambiado</value></data>
+  <data name="ChgFromTo" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ChgCheckNewRemoved" xml:space="preserve"><value>Tareas nuevas / eliminadas</value></data>
+  <data name="ChgCheckNewRemovedValue" xml:space="preserve"><value>{0} nuevas · {1} eliminadas</value></data>
+  <data name="ChgCheckInformed" xml:space="preserve"><value>Avance del mes informado</value></data>
+  <data name="ChgCheckInformedValue" xml:space="preserve"><value>{0} de {1} tareas en curso</value></data>
+  <data name="ChgCheckAc" xml:space="preserve"><value>Reales del mes</value></data>
+  <data name="ChgCheckAcYes" xml:space="preserve"><value>Cargados</value></data>
+  <data name="ChgCheckAcNo" xml:space="preserve"><value>Sin AC nuevo</value></data>
+  <data name="ChgCheckJumps" xml:space="preserve"><value>Saltos de avance &gt; 30 pts</value></data>
+  <data name="ChgCheckJumpsValue" xml:space="preserve"><value>{0} ({1} con comentario)</value></data>
+  <data name="ChgColA" xml:space="preserve"><value>Cierre A</value></data>
+  <data name="ChgColB" xml:space="preserve"><value>Cierre B</value></data>
+  <data name="ChgColDelta" xml:space="preserve"><value>Δ A − B</value></data>
+  <data name="ChgColCpiA" xml:space="preserve"><value>CPI A</value></data>
+  <data name="ChgColCpiB" xml:space="preserve"><value>CPI B</value></data>
+  <data name="ChgColStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="ChgColPercentA" xml:space="preserve"><value>% A</value></data>
+  <data name="ChgColPercentB" xml:space="preserve"><value>% B</value></data>
+  <data name="ChgColEvA" xml:space="preserve"><value>EV A</value></data>
+  <data name="ChgColEvB" xml:space="preserve"><value>EV B</value></data>
+  <data name="ChgColAcA" xml:space="preserve"><value>AC A</value></data>
+  <data name="ChgColAcB" xml:space="preserve"><value>AC B</value></data>
+  <data name="ChgStatusBoth" xml:space="preserve"><value>En los dos</value></data>
+  <data name="ChgStatusNew" xml:space="preserve"><value>Nueva</value></data>
+  <data name="ChgStatusRemoved" xml:space="preserve"><value>Eliminada</value></data>
+  <data name="ChgSheetTypes" xml:space="preserve"><value>Por tipo</value></data>
+  <data name="ChgSheetSchedule" xml:space="preserve"><value>Plazos</value></data>
+  <data name="ChgHelpSection" xml:space="preserve"><value>Pestaña «Qué ha cambiado»</value></data>
+  <data name="ChgHelpElement" xml:space="preserve"><value>Elemento</value></data>
+  <data name="HelpChgIntro" xml:space="preserve"><value>Compara dos cierres guardados (fotos EVM activas del proyecto) y explica de dónde sale la variación. Solo lee: no guarda nada.¶A = cierre analizado; B = cierre con el que se compara. Toda «Δ» es A − B.¶Datos: axz_evmsnapshot (cabecera), axz_evmsnapshotline (tareas), axz_progressupdate (historial de «Avance del mes»), msdyn_projecttask y axz_projecttaskbaseline (fechas de fin).</value></data>
+  <data name="HelpChgCompare" xml:space="preserve"><value>Por defecto A es el último cierre y B el anterior (por mes del cierre, axz_periodstart).¶En B solo salen cierres anteriores a A. Al cambiar A, B pasa al cierre inmediatamente anterior.</value></data>
+  <data name="HelpChgSummary" xml:space="preserve"><value>Una frase hecha con reglas fijas a partir de las cifras de abajo: CPI de B → A; AC y EV del mes y CPI del mes; peso en el impacto de las dos tareas con mayor |impacto|; tipo de coste con el EV − AC del mes más negativo (mano de obra o material); SV(t) de B → A; tareas e hitos con fin distinto del de la línea base; si ha cambiado la línea base.¶Peso = (|impacto| de las 2 primeras tareas) / Σ|impacto| de las tareas presentes en los dos cierres × 100</value></data>
+  <data name="HelpChgCpi" xml:space="preserve"><value>CPI del cierre A (axz_cpi) y debajo su variación frente a B.¶Δ CPI = CPI A − CPI B¶» Color de la tarjeta: el umbral EVM del CPI, como en el panel principal.</value></data>
+  <data name="HelpChgSpi" xml:space="preserve"><value>SPI del cierre A (axz_spi) y debajo su variación frente a B.¶Δ SPI = SPI A − SPI B¶» Color: el umbral EVM del SPI.</value></data>
+  <data name="HelpChgSvt" xml:space="preserve"><value>Desviación de plazo en meses (Earned Schedule, axz_svtmonths) de A y su variación frente a B. Negativo: retraso.¶» Verde ≥ 0, ámbar entre −1 y 0, rojo por debajo de −1 mes.</value></data>
+  <data name="HelpChgEac" xml:space="preserve"><value>EAC principal de A (axz_eacplan = AC + ETC del plan; axz_eac si no hay EAC del plan) y su variación frente a B.¶Δ EAC = EAC A − EAC B (positivo: sube el coste previsto)¶» Color: umbral EVM de la desviación del EAC frente al BAC de A.</value></data>
+  <data name="HelpChgEvMonth" xml:space="preserve"><value>Valor ganado entre los dos cierres.¶EV del mes = EV A − EV B¶Debajo, la variación del % completado del proyecto (axz_percentcomplete) en puntos, B → A.</value></data>
+  <data name="HelpChgAcMonth" xml:space="preserve"><value>Coste real incurrido entre los dos cierres.¶AC del mes = AC A − AC B¶CPI del mes = EV del mes / AC del mes (n/a si el AC del mes es 0 o negativo)¶» Color: umbral EVM del CPI aplicado al CPI del mes.</value></data>
+  <data name="HelpChgBridge" xml:space="preserve"><value>Cascada del EAC de B al EAC de A.¶Barra por tipo de coste = AC del tipo en A − AC del tipo en B (axz_aclabor, axz_acmaterial, axz_acexpense), solo si los dos cierres lo tienen.¶Cambio de línea base = BAC A − BAC B, solo si A y B se calcularon con una línea base distinta (axz_projectbaselineid).¶Resto = (EAC A − EAC B) − Σ barras anteriores: variación del ETC y lo que no explica el AC del mes.¶Las barras siempre suman exactamente EAC A − EAC B. Sin AC por tipo se muestra una sola barra «Variación».¶» Rojo: sube el EAC; verde: lo baja; morado: cambio de línea base.</value></data>
+  <data name="HelpChgTypes" xml:space="preserve"><value>Una fila por tipo de coste con datos en los cierres.¶EV del mes = EV del tipo en A − EV del tipo en B (axz_evlabor, axz_evmaterial)¶AC del mes = AC del tipo en A − AC del tipo en B¶CPI del mes = EV del mes / AC del mes¶CPI acumulado = EV del tipo / AC del tipo del cierre A, con su variación frente a B.¶Los gastos no tienen reparto del EV (solo AC). La fila Total usa los totales de EV, AC y CPI.¶⚠ Los cierres guardados antes del 24/12/2026 no tienen EV por tipo: «—».</value></data>
+  <data name="HelpChgTasks" xml:space="preserve"><value>Líneas de tarea de A (axz_evmsnapshotline) emparejadas con las de B por tarea del proyecto; si la línea no la tiene, por tarea de línea base; y en último lugar por EDT + nombre.¶Impacto = ΔEV − ΔAC (negativo: la tarea ha bajado el CPI)¶Avance = axz_percentcomplete de la línea en B → A.¶Comentario: axz_comment de «Avance del mes» (axz_progressupdate) de la tarea con fin de mes posterior al corte de B y hasta el corte de A.¶Las 10 primeras por |impacto|; «ver todas» muestra el resto. Las líneas solo en A (nuevas) o solo en B (eliminadas) se cuentan debajo y salen en el Excel.</value></data>
+  <data name="HelpChgFinish" xml:space="preserve"><value>Tareas activas y no resumen del proyecto cuyo fin actual (msdyn_scheduledend) es distinto de su fin en la línea base del cierre A (axz_finish de axz_projecttaskbaseline; la línea base vigente si A no tiene).¶Δ días = fin actual − fin de línea base, en días naturales (positivo: más tarde).¶◆ = hito (msdyn_ismilestone o axz_ismilestone). Primero los hitos y luego por |Δ días|; las 10 primeras y el número total.¶⚠ Compara con la línea base, no con el cierre B: los cierres no guardan el fin previsto de cada tarea. En una versión futura se comparará con el cierre anterior.</value></data>
+  <data name="HelpChgChecks" xml:space="preserve"><value>Línea base: misma o distinta en A y B (axz_projectbaselineid).¶BAC: BAC de A y su variación frente a B.¶Tareas nuevas / eliminadas: líneas solo en A / solo en B.¶Avance del mes informado: tareas en curso en A (línea con 0 &lt; % &lt; 100) que tienen fila de «Avance del mes» del mes de A, sobre el total de tareas en curso.¶Reales del mes: «Cargados» si AC A − AC B &gt; 0.¶Saltos de avance: tareas en los dos cierres cuyo % ha cambiado más de 30 puntos, y cuántas tienen comentario.</value></data>
+  <data name="HelpChgExport" xml:space="preserve"><value>Excel con cuatro hojas: Resumen (frase resumen e indicadores de A, B y Δ), Por tipo, Tareas (todas las líneas, también nuevas y eliminadas, con su estado) y Plazos (todas las tareas con el fin distinto del de la línea base).</value></data>
+  <data name="HelpChgWarnings" xml:space="preserve"><value>Avisos de la pestaña:¶⚠ Un solo cierre: «Hace falta al menos dos cierres guardados».¶⚠ Cambio de línea base entre A y B: aviso en rojo y barra «Cambio de línea base» en la cascada del EAC, para no confundir un replanificado con un desvío.¶⚠ Cierre sin EV por tipo de coste (guardado antes del 24/12/2026): el EV y el CPI del mes por tipo salen «—».</value></data>
 </root>

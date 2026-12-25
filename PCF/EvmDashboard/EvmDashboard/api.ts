@@ -682,3 +682,45 @@ export async function loadFinishes(webAPI: ComponentFramework.WebApi, projectId:
         }];
     });
 }
+
+/** Project task as read by ProjectHub's «Avance del mes» tile (services/HubService.ts tasks()). Days are yyyy-MM-dd (user's local day). */
+export interface MonthTask {
+    id: string;
+    parentId: string;
+    summary: boolean;
+    start: string | null;
+    finish: string | null;
+    percent: number | null;
+}
+
+/** «Month progress reported» inputs: current project tasks and the tasks with an axz_progressupdate row of A's month. */
+export interface MonthProgressData {
+    tasks: MonthTask[];
+    informedTaskIds: string[];
+}
+
+/**
+ * Same queries as ProjectHub (HubService.tasks / updatedTasks): every msdyn_projecttask of the project (no statecode filter) with
+ * axz_pmpercentcomplete, and the axz_progressupdate rows whose axz_periodend is the last day of the month.
+ */
+export async function loadMonthProgress(webAPI: ComponentFramework.WebApi, projectId: string, monthEnd: string): Promise<MonthProgressData> {
+    const [tasks, updates] = await Promise.all([
+        allRecords(
+            webAPI,
+            "msdyn_projecttask",
+            `?$select=msdyn_projecttaskid,_msdyn_parenttask_value,msdyn_summary,msdyn_scheduledstart,msdyn_scheduledend,axz_pmpercentcomplete&$filter=_msdyn_project_value eq ${projectId}`,
+        ),
+        allRecords(webAPI, "axz_progressupdate", `?$select=_axz_taskid_value&$filter=_axz_projectid_value eq ${projectId} and axz_periodend eq ${monthEnd}`),
+    ]);
+    return {
+        tasks: tasks.map((row) => ({
+            id: guid(row.msdyn_projecttaskid),
+            parentId: guid(row._msdyn_parenttask_value),
+            summary: row.msdyn_summary === true,
+            start: localDay(row.msdyn_scheduledstart),
+            finish: localDay(row.msdyn_scheduledend),
+            percent: num(row.axz_pmpercentcomplete),
+        })),
+        informedTaskIds: updates.map((row) => guid(row._axz_taskid_value)).filter((id) => id !== ""),
+    };
+}
